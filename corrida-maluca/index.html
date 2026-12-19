@@ -114,6 +114,11 @@
     text-shadow: 0 2px 3px rgba(0,0,0,.7);
   }
   .startBtn { font-size: clamp(14px, 2.8vw, 20px); padding: 7px 40px; min-height: 42px; }
+  .cards.cupCards { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr; max-width: 760px; }
+  .card.cupCard { gap: 4px; padding: 10px 8px; justify-content: flex-start; }
+  .cupIcon { font-size: clamp(30px, 6vw, 52px); line-height: 1.15; }
+  .cupTracks { font-size: clamp(10.5px, 1.9vw, 13.5px); color: #dfe5ff; line-height: 1.5; font-weight: 700; }
+  .cupBest { font-size: clamp(10.5px, 1.9vw, 13.5px); color: #ffd93b; font-weight: 800; line-height: 1.3; }
   @media (max-width: 640px) {
     .select { gap: 2px; padding: 5px 6px; }
     .select h2 { font-size: 14px; margin: 0; }
@@ -129,6 +134,10 @@
     .card.trackCard .nm { font-size: 9.5px; line-height: 1.05; }
     .card .ds { display: none; }
     .startBtn { min-height: 36px; padding: 4px 34px; font-size: 15px; }
+    .card.cupCard { padding: 5px 3px; gap: 2px; }
+    .cupIcon { font-size: 23px; }
+    .cupTracks { font-size: 9.5px; line-height: 1.4; }
+    .cupBest { font-size: 9.5px; }
   }
   .controls {
     display: flex; align-items: stretch; justify-content: space-between; gap: 10px;
@@ -182,7 +191,7 @@
 <body>
   <div class="stage">
     <div class="frame">
-      <canvas id="game" width="640" height="480" aria-label="Corrida Maluca do Guardião: 12 pistas de kart e jet ski, 11 corredores jogáveis"></canvas>
+      <canvas id="game" width="640" height="480" aria-label="Corrida Maluca do Guardião: 12 pistas de kart, jet ski e trenó, 3 copas com pontos, 11 corredores jogáveis"></canvas>
       <div class="finish" id="finish">
         <h2 id="finishTitle">FIM!</h2>
         <div class="podium" id="podium"></div>
@@ -201,11 +210,13 @@
         <div class="tabs">
           <button class="tab sel" id="tabTracks" type="button">🗺 Pistas</button>
           <button class="tab" id="tabRacers" type="button">🏎 Corredores</button>
+          <button class="tab" id="tabCups" type="button">🏆 Copas</button>
         </div>
         <p class="sub" id="menuSummary"></p>
         <p class="sub" id="recordLine"></p>
         <div class="cards" id="trackCards"></div>
         <div class="cards hidden" id="cards"></div>
+        <div class="cards cupCards hidden" id="cupCards"></div>
         <button class="startBtn" id="startBtn" type="button">🏁 CORRER!</button>
       </div>
       <div class="finish" id="pause">
@@ -349,6 +360,33 @@
         mapBg: "#1d0d3d", deco: ["alien", "crystal", "alien", "lamp"], grip: 0.9, offTop: 60 }) }
   ];
   var selectedTrackIdx = 0, currentTrack = TRACKS[0];
+
+  /* ---------------- copas com pontos: 3 copas de 4 pistas ----------------
+     pontos por posição em cada corrida, tabela entre as corridas
+     e troféu para quem somar mais no fim das 4. */
+  var CUPS = [
+    { id: "praia",  name: "Copa da Praia",       icon: "🏖", tracks: ["praia", "jetski", "colinas", "caverna"] },
+    { id: "sertao", name: "Copa do Sertão",      icon: "🌵", tracks: ["cachoeira", "sertao", "feira", "acude"] },
+    { id: "neve",   name: "Copa Neve e Espaço",  icon: "❄",  tracks: ["neve", "lago", "lua", "planeta"] }
+  ];
+  var CUP_POINTS = [15, 12, 10, 8, 6, 5, 4, 3, 2, 1, 0];   // 1º..11º
+  var selectedCupIdx = 0, cup = null, cupScored = false;
+  var cupBest = {};   // melhor resultado em cada copa, salvo neste aparelho
+  try { cupBest = JSON.parse(localStorage.getItem("corridaMalucaCupBest") || "{}") || {}; }
+  catch (e) { cupBest = {}; }
+  function isSledTrack(t) {   // neve/gelo: o kart vira trenó de lâminas
+    t = t || currentTrack;
+    return t.theme.horizon === "snow" || t.theme.horizon === "ice";
+  }
+  function cupStandings() {
+    if (!cup) return [];
+    var arr = Object.keys(cup.points).map(function (id) {
+      return { meta: racerById(id), pts: cup.points[id],
+               wins: cup.wins[id] || 0, gained: cup.gained[id] || 0 };
+    });
+    arr.sort(function (a, b) { return b.pts - a.pts || b.wins - a.wins; });
+    return arr;
+  }
 
   /* ---------------- linha central fechada da pista atual ---------------- */
   function catmull(p0, p1, p2, p3, t) {
@@ -646,7 +684,7 @@
       wheelAng: 0, bobPhase: 0, starT: 0
     };
     camAng = start.ang; camBackCur = CAM_BACK;
-    countedThisRace = false;
+    countedThisRace = false; cupScored = false;
     /* grade de largada conforme o nº de corredores (4 -> 6 -> 8 -> 10 -> 11):
        os 5 primeiros lugares são os de sempre, na frente do jogador;
        quando a pista lota, os extras largam atrás dele, perseguindo */
@@ -877,7 +915,13 @@
       var exSide = Math.random() < 0.5 ? -1 : 1;
       particles.push({ x: player.x - fx * 9 + rx * 6 * exSide, y: player.y - fy * 9 + ry * 6 * exSide,
         vx: -fx * 30 + rx * exSide * 5, vy: -fy * 30 + ry * exSide * 5,
-        life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : "puff" });
+        life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : isSledTrack() ? "snow" : "puff" });
+    }
+    if (isSledTrack() && player.speed > 36 && Math.random() < dt * 30) {
+      var bladeSide = Math.random() < 0.5 ? -1 : 1;   // neve voando das 2 lâminas
+      particles.push({ x: player.x - fx * 8 + rx * 7 * bladeSide, y: player.y - fy * 8 + ry * 7 * bladeSide,
+        vx: -fx * 40 + rx * bladeSide * 22, vy: -fy * 40 + ry * bladeSide * 22,
+        life: 0.6, maxLife: 0.6, kind: "snow" });
     }
     var slideTarget = spd > 15 ? clamp(normAng(Math.atan2(player.vy, player.vx) - player.ang), -0.6, 0.6) : 0;
     player.slideVis += (slideTarget - player.slideVis) * Math.min(1, dt * 8);
@@ -966,7 +1010,13 @@
       if (r.speed > 42 && Math.random() < dt * 6) {
         particles.push({ x: r.x - Math.cos(r.ang) * 9, y: r.y - Math.sin(r.ang) * 9,
           vx: -Math.cos(r.ang) * 26, vy: -Math.sin(r.ang) * 26,
-          life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : "puff" });
+          life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : isSledTrack() ? "snow" : "puff" });
+      }
+      if (isSledTrack() && r.speed > 50 && Math.random() < dt * 12) {
+        particles.push({ x: r.x - Math.cos(r.ang) * 8, y: r.y - Math.sin(r.ang) * 8,
+          vx: -Math.cos(r.ang) * 38 + (Math.random() - 0.5) * 30,
+          vy: -Math.sin(r.ang) * 38 + (Math.random() - 0.5) * 30,
+          life: 0.6, maxLife: 0.6, kind: "snow" });
       }
 
       var p = pointAt(r.s);
@@ -1208,14 +1258,52 @@
     }
     var list = standings();
     var pos = positionOf(player.progress);
+    /* copa: soma os pontos da posição de cada um e monta a tabela */
+    var cupFinal = false, cupTable = null, cupPos = 0, gainedPts = 0;
+    if (cup && !cupScored) {
+      cupScored = true; cup.gained = {};
+      list.forEach(function (e, i) {
+        var p = CUP_POINTS[i] || 0;
+        cup.points[e.meta.id] = (cup.points[e.meta.id] || 0) + p;
+        cup.gained[e.meta.id] = p;
+        if (i === 0) cup.wins[e.meta.id] = (cup.wins[e.meta.id] || 0) + 1;
+      });
+    }
+    if (cup) {
+      cupTable = cupStandings();
+      cupTable.forEach(function (e, i) {
+        if (e.meta.id === playerMeta.id) { cupPos = i + 1; gainedPts = e.gained; }
+      });
+      cupFinal = cup.race >= 3;
+      if (cupFinal) {   // guarda o melhor resultado nesta copa
+        var myPts = cup.points[playerMeta.id] || 0;
+        var prevBest = cupBest[CUPS[cup.idx].id];
+        if (!prevBest || cupPos < prevBest.pos || (cupPos === prevBest.pos && myPts > prevBest.pts)) {
+          cupBest[CUPS[cup.idx].id] = { pos: cupPos, pts: myPts };
+          try { localStorage.setItem("corridaMalucaCupBest", JSON.stringify(cupBest)); } catch (e) {}
+        }
+      }
+    }
     var medals = [" 🏆", " 🥈", " 🥉"];
-    document.getElementById("finishTitle").textContent =
-      pos + "º LUGAR!" + (medals[pos - 1] || "");
-    document.getElementById("finishText").textContent =
-      playerMeta.name + " · " + TOTAL_LAPS + " voltas em " + fmtTime(raceTime) +
-      " · " + currentTrack.name +
-      (newRecord ? " · NOVO RECORDE! ⭐" : bestTotal > 0 ? " · recorde " + fmtTime(bestTotal) : "");
+    document.getElementById("finishTitle").textContent = cupFinal
+      ? (cupPos === 1 ? "🏆 CAMPEÃO DA COPA!" : cupPos + "º NA COPA" + (medals[cupPos - 1] || ""))
+      : pos + "º LUGAR!" + (medals[pos - 1] || "");
+    document.getElementById("finishText").textContent = cupFinal
+      ? CUPS[cup.idx].icon + " " + CUPS[cup.idx].name + " · " + (cup.points[playerMeta.id] || 0) +
+        " pontos · nesta corrida: " + pos + "º (+" + gainedPts + " pts)"
+      : playerMeta.name + " · " + TOTAL_LAPS + " voltas em " + fmtTime(raceTime) +
+        " · " + currentTrack.name +
+        (newRecord ? " · NOVO RECORDE! ⭐" : bestTotal > 0 ? " · recorde " + fmtTime(bestTotal) : "") +
+        (cup ? " · +" + gainedPts + " pts na copa" : "");
     var finishMsgs = [];
+    if (cup && !cupFinal)
+      finishMsgs.push("🏆 " + CUPS[cup.idx].name + " · corrida " + (cup.race + 1) + "/4 · você está em " +
+        cupPos + "º com " + (cup.points[playerMeta.id] || 0) + " pts · próxima: " +
+        trackById(CUPS[cup.idx].tracks[cup.race + 1]).name);
+    else if (cupFinal)
+      finishMsgs.push(cupPos === 1
+        ? "🎉 Você levantou o troféu da " + CUPS[cup.idx].name + "!"
+        : "🏆 Fim da " + CUPS[cup.idx].name + " — jogue de novo p/ levantar o troféu!");
     if (justUnlocked) finishMsgs.push("🔓 DESBLOQUEOU: " + justUnlocked.name + " agora é jogável!");
     else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss)))
       finishMsgs.push("Chegue na frente do " + racerById(currentTrack.boss).name + " para desbloqueá-lo!");
@@ -1230,14 +1318,16 @@
     var podium = document.getElementById("podium");
     podium.innerHTML = "";
     var heights = [46, 33, 23], colors = ["#ffd93b", "#dfe5ff", "#f2a65a"], medals = ["1º", "2º", "3º"];
+    var podList = cupFinal ? cupTable : list;
     [1, 0, 2].forEach(function (idx) {
-      var e = list[idx];
+      var e = podList[idx];
       var col = document.createElement("div"); col.className = "podCol";
       var cv = document.createElement("canvas"); cv.width = 120; cv.height = 120;
       col.appendChild(cv);
       var nm = document.createElement("div");
       nm.className = "podName" + (e.meta.id === playerMeta.id ? " me" : "");
-      nm.textContent = (idx === 0 ? "🏆 " : "") + e.meta.name;
+      nm.textContent = (idx === 0 ? "🏆 " : "") + e.meta.name +
+        (cupFinal ? " · " + e.pts + " pts" : "");
       col.appendChild(nm);
       var blk = document.createElement("div"); blk.className = "podBlock";
       blk.style.height = heights[idx] + "px"; blk.style.background = colors[idx];
@@ -1248,14 +1338,34 @@
     });
     var sl = document.getElementById("standList");
     sl.innerHTML = "";
-    sl.style.gridTemplateColumns = list.length > 6 ? "1fr 1fr 1fr" : "1fr 1fr";
-    sl.style.fontSize = list.length > 6 ? "12.5px" : "";
-    list.forEach(function (e, idx) {
+    var rows = cup ? cupTable : list;
+    sl.style.gridTemplateColumns = rows.length > 6 ? "1fr 1fr 1fr" : "1fr 1fr";
+    sl.style.fontSize = rows.length > 6 ? "12.5px" : "";
+    rows.forEach(function (e, idx) {
       var d = document.createElement("div");
       if (e.meta.id === playerMeta.id) d.className = "me";
-      d.textContent = (idx + 1) + "º " + e.meta.name;
+      d.textContent = cup
+        ? (idx + 1) + "º " + e.meta.name + " — " + e.pts + " pts" + (e.gained ? " (+" + e.gained + ")" : "")
+        : (idx + 1) + "º " + e.meta.name;
       sl.appendChild(d);
     });
+    /* botões conforme o modo: avulsa, meio da copa ou final da copa */
+    var againBtn = document.getElementById("againBtn");
+    var changeBtn = document.getElementById("changeBtn");
+    var changeTrackBtn = document.getElementById("changeTrackBtn");
+    if (cup && !cupFinal) {
+      againBtn.textContent = "▶ Próxima corrida da copa";
+      changeBtn.style.display = "none";
+      changeTrackBtn.textContent = "Sair da copa";
+    } else if (cupFinal) {
+      againBtn.textContent = "🏆 Jogar a copa de novo";
+      changeBtn.style.display = "none";
+      changeTrackBtn.textContent = "Menu de copas";
+    } else {
+      againBtn.textContent = "Correr de novo";
+      changeBtn.style.display = "";
+      changeTrackBtn.textContent = "Trocar pista";
+    }
     document.getElementById("finish").classList.add("show");
     fanfare();
   }
@@ -1622,6 +1732,7 @@
       drawJetSki(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, lean, yaw, mo);
       return;
     }
+    var sled = isSledTrack();   // neve/gelo: trenó deslizando nas lâminas
     if (Math.abs(sideAmt) > 0.30) {
       drawKartSide(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, mo);
       return;
@@ -1656,13 +1767,43 @@
       flame(-20 * u, -4 * u, u, boostLevel);
       flame(20 * u, -4 * u, u, boostLevel);
     }
-    // rodas dianteiras menores, espiando dos lados e virando com o volante
-    var fSteerX = steer * 3.2 * u, fWide = 1 + Math.abs(steer) * 0.3;
-    wheel(-41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
-    wheel(41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
-    // rodas traseiras GRANDES, girando com a velocidade (sulcos + calota)
-    wheel(-43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
-    wheel(43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
+    if (sled) {
+      // trenó de costas: 2 lâminas de ferro embaixo, deslizando na neve
+      [-38, 38].forEach(function (bx) {
+        limb([[bx * u, -15 * u], [bx * 0.60 * u, -32 * u]], 5 * u, "#39414f");   // suporte
+        limb([[bx * u, -21 * u], [bx * 0.60 * u, -38 * u]], 4.4 * u, "#39414f");
+        rrect((bx - 3.6) * u, -21 * u, 7.2 * u, 22 * u, 3 * u,
+              gradY(-21 * u, 1 * u, "#f4f7fb", "#7d8aa0"), 2.6 * u);            // lâmina de aço
+        rrect((bx - 1.3) * u, -19 * u, 2.4 * u, 18 * u, 1.2 * u, "rgba(255,255,255,.9)", 0);
+        ell(bx * u, 0.5 * u, 11.5 * u, 3.8 * u, "rgba(255,255,255,.92)", 0, 0);  // neve na base
+        ell((bx + (bx < 0 ? -8 : 8)) * u, 1.8 * u, 7.5 * u, 2.8 * u, "rgba(255,255,255,.7)", 0, 0);
+      });
+      if (sr > 0.25) {   // neve voando para trás das lâminas
+        ctx.fillStyle = "rgba(255,255,255," + (0.35 + 0.5 * sr) + ")";
+        for (var sni = 0; sni < 12; sni++) {
+          var snSide = sni % 2 ? 1 : -1;
+          var snT = ((sni * 37 + mo.phase * 55) % 100) / 100;
+          ctx.beginPath();
+          ctx.arc(snSide * (38 + snT * 20) * u, (1 + snT * 9 - Math.sin(snT * Math.PI) * 7) * u,
+                  (1.6 + snT * 2.6) * u, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // estrado de madeira do trenó, sob a carroceria
+      rrect(-45 * u, -14 * u, 90 * u, 7.5 * u, 3.5 * u, gradY(-14 * u, -6.5 * u, "#c98d54", "#7a4a21"), 2.6 * u);
+      ctx.strokeStyle = "rgba(74,42,16,.65)"; ctx.lineWidth = 1.8 * u; ctx.lineCap = "round";
+      [-30, -15, 0, 15, 30].forEach(function (px) {
+        ctx.beginPath(); ctx.moveTo(px * u, -13.4 * u); ctx.lineTo(px * u, -7.2 * u); ctx.stroke();
+      });
+    } else {
+      // rodas dianteiras menores, espiando dos lados e virando com o volante
+      var fSteerX = steer * 3.2 * u, fWide = 1 + Math.abs(steer) * 0.3;
+      wheel(-41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
+      wheel(41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
+      // rodas traseiras GRANDES, girando com a velocidade (sulcos + calota)
+      wheel(-43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
+      wheel(43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
+    }
     // carroceria baixa e larga, bem assentada sobre as rodas
     ctx.beginPath();
     ctx.moveTo(-40 * u, -8 * u);
@@ -1677,8 +1818,8 @@
     ctx.fill();
     ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(-18 * u, -38 * u, 14 * u, 4 * u, -0.18, 0.45);
-    // para-lamas sobre as rodas traseiras
-    [-43, 43].forEach(function (wx) {
+    // para-lamas sobre as rodas traseiras (no trenó, não tem roda)
+    if (!sled) [-43, 43].forEach(function (wx) {
       ctx.beginPath();
       ctx.ellipse(wx * u, -27 * u, 14 * u, 10 * u, 0, Math.PI * 1.02, Math.PI * 1.98);
       ctx.lineWidth = 7.5 * u; ctx.strokeStyle = OUTLINE; ctx.lineCap = "round"; ctx.stroke();
@@ -1910,11 +2051,30 @@
         ctx.fillStyle = L[0]; ctx.fill();
       });
     }
-    // rodas do lado de lá, espiando atrás da carroceria
-    ctx.globalAlpha = 0.55;
-    sideWheel(-30 * u, -16 * u, 15 * u, u, mo.wheel);
-    sideWheel(44 * u, -14 * u, 12.5 * u, u, mo.wheel * 1.2);
-    ctx.globalAlpha = 1;
+    var sled = isSledTrack();
+    function runner(xOff, yOff, alpha) {   // lâmina de ferro comprida, ponta curvada na frente
+      ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      [[OUTLINE, 6], ["#aebccf", 3.6], ["#ffffff", 1.5]].forEach(function (pass, pi) {
+        ctx.beginPath();
+        ctx.moveTo((-54 + xOff) * u, (yOff + (pi === 2 ? -1.6 : 0)) * u);
+        ctx.lineTo((44 + xOff) * u, (yOff + (pi === 2 ? -1.6 : 0)) * u);
+        ctx.quadraticCurveTo((60 + xOff) * u, (yOff + (pi === 2 ? -1.6 : 0)) * u,
+                             (65 + xOff) * u, (yOff - 15 + (pi === 2 ? -1.6 : 0)) * u);
+        ctx.lineWidth = pass[1] * u; ctx.strokeStyle = pass[0]; ctx.stroke();
+      });
+      ctx.restore();
+    }
+    if (sled) {
+      runner(-7, -8, 0.55);   // lâmina do lado de lá, espiando atrás
+      // estrado de madeira do trenó
+      rrect(-53 * u, -16 * u, 114 * u, 7 * u, 3.5 * u, gradY(-16 * u, -9 * u, "#c98d54", "#7a4a21"), 2.6 * u);
+    } else {
+      // rodas do lado de lá, espiando atrás da carroceria
+      ctx.globalAlpha = 0.55;
+      sideWheel(-30 * u, -16 * u, 15 * u, u, mo.wheel);
+      sideWheel(44 * u, -14 * u, 12.5 * u, u, mo.wheel * 1.2);
+      ctx.globalAlpha = 1;
+    }
     // carroceria comprida: rabeta atrás (-x), bico na frente (+x)
     ctx.beginPath();
     ctx.moveTo(-50 * u, -16 * u);
@@ -1965,11 +2125,29 @@
     ell(30 * u, -52 * u, 5 * u, 12 * u, null, 4.6 * u, 0.25);
     ctx.strokeStyle = "#3a4152"; ctx.lineWidth = 2.6 * u;
     ctx.beginPath(); ctx.ellipse(30 * u, -52 * u, 5 * u, 12 * u, 0.25, 0, Math.PI * 2); ctx.stroke();
-    // rodas do lado de cá por cima da carroceria, girando bem visível
-    sideWheel(-36 * u, -17 * u, 18 * u, u, mo.wheel);
-    sideWheel(38 * u, -15 * u, 15 * u, u, mo.wheel * 1.2);
+    if (sled) {
+      // suportes ligando a carroceria à lâmina + lâmina do lado de cá
+      [[-40, -36], [-6, -4], [34, 38]].forEach(function (st) {
+        limb([[st[0] * u, -4 * u], [st[1] * u, -15 * u]], 5 * u, "#39414f");
+      });
+      runner(0, -1.5, 1);
+      if (sr > 0.25) {   // neve voando atrás do trenó
+        ctx.fillStyle = "rgba(255,255,255," + (0.35 + 0.5 * sr) + ")";
+        for (var sni2 = 0; sni2 < 12; sni2++) {
+          var snT2 = ((sni2 * 41 + mo.phase * 60) % 100) / 100;
+          ctx.beginPath();
+          ctx.arc((-54 - snT2 * 30) * u, (-1 - Math.sin(snT2 * Math.PI) * 13 + snT2 * 4) * u,
+                  (1.8 + snT2 * 3) * u, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else {
+      // rodas do lado de cá por cima da carroceria, girando bem visível
+      sideWheel(-36 * u, -17 * u, 18 * u, u, mo.wheel);
+      sideWheel(38 * u, -15 * u, 15 * u, u, mo.wheel * 1.2);
+    }
     // para-lamas
-    [[-36, 19.5], [38, 16.5]].forEach(function (fw) {
+    if (!sled) [[-36, 19.5], [38, 16.5]].forEach(function (fw) {
       ctx.beginPath();
       ctx.arc(fw[0] * u, (fw[0] < 0 ? -17 : -15) * u, fw[1] * u, Math.PI * 1.08, Math.PI * 1.92);
       ctx.lineWidth = 7 * u; ctx.strokeStyle = OUTLINE; ctx.lineCap = "round"; ctx.stroke();
@@ -3713,6 +3891,8 @@
     var pos = positionOf(player.progress);
     pixelText("VOLTA", 14, 12, 17, "#ff8c42");
     pixelText(Math.min(player.lap, TOTAL_LAPS) + "/" + TOTAL_LAPS, 128, 7, 27, "#ffd93b");
+    if (cup) pixelText("COPA " + (cup.race + 1) + "/4 · " + (cup.points[playerMeta.id] || 0) + " PTS",
+                       14, 40, 10, "#bdeaff");
     pixelText(fmtTime(raceTime), W - 14, 12, 17, "#ffffff", "right");
     if (bestLap > 0) pixelText("REC " + fmtTime(bestLap), W - 14, 36, 10, "#ffd93b", "right");
     var ord = pos + "º";
@@ -3727,7 +3907,9 @@
     drawItemSlot();
     if (countdown > 0) {
       pixelText(currentTrack.name.toUpperCase(), W / 2, 168, 15, "#ffffff", "center");
-      pixelText((currentTrack.vehicle === "jetski" ? "JET SKI" : "KART") + " · " + currentTrack.cap.toUpperCase() +
+      pixelText((currentTrack.vehicle === "jetski" ? "JET SKI" : isSledTrack() ? "TRENÓ" : "KART") +
+                (cup ? " · " + CUPS[cup.idx].name.toUpperCase() + " " + (cup.race + 1) + "/4" : "") +
+                " · " + currentTrack.cap.toUpperCase() +
                 " · " + (rivals.length + 1) + " CORREDORES",
                 W / 2, 192, 10, "#ffd93b", "center");
     }
@@ -3998,16 +4180,20 @@
       var delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 :
                   e.key === "ArrowDown" ? 4 : e.key === "ArrowUp" ? -4 : 0;
       if (e.key === "Tab") {
-        e.preventDefault(); setMenuTab(menuTab === "tracks" ? "racers" : "tracks");
+        e.preventDefault();
+        setMenuTab(menuTab === "tracks" ? "racers" : menuTab === "racers" ? "cups" : "tracks");
       } else if (delta !== 0) {
         e.preventDefault();
         if (menuTab === "tracks")
           selectTrack(((selectedTrackIdx + delta) % TRACKS.length + TRACKS.length) % TRACKS.length);
+        else if (menuTab === "cups")
+          selectCup(clamp(selectedCupIdx + (delta === 4 ? 1 : delta === -4 ? -1 : delta), 0, CUPS.length - 1));
         else
           selectRacer(((selectedIdx + delta) % RACERS.length + RACERS.length) % RACERS.length);
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (menuTab === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
+        if (menuTab === "cups") startCup(selectedCupIdx);
+        else if (menuTab === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
         else startRace();
       }
       return;
@@ -4038,14 +4224,20 @@
   /* ---------------- menu: pistas, corredores, pausa ---------------- */
   var menuTab = "tracks";
   function syncMenu() {
-    document.getElementById("menuSub").textContent =
-      "12 pistas · " + totalRacers + " corredores na pista · 3 voltas";
-    document.getElementById("startBtn").textContent =
-      "🏁 CORRER! (" + totalRacers + " corredores)";
+    document.getElementById("menuSub").textContent = menuTab === "cups"
+      ? "3 copas · 4 pistas cada · pontos por posição · troféu no fim"
+      : "12 pistas · " + totalRacers + " corredores na pista · 3 voltas";
+    document.getElementById("startBtn").textContent = menuTab === "cups"
+      ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
+      : "🏁 CORRER! (" + totalRacers + " corredores)";
     document.getElementById("tabTracks").classList.toggle("sel", menuTab === "tracks");
     document.getElementById("tabRacers").classList.toggle("sel", menuTab === "racers");
+    document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups");
     document.getElementById("trackCards").classList.toggle("hidden", menuTab !== "tracks");
     document.getElementById("cards").classList.toggle("hidden", menuTab !== "racers");
+    document.getElementById("cupCards").classList.toggle("hidden", menuTab !== "cups");
+    var cc = document.getElementById("cupCards").children;
+    for (var ci = 0; ci < cc.length; ci++) cc[ci].classList.toggle("sel", ci === selectedCupIdx);
     var tc = document.getElementById("trackCards").children;
     for (var i = 0; i < tc.length; i++) tc[i].classList.toggle("sel", i === selectedTrackIdx);
     var rc = document.getElementById("cards").children;
@@ -4055,17 +4247,21 @@
     }
     var focused = RACERS[selectedIdx];
     var summary = document.getElementById("menuSummary");
-    if (menuTab === "racers" && focused && !isUnlocked(focused)) {
+    if (menuTab === "cups") {
+      summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
+        " · 4 pistas · pontos por posição";
+    } else if (menuTab === "racers" && focused && !isUnlocked(focused)) {
       summary.textContent = "🔒 " + focused.name + ": vença ele em " +
         trackById(focused.unlockTrack).name + " p/ desbloquear!";
     } else {
-      summary.textContent = (currentTrack.vehicle === "jetski" ? "🚤 " : "🏎 ") + currentTrack.name +
+      summary.textContent = (currentTrack.vehicle === "jetski" ? "🚤 " : isSledTrack() ? "🛷 " : "🏎 ") + currentTrack.name +
         " · " + playerMeta.name + " — " + playerMeta.desc +
         (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
           ? " · 🔒 vença o " + racerById(currentTrack.boss).name + "!" : "");
     }
-    document.getElementById("recordLine").textContent =
-      (bestTotal > 0
+    document.getElementById("recordLine").textContent = menuTab === "cups"
+      ? "Pontos por posição: 1º=15 · 2º=12 · 3º=10 · 4º=8 · 5º=6 · 6º=5... · quem somar mais nas 4 corridas levanta o troféu!"
+      : (bestTotal > 0
         ? "⭐ Recorde em " + currentTrack.name + ": " + fmtTime(bestTotal) +
           (bestLap > 0 ? " · melhor volta " + fmtTime(bestLap) : "")
         : "Sem recorde em " + currentTrack.name + " ainda") +
@@ -4122,7 +4318,7 @@
       var nm = document.createElement("span"); nm.className = "nm";
       nm.textContent = (i + 1) + ". " + t.name;
       var ds = document.createElement("span"); ds.className = "ds";
-      ds.textContent = (t.vehicle === "jetski" ? "🚤 Jet ski" : "🏎 Kart") + " · " + t.cap +
+      ds.textContent = (t.vehicle === "jetski" ? "🚤 Jet ski" : isSledTrack(t) ? "🛷 Trenó" : "🏎 Kart") + " · " + t.cap +
         (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
       b.appendChild(nm); b.appendChild(ds);
       b.addEventListener("click", function () { selectTrack(i); });
@@ -4157,6 +4353,68 @@
       drawPortraitTo(cv, r.id);
     });
   }
+  function buildCupCards() {
+    var wrap = document.getElementById("cupCards");
+    wrap.innerHTML = "";
+    CUPS.forEach(function (c, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "card cupCard";
+      b.setAttribute("aria-label", c.name + ": 4 corridas com pontos, nas pistas " +
+        c.tracks.map(function (id) { return trackById(id).name; }).join(", "));
+      var ic = document.createElement("span"); ic.className = "cupIcon";
+      ic.textContent = "🏆" + c.icon;
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = c.name;
+      var tl = document.createElement("span"); tl.className = "cupTracks";
+      var SHORT = { praia: "Praia", jetski: "Jet Ski Mar", colinas: "Colinas", caverna: "Caverna",
+        cachoeira: "Cachoeira", sertao: "Sertão", feira: "Feira", acude: "Jet Ski Açude",
+        neve: "Neve", lago: "Lago Gelado", lua: "Lua", planeta: "Planeta Final" };
+      tl.innerHTML = c.tracks.map(function (id, j) {
+        var t = trackById(id);
+        return (j + 1) + ". " + (t.vehicle === "jetski" ? "🚤 " : isSledTrack(t) ? "🛷 " : "🏎 ") +
+          (SHORT[id] || t.name);
+      }).join("<br>");
+      var best = cupBest[c.id];
+      var bs = document.createElement("span"); bs.className = "cupBest";
+      bs.textContent = best
+        ? (best.pos === 1 ? "🏆 Campeão · " : "Melhor: " + best.pos + "º · ") + best.pts + " pts"
+        : "Pontos por posição";
+      b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs);
+      b.addEventListener("click", function () { selectCup(i); });
+      b.addEventListener("dblclick", function () { startCup(i); });
+      wrap.appendChild(b);
+    });
+  }
+  function previewCup() {   // grade atrás do menu já na 1ª pista da copa
+    var t = trackById(CUPS[selectedCupIdx].tracks[0]);
+    selectedTrackIdx = TRACKS.indexOf(t);
+    buildTrack(t);
+    loadRecords();
+    resetRace();
+  }
+  function selectCup(i) {
+    selectedCupIdx = i;
+    previewCup();
+    syncMenu();
+    initAudio(); beep(740, 0.1, 0, "square", 0.07);
+  }
+  function gotoCupTrack() {
+    var t = trackById(CUPS[cup.idx].tracks[cup.race]);
+    selectedTrackIdx = TRACKS.indexOf(t);
+    buildTrack(t);
+    loadRecords();
+  }
+  function startCup(i) {
+    selectedCupIdx = i;
+    cup = { idx: i, race: 0, points: {}, wins: {}, gained: {} };
+    gotoCupTrack();
+    beginRace();
+  }
+  function nextCupRace() {
+    if (!cup || cup.race >= 3) return;
+    cup.race++;
+    gotoCupTrack();
+    beginRace();
+  }
   function selectTrack(i) {
     selectedTrackIdx = i;
     buildTrack(TRACKS[i]);
@@ -4178,10 +4436,11 @@
   }
   function setMenuTab(tab) {
     menuTab = tab;
+    if (tab === "cups") previewCup();
     syncMenu();
     initAudio(); beep(660, 0.08, 0, "square", 0.06);
   }
-  function startRace() {
+  function beginRace() {
     if (!isUnlocked(playerMeta)) playerMeta = RACERS[0];
     selectedIdx = RACERS.indexOf(playerMeta);
     screen = "race"; paused = false;
@@ -4189,10 +4448,15 @@
     document.getElementById("finish").classList.remove("show");
     document.getElementById("pauseBtn").textContent = "⏸ Pausa";
     resetRace();
+    if (cup) {
+      itemMsg = "🏆 " + CUPS[cup.idx].name.toUpperCase() + " · CORRIDA " + (cup.race + 1) + "/4";
+      itemMsgColor = "#ffd93b"; itemMsgT = 2.6;
+    }
     initAudio(); jingle();
   }
+  function startRace() { cup = null; beginRace(); }   // corrida avulsa
   function showSelect(tab) {
-    screen = "select"; paused = false;
+    screen = "select"; paused = false; cup = null;
     menuTab = tab || "racers";
     document.getElementById("finish").classList.remove("show");
     document.getElementById("pause").classList.remove("show");
@@ -4201,6 +4465,8 @@
     selectedIdx = RACERS.indexOf(playerMeta);
     buildTrackCards();    // cadeados dos chefões podem ter mudado
     buildRacerCards();
+    buildCupCards();      // melhor resultado das copas pode ter mudado
+    if (menuTab === "cups") previewCup();
     syncMenu();
     resetRace();
   }
@@ -4211,11 +4477,16 @@
     document.getElementById("pauseBtn").textContent = paused ? "▶ Continuar" : "⏸ Pausa";
     initAudio(); beep(paused ? 440 : 880, 0.12, 0, "square", 0.08);
   }
-  document.getElementById("startBtn").addEventListener("click", startRace);
+  document.getElementById("startBtn").addEventListener("click", function () {
+    if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+  });
   document.getElementById("tabTracks").addEventListener("click", function () { setMenuTab("tracks"); });
   document.getElementById("tabRacers").addEventListener("click", function () { setMenuTab("racers"); });
+  document.getElementById("tabCups").addEventListener("click", function () { setMenuTab("cups"); });
   document.getElementById("changeBtn").addEventListener("click", function () { showSelect("racers"); });
-  document.getElementById("changeTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
+  document.getElementById("changeTrackBtn").addEventListener("click", function () {
+    showSelect(cup ? "cups" : "tracks");
+  });
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseRestartBtn").addEventListener("click", function () {
@@ -4227,17 +4498,22 @@
 
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
   document.getElementById("restartBtn").addEventListener("click", function () {
-    if (screen === "race") { paused = false; document.getElementById("pause").classList.remove("show"); resetRace(); }
+    if (screen === "race" && !(cup && cupScored)) { paused = false; document.getElementById("pause").classList.remove("show"); resetRace(); }
   });
   document.getElementById("soundBtn").addEventListener("click", function () {
     soundOn = !soundOn;
     this.textContent = soundOn ? "Som ligado" : "Som desligado";
     if (soundOn) initAudio();
   });
-  document.getElementById("againBtn").addEventListener("click", startRace);
+  document.getElementById("againBtn").addEventListener("click", function () {
+    if (cup && cup.race < 3) nextCupRace();
+    else if (cup) startCup(cup.idx);
+    else startRace();
+  });
 
   buildTrackCards();
   buildRacerCards();
+  buildCupCards();
   syncMenu();
   resetRace();
   requestAnimationFrame(frame);
