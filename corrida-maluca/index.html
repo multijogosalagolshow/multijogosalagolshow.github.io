@@ -115,7 +115,7 @@
     </div>
     <div class="mid">
       <button class="restart" id="restartBtn" type="button">↺ Reiniciar</button>
-      <div class="hint">Setas do teclado dirigem<br>Espaço = pulo / derrapada</div>
+      <div class="hint">Setas do teclado dirigem<br>Espaço = pulo / derrapada (segura na curva p/ turbo)</div>
     </div>
     <div class="cluster">
       <button class="btn drift" id="btnDrift" type="button" aria-label="Pular e derrapar"><span class="ico">⤴</span>Derrapa</button>
@@ -131,8 +131,8 @@
   var W = 640, H = 480, TOP = 240;          // tela dividida: corrida em cima, mapa embaixo
   var HORIZON = 104;                        // linha do horizonte dentro da metade de cima
   var FOCAL = 300, KPERSP = 5000;           // perspectiva Mode 7
-  var CAM_BACK = 66;                        // câmera atrás do kart
-  var ROAD_HALF = 46;                       // metade da largura da pista (mundo)
+  var CAM_BACK = 64;                        // câmera atrás do kart
+  var ROAD_HALF = 78;            // pista bem larga (156 de largura)                       // metade da largura da pista (mundo)
   var KART_W = 17;                          // largura do kart (mundo) — igual para os 3
   var TOTAL_LAPS = 3;
 
@@ -225,18 +225,34 @@
     }
     strokePath(ROAD_HALF * 2 + 4, "#f1f3f5");        // linha branca da beira
     strokePath(ROAD_HALF * 2 - 4, "#8d939c");        // asfalto cinza
-    strokePath(ROAD_HALF * 2 - 26, "#959ca6");       // miolo um pouco mais claro
-    strokePath(5, "#ffffff", [30, 36]);              // tracejado central
+    strokePath(ROAD_HALF * 2 - 34, "#959ca6");       // miolo um pouco mais claro
+    function strokeOffset(off, width, style, dash) {
+      c.beginPath();
+      for (var k = 0; k <= NPTS; k++) {
+        var p0 = CENTER[k % NPTS], p1 = CENTER[(k + 1) % NPTS];
+        var a = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+        var px = p0[0] + (-Math.sin(a)) * off, py = p0[1] + Math.cos(a) * off;
+        if (k === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.lineWidth = width; c.strokeStyle = style; c.lineJoin = "round"; c.lineCap = "round";
+      c.setLineDash(dash || []); c.stroke(); c.setLineDash([]);
+    }
+    // linhas brancas das beiras e tracejados de faixa (mostram a largura da pista)
+    strokeOffset(-(ROAD_HALF - 9), 4, "rgba(255,255,255,.92)");
+    strokeOffset(ROAD_HALF - 9, 4, "rgba(255,255,255,.92)");
+    strokeOffset(-ROAD_HALF * 0.48, 4, "rgba(255,255,255,.5)", [26, 34]);
+    strokeOffset(ROAD_HALF * 0.48, 4, "rgba(255,255,255,.5)", [26, 34]);
+    strokePath(6, "#ffffff", [34, 38]);              // tracejado central
     // linha de largada xadrez
     var sp = pointAt(0);
     var rx = -Math.sin(sp.ang), ry = Math.cos(sp.ang);
     var fx = Math.cos(sp.ang), fy = Math.sin(sp.ang);
-    for (i = -4; i < 4; i++) for (j = 0; j < 2; j++) {
+    for (i = -6; i < 6; i++) for (j = 0; j < 2; j++) {
       c.fillStyle = (i + j) % 2 ? "#111" : "#fff";
-      var cxp = sp.x + rx * (i * 11 + 5.5) + fx * (j * 11 - 5.5);
-      var cyp = sp.y + ry * (i * 11 + 5.5) + fy * (j * 11 - 5.5);
+      var cxp = sp.x + rx * (i * 13 + 6.5) + fx * (j * 13 - 6.5);
+      var cyp = sp.y + ry * (i * 13 + 6.5) + fy * (j * 13 - 6.5);
       c.save(); c.translate(cxp, cyp); c.rotate(sp.ang);
-      c.fillRect(-5.5, -5.5, 11, 11); c.restore();
+      c.fillRect(-6.5, -6.5, 13, 13); c.restore();
     }
     texData = c.getImageData(0, 0, TEX, TEX).data;
   })();
@@ -247,11 +263,12 @@
     for (var s = 60; s < TRACK_LEN; s += 95) {
       var p = pointAt(s);
       var side = (Math.floor(s / 95) % 2) ? 1 : -1;
-      var off = ROAD_HALF + 34 + ((s * 7) % 26);
+      var kind = (Math.floor(s / 95) % 3 === 0) ? "tires" : "tree";
+      var off = ROAD_HALF + (kind === "tires" ? 20 : 30) + ((s * 7) % 16);
       deco.push({
         x: p.x + (-Math.sin(p.ang)) * off * side,
         y: p.y + (Math.cos(p.ang)) * off * side,
-        kind: (Math.floor(s / 95) % 3 === 0) ? "tires" : "tree",
+        kind: kind,
         seed: s
       });
     }
@@ -264,17 +281,20 @@
     { id: "tartaruga", name: "Tartaruga", color: "#1d9e4b", dot: "#2ed573" }
   ];
   var player, rivals, raceTime, countdown, finished, particles;
+  var camAng = 0, camBackCur = CAM_BACK;   // câmera com atraso suave nas curvas
 
   function resetRace() {
     var start = pointAt(-26);
     player = {
-      x: start.x, y: start.y, ang: start.ang, speed: 0,
-      idx: start.idx, progress: -26, lap: 1,
-      hopT: 0, drifting: false, driftTime: 0, boostT: 0, steerVis: 0, offRoad: false
+      x: start.x, y: start.y, ang: start.ang, speed: 0, vx: 0, vy: 0,
+      idx: start.idx, progress: -26, lap: 1, lat: 0, trackAng: start.ang,
+      hopT: 0, drifting: false, driftTime: 0, driftDir: 0,
+      boostT: 0, boostLevel: 0, steerAngle: 0, steerVis: 0, slideVis: 0, offRoad: false
     };
+    camAng = start.ang; camBackCur = CAM_BACK;
     rivals = [
-      { meta: RACERS[1], s: 4,  lat: -19, speed: 0, top: 88, phase: 0.0, progress: 4 },
-      { meta: RACERS[2], s: 4,  lat: 19,  speed: 0, top: 85, phase: 2.4, progress: 4 }
+      { meta: RACERS[1], s: 4, lat: -32, latVel: 0, speed: 0, top: 104, phase: 0.0, progress: 4, lean: 0, yawVis: 0, bob: 0 },
+      { meta: RACERS[2], s: 4, lat: 32,  latVel: 0, speed: 0, top: 101, phase: 2.4, progress: 4, lean: 0, yawVis: 0, bob: 2 }
     ];
     rivals.forEach(function (r) {
       var rp = pointAt(r.s);
@@ -289,48 +309,140 @@
   var keys = { left: false, right: false, gas: false, brake: false, drift: false };
   var driftPressedEdge = false;
 
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function stepParticles(dt) {
+    particles = particles.filter(function (p) {
+      p.life -= dt;
+      p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
+      var k = Math.exp(-2.2 * dt);
+      p.vx = (p.vx || 0) * k; p.vy = (p.vy || 0) * k;
+      return p.life > 0;
+    });
+  }
+
+  /* câmera atrás do kart, mas com atraso: na curva ela gira depois,
+     o kart sai do centro da tela e volta — igual ao vídeo */
+  function updateCamera(dt) {
+    var target = player.ang + player.steerAngle * 0.10 * (player.drifting ? 1.7 : 1);
+    var diff = normAng(target - camAng);
+    var rate = 3.2 + Math.min(2.4, Math.abs(player.speed) / 50);
+    camAng += diff * (1 - Math.exp(-rate * dt));
+    var targetBack = CAM_BACK + clamp(player.speed, 0, 145) * 0.055 + (player.boostT > 0 ? 8 : 0);
+    camBackCur += (targetBack - camBackCur) * Math.min(1, 2.2 * dt);
+  }
+
   function update(dt) {
+    /* direção suave: o volante persegue o comando, não liga/desliga seco */
+    var steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    var steerRate = steerInput !== 0 ? 5.0 : 7.0;
+    player.steerAngle += clamp(steerInput - player.steerAngle, -steerRate * dt, steerRate * dt);
+    player.steerVis += (player.steerAngle - player.steerVis) * Math.min(1, dt * 12);
+
     if (countdown > 0) {
       countdown -= dt;
-      if (keys.gas) player.speed = Math.min(player.speed + 30 * dt, 6); // ronco na largada
+      player.vx = 0; player.vy = 0; player.speed = 0;
+      updateCamera(dt);
       return;
     }
-    if (finished) { player.speed = Math.max(0, player.speed - 40 * dt); movePlayer(dt, true); return; }
+    if (finished) {
+      var dk = Math.exp(-1.4 * dt);
+      player.vx *= dk; player.vy *= dk;
+      player.x += player.vx * dt; player.y += player.vy * dt;
+      player.speed = Math.hypot(player.vx, player.vy);
+      stepParticles(dt); updateCamera(dt);
+      return;
+    }
     raceTime += dt;
 
-    /* --- jogador --- */
-    var steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    player.steerVis += (steer - player.steerVis) * Math.min(1, dt * 10);
+    /* --- jogador: velocidade é um vetor; aderência alinha ele à direção do kart --- */
+    var fx = Math.cos(player.ang), fy = Math.sin(player.ang);
+    var rx = -fy, ry = fx;
+    var fSpeed = player.vx * fx + player.vy * fy;
 
     var near = nearestIdx(player.x, player.y, player.idx);
+    var cp = CENTER[near.idx], np = CENTER[(near.idx + 1) % NPTS];
+    player.trackAng = Math.atan2(np[1] - cp[1], np[0] - cp[0]);
+    player.lat = (player.x - cp[0]) * (-Math.sin(player.trackAng)) +
+                 (player.y - cp[1]) * Math.cos(player.trackAng);
     player.offRoad = near.dist > ROAD_HALF;
-    var maxSpeed = player.offRoad ? 40 : 104;
-    if (player.boostT > 0) { player.boostT -= dt; maxSpeed = 132; }
 
-    if (keys.gas) player.speed += 62 * dt;
-    else player.speed -= 26 * dt;
-    if (keys.brake) player.speed -= 95 * dt;
-    if (player.offRoad && player.speed > maxSpeed) player.speed -= 70 * dt;
-    player.speed = Math.max(-16, Math.min(maxSpeed, player.speed));
-
-    // pulinho + derrapada
-    if (driftPressedEdge && Math.abs(player.speed) > 18) player.hopT = 0.34;
-    driftPressedEdge = false;
+    if (player.boostT > 0) player.boostT -= dt; else player.boostLevel = 0;
     if (player.hopT > 0) player.hopT -= dt;
-    var wantDrift = keys.drift && steer !== 0 && player.speed > 34;
+
+    /* pulinho + derrapada deslizando de lado, com fumaça e turbo ao soltar */
+    if (driftPressedEdge && Math.abs(fSpeed) > 20) {
+      player.hopT = 0.34;
+      if (steerInput !== 0) player.driftDir = steerInput;
+    }
+    driftPressedEdge = false;
+    var wantDrift = keys.drift && (player.drifting ? fSpeed > 26 : fSpeed > 36) &&
+      (player.drifting ? player.steerAngle * player.driftDir > -0.3 : steerInput !== 0);
     if (wantDrift) {
-      if (!player.drifting) { player.drifting = true; player.driftTime = 0; }
+      if (!player.drifting) {
+        player.drifting = true;
+        player.driftDir = steerInput !== 0 ? steerInput : (player.steerAngle >= 0 ? 1 : -1);
+        player.driftTime = 0;
+      }
       player.driftTime += dt;
       spawnSmoke();
     } else {
-      if (player.drifting && player.driftTime > 0.75) player.boostT = 0.85; // turbo ao soltar
+      if (player.drifting && player.driftTime > 0.55) {
+        player.boostLevel = player.driftTime > 1.25 ? 2 : 1;   // derrapada longa = turbo azul
+        player.boostT = player.boostLevel === 2 ? 1.2 : 0.8;
+      }
       player.drifting = false; player.driftTime = 0;
     }
 
-    var speedFactor = Math.min(1, Math.abs(player.speed) / 46);
-    var turnRate = 1.55 * speedFactor * (player.drifting ? 1.75 : 1);
-    player.ang += steer * turnRate * dt * (player.speed < 0 ? -1 : 1);
-    movePlayer(dt, false);
+    /* virar: forte em velocidade média, um pouco menos no talo; derrapando vira mais */
+    var speedFactor = clamp(Math.abs(fSpeed) / 38, 0, 1);
+    var highDamp = 1 - 0.26 * clamp((Math.abs(fSpeed) - 70) / 50, 0, 1);
+    var turnRate = 1.82 * speedFactor * highDamp * (player.drifting ? 1.3 : 1);
+    player.ang += player.steerAngle * turnRate * dt * (fSpeed < 0 ? -1 : 1);
+    if (player.drifting) player.ang += player.driftDir * 0.2 * speedFactor * dt;
+    fx = Math.cos(player.ang); fy = Math.sin(player.ang); rx = -fy; ry = fx;
+
+    /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
+    var topSpeed = player.offRoad ? 46 : 112;
+    if (player.boostT > 0) topSpeed = 144;
+    var force = 0;
+    if (keys.gas) force = 92 * Math.max(0, 1 - fSpeed / topSpeed) + 12 + (player.boostT > 0 ? 70 : 0) + (player.drifting ? 30 : 0);
+    if (keys.brake) force = fSpeed > 6 ? -128 : -58;
+    player.vx += fx * force * dt;
+    player.vy += fy * force * dt;
+
+    var drag = player.offRoad ? 0.6 : 0.16;
+    if (!keys.gas && !keys.brake) drag += 0.38;
+    var dragK = Math.exp(-drag * dt);
+    player.vx *= dragK; player.vy *= dragK;
+
+    /* aderência: no normal o kart gruda na direção; derrapando, desliza de lado */
+    var grip = player.drifting ? 1.5 : (player.hopT > 0 ? 3.2 : 8.5);
+    var latVel = player.vx * rx + player.vy * ry;
+    var gripK = 1 - Math.exp(-grip * dt);
+    player.vx -= rx * latVel * gripK;
+    player.vy -= ry * latVel * gripK;
+
+    var spd = Math.hypot(player.vx, player.vy);
+    var cap = topSpeed + (player.boostT > 0 ? 0 : 6);
+    if (spd > cap) {
+      var softCap = Math.max(cap, spd - 55 * dt);
+      player.vx *= softCap / spd; player.vy *= softCap / spd; spd = softCap;
+    }
+    var fwd = player.vx * fx + player.vy * fy;
+    if (fwd < -20) { player.vx += fx * (-20 - fwd); player.vy += fy * (-20 - fwd); }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+    player.speed = player.vx * fx + player.vy * fy;
+    var slideTarget = spd > 15 ? clamp(normAng(Math.atan2(player.vy, player.vx) - player.ang), -0.6, 0.6) : 0;
+    player.slideVis += (slideTarget - player.slideVis) * Math.min(1, dt * 8);
+
+    if (player.offRoad && spd > 22 && Math.random() < 0.7) {
+      particles.push({ x: player.x - fx * 7, y: player.y - fy * 7,
+        vx: -fx * 16 + (Math.random() - 0.5) * 14, vy: -fy * 16 + (Math.random() - 0.5) * 14,
+        life: 0.55, maxLife: 0.55, kind: "dust" });
+    }
 
     // progresso / voltas
     var n2 = nearestIdx(player.x, player.y, player.idx);
@@ -338,8 +450,7 @@
     if (dIdx > NPTS / 2) dIdx -= NPTS;
     if (dIdx < -NPTS / 2) dIdx += NPTS;
     if (Math.abs(dIdx) < 120) {
-      var base = CUM[player.idx], target = CUM[n2.idx];
-      var delta = target - base;
+      var delta = CUM[n2.idx] - CUM[player.idx];
       if (delta > TRACK_LEN / 2) delta -= TRACK_LEN;
       if (delta < -TRACK_LEN / 2) delta += TRACK_LEN;
       player.progress += delta;
@@ -348,56 +459,85 @@
     player.lap = Math.max(1, Math.floor(player.progress / TRACK_LEN) + 1);
     if (player.progress >= TRACK_LEN * TOTAL_LAPS) finishRace();
 
-    /* --- rivais --- */
-    var myPos = positionOf(player.progress);
+    /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
     rivals.forEach(function (r, i) {
-      var ahead = pointAt(r.s + 130), here = pointAt(r.s);
-      var bend = Math.abs(normAng(ahead.ang - here.ang));
-      var target = r.top * (1 - Math.min(0.42, bend * 0.55));
-      // borracha: quem ficou para trás acelera um pouquinho, quem disparou alivia
+      var here = pointAt(r.s), ahead = pointAt(r.s + 150);
+      var bendSigned = normAng(ahead.ang - here.ang);
+      var bend = Math.abs(bendSigned);
+      // linha de corrida: aponta para dentro da curva que vem
+      var latTarget = clamp(bendSigned * 66, -46, 46) + Math.sin(raceTime * 0.35 + r.phase) * 7;
+      var target = r.top * (1 - Math.min(0.30, bend * 0.44));
       var gap = r.progress - player.progress;
-      if (gap < -260) target += 7; else if (gap > 300) target -= 6;
-      r.speed += Math.max(-70 * dt, Math.min(48 * dt, target - r.speed));
+
+      if (gap > -175 && gap < 14 && Math.abs(r.lat - player.lat) < 32) {
+        latTarget = player.lat >= 0 ? -50 : 50;   // ultrapassagem pelo lado livre
+        target += 7;                              // acelera para passar
+      } else if (gap >= 14 && gap < 90 && player.speed > r.speed + 4) {
+        latTarget = clamp(player.lat * 0.75, -46, 46);  // defesa: cobre a linha do jogador
+      }
+      var other = rivals[1 - i];
+      var ogap = r.progress - other.progress;
+      if (Math.abs(ogap) < 58 && Math.abs(r.lat - other.lat) < 28) {
+        latTarget = other.lat >= 0 ? -48 : 48;    // não bate no outro rival
+        if (ogap < 0) target += 4;
+      }
+      if (gap < -460) target += 14; else if (gap < -220) target += 8; else if (gap > 320) target -= 8;  // borracha suave
+
+      // aceleração progressiva igual à do jogador
+      var accel = target > r.speed ? Math.max(16, 64 * (1 - r.speed / (r.top + 16))) : 88;
+      r.speed += clamp(target - r.speed, -accel * dt, accel * dt);
       r.s += r.speed * dt;
       r.progress = r.s;
-      r.latTarget = Math.sin(raceTime * 0.45 + r.phase) * 20;
-      r.lat += (r.latTarget - r.lat) * Math.min(1, dt * 1.6);
+
+      // troca de faixa suave, com velocidade lateral própria
+      r.latVel += ((latTarget - r.lat) * 4.6 - r.latVel * 3.4) * dt;
+      r.latVel = clamp(r.latVel, -48, 48);
+      r.lat = clamp(r.lat + r.latVel * dt, -(ROAD_HALF - 15), ROAD_HALF - 15);
+      r.lean += (clamp(r.latVel / 48, -1, 1) * 0.85 + bendSigned * 0.45 - r.lean) * Math.min(1, dt * 6);
+      r.yawVis += (clamp(r.latVel * 0.006 + bendSigned * 0.22, -0.45, 0.45) - r.yawVis) * Math.min(1, dt * 6);
+      r.bob += dt * (4 + r.speed * 0.22);
+
       var p = pointAt(r.s);
       r.x = p.x + (-Math.sin(p.ang)) * r.lat;
       r.y = p.y + (Math.cos(p.ang)) * r.lat;
       r.ang = p.ang;
-      // encostou no jogador: empurrãozinho
+
+      if (Math.abs(r.latVel) > 30 && r.speed > 58 && Math.random() < 0.5) {
+        particles.push({ x: r.x - Math.cos(r.ang) * 8, y: r.y - Math.sin(r.ang) * 8,
+          vx: -Math.cos(r.ang) * 18, vy: -Math.sin(r.ang) * 18,
+          life: 0.45, maxLife: 0.45, kind: "smoke" });
+      }
+      // encostou no jogador: empurrão com troca de velocidade
       var dx = player.x - r.x, dy = player.y - r.y, dd = Math.hypot(dx, dy);
-      if (dd > 0.01 && dd < 15) {
-        player.x += (dx / dd) * (15 - dd) * 0.6;
-        player.y += (dy / dd) * (15 - dd) * 0.6;
-        player.speed *= 0.94;
+      if (dd > 0.01 && dd < 16) {
+        var nx = dx / dd, ny = dy / dd;
+        player.x += nx * (16 - dd) * 0.6;
+        player.y += ny * (16 - dd) * 0.6;
+        player.vx += nx * 13; player.vy += ny * 13;
+        r.latVel -= (nx * (-Math.sin(r.ang)) + ny * Math.cos(r.ang)) * 20;
+        if (gap < 0) { r.speed += 3; player.vx *= 0.96; player.vy *= 0.96; }
       }
     });
 
-    // poeira na grama
-    if (player.offRoad && player.speed > 24 && Math.random() < 0.6) {
-      particles.push({ x: player.x, y: player.y, life: 0.5, kind: "dust" });
-    }
-    particles = particles.filter(function (p) { p.life -= dt; return p.life > 0; });
+    stepParticles(dt);
+    updateCamera(dt);
   }
 
-  function movePlayer(dt, coast) {
-    var fx = Math.cos(player.ang), fy = Math.sin(player.ang);
-    var rx = -fy, ry = fx;
-    var slide = player.drifting ? -player.steerVis * player.speed * 0.34 : 0;
-    player.x += (fx * player.speed + rx * slide) * dt;
-    player.y += (fy * player.speed + ry * slide) * dt;
-  }
   function spawnSmoke() {
-    if (Math.random() < 0.75) {
+    if (Math.random() < 0.88) {
+      var fx = Math.cos(player.ang), fy = Math.sin(player.ang);
+      var rx = -fy, ry = fx;
+      var side = Math.random() < 0.5 ? -1 : 1;
       particles.push({
-        x: player.x - Math.cos(player.ang) * 8 + (Math.random() - 0.5) * 8,
-        y: player.y - Math.sin(player.ang) * 8 + (Math.random() - 0.5) * 8,
-        life: 0.45, kind: "smoke"
+        x: player.x - fx * 8 + rx * 7 * side,
+        y: player.y - fy * 8 + ry * 7 * side,
+        vx: -fx * 24 + rx * side * 11, vy: -fy * 24 + ry * side * 11,
+        life: 0.55, maxLife: 0.55,
+        kind: player.driftTime > 1.25 ? "smokeBlue" : "smoke"
       });
     }
   }
+
   function normAng(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
   function standings() {
     var list = [
@@ -459,13 +599,13 @@
       }
     }
     gctx.putImageData(groundImg, 0, 0);
-    ctx.drawImage(ground, 0, HORIZON);
+    ctx.drawImage(ground, 0, HORIZON - 3, W, (TOP - HORIZON) + 6);
   }
 
   function drawSky(ang) {
     var grad = ctx.createLinearGradient(0, 0, 0, HORIZON + 6);
     grad.addColorStop(0, "#19b6e8"); grad.addColorStop(0.75, "#7fe3f7"); grad.addColorStop(1, "#c9f6ff");
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, HORIZON + 2);
+    ctx.fillStyle = grad; ctx.fillRect(0, -8, W, HORIZON + 10);
     var PAN = 1280;
     var off = ((-ang * 210) % PAN + PAN) % PAN;
     for (var k = -1; k < 2; k++) {
@@ -544,20 +684,21 @@
   }
 
   /* kart visto de costas; w = largura na tela (igual para os 3) */
-  function drawKart(cx, baseY, w, kind, lean, hopPx, boost) {
+  function drawKart(cx, baseY, w, kind, lean, hopPx, boost, boostLevel, yaw) {
     var u = w / 100; // unidade
     ctx.save();
     ctx.translate(cx, baseY);
-    ctx.rotate(lean * 0.10);
+    ctx.rotate(lean * 0.14 + (yaw || 0));
     // sombra
     ctx.fillStyle = "rgba(0,0,0,.30)";
     ctx.beginPath(); ctx.ellipse(0, 2 * u, 46 * u, 9 * u, 0, 0, Math.PI * 2); ctx.fill();
     ctx.translate(0, -hopPx);
     if (boost) {
-      ctx.fillStyle = "#ff9f1a";
-      flame(-16 * u, -8 * u, u); flame(16 * u, -8 * u, u);
-      ctx.fillStyle = "#ffe66d";
-      flame(-16 * u, -8 * u, u * 0.55); flame(16 * u, -8 * u, u * 0.55);
+      var big = boostLevel >= 2 ? 1.3 : 1;
+      ctx.fillStyle = boostLevel >= 2 ? "#37c8ff" : "#ff9f1a";
+      flame(-16 * u, -8 * u, u * big); flame(16 * u, -8 * u, u * big);
+      ctx.fillStyle = boostLevel >= 2 ? "#c9f6ff" : "#ffe66d";
+      flame(-16 * u, -8 * u, u * 0.55 * big); flame(16 * u, -8 * u, u * 0.55 * big);
     }
     var body = kind === "guardiao" ? "#1d6fe0" : kind === "caranguejo" ? "#ff7b33" : "#ffb703";
     var dark = kind === "guardiao" ? "#144a96" : kind === "caranguejo" ? "#c6531a" : "#c98a04";
@@ -720,15 +861,16 @@
   }
 
   function drawRace() {
-    var fx = Math.cos(player.ang), fy = Math.sin(player.ang);
+    var fx = Math.cos(camAng), fy = Math.sin(camAng);
     var rx = -fy, ry = fx;
     var shake = player.offRoad && player.speed > 20 ? (Math.random() - 0.5) * 3 : 0;
-    var camX = player.x - fx * CAM_BACK, camY = player.y - fy * CAM_BACK;
+    var camX = player.x - fx * camBackCur - rx * player.steerVis * 7;
+    var camY = player.y - fy * camBackCur - ry * player.steerVis * 7;
 
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, TOP); ctx.clip();
     ctx.translate(0, shake);
-    drawSky(player.ang);
+    drawSky(camAng);
     drawGround(camX, camY, fx, fy, rx, ry);
 
     // sprites ordenados do longe para o perto
@@ -743,28 +885,41 @@
     });
     particles.forEach(function (pt) {
       var p = project(pt.x, pt.y, camX, camY, fx, fy, rx, ry);
-      if (p) sprites.push({ p: p, kind: pt.kind, life: pt.life });
+      if (p) sprites.push({ p: p, kind: pt.kind, life: pt.life, maxLife: pt.maxLife });
     });
     sprites.sort(function (a, b) { return b.p.d - a.p.d; });
     sprites.forEach(function (sp) {
       if (sp.kind === "tree" || sp.kind === "tires") drawDeco(sp.p, sp.kind, sp.seed);
-      else if (sp.kind === "smoke" || sp.kind === "dust") {
-        ctx.fillStyle = sp.kind === "smoke" ? "rgba(240,244,255,.55)" : "rgba(150,220,140,.5)";
+      else if (sp.kind === "smoke" || sp.kind === "smokeBlue" || sp.kind === "dust") {
+        var age = 1 - sp.life / (sp.maxLife || 0.55);
+        var alpha = (1 - age) * 0.55;
+        ctx.fillStyle = sp.kind === "smokeBlue" ? "rgba(120,220,255," + alpha + ")"
+          : sp.kind === "smoke" ? "rgba(240,244,255," + alpha + ")"
+          : "rgba(150,220,140," + alpha + ")";
         ctx.beginPath();
-        ctx.arc(sp.p.sx, sp.p.sy - 4 * sp.p.scale, Math.max(2, 9 * sp.p.scale * (1.1 - sp.life)), 0, Math.PI * 2);
+        ctx.arc(sp.p.sx, sp.p.sy - 4 * sp.p.scale,
+                Math.max(2, (5 + 17 * age) * sp.p.scale), 0, Math.PI * 2);
         ctx.fill();
       } else {
         var w = Math.min(150, KART_W * sp.p.scale);
-        drawKart(sp.p.sx, sp.p.sy, w, sp.kind, 0, 0, false);
+        var rv = sp.rival;
+        drawKart(sp.p.sx, sp.p.sy, w, sp.kind, rv ? rv.lean : 0,
+                 rv ? Math.abs(Math.sin(rv.bob)) * 2.2 * sp.p.scale : 0,
+                 false, 0, rv ? rv.yawVis : 0);
       }
     });
 
-    // jogador: pequeno, no centro embaixo da metade de cima
+    // jogador: pequeno; a posição na tela vem da câmera (sai do centro na curva)
     var hopPx = player.hopT > 0 ? Math.sin((0.34 - player.hopT) / 0.34 * Math.PI) * 20 : 0;
-    var playerW = KART_W * FOCAL / CAM_BACK; // ~77px: mesmo tamanho dos rivais à mesma distância
-    var playerY = HORIZON + KPERSP / CAM_BACK + 26;
-    drawKart(W / 2 + player.steerVis * 10, playerY, playerW, "guardiao",
-             player.steerVis * (player.drifting ? 1.8 : 1), hopPx, player.boostT > 0);
+    var pp = project(player.x, player.y, camX, camY, fx, fy, rx, ry);
+    var playerW = pp ? clamp(KART_W * FOCAL / pp.d, 54, 92) : KART_W * FOCAL / CAM_BACK;
+    var playerX = pp ? clamp(pp.sx + player.steerVis * 8, 150, W - 150) : W / 2;
+    var playerY = pp ? pp.sy + 30 : HORIZON + KPERSP / CAM_BACK + 26;
+    if (countdown > 0 && keys.gas) playerX += (Math.random() - 0.5) * 3;  // ronco na largada
+    var playerYaw = clamp(normAng(player.ang - camAng), -0.55, 0.55);
+    drawKart(playerX, playerY, playerW, "guardiao",
+             player.steerVis * (player.drifting ? 1.6 : 1) - player.slideVis * 0.7,
+             hopPx, player.boostT > 0, player.boostLevel, playerYaw);
     ctx.restore();
 
     /* HUD da corrida */
@@ -774,7 +929,8 @@
     pixelText(fmtTime(raceTime), W - 14, 12, 15, "#ffffff", "right");
     var ord = ["1º", "2º", "3º"][pos - 1];
     pixelText(ord, 14, TOP - 52, 34, pos === 1 ? "#ffd93b" : "#ffffff");
-    if (player.boostT > 0) pixelText("TURBO!", W / 2, 44, 16, "#ff9f1a", "center");
+    pixelText(Math.max(0, Math.round(player.speed * 1.7)) + "KM/H", W - 14, TOP - 36, 13, "#ffffff", "right");
+    if (player.boostT > 0) pixelText("TURBO!", W / 2, 44, 16, player.boostLevel >= 2 ? "#37c8ff" : "#ff9f1a", "center");
     else if (player.drifting) pixelText("DERRAPANDO...", W / 2, 44, 12, "#cdb4ff", "center");
 
     if (countdown > 0) {
