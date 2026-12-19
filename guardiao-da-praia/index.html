@@ -74,7 +74,7 @@ body.fight-hint #toast{top:calc(max(10px,env(safe-area-inset-top)) + 104px)}
 body.in-menu #fightHint{display:none!important}
 @media (orientation:portrait){#fightHint{top:calc(max(10px,env(safe-area-inset-top)) + 148px);font-size:14.5px;padding:5px 12px}#bossPanel.mini{width:148px}}
 @media (max-height:500px){.overlay{padding-top:56px;justify-content:flex-start}h1.title{font-size:clamp(30px,6vw,44px)}.choose{margin:4px 0 9px}.lvl{min-height:52px;padding:7px 10px 6px}.lvl .n{font-size:18px}.lvl .s{font-size:12px}#levelGrid{gap:9px}.pad-btn{width:68px;height:68px}}
-@media (orientation:portrait){.keys-hint{font-size:13px;padding:2px 10px;margin:-2px 0 7px}#levelGrid{gap:5px}.lvl{padding:4px 8px 3px;min-height:40px}#menuRankBtn{margin-top:6px!important}.overlay{padding-top:100px}h1.title{font-size:27px}.choose{margin:2px 0 6px}}
+@media (orientation:portrait){.keys-hint{font-size:12.5px;padding:2px 10px;margin:-2px 0 6px}#levelGrid{gap:5px}.lvl{padding:3px 8px 2px;min-height:37px}#menuRankBtn{margin-top:6px!important;min-height:42px}.overlay{padding-top:92px}h1.title{font-size:25px}.choose{margin:2px 0 5px}}
 /* celular em pé, igual ao Capítulo 3: HUD no topo, jogo em faixa
    horizontal no meio (960x540 inteiro, sem zoom) e botões grandes
    embaixo, livres, com o aviso curto no rodapé sem cobrir os botões */
@@ -119,7 +119,7 @@ body.in-menu #fightHint{display:none!important}
 </div>
 <div class="overlay show" id="menu">
   <h1 class="title">Guardião <span class="amarelo">da Praia</span></h1>
-  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS os inimigos antes do chefão: ⚡ ROUPA ESPECIAL, poder ilimitado +1 coração!</div><div id="levelGrid"></div>
+  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
   <button class="big-btn btn-orange" id="menuRankBtn" type="button" style="width:auto;padding:9px 24px;margin-top:10px;min-height:46px">🏆 Ranking</button>
   <div id="menuRank" class="card" style="display:none;margin-top:12px">
     <h2 style="font-size:26px">🏆 Ranking geral</h2>
@@ -220,6 +220,8 @@ function sfx(name){if(!soundOn)return;ensureAudio();if(!audioCtx)return;
  else if(name==='sandalHit'){tone(150,.13,'square',.14,0,62);tone(1180,.08,'triangle',.08,.02,760);}
  else if(name==='sandalCatch'){tone(784,.09,'triangle',.09);tone(1175,.14,'triangle',.09,.07);}
  else if(name==='sandalReady'){tone(988,.09,'triangle',.08);tone(1319,.15,'triangle',.09,.07);}
+ else if(name==='fly')tone(420,.38,'sine',.07,0,1020);
+ else if(name==='flyReady'){tone(784,.09,'triangle',.08);tone(1175,.15,'triangle',.09,.07);}
  else if(name==='block'){tone(300,.08,'square',.1);tone(600,.12,'square',.08,.06);}
  else if(name==='stone'){tone(190,.09,'square',.11,0,120);tone(1240,.07,'triangle',.06,.01,820);}
  else if(name==='checkpoint')[523,659,784].forEach(function(f,i){tone(f,.14,'triangle',.1,i*.08);});
@@ -270,13 +272,15 @@ var specialSuit=false,suitLevels={},enemiesTotal=0,enemiesDown=0,suitShowT=0;
 function maxHearts(){return 3+(allCoins?1:0)+(heartBonus?1:0)+(specialSuit?1:0);}
 /* ROUPA ESPECIAL MAG: derrotou TODOS os inimigos derrotáveis da fase
    antes do chefão, veste na hora (moletom branco, camiseta preta MAG,
-   capa vermelha e raios azuis): poder ILIMITADO e +1 coração somando
-   com os outros bônus; renasce com a roupa e o total na fase/revanche */
+   capa vermelha e raios azuis): poder ILIMITADO, +1 coração somando
+   com os outros bônus e VOO CURTO de capa (segurar pular no ar sobe
+   por até 3s, soltar desce devagar, pousar no chão recarrega);
+   renasce com a roupa e o total na fase/revanche */
 function enemyDefeated(e){
  if(!e||e.counted||e.hp>50||bossActive)return;
  e.counted=true;enemiesDown++;
  if(!specialSuit&&enemiesTotal>0&&enemiesDown>=enemiesTotal&&state==='play'){
-  specialSuit=true;suitLevels[levelIdx]=true;
+  specialSuit=true;suitLevels[levelIdx]=true;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;
   player.hp=maxHearts();player.invuln=Math.max(player.invuln,3.2);
   suitShowT=2.8;shake=Math.max(shake,5);
   sfx('win');sfx('power');
@@ -290,6 +294,11 @@ var keys={left:false,right:false,jump:false,down:false,punch:false,sandal:false,
 /* sandalhada forte demais: depois de cada golpe ela carrega
    4 segundos antes de poder usar de novo (botão enchendo) */
 var SANDAL_CD=4,sandalWasCharging=false,sandalHintT=0;
+/* voo curto da roupa especial: até 3s subindo com a capa aberta
+   segurando pular no ar; soltar desce devagar e pousar recarrega.
+   Só nas fases a pé: veículo, mergulho e pipa ficam como estão */
+var FLY_MAX=3;
+function suitCanFly(){return specialSuit&&lvl.mode!=='veiculo'&&lvl.mode!=='agua';}
 function rng(seed){var s=seed;return function(){s=(s*1103515245+12345)%2147483648;return s/2147483648;};}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
@@ -313,7 +322,7 @@ function startLevel(idx){
  levelIdx=idx;lvl=LEVELS[idx];WORLD_W=LEVEL_W[idx];ensureAudio();var rand=rng(1234+idx*777);
  shells=0;stars=0;powerAmmo=6;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;turtleHint=false;mudHint=false;coalHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
  shots=[];eshots=[];particles=[];floaters=[];helperTimer=2;puddleHint=false;lastEnemyShotAt=-9;
- player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0};
+ player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
  platforms=[];pickups=[];blocks=[];enemies=[];
  var px=520,step=0;
  while(px<WORLD_W-980){
@@ -765,7 +774,7 @@ function updateHUD(){
  document.getElementById('scoreCount').textContent=score;
  var chips='<span class="chip">'+lvl.power+' ×'+(specialSuit?'∞':powerAmmo)+'</span>';
  if(enemiesTotal>0)chips+='<span class="chip">⚔️ '+enemiesDown+'/'+enemiesTotal+(specialSuit?' ✓':'')+'</span>';
- if(specialSuit)chips+='<span class="chip">⚡ ROUPA ESPECIAL</span>';
+ if(specialSuit)chips+='<span class="chip">⚡ ROUPA ESPECIAL'+(suitCanFly()?' 🪂 voo 3s':'')+'</span>';
  if(coinsTotal>0)chips+='<span class="chip">🐚 '+(allCoins?coinsTotal:coinsGot)+'/'+coinsTotal+(allCoins?' ✓ ❤️×'+maxHearts():'')+'</span>';
  if(checkpointOn&&!(levelIdx===8&&bossActive))chips+='<span class="chip">🚩 ✓</span>';
  if(levelIdx===8&&f9&&!bossActive)chips+='<span class="chip">'+(f9.stage==='bola'?'🏐 Pegue a bola!':(f9.stage==='golfinho'?'🐬 Entregue a bola ao golfinho!':'🐋 Siga em frente!'))+'</span>';
@@ -809,7 +818,7 @@ function respawnAtBoss(){
  else{player.x=WORLD_W-880;player.y=GROUND_Y-64;}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;
  player.onGround=true;player.punchT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
- player.mudT=0;player.sandT=0;player.gooT=0;
+ player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
  camY=levelIdx===5?CASTLE_ARENA_Y-340:0;
@@ -831,7 +840,7 @@ function respawnAtCheckpoint(){
    player.y=levelIdx===7?225:(levelIdx===9?210:(levelIdx===8?GROUND_Y-130:(levelIdx===10?GROUND_Y-150:GROUND_Y-64)));}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;player.onGround=true;
  player.punchT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
- player.mudT=0;player.sandT=0;player.gooT=0;
+ player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
  camY=levelIdx===5?clamp(player.y-VH*.58,CASTLE_ARENA_Y-340,0):0;
@@ -906,7 +915,7 @@ document.getElementById('toggleRankBtn').addEventListener('click',function(){
   b.style.background='linear-gradient(180deg,'+colors[i][0]+','+colors[i][1]+')';
   b.innerHTML='<div class="n">▶ Fase '+(i+1)+(i===11?' final':'')+'</div><div class="s">'+l.icon+' '+l.name+((i===5||i===8||i===10)?'<span class="bossline">'+(i===8?'🐋':(i===10?'🦈':'👑'))+' Chefão: '+l.boss+'</span>':'')+'</div>';
   b.addEventListener('click',function(){startLevel(i);});grid.appendChild(b);});
- player={x:180,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,hp:3,invuln:0,punchT:0,sandalT:0,walkT:0};
+ player={x:180,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,hp:3,invuln:0,punchT:0,sandalT:0,walkT:0,flyT:FLY_MAX,flying:false,gliding:false};
  updateHUD();
 })();
 
@@ -1095,9 +1104,31 @@ function update(dt){
    if(keys.down||keys.punch)p.vy+=1150*dt;
    p.vy*=Math.max(0,1-dt*2.4);p.vy=clamp(p.vy,-280,280);
  }else{
-   p.vy+=1650*dt;
+   /* voo curto da roupa especial (só a pé): segurar pular no ar
+      sobe de capa aberta por até 3s; soltar (ou acabar o voo)
+      desce devagar planando; ↓ desce rápido; pousar recarrega */
+   var suitFly=suitCanFly()&&winTimer<0;
+   if(p.flyT===undefined)p.flyT=FLY_MAX;
+   p.flying=false;p.gliding=false;
    if(pressed.jump&&p.onGround){p.vy=lvl.mode==='veiculo'?-760:-820;p.onGround=false;sfx(lvl.mode==='veiculo'?'splash':'jump');burst(p.x+19,p.y+p.h,'#ffffff',6);}
-   if(!keys.jump&&p.vy<-330&&!(p.stompT>0))p.vy=-330; /* quique do pisão não é cortado */
+   if(suitFly&&keys.jump&&!p.onGround&&p.flyT>0){
+     p.flying=true;
+     p.flyT=Math.max(0,p.flyT-dt);
+     p.vy+=(-255-p.vy)*Math.min(1,dt*7);
+     if(!p.wasFlying){sfx('fly');burst(p.x+19-p.face*26,p.y+34,'#bae6fd',8);burst(p.x+19-p.face*26,p.y+34,'#fda4af',5);}
+     if(Math.random()<.75)particles.push({x:p.x+19-p.face*(30+Math.random()*22),y:p.y+30+Math.random()*26,
+       vx:-p.face*(60+Math.random()*80)-p.vx*.3,vy:90+Math.random()*90,life:.42,
+       color:Math.random()<.5?'rgba(224,242,254,.9)':'rgba(253,164,175,.85)',r:2.4+Math.random()*2.6});
+     if(p.flyT<=0)floater(p.x+19,p.y-26,'🪂 Pouse para recarregar o voo!');
+   }else{
+     p.vy+=1650*dt;
+     if(!keys.jump&&p.vy<-330&&!(p.stompT>0))p.vy=-330; /* quique do pisão não é cortado */
+     if(suitFly&&!p.onGround&&!(p.stompT>0)){
+       if(keys.down)p.vy+=1500*dt; /* descer rápido para pousar e recarregar */
+       else if(p.vy>150){p.vy=150;p.gliding=true;} /* capa aberta: desce devagar */
+     }
+   }
+   p.wasFlying=p.flying;
  }
  var prevBottom=p.y+p.h;
  p.x+=p.vx*dt;p.y+=p.vy*dt;
@@ -1125,6 +1156,21 @@ function update(dt){
      if(levelIdx===1||levelIdx===5){p.safeX=clamp(p.x+19,b.x+20,b.x+b.w-20)-19;p.safeY=b.y-p.h;}
    }
  });
+ /* teto do voo: no máximo 300px acima de onde decolou (e dentro
+    da tela nas fases normais), para não morar no céu da arena */
+ if(suitCanFly()&&!p.onGround){
+   var flyCeil=(p.flyBaseY===undefined?p.y:p.flyBaseY)-300;
+   if(levelIdx!==5)flyCeil=Math.max(34,flyCeil);
+   if(p.y<flyCeil){p.y=flyCeil;if(p.vy<0)p.vy=0;}
+ }
+ /* pousou (chão, plataforma ou bloco): voo recarrega na hora */
+ if(p.onGround){
+   if(suitCanFly()&&p.flyT!==undefined&&p.flyT<FLY_MAX-.05&&winTimer<0){
+     floater(p.x+19,p.y-26,'🪂 Voo recarregado!');sfx('flyReady');
+     burst(p.x+19,p.y+p.h-4,'#7dd3fc',7);
+   }
+   p.flyT=FLY_MAX;p.flying=false;p.gliding=false;p.wasFlying=false;p.flyBaseY=p.y;
+ }
  if(levelIdx===1&&p.y+p.h>GROUND_Y+16&&winTimer<0){
    /* caiu no mar: splash acolhedor e volta para a última pedra, sem perder coração */
    burst(p.x+19,GROUND_Y-24,'#e0f2fe',20);burst(p.x+19,GROUND_Y-18,'#7dd3fc',14);
@@ -3707,6 +3753,7 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
  var sliding=false;
  var diving=accessory==='mergulho';
  var suit=(typeof specialSuit!=='undefined'&&specialSuit&&state!=='menu');
+ var flyingSuit=suit&&player&&player.flying,glidingSuit=suit&&player&&player.gliding;
  var bob=vehicle==='jetski'?Math.sin(time*3.2)*2.5:(diving?Math.sin(time*2.6)*2.2:(walking?Math.abs(Math.sin(walkPhase))*3.6:Math.sin(time*2.4)*1.3));
  var punching=punchT>0;
  var punchExt=punching?Math.sin((.22-Math.min(.22,punchT))/.22*Math.PI):0;
@@ -4215,24 +4262,34 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
   }
 
   if (suit) {
-    /* capa vermelha balançando atrás, capuz branco e raios azuis */
-    var capeWave = Math.sin(time * 7) * 6;
-    var capeLift = walking ? 16 : (airborne ? 22 : 7);
-    var capeG = ctx.createLinearGradient(-20, -100, -95, -30);
+    /* capa vermelha balançando atrás, capuz branco e raios azuis;
+       voando/planando ela abre bem larga, segurando o herói no ar */
+    var capeWave = Math.sin(time * (flyingSuit ? 11 : 7)) * (flyingSuit ? 8 : 6);
+    var capeLift = flyingSuit ? 46 : (glidingSuit ? 38 : (walking ? 16 : (airborne ? 22 : 7)));
+    var capeSpread = flyingSuit ? 40 : (glidingSuit ? 30 : 0);
+    var capeG = ctx.createLinearGradient(-20, -100, -95 - capeSpread, -30);
     capeG.addColorStop(0, '#e11d48'); capeG.addColorStop(1, '#881337');
     ctx.fillStyle = capeG; ctx.beginPath();
     ctx.moveTo(-14, -102);
-    ctx.quadraticCurveTo(-58, -104 - capeLift, -92 - capeLift, -78 + capeWave);
-    ctx.quadraticCurveTo(-70, -58 + capeWave * .6, -88 - capeLift * .6, -34 + capeWave);
-    ctx.quadraticCurveTo(-52, -40, -30, -52);
+    ctx.quadraticCurveTo(-58 - capeSpread * .7, -104 - capeLift, -92 - capeLift - capeSpread, -78 + capeWave - capeSpread * .35);
+    ctx.quadraticCurveTo(-70 - capeSpread, -58 + capeWave * .6, -88 - capeLift * .6 - capeSpread * .8, -34 + capeWave - capeSpread * .2);
+    ctx.quadraticCurveTo(-52 - capeSpread * .4, -40, -30, -52);
     ctx.quadraticCurveTo(-20, -76, -14, -102);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(80,7,36,.8)'; ctx.lineWidth = 2.8; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-24, -96);
-    ctx.quadraticCurveTo(-56, -92 - capeLift * .6, -80 - capeLift, -72 + capeWave);
+    ctx.quadraticCurveTo(-56 - capeSpread * .6, -92 - capeLift * .6, -80 - capeLift - capeSpread, -72 + capeWave - capeSpread * .3);
     ctx.stroke();
+    if (flyingSuit || glidingSuit) {
+      /* segunda dobra da capa aberta, ondulando no vento */
+      ctx.strokeStyle = 'rgba(255,255,255,.28)'; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-26, -84);
+      ctx.quadraticCurveTo(-64 - capeSpread * .7, -78 - capeLift * .4 + capeWave * .5, -92 - capeSpread, -52 + capeWave);
+      ctx.stroke();
+    }
     /* capuz branco do moletom atrás do pescoço */
     ctx.fillStyle = '#f8fafc'; ctx.beginPath();
     ctx.moveTo(-26, -96); ctx.quadraticCurveTo(-34, -122, -14, -128);
@@ -5592,8 +5649,14 @@ function drawSuitShow(){
  ctx.fillStyle='#fde047';ctx.fillText('⚡ ROUPA ESPECIAL! ⚡',cx,64);
  ctx.font='800 30px "Baloo 2",sans-serif';
  ctx.lineWidth=7;
- ctx.strokeText('Poder ilimitado +1 coração ❤️',cx,VH-52);
- ctx.fillStyle='#ffffff';ctx.fillText('Poder ilimitado +1 coração ❤️',cx,VH-52);
+ var suitFlyShow=lvl.mode!=='veiculo'&&lvl.mode!=='agua';
+ ctx.strokeText('Poder ilimitado +1 coração ❤️',cx,suitFlyShow?VH-78:VH-52);
+ ctx.fillStyle='#ffffff';ctx.fillText('Poder ilimitado +1 coração ❤️',cx,suitFlyShow?VH-78:VH-52);
+ if(suitFlyShow){
+   ctx.font='800 25px "Baloo 2",sans-serif';ctx.lineWidth=6;
+   ctx.strokeText('🪂 Segure PULAR no ar: voo curto de 3s!',cx,VH-38);
+   ctx.fillStyle='#7dd3fc';ctx.fillText('🪂 Segure PULAR no ar: voo curto de 3s!',cx,VH-38);
+ }
  ctx.restore();
 }
 function render(){
@@ -6203,6 +6266,17 @@ function render(){
        circ(wvx-190+wsp*24+Math.sin(time*7+wsp*2)*9,wvy-300+((wsp*37)%86),3.4+(wsp%3)*1.7,'rgba(255,255,255,.92)');
    }
    drawHero(player.x+19,player.y+4,player.face,Math.abs(player.vx)>24?player.walkT:0,player.punchT,lvl.accessory,lvl.vehicle);
+   /* barrinha do voo da roupa especial: esvazia voando (3s),
+      pisca vermelha no fim e some ao pousar e recarregar */
+   if(suitCanFly()&&state==='play'&&(!player.onGround||(player.flyT!==undefined&&player.flyT<FLY_MAX-.05))){
+     var flFrac=Math.max(0,Math.min(1,(player.flyT===undefined?FLY_MAX:player.flyT)/FLY_MAX));
+     var flX=player.x+19-27,flY=player.y-90;
+     ctx.fillStyle='rgba(8,47,73,.72)';rr(flX,flY,54,10,5);ctx.fill();
+     ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.6;rr(flX,flY,54,10,5);ctx.stroke();
+     if(flFrac>0.02){ctx.fillStyle=flFrac<.25?(Math.sin(time*14)>0?'#f43f5e':'#fda4af'):'#38bdf8';
+       rr(flX+2,flY+2,50*flFrac,6,3);ctx.fill();}
+     emoji('🪂',flX-4,flY+5,15);
+   }
    /* carregamento da sandalhada: barrinha enchendo sobre a cabeça */
    if(player.sandalCd>0&&state==='play'){
      var scFrac=1-Math.max(0,player.sandalCd)/SANDAL_CD,scX=player.x+19-27,scY=player.y-70;

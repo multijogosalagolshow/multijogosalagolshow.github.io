@@ -482,11 +482,16 @@ let soundOn = true;
 /* carregamento da sandalhada: depois de cada golpe, 4 segundos sem
    poder usar de novo (o botão vai enchendo até liberar) */
 const SANDAL_CD = 4;
+/* voo curto da roupa especial: segurar o pular no ar sobe voando com a
+   capa aberta por até 3 segundos; soltar desce devagar planando (também
+   gasta a barrinha) e pousar no chão recarrega tudo. */
+const FLY_MAX = 3;
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
   onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 14,
   invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
   coyote: 0, jumpBuf: 0, runPhase: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y,
+  flyT: FLY_MAX, flying: false, gliding: false, capeOn: false,
   groundPlat: null,
 };
 const keys = { left:false, right:false, jump:false };
@@ -534,6 +539,7 @@ function sfx(name) {
   if (!AC || !soundOn) return;
   switch (name) {
     case 'jump': tone(320, .18, 'sine', .22, 720); break;
+    case 'fly': noiseHit(.34, .16, 2400); tone(520, .3, 'sine', .1, 880); break;
     case 'coin': tone(1180, .09, 'square', .12); tone(1560, .16, 'square', .12, null, .07); break;
     case 'star': [880, 1174, 1568, 2093].forEach((f, i) => tone(f, .14, 'triangle', .18, null, i * .06)); break;
     case 'punch': noiseHit(.09, .3, 900); tone(150, .09, 'sine', .25, 70); break;
@@ -732,6 +738,7 @@ function placePlayerStart() {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
     coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y, groundPlat: null,
+    flyT: FLY_MAX, flying: false, gliding: false, capeOn: false,
   });
   /* Meta da fase: pegar todas as moedas espalhadas pelo caminho.
      Bônus de bloco, inimigo e chefão aumentam a contagem, mas não
@@ -979,6 +986,7 @@ function unlockSpecialOutfit() {
   player.maxHearts = heartCap();
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   player.powerCd = 0;
+  player.flyT = FLY_MAX; player.flying = false; player.gliding = false; player.capeOn = false;
   player.invuln = Math.max(player.invuln, OUTFIT_SHOW_DUR + 0.8);
   outfitShowT = OUTFIT_SHOW_DUR;
   $('toast').style.opacity = '0';
@@ -1694,7 +1702,33 @@ function updatePlayer(dt) {
     p.vy = -13.7; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; sfx('jump');
     burst(p.x + 16, p.y + p.h, '#ffffff', 7, 2.2);
   }
-  p.vy = Math.min(p.vy + (keys.jump && p.vy < 0 ? 0.42 : 0.58), 14);
+  /* Voo curto da capa (só roupa especial; fora do esqui e do Rio Gelado,
+     que têm travessia própria): segurar o pular no ar sobe voando por até
+     3s; soltar plana descendo devagar, gastando a mesma barrinha; quando
+     acaba, cai normal e só recarrega pousando no chão/plataforma. */
+  const canFly = specialOutfit && !cfg().ski && !cfg().water;
+  const wasFlying = p.flying;
+  p.flying = false; p.gliding = false;
+  if (canFly && !p.onGround && p.flyT > 0 && keys.jump) {
+    p.flying = true; p.capeOn = true;
+    p.flyT = Math.max(0, p.flyT - dt);
+    p.vy += (-4.4 - p.vy) * 0.14;              // sobe firme, sem disparar
+    if (!wasFlying) sfx('fly');
+    if (Math.random() < 0.55)
+      particles.push({ x: p.x + 16 - p.dir * 18, y: p.y + 34 + Math.random() * 22,
+        vx: -p.dir * (1 + Math.random()), vy: 1.6 + Math.random(),
+        life: .42, t: 0, color: 'rgba(255,255,255,.9)', r: 3.2, grav: -.02 });
+  } else if (canFly && !p.onGround && p.capeOn && p.flyT > 0 && p.vy > -1) {
+    p.gliding = true;                          // soltou: capa aberta, desce devagar
+    p.flyT = Math.max(0, p.flyT - dt);
+    p.vy = Math.min(p.vy + 0.16, 2.1);
+    if (Math.random() < 0.3)
+      particles.push({ x: p.x + 16 - p.dir * 20, y: p.y + 30,
+        vx: -p.dir * 1.2, vy: .8, life: .4, t: 0,
+        color: 'rgba(255,255,255,.85)', r: 2.8, grav: -.02 });
+  } else {
+    p.vy = Math.min(p.vy + (keys.jump && p.vy < 0 ? 0.42 : 0.58), 14);
+  }
 
   const list = allSolids();
   /* eixo X */
@@ -1719,7 +1753,12 @@ function updatePlayer(dt) {
       }
     }
   });
-  if (p.onGround) { p.coyote = 0.12; if (!wasGround) burst(p.x + 16, p.y + p.h, '#ffffff', 5, 1.8); }
+  if (p.y < 78) { p.y = 78; if (p.vy < 0) p.vy = 0; }   // teto do voo
+  if (p.onGround) {
+    p.coyote = 0.12;
+    p.flyT = FLY_MAX; p.flying = false; p.gliding = false; p.capeOn = false;  // pousou: voo recarregado
+    if (!wasGround) burst(p.x + 16, p.y + p.h, '#ffffff', 5, 1.8);
+  }
   if (p.onGround && Math.abs(p.vx) > 0.6) {
     p.runPhase += dt * 13;
     if (Math.random() < 0.25) particles.push({ x: p.x + 16 - p.dir * 14, y: p.y + p.h - 2, vx: -p.dir * .7, vy: -.6, life: .4, t: 0, color: '#ffffff', r: 3.4, grav: -.02 });
@@ -1744,7 +1783,7 @@ function updatePlayer(dt) {
       p.x = p.lastSafeX;
       p.y = p.lastSafeY - p.h - 4;
     }
-    p.vx = 0; p.vy = 0; p.invuln = 1.8;
+    p.vx = 0; p.vy = 0; p.invuln = 1.8; p.flying = false; p.gliding = false; p.capeOn = false;
     if (p.hearts <= 0) { p.dead = true; loseLevel(); return; }
     toast(lostHeart
       ? 'Splash! Água gelada: -1 coração!'
@@ -1766,7 +1805,7 @@ function updatePlayer(dt) {
     if (p.hearts <= 0) { p.dead = true; p.y = GROUND_Y - p.h; loseLevel(); return; }
     if (water && !bossStarted) { p.x = p.lastSafeX; p.y = p.lastSafeY - p.h - 6; }
     else { p.x = bossStarted ? ARENA_X + 150 : Math.max(120, p.lastSafeX - 60); p.y = GROUND_Y - p.h - 6; }
-    p.vx = 0; p.vy = 0; p.invuln = 1.8;
+    p.vx = 0; p.vy = 0; p.invuln = 1.8; p.flying = false; p.gliding = false; p.capeOn = false;
     toast(water ? 'Splash! Cuidado com o rio gelado' : 'Opa! Cuidado com o buraco', 1700);
     return;
   }
@@ -5204,8 +5243,9 @@ function drawHero(px, py, opts) {
 
   if (outfit) {
     /* capa vermelha da roupa especial, balançando atrás do herói */
+    const capeOpen = opts.flying || opts.gliding;   // voando/planando: capa bem aberta
     const capeWave = Math.sin(time * (opts.celebrate ? 9 : 6.5)) * (opts.celebrate ? 10 : 6)
-      + (walking ? 12 : 4) + (airborne ? 9 : 0);
+      + (walking ? 12 : 4) + (airborne ? 9 : 0) + (capeOpen ? 26 : 0);
     ctx.beginPath();
     ctx.moveTo(-6, -100);
     ctx.quadraticCurveTo(-40 - capeWave, -98, -64 - capeWave, -60 + capeWave * 0.4);
@@ -5735,9 +5775,29 @@ function drawPlayer() {
     dir: p.dir, running: p.onGround && Math.abs(p.vx) > 0.7, airborne: !p.onGround,
     punch: p.punchT, sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
     hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, ski: !!c.ski,
-    outfit: specialOutfit,
+    outfit: specialOutfit, flying: p.flying, gliding: p.gliding,
   });
   ctx.globalAlpha = 1;
+  /* barrinha do voo curto: enche pousado, esvazia voando/planando */
+  if (specialOutfit && !c.ski && !c.water && mode === 'playing') {
+    const bw = 66, bx = cx - bw / 2, by = Math.max(14, feetY - 126);
+    const frac = clamp(p.flyT / FLY_MAX, 0, 1);
+    ctx.save();
+    rr(bx - 3, by - 3, bw + 6, 15, 7.5);
+    ctx.fillStyle = 'rgba(10,32,64,.72)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = p.flying || p.gliding ? '#ffd93b' : 'rgba(127,212,255,.9)'; ctx.stroke();
+    if (frac > 0) {
+      rr(bx, by, Math.max(7, bw * frac), 9, 4.5);
+      ctx.fillStyle = frac <= 0.28 ? '#ff5964' : (p.flying ? '#ffd93b' : '#4cc9f0');
+      ctx.fill();
+    }
+    ctx.font = '800 13px "Baloo 2", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(10,32,64,.85)'; ctx.lineJoin = 'round';
+    ctx.strokeText('🪽', bx - 13, by + 5);
+    ctx.fillText('🪽', bx - 13, by + 5);
+    ctx.restore();
+  }
 }
 
 /* ---------------- Bichos e chefões do sertão ---------------- */
@@ -7738,13 +7798,13 @@ function drawOutfitShow() {
     ctx.save();
     ctx.translate(cx, 140);
     ctx.scale(pop, pop);
-    rr(-238, -25, 476, 50, 25);
+    rr(-272, -25, 544, 50, 25);
     ctx.fillStyle = 'rgba(16,44,84,.88)'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#7fd4ff'; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '800 27px "Baloo 2", sans-serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText('Poder ilimitado +1 coração ❤️', 0, 2);
+    ctx.fillText('Poder ilimitado +1 coração ❤️ voo curto 🪽', 0, 2);
     ctx.restore();
   }
   ctx.restore();
@@ -7779,7 +7839,7 @@ function stepGame(dt) {
   if (outfitShowT > 0) {
     outfitShowT = Math.max(0, outfitShowT - dt);
     if (outfitShowT <= 0)
-      toast('⚡ Roupa especial vestida! Poder ilimitado e ' + heartsOnRetry() + ' corações!', 2600);
+      toast('⚡ Roupa especial! Poder ilimitado, ' + heartsOnRetry() + ' corações e voo curto: segura o pular no ar! 🪽', 3200);
     return;
   }
 
@@ -7892,6 +7952,7 @@ window.GS = { startLevel, showMenu, player, LEVELS, keys, pressPunch, pressSanda
               get coinGoal() { return { total: levelCoinTotal, taken: levelCoinsTaken, allCoinsHeart, extraHeartBonus, heartsOnRetry: heartsOnRetry() }; },
               defeatEnemy, unlockSpecialOutfit,
               get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry() }; },
+              get flight() { return { flyT: player.flyT, flying: player.flying, gliding: player.gliding, FLY_MAX }; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },
               get enemyShots() { return enemyShots; }, get levelIdx() { return levelIdx; },
               get sandalShots() { return sandalShots; } };

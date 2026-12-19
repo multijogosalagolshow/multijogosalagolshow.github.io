@@ -51,6 +51,14 @@
   /* contador de inimigos derrotados: matar todos antes do chefão veste a roupa especial */
   #enemyChip { position: absolute; top: 52px; left: 86px; font-size: 14px; line-height: 1.25; padding: 2px 9px; background: rgba(16,44,84,.72); color: #fff; }
   #enemyChip.outfit { background: linear-gradient(180deg,#ffd93b,#f77f00); color: #5a2d00; border-color: #fff3b0; text-shadow: none; }
+  /* barrinha do voo curto da capa MAG: aparece só com a roupa especial,
+     esvazia voando e enche de novo ao pousar no chão */
+  #flyChip { position: absolute; top: 86px; left: 0; font-size: 14px; line-height: 1.25; padding: 3px 10px 3px 8px; background: rgba(16,44,84,.72); color: #fff; gap: 6px; }
+  #flyTrack { display: block; width: 76px; height: 10px; border-radius: 999px; background: rgba(0,0,0,.5); border: 1.5px solid rgba(255,255,255,.65); overflow: hidden; }
+  #flyFill { display: block; height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #4cc9f0, #aee6ff); }
+  #flyChip.low #flyFill { background: linear-gradient(90deg, #ffb703, #ffd93b); }
+  #flyChip.empty { color: #ffb3ab; }
+  #flyChip.empty #flyFill { background: #ff5964; }
   #hud .spacer { flex: 1; }
   .hud-btn {
     pointer-events: auto; border: 2px solid rgba(255,255,255,.55);
@@ -137,6 +145,8 @@
     .hud-btn { font-size: 11.5px; padding: 5px 5px; }
     #powerChip { top: 48px; font-size: 12.5px; padding: 1px 7px; }
     #enemyChip { top: 48px; left: 74px; font-size: 12.5px; padding: 1px 7px; }
+    #flyChip { top: 80px; font-size: 12.5px; padding: 2px 8px 2px 7px; }
+    #flyTrack { width: 58px; height: 9px; }
     #bossBar { top: calc(max(10px, env(safe-area-inset-top)) + 46px); right: 8px; padding: 4px 9px 6px; width: min(252px, 64vw); border-radius: 12px; border-width: 1.5px; }
     #bossName { font-size: 12.5px; line-height: 1.1; }
     #bossTrack { height: 7px; margin-top: 3px; border-width: 1px; }
@@ -246,6 +256,7 @@
     <div class="hud-pill"><span class="star-icon">💎</span><span id="starCount">0</span></div>
     <div class="hud-pill" id="powerChip"><span id="powerIcon">⚡</span><span id="powerCount">0</span></div>
     <div class="hud-pill" id="enemyChip" aria-label="Inimigos derrotados">👹 <span id="enemyCount">0/0</span></div>
+    <div class="hud-pill hidden" id="flyChip" role="progressbar" aria-label="Tempo de voo" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3"><span>🪽</span><span>Voo</span><span id="flyTrack"><span id="flyFill"></span></span></div>
     <div class="spacer"></div>
     <button class="hud-btn" id="soundBtn" type="button">♪ Som ✓</button>
     <button class="hud-btn" id="restartBtn" type="button">↻ Fase</button>
@@ -463,10 +474,16 @@ let checkpointOn = false, bossStarted = false, boss = null, celebrateT = 0;
 let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBonus = false;
 /* Roupa especial MAG: matar TODOS os inimigos da fase antes do chefão
    veste o herói (moletom branco, camiseta preta MAG, capa vermelha),
-   o poder fica ilimitado e soma +1 coração com os outros bônus. */
+   o poder fica ilimitado, soma +1 coração com os outros bônus e a capa
+   dá um voo curto: segurar o Pular no ar sobe voando por até 3 segundos,
+   soltar desce devagar planando e pousar no chão recarrega o voo. */
 let levelEnemyTotal = 0, enemiesDefeated = 0, specialOutfit = false;
 let outfitShowT = 0;                 // apresentação da roupa: pausa breve com o herói no centro
 const OUTFIT_SHOW_DUR = 2.7;
+const FLY_MAX = 3;          // segundos de voo da capa, recarrega pousando
+const FLY_RISE = -3.4;      // velocidade de subida voando (por passo)
+const GLIDE_FALL = 2.4;     // descida devagar planando de capa aberta
+const FLY_CEIL_Y = 84;      // teto suave do voo: não sai da tela por cima
 let blocksBroken = 0, solidsCache = null, solidsCacheKey = '';
 let bagreRaft = null;            // jangadinha da arena do Bagre Rei
 let solPlat = null;              // plataforma de madeira da arena do Rei do Sol
@@ -481,7 +498,7 @@ const player = {
   onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 14,
   invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
   coyote: 0, jumpBuf: 0, runPhase: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y,
-  groundPlat: null,
+  groundPlat: null, flyT: FLY_MAX, flying: false, gliding: false, capeUsed: false,
 };
 const keys = { left:false, right:false, jump:false };
 /* Sandalhada com carregamento: ela era forte demais no spam, então cada
@@ -510,6 +527,30 @@ function updateSandalButton(force) {
       sfx('sandalCatch');   // dinzinho de "sandalhada pronta!"
     }
   }
+}
+/* Barrinha de voo: só aparece com a roupa especial; esvazia enquanto
+   voa, fica amarela no finzinho e vermelha quando acaba (pousar enche). */
+let flyBarKey = '';
+function updateFlyBar(force) {
+  const t = clamp(player.flyT || 0, 0, FLY_MAX);
+  const key = (specialOutfit ? 1 : 0) + ':' + Math.round(t * 30);
+  if (!force && key === flyBarKey) return;
+  flyBarKey = key;
+  const chip = $('flyChip');
+  if (!chip) return;
+  chip.classList.toggle('hidden', !specialOutfit);
+  chip.classList.toggle('low', specialOutfit && t > 0 && t <= 1);
+  chip.classList.toggle('empty', specialOutfit && t <= 0);
+  $('flyFill').style.width = (t / FLY_MAX * 100).toFixed(1) + '%';
+  chip.setAttribute('aria-valuenow', t.toFixed(1));
+  chip.setAttribute('aria-label', t <= 0
+    ? 'Voo acabado: pousa no chão para recarregar'
+    : 'Tempo de voo: ' + t.toFixed(1).replace('.', ',') + ' segundos');
+}
+function resetFlight() {
+  player.flyT = FLY_MAX; player.flying = false;
+  player.gliding = false; player.capeUsed = false;
+  updateFlyBar(true);
 }
 let toastTimer = null;
 
@@ -555,6 +596,8 @@ function sfx(name) {
   if (!AC || !soundOn) return;
   switch (name) {
     case 'jump': tone(320, .18, 'sine', .22, 720); break;
+    case 'fly': tone(520, .3, 'sine', .12, 980); noiseHit(.28, .05, 1800); break;
+    case 'flyEnd': tone(760, .2, 'sine', .1, 420); break;
     case 'coin': tone(1180, .09, 'square', .12); tone(1560, .16, 'square', .12, null, .07); break;
     case 'star': [880, 1174, 1568, 2093].forEach((f, i) => tone(f, .14, 'triangle', .18, null, i * .06)); break;
     case 'punch': noiseHit(.09, .3, 900); tone(150, .09, 'sine', .25, 70); break;
@@ -674,6 +717,7 @@ function placePlayerStart() {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
     coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y, groundPlat: null,
+    flyT: FLY_MAX, flying: false, gliding: false, capeUsed: false,
   });
   /* Meta da fase: pegar todas as estrelinhas espalhadas pelo caminho.
      Bônus de bloco, inimigo e chefão aumentam a contagem, mas não
@@ -1060,6 +1104,8 @@ function updateHUD() {
   $('powerBtnIcon').textContent = specialOutfit ? '⚡' : cfg().pIcon;
   $('enemyCount').textContent = enemiesDefeated + '/' + levelEnemyTotal;
   $('enemyChip').classList.toggle('outfit', specialOutfit);
+  $('btnJump').setAttribute('aria-label', specialOutfit ? 'Pular — segure no ar para voar' : 'Pular');
+  updateFlyBar(true);
   if (boss) {
     $('bossName').textContent = '🚀 ' + cfg().boss;
     $('bossFill').style.width = clamp(boss.hp / boss.maxHp * 100, 0, 100) + '%';
@@ -1132,6 +1178,7 @@ function awardAllCoinsHeart(x, y) {
 function unlockSpecialOutfit() {
   if (specialOutfit || bossStarted) return;
   specialOutfit = true;
+  resetFlight();
   player.maxHearts = heartCap();
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   player.powerCd = 0;
@@ -1269,7 +1316,7 @@ function respawnRetry() {
       }
     }
   });
-  enemyShots = []; sandalShots = []; mode = 'playing'; updateHUD();
+  enemyShots = []; sandalShots = []; mode = 'playing'; resetFlight(); updateHUD();
   if (!specialOutfit && levelEnemyTotal > 0 && enemiesDefeated >= levelEnemyTotal)
     unlockSpecialOutfit();
   toast(bonusHearts()
@@ -1296,6 +1343,7 @@ function restartBoss() {
   }
   player.dir = 1;
   enemyShots = []; beams = []; sandalShots = [];
+  resetFlight();
   spawnBoss(true);
   mode = 'playing'; updateHUD();
   toast(bonusHearts()
@@ -1926,7 +1974,39 @@ function updatePlayer(dt) {
     p.vy = cfg().lowGrav ? -15.6 : -13.7; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; sfx('jump');
     burst(p.x + 16, p.y + p.h, '#ffffff', 7, 2.2);
   }
-  p.vy = Math.min(p.vy + (cfg().lowGrav ? (keys.jump && p.vy < 0 ? 0.24 : 0.34) : (keys.jump && p.vy < 0 ? 0.42 : 0.58)), cfg().lowGrav ? 9 : 14);
+  /* Voo curto da capa MAG (só com a roupa especial): o pulo normal vem
+     primeiro; segurando o Pular no ar, perto do topo do pulo ou caindo,
+     a capa abre e o herói sobe voando por até 3 segundos (a barrinha
+     esvazia, inclusive encostado no teto ou embaixo de plataforma).
+     Soltou o botão — ou o voo acabou — ele desce devagar planando de
+     capa aberta, sem recuperar altura: só pousando no chão recarrega.
+     Com a capa aberta quem manda na velocidade vertical é ela, sem a
+     gravidade somando por cima (senão o planar acelerava até cair). */
+  const wasFlying = p.flying;
+  p.flying = false; p.gliding = false;
+  let capeActive = false;
+  if (specialOutfit && !p.onGround) {
+    if (keys.jump && p.flyT > 0 && (wasFlying || p.vy > -4.5)) {
+      p.flying = true; p.capeUsed = true; capeActive = true;
+      p.flyT = Math.max(0, p.flyT - dt);
+      p.vy = lerp(p.vy, p.y <= FLY_CEIL_Y ? 0.4 : FLY_RISE, 0.18);
+      if (!wasFlying) sfx('fly');
+      if (p.flyT <= 0) {
+        p.flying = false; p.gliding = true; sfx('flyEnd');
+        floater(p.x + 16, p.y - 20, '🪽 Voo acabou! Pousa para recarregar', '#bfeaff');
+      }
+    } else if (p.capeUsed) {
+      p.gliding = true; capeActive = true;
+      if (p.vy > GLIDE_FALL) p.vy = lerp(p.vy, GLIDE_FALL, 0.25);
+      else p.vy = Math.min(p.vy + (p.vy < 0 ? 0.5 : 0.16), GLIDE_FALL);
+    }
+    if ((p.flying || p.gliding) && Math.random() < (p.flying ? 0.55 : 0.3))
+      particles.push({ x: p.x + 16 - p.dir * 24 + (Math.random() - .5) * 22, y: p.y + 30 + Math.random() * 26,
+        vx: -p.dir * (1.2 + Math.random()), vy: p.flying ? 2.3 : 0.9,
+        life: .38, t: 0, color: 'rgba(255,255,255,.85)', r: 2.8 + Math.random() * 1.6, grav: 0 });
+  }
+  if (!capeActive)
+    p.vy = Math.min(p.vy + (cfg().lowGrav ? (keys.jump && p.vy < 0 ? 0.24 : 0.34) : (keys.jump && p.vy < 0 ? 0.42 : 0.58)), cfg().lowGrav ? 9 : 14);
 
   /* puxão do buraco negro: no ar, ele puxa o herói para o centro
      dos redemoinhos — dá para vencer andando contra, mas muda o pulo */
@@ -1967,11 +2047,18 @@ function updatePlayer(dt) {
       else if (p.vy < 0) {
         p.y = s.y + s.h; p.vy = 0;
         if (s.kind === 'q' && !s.broken) breakBlock(s);
-        else if (s.kind === 'stone') { s.bump = 0.18; sfx('clang'); }
+        else if (s.kind === 'stone') { if (!s.bump) sfx('clang'); s.bump = 0.18; }
       }
     }
   });
   if (p.onGround) { p.coyote = 0.12; if (!wasGround) burst(p.x + 16, p.y + p.h, '#ffffff', 5, 1.8); }
+  /* pousou no chão/plataforma: voo recarregado na hora */
+  if (p.onGround && (p.capeUsed || p.flyT < FLY_MAX)) {
+    const wasEmpty = p.flyT <= 0;
+    resetFlight();
+    if (wasEmpty && specialOutfit)
+      floater(p.x + 16, p.y - 18, '🪽 Voo recarregado!', '#7fd4ff');
+  }
   if (p.onGround && Math.abs(p.vx) > 0.6) {
     p.runPhase += dt * 13;
     if (Math.random() < 0.25) particles.push({ x: p.x + 16 - p.dir * 14, y: p.y + p.h - 2, vx: -p.dir * .7, vy: -.6, life: .4, t: 0, color: '#ffffff', r: 3.4, grav: -.02 });
@@ -1996,7 +2083,7 @@ function updatePlayer(dt) {
       p.x = p.lastSafeX;
       p.y = p.lastSafeY - p.h - 4;
     }
-    p.vx = 0; p.vy = 0; p.invuln = 1.8;
+    p.vx = 0; p.vy = 0; p.invuln = 1.8; resetFlight();
     if (p.hearts <= 0) { p.dead = true; loseLevel(); return; }
     toast(lostHeart
       ? '🕳️ Sugado pelo buraco negro: -1 coração!'
@@ -2008,7 +2095,7 @@ function updatePlayer(dt) {
     if (bossStarted && cfg().kind === 'tatu') {
       /* buraco do Tatu-Bola é toca rasa: sai de lá sem perder coração */
       sfx('stomp'); burst(ARENA_X + 130, GROUND_Y - 8, '#ffffff', 16, 3.6);
-      p.x = ARENA_X + 112; p.y = GROUND_Y - p.h - 6; p.vx = 0; p.vy = 0; p.invuln = 1.4;
+      p.x = ARENA_X + 112; p.y = GROUND_Y - p.h - 6; p.vx = 0; p.vy = 0; p.invuln = 1.4; resetFlight();
       toast('🕳️ Cuidado com os buracos do Cristal Gigante!', 1500);
       return;
     }
@@ -2018,7 +2105,7 @@ function updatePlayer(dt) {
     if (p.hearts <= 0) { p.dead = true; p.y = GROUND_Y - p.h; loseLevel(); return; }
     if (!bossStarted) { p.x = p.lastSafeX; p.y = p.lastSafeY - p.h - 6; }
     else { p.x = bossStarted ? ARENA_X + 150 : Math.max(120, p.lastSafeX - 60); p.y = GROUND_Y - p.h - 6; }
-    p.vx = 0; p.vy = 0; p.invuln = 1.8;
+    p.vx = 0; p.vy = 0; p.invuln = 1.8; resetFlight();
     toast(water ? '🕳️ O buraco negro sugou! Cuidado!' : 'Opa! Cuidado com o buraco', 1700);
     return;
   }
@@ -5482,15 +5569,17 @@ function drawHero(px, py, opts) {
   const punchT = opts.punch || 0, sandalT = opts.sandal || 0, throwT = opts.throwA || 0;
   const hurt = !!opts.hurt;
   const outfit = !!opts.outfit;   // roupa especial MAG (logo do canal)
+  const capeOpen = clamp(opts.capeOpen || 0, 0, 1);   // capa aberta no voo curto
   const phase = opts.phase || 0;
   const punching = punchT > 0, throwing = throwT > 0;
   const punchExt = punching ? Math.sin(clamp((0.3 - punchT) / 0.3, 0, 1) * Math.PI) : 0;
   const sandalExt = sandalT > 0 ? Math.sin(clamp((0.32 - sandalT) / 0.32, 0, 1) * Math.PI) : 0;
   const throwExt = throwing ? Math.sin(clamp((0.34 - throwT) / 0.34, 0, 1) * Math.PI) : 0;
   const swing = walking ? Math.sin(phase) : 0;
-  const bob = walking ? Math.abs(Math.sin(phase)) * 3.6 : Math.sin(time * 2.4) * 1.3;
+  const bob = walking ? Math.abs(Math.sin(phase)) * 3.6
+    : capeOpen > 0 ? Math.sin(time * 7) * 1.7 : Math.sin(time * 2.4) * 1.3;
   const lean = (walking ? 0.04 : 0.015) - punchExt * 0.04 - sandalExt * 0.08 - throwExt * 0.05 +
-               (airborne ? ((opts.vy || 0) < -2 ? -0.03 : 0.05) : 0) + (hurt ? -0.09 : 0);
+               (airborne ? ((opts.vy || 0) < -2 ? -0.03 : 0.05) : 0) + capeOpen * 0.08 + (hurt ? -0.09 : 0);
 
   ctx.save();
   ctx.translate(px, py - bob);
@@ -5663,6 +5752,11 @@ function drawHero(px, py, opts) {
       kneeX = hipX + 14 + sandalExt * 16; kneeY = hipY + 18 - sandalExt * 12;
       footX = hipX + 14 + sandalExt * 34; footY = -4 - sandalExt * 30;
       lift = sandalExt;
+    } else if (airborne && capeOpen > 0) {
+      /* voando/planando: perninhas esticadas para trás, pose de herói */
+      if (front) { kneeX = hipX + 8; kneeY = hipY + 22; footX = hipX - 2; footY = -8; }
+      else { kneeX = hipX - 10; kneeY = hipY + 24; footX = hipX - 20; footY = -10; }
+      lift = 1;
     } else if (airborne) {
       if (front) { kneeX = hipX + 15; kneeY = hipY + 17; footX = hipX + 5; footY = -15; }
       else { kneeX = hipX - 7; kneeY = hipY + 20; footX = hipX - 13; footY = -18; }
@@ -5742,29 +5836,32 @@ function drawHero(px, py, opts) {
   }
 
   if (outfit) {
-    /* capa vermelha da roupa especial, balançando atrás do herói */
-    const capeWave = Math.sin(time * (opts.celebrate ? 9 : 6.5)) * (opts.celebrate ? 10 : 6)
-      + (walking ? 12 : 4) + (airborne ? 9 : 0);
+    /* capa vermelha da roupa especial, balançando atrás do herói;
+       no voo curto ela abre bem larga e levantada, como asa/paraquedas */
+    const capeWave = Math.sin(time * (opts.celebrate ? 9 : capeOpen > 0 ? 10 : 6.5))
+        * (opts.celebrate ? 10 : capeOpen > 0 ? 8 : 6)
+      + (walking ? 12 : 4) + (airborne ? 9 : 0) + capeOpen * 18;
+    const capeLift = capeOpen * 30;
     ctx.beginPath();
     ctx.moveTo(-6, -100);
-    ctx.quadraticCurveTo(-40 - capeWave, -98, -64 - capeWave, -60 + capeWave * 0.4);
-    ctx.quadraticCurveTo(-70 - capeWave, -36 + capeWave * 0.5, -46 - capeWave * 0.7, -14 + capeWave * 0.3);
-    ctx.quadraticCurveTo(-26, -34, -20, -58);
+    ctx.quadraticCurveTo(-42 - capeWave, -100 - capeLift * 0.55, -66 - capeWave, -62 - capeLift * 0.45 + capeWave * 0.25);
+    ctx.quadraticCurveTo(-74 - capeWave, -34 - capeLift * 0.3 + capeWave * 0.4, -48 - capeWave * 0.7, -12 - capeLift * 0.25 + capeWave * 0.25);
+    ctx.quadraticCurveTo(-28 - capeOpen * 8, -34 - capeLift * 0.2, -20, -58);
     ctx.quadraticCurveTo(-16, -82, -6, -100);
     ctx.closePath();
     ctx.fillStyle = '#d62839'; ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.8; ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-14, -96);
-    ctx.quadraticCurveTo(-36 - capeWave, -84, -46 - capeWave, -52 + capeWave * 0.4);
+    ctx.quadraticCurveTo(-36 - capeWave, -84 - capeLift * 0.4, -46 - capeWave, -52 - capeLift * 0.35 + capeWave * 0.4);
     ctx.quadraticCurveTo(-34, -58, -24, -72);
     ctx.quadraticCurveTo(-20, -86, -14, -96);
     ctx.closePath();
     ctx.fillStyle = 'rgba(120,10,24,.45)'; ctx.fill();
     ctx.strokeStyle = 'rgba(255,190,190,.75)'; ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(-20 - capeWave * 0.5, -90);
-    ctx.quadraticCurveTo(-38 - capeWave, -74, -44 - capeWave, -50 + capeWave * 0.4);
+    ctx.moveTo(-20 - capeWave * 0.5, -90 - capeLift * 0.35);
+    ctx.quadraticCurveTo(-38 - capeWave, -74 - capeLift * 0.4, -44 - capeWave, -50 - capeLift * 0.3 + capeWave * 0.4);
     ctx.stroke();
     /* raios azuis soltando poder em volta do corpo */
     const bolt = (bx, by, bs, flip) => {
@@ -5788,6 +5885,8 @@ function drawHero(px, py, opts) {
   let bElX, bElY, bHandX, bHandY;
   if (punching || throwing) {
     bElX = bShX - 6; bElY = bShY + 20; bHandX = -12; bHandY = -74;
+  } else if (capeOpen > 0) {
+    bElX = bShX - 16; bElY = bShY + 4; bHandX = bShX - 28; bHandY = bShY - 18;
   } else if (airborne) {
     bElX = bShX - 13; bElY = bShY + 10; bHandX = bShX - 20; bHandY = bShY - 8;
   } else {
@@ -5995,6 +6094,9 @@ function drawHero(px, py, opts) {
     fHandY = fShY + Math.sin(tAng) * 46;
     fElX = (fShX + fHandX) / 2 + 7;
     fElY = (fShY + fHandY) / 2 + 5;
+  } else if (capeOpen > 0) {
+    /* braço da frente esticado para cima e para frente, voando */
+    fElX = fShX + 16; fElY = fShY + 2; fHandX = fShX + 30; fHandY = fShY - 22;
   } else if (airborne) {
     fElX = fShX + 14; fElY = fShY + 9; fHandX = fShX + 22; fHandY = fShY - 10;
   } else {
@@ -6213,7 +6315,8 @@ function drawPlayer() {
     ctx.globalAlpha = 0.35;   // piscadinha de invencibilidade
   }
   const cx = p.x + p.w / 2 - camX, feetY = p.y + p.h;
-  ell(cx, Math.min(feetY + 6, GROUND_Y + 8), 30, 7.5, 'rgba(70,120,180,.35)');
+  const shadowW = clamp(30 - Math.max(0, GROUND_Y - feetY) * 0.035, 14, 30);
+  ell(cx, Math.min(feetY + 6, GROUND_Y + 8), shadowW, 7.5, 'rgba(70,120,180,.35)');
   const c = cfg();
   if (c.night) {  // lanterninha do herói na noite
     const lx = cx + p.dir * 38, ly = feetY - 62;
@@ -6226,6 +6329,7 @@ function drawPlayer() {
     punch: p.punchT, sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
     hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, ski: !!c.ski,
     outfit: specialOutfit,
+    capeOpen: specialOutfit && p.flying ? 0.8 : specialOutfit && p.gliding ? 1 : 0,
   });
   ctx.globalAlpha = 1;
 }
@@ -8329,7 +8433,7 @@ function drawOutfitShow() {
   } else {
     const q = Math.min(1, (p - swapP) / 0.28);
     const pop = 1 + 2.2 * Math.pow(q - 1, 3) + 1.2 * Math.pow(q - 1, 2);   // easeOutBack
-    drawHero(cx, feetY, { dir: 1, phase: 0, scale: 1.6 + 0.5 * pop, outfit: true, celebrate: true });
+    drawHero(cx, feetY, { dir: 1, phase: 0, scale: 1.6 + 0.5 * pop, outfit: true, celebrate: true, capeOpen: 0.85 });
   }
   /* clarão da troca de roupa */
   if (p > swapP - 0.05 && p < swapP + 0.2) {
@@ -8361,6 +8465,18 @@ function drawOutfitShow() {
     ctx.font = '800 27px "Baloo 2", sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.fillText('Poder ilimitado +1 coração ❤️', 0, 2);
+    ctx.restore();
+    /* plaquinha do voo curto, embaixo do herói */
+    ctx.save();
+    ctx.translate(cx, 502);
+    ctx.scale(pop, pop);
+    rr(-342, -23, 684, 46, 23);
+    ctx.fillStyle = 'rgba(16,44,84,.88)'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#ffd93b'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 23px "Baloo 2", sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('🪽 Voo curto de 3s: segure Pular · pousou, recarregou!', 0, 2);
     ctx.restore();
   }
   ctx.restore();
@@ -8395,7 +8511,7 @@ function stepGame(dt) {
   if (outfitShowT > 0) {
     outfitShowT = Math.max(0, outfitShowT - dt);
     if (outfitShowT <= 0)
-      toast('⚡ Roupa especial vestida! Poder ilimitado e ' + heartsOnRetry() + ' corações!', 2600);
+      toast('⚡ Roupa especial! Segure o Pular no ar para voar 3s!', 2800);
     return;
   }
 
@@ -8411,6 +8527,7 @@ function stepGame(dt) {
     const dim = player.powerCd > 0;
     if (dim !== powerBtnDim) { powerBtnDim = dim; $('btnPower').style.opacity = dim ? '0.45' : '1'; }
     updateSandalButton();
+    updateFlyBar();
     /* câmera */
     if (bossStarted) camX = lerp(camX, boss && boss.kind === 'coruja' ? ARENA_X + 20 : ARENA_X - 40, 0.06);
     else {
@@ -8509,7 +8626,8 @@ window.GS = { startLevel, showMenu, player, LEVELS, keys, pressPunch, pressSanda
               get coins() { return coins; }, get stars() { return stars; }, collectCheck,
               get coinGoal() { return { total: levelCoinTotal, taken: levelCoinsTaken, allCoinsHeart, extraHeartBonus, heartsOnRetry: heartsOnRetry() }; },
               defeatEnemy, unlockSpecialOutfit,
-              get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry() }; },
+              get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry(),
+                flyT: player.flyT, flying: player.flying, gliding: player.gliding }; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },
               get enemyShots() { return enemyShots; }, get sandalShots() { return sandalShots; }, get levelIdx() { return levelIdx; } };
 
