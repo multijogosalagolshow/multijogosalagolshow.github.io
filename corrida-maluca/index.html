@@ -44,11 +44,58 @@
   .finish.show { display: flex; }
   .finish h2 { margin: 0; font-family: "Press Start 2P", monospace; font-size: clamp(18px, 4.5vw, 34px); color: #ffd93b; text-shadow: 3px 3px 0 #b33; line-height: 1.5; }
   .finish p { margin: 0; font-size: clamp(15px, 2.6vw, 20px); font-weight: 700; }
-  .finish button {
+  .finish button, .startBtn {
     font: inherit; font-weight: 800; font-size: 18px; cursor: pointer;
     background: #ffd93b; color: #40260a; border: 0; border-radius: 999px;
-    padding: 14px 30px; min-height: 52px; box-shadow: 0 4px 0 #c79a12;
+    padding: 12px 28px; min-height: 50px; box-shadow: 0 4px 0 #c79a12;
   }
+  .finish { gap: 5px; padding: 8px; background: rgba(8,10,24,.78); }
+  .finish h2 { font-size: clamp(16px, 3.6vw, 28px); }
+  .finish p { font-size: clamp(13px, 2.2vw, 17px); }
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; }
+  .podCol { display: flex; flex-direction: column; align-items: center; gap: 2px; width: clamp(74px, 17vw, 118px); }
+  .podCol canvas { width: 50%; max-width: 68px; height: auto; }
+  .podName { font-weight: 800; font-size: clamp(11px, 2vw, 15px); line-height: 1.1; }
+  .podName.me { color: #ffd93b; }
+  .podBlock {
+    width: 100%; border-radius: 8px 8px 0 0; display: flex; align-items: center; justify-content: center;
+    font-family: "Press Start 2P", monospace; font-size: clamp(14px, 3vw, 22px); color: #40260a;
+    border: 3px solid rgba(255,255,255,.65); border-bottom: 0;
+  }
+  .standList {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; text-align: left;
+    font-weight: 700; font-size: clamp(11.5px, 2vw, 15px);
+  }
+  .standList .me { color: #ffd93b; }
+  .finishBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .finishBtns .alt { background: #3457c9; color: #fff; box-shadow: 0 4px 0 #1e357c; }
+  .finishBtns button { padding: 9px 20px; min-height: 44px; font-size: clamp(14px, 2.6vw, 18px); }
+  .select {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
+    gap: 5px; padding: 8px 10px; text-align: center;
+    background: linear-gradient(#1598c9 0%, #0d3b2e 78%);
+  }
+  .select.show { display: flex; }
+  .select h2 {
+    margin: 2px 0 0; font-family: "Press Start 2P", monospace;
+    font-size: clamp(14px, 3.4vw, 26px); color: #ffd93b; text-shadow: 3px 3px 0 #b33; line-height: 1.45;
+  }
+  .select .sub { margin: 0; font-weight: 700; font-size: clamp(12px, 2.2vw, 16px); color: #dfe5ff; }
+  .cards {
+    flex: 1; min-height: 0; width: 100%; max-width: 640px;
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 8px;
+  }
+  .card {
+    font: inherit; cursor: pointer; color: #fff; border-radius: 14px; padding: 6px 4px;
+    background: rgba(255,255,255,.10); border: 3px solid rgba(255,255,255,.28);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    min-height: 0; overflow: hidden;
+  }
+  .card canvas { width: 34%; max-width: 76px; min-width: 34px; height: auto; }
+  .card .nm { font-weight: 900; font-size: clamp(12px, 2.4vw, 17px); line-height: 1.1; }
+  .card .ds { font-size: clamp(10px, 1.9vw, 13px); color: #c9d4ff; line-height: 1.15; }
+  .card.sel { border-color: #ffd93b; background: rgba(255,217,59,.22); box-shadow: 0 0 0 2px rgba(255,217,59,.5), 0 6px 18px rgba(0,0,0,.4); }
+  .startBtn { font-size: clamp(15px, 3vw, 21px); padding: 9px 42px; min-height: 44px; }
   .controls {
     display: flex; align-items: stretch; justify-content: space-between; gap: 10px;
     padding: 8px 10px 10px; max-width: 980px; width: 100%; margin: 0 auto;
@@ -104,8 +151,28 @@
       <canvas id="game" width="640" height="480" aria-label="Corrida com 6 corredores: Guardião, Caranguejo, Tartaruga, Gaivota, Cachorrinho preto e Macaco"></canvas>
       <div class="finish" id="finish">
         <h2 id="finishTitle">FIM!</h2>
+        <div class="podium" id="podium"></div>
         <p id="finishText"></p>
-        <button id="againBtn" type="button">Correr de novo</button>
+        <div class="standList" id="standList"></div>
+        <div class="finishBtns">
+          <button id="againBtn" type="button">Correr de novo</button>
+          <button id="changeBtn" type="button" class="alt">Trocar corredor</button>
+        </div>
+      </div>
+      <div class="select show" id="select">
+        <h2>🏁 Corrida Maluca</h2>
+        <p class="sub">Escolha seu corredor · 3 voltas · itens na pista</p>
+        <p class="sub" id="recordLine"></p>
+        <div class="cards" id="cards"></div>
+        <button class="startBtn" id="startBtn" type="button">🏁 CORRER!</button>
+      </div>
+      <div class="finish" id="pause">
+        <h2>⏸ PAUSADO</h2>
+        <div class="finishBtns">
+          <button id="resumeBtn" type="button">Continuar</button>
+          <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
+          <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
+        </div>
       </div>
     </div>
   </div>
@@ -120,8 +187,9 @@
         <button class="restart itemBtn" id="btnItem" type="button">☆ Sem item</button>
         <button class="restart" id="restartBtn" type="button">↺ Reiniciar</button>
         <button class="restart" id="soundBtn" type="button">Som ligado</button>
+        <button class="restart" id="pauseBtn" type="button">⏸ Pausa</button>
       </div>
-      <div class="hint">Setas do teclado dirigem<br>Espaço = derrapada (segura na curva p/ turbo) · C = usar item</div>
+      <div class="hint">Setas do teclado dirigem<br>Espaço = derrapada (segura na curva p/ turbo) · C = item · P = pausa</div>
     </div>
     <div class="cluster">
       <button class="btn drift" id="btnDrift" type="button" aria-label="Pular e derrapar"><span class="ico">⤴</span>Derrapa</button>
@@ -282,13 +350,25 @@
 
   /* ---------------- estado da corrida ---------------- */
   var RACERS = [
-    { id: "guardiao",   name: "Guardião",   color: "#1d6fe0", dot: "#2f8bff", label: "G" },
-    { id: "caranguejo", name: "Caranguejo", color: "#e63946", dot: "#ff4757", label: "C" },
-    { id: "tartaruga",  name: "Tartaruga",  color: "#1d9e4b", dot: "#2ed573", label: "T" },
-    { id: "gaivota",    name: "Gaivota",    color: "#37c8ff", dot: "#7fe3f7", label: "V" },
-    { id: "cachorrinho",name: "Cachorrinho",color: "#8a3ffc", dot: "#b197fc", label: "P" },
-    { id: "macaco",     name: "Macaco",     color: "#2f9e44", dot: "#69db7c", label: "M" }
+    { id: "guardiao",   name: "Guardião",   color: "#1d6fe0", dot: "#2f8bff", label: "G", top: 140, turn: 1.00, accel: 1.00, desc: "Equilibrado" },
+    { id: "caranguejo", name: "Caranguejo", color: "#e63946", dot: "#ff4757", label: "C", top: 138, turn: 1.14, accel: 1.02, desc: "Rei das curvas" },
+    { id: "tartaruga",  name: "Tartaruga",  color: "#1d9e4b", dot: "#2ed573", label: "T", top: 136, turn: 1.08, accel: 1.12, desc: "Arrancada forte" },
+    { id: "gaivota",    name: "Gaivota",    color: "#37c8ff", dot: "#7fe3f7", label: "V", top: 144, turn: 0.94, accel: 0.98, desc: "Mais rápida" },
+    { id: "cachorrinho",name: "Cachorrinho",color: "#8a3ffc", dot: "#b197fc", label: "P", top: 139, turn: 1.06, accel: 1.06, desc: "Ágil e esperto" },
+    { id: "macaco",     name: "Macaco",     color: "#2f9e44", dot: "#69db7c", label: "M", top: 142, turn: 0.97, accel: 1.04, desc: "Turbo arteiro" }
   ];
+  var playerMeta = RACERS[0], selectedIdx = 0, screen = "select", paused = false;
+  var lapStart = 0, bestLap = 0, bestTotal = 0, newRecord = false;
+  try {
+    bestLap = parseFloat(localStorage.getItem("corridaMalucaBestLap")) || 0;
+    bestTotal = parseFloat(localStorage.getItem("corridaMalucaBestTotal")) || 0;
+  } catch (e) { bestLap = 0; bestTotal = 0; }
+  function saveRecords() {
+    try {
+      if (bestLap > 0) localStorage.setItem("corridaMalucaBestLap", String(bestLap));
+      if (bestTotal > 0) localStorage.setItem("corridaMalucaBestTotal", String(bestTotal));
+    } catch (e) {}
+  }
   var player, rivals, raceTime, countdown, finished, particles;
   var goT, countStage, items, projectiles, itemMsg, itemMsgT, itemMsgColor;
   var heldItem, itemRollT, itemRollFinal, rollTickT;
@@ -305,13 +385,15 @@
     };
     camAng = start.ang; camBackCur = CAM_BACK;
     // grade de largada: 5 rivais em fileiras, jogador atrás no meio
-    var grid = [
-      { meta: RACERS[1], s: 30, lat: -34, top: 131, phase: 0.0 },
-      { meta: RACERS[2], s: 30, lat: 34,  top: 127, phase: 2.4 },
-      { meta: RACERS[3], s: 16, lat: -34, top: 133, phase: 4.1 },
-      { meta: RACERS[4], s: 16, lat: 34,  top: 129, phase: 1.3 },
-      { meta: RACERS[5], s: 2,  lat: 0,   top: 132, phase: 5.2 }
+    var slots = [
+      { s: 30, lat: -34, phase: 0.0 }, { s: 30, lat: 34, phase: 2.4 },
+      { s: 16, lat: -34, phase: 4.1 }, { s: 16, lat: 34, phase: 1.3 },
+      { s: 2,  lat: 0,   phase: 5.2 }
     ];
+    var others = RACERS.filter(function (r) { return r.id !== playerMeta.id; });
+    var grid = slots.map(function (sl, i) {
+      return { meta: others[i], s: sl.s, lat: sl.lat, top: others[i].top - 10, phase: sl.phase };
+    });
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
                phase: g.phase, progress: g.s, lean: 0, yawVis: 0,
@@ -323,7 +405,8 @@
       r.y = rp.y + (Math.cos(rp.ang)) * r.lat;
       r.ang = rp.ang;
     });
-    raceTime = 0; countdown = 3.0; finished = false; particles = [];
+    raceTime = 0; countdown = 3.0; finished = false; particles = []; lapStart = 0; newRecord = false; paused = false;
+    document.getElementById("pause").classList.remove("show");
     heldItem = null; itemRollT = 0; itemRollFinal = null; rollTickT = 0;
     syncItemButton();
     goT = 0; countStage = 3; itemMsg = ""; itemMsgT = 0; itemMsgColor = "#ffd93b";
@@ -363,6 +446,12 @@
   }
 
   function update(dt) {
+    if (paused) return;
+    if (screen === "select") {   // tela de escolha: karts parados na grade, só balançando
+      player.bobPhase += dt * 4;
+      rivals.forEach(function (r) { r.bob += dt * 4; });
+      return;
+    }
     /* direção suave: o volante persegue o comando, não liga/desliga seco */
     var steerInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     var steerRate = steerInput !== 0 ? 5.5 : 7.5;
@@ -397,7 +486,7 @@
       player.vx *= dk; player.vy *= dk;
       player.x += player.vx * dt; player.y += player.vy * dt;
       player.speed = Math.hypot(player.vx, player.vy);
-      player.wheelAng += player.speed * dt / 7;
+      player.wheelAng += player.speed * dt / 9;
       player.bobPhase += dt * (4 + player.speed * 0.13);
       stepParticles(dt); updateCamera(dt);
       return;
@@ -450,13 +539,13 @@
     /* virar: forte em velocidade média, um pouco menos no talo; derrapando vira mais */
     var speedFactor = clamp(Math.abs(fSpeed) / 44, 0, 1);
     var highDamp = 1 - 0.26 * clamp((Math.abs(fSpeed) - 92) / 58, 0, 1);
-    var turnRate = 2.05 * speedFactor * highDamp * (player.drifting ? 1.3 : 1);
+    var turnRate = 2.05 * playerMeta.turn * speedFactor * highDamp * (player.drifting ? 1.3 : 1);
     player.ang += player.steerAngle * turnRate * dt * (fSpeed < 0 ? -1 : 1);
     if (player.drifting) player.ang += player.driftDir * 0.2 * speedFactor * dt;
     fx = Math.cos(player.ang); fy = Math.sin(player.ang); rx = -fy; ry = fx;
 
     /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
-    var topSpeed = player.offRoad ? 58 : 140;
+    var topSpeed = player.offRoad ? 58 : playerMeta.top;
     if (player.boostT > 0) topSpeed = 180;
     if (player.starT > 0) {
       player.starT -= dt;
@@ -464,7 +553,7 @@
       if (Math.random() < dt * 22) spawnSparks(player.x, player.y, player.ang, 1, 1);
     }
     var force = 0;
-    if (keys.gas) force = 132 * Math.max(0, 1 - fSpeed / topSpeed) + 16 + (player.boostT > 0 ? 95 : 0) + (player.drifting ? 42 : 0) + (player.starT > 0 ? 55 : 0);
+    if (keys.gas) force = (132 * Math.max(0, 1 - fSpeed / topSpeed) + 16) * playerMeta.accel + (player.boostT > 0 ? 95 : 0) + (player.drifting ? 42 : 0) + (player.starT > 0 ? 55 : 0);
     if (keys.brake) force = fSpeed > 6 ? -165 : -72;
     player.vx += fx * force * dt;
     player.vy += fy * force * dt;
@@ -493,7 +582,7 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
     player.speed = player.vx * fx + player.vy * fy;
-    player.wheelAng += player.speed * dt / 7;
+    player.wheelAng += player.speed * dt / 9;
     player.bobPhase += dt * (5 + Math.abs(player.speed) * 0.15);
     if (keys.gas && player.speed > 8 && Math.random() < dt * 15) {
       var exSide = Math.random() < 0.5 ? -1 : 1;
@@ -526,7 +615,16 @@
       player.progress += delta;
     }
     player.idx = n2.idx;
-    player.lap = Math.max(1, Math.floor(player.progress / TRACK_LEN) + 1);
+    var newLap = Math.max(1, Math.floor(player.progress / TRACK_LEN) + 1);
+    if (newLap > player.lap && newLap <= TOTAL_LAPS) {
+      var lapTime = raceTime - lapStart;
+      lapStart = raceTime;
+      if (bestLap === 0 || lapTime < bestLap) { bestLap = lapTime; saveRecords(); }
+      itemMsg = "VOLTA " + newLap + " · " + fmtTime(lapTime);
+      itemMsgColor = "#7fe3f7"; itemMsgT = 1.8;
+      jingle();
+    }
+    player.lap = newLap;
     if (player.progress >= TRACK_LEN * TOTAL_LAPS) finishRace();
 
     /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
@@ -574,7 +672,7 @@
         r.yawVis += (clamp(r.latVel * 0.006 + bendSigned * 0.22, -0.45, 0.45) - r.yawVis) * Math.min(1, dt * 6);
       }
       r.bob += dt * (5 + r.speed * 0.15);
-      r.wheelAng += r.speed * dt / 7;
+      r.wheelAng += r.speed * dt / 9;
       if (r.speed > 42 && Math.random() < dt * 6) {
         particles.push({ x: r.x - Math.cos(r.ang) * 9, y: r.y - Math.sin(r.ang) * 9,
           vx: -Math.cos(r.ang) * 26, vy: -Math.sin(r.ang) * 26,
@@ -758,7 +856,7 @@
 
   function normAng(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
   function standings() {
-    var list = [{ meta: RACERS[0], progress: player.progress }];
+    var list = [{ meta: playerMeta, progress: player.progress }];
     rivals.forEach(function (r) { list.push({ meta: r.meta, progress: r.progress }); });
     list.sort(function (a, b) { return b.progress - a.progress; });
     return list;
@@ -770,13 +868,53 @@
   }
   function finishRace() {
     finished = true;
+    var finalLap = raceTime - lapStart;
+    if (bestLap === 0 || finalLap < bestLap) bestLap = finalLap;
+    if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
+    saveRecords();
+    var list = standings();
     var pos = positionOf(player.progress);
-    var titles = ["1º LUGAR! 🏆", "2º LUGAR!", "3º LUGAR!", "4º LUGAR!", "5º LUGAR!", "6º LUGAR!"];
+    var titles = ["1º LUGAR! 🏆", "2º LUGAR! 🥈", "3º LUGAR! 🥉", "4º LUGAR!", "5º LUGAR!", "6º LUGAR!"];
     document.getElementById("finishTitle").textContent = titles[pos - 1];
     document.getElementById("finishText").textContent =
-      "Você completou as " + TOTAL_LAPS + " voltas em " + fmtTime(raceTime) + ".";
+      playerMeta.name + " · " + TOTAL_LAPS + " voltas em " + fmtTime(raceTime) +
+      (newRecord ? " · NOVO RECORDE! ⭐" : bestTotal > 0 ? " · recorde " + fmtTime(bestTotal) : "");
+    // pódio 2º - 1º - 3º com retratos
+    var podium = document.getElementById("podium");
+    podium.innerHTML = "";
+    var heights = [46, 33, 23], colors = ["#ffd93b", "#dfe5ff", "#f2a65a"], medals = ["1º", "2º", "3º"];
+    [1, 0, 2].forEach(function (idx) {
+      var e = list[idx];
+      var col = document.createElement("div"); col.className = "podCol";
+      var cv = document.createElement("canvas"); cv.width = 120; cv.height = 120;
+      col.appendChild(cv);
+      var nm = document.createElement("div");
+      nm.className = "podName" + (e.meta.id === playerMeta.id ? " me" : "");
+      nm.textContent = (idx === 0 ? "🏆 " : "") + e.meta.name;
+      col.appendChild(nm);
+      var blk = document.createElement("div"); blk.className = "podBlock";
+      blk.style.height = heights[idx] + "px"; blk.style.background = colors[idx];
+      blk.textContent = medals[idx];
+      col.appendChild(blk);
+      podium.appendChild(col);
+      drawPortraitTo(cv, e.meta.id);
+    });
+    var sl = document.getElementById("standList");
+    sl.innerHTML = "";
+    list.forEach(function (e, idx) {
+      var d = document.createElement("div");
+      if (e.meta.id === playerMeta.id) d.className = "me";
+      d.textContent = (idx + 1) + "º " + e.meta.name;
+      sl.appendChild(d);
+    });
     document.getElementById("finish").classList.add("show");
     fanfare();
+  }
+  function drawPortraitTo(cv, kind) {
+    var mainCtx = ctx;
+    ctx = cv.getContext("2d");
+    drawPortrait(cv.width / 2, cv.height / 2, cv.width / 2 - 3, kind);
+    ctx = mainCtx;
   }
   function fmtTime(t) {
     var m = Math.floor(t / 60), s = t - m * 60;
@@ -965,13 +1103,18 @@
       macaco:      { body: "#2f9e44", light: "#69db7c", dark: "#1e6b2e", deep: "#12451d" }
     };
     var pal = PALS[kind] || PALS.guardiao;
+    var sideAmt = clamp(mo.side || 0, -1, 1);
+    if (Math.abs(sideAmt) > 0.30) {
+      drawKartSide(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, mo);
+      return;
+    }
     ctx.save();
     ctx.translate(cx, baseY);
     // sombra colada no chão + marca escura onde cada pneu encosta
     var shK = 1 - Math.min(0.3, hopPx / 110);
     ell(0, 2.5 * u, 50 * u * shK, 9.5 * u * shK, "rgba(8,18,8," + (0.42 * shK) + ")", 0, 0);
-    ell(-42 * u, 2 * u, 14 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
-    ell(42 * u, 2 * u, 14 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
+    ell(-43 * u, 2 * u, 16 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
+    ell(43 * u, 2 * u, 16 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
     // movimento do corpo: balanço curtinho da suspensão + achatamento,
     // inclinação pequena só na curva e topo deslocando para o lado da virada
     var bobY = Math.sin(mo.phase) * 1.5 * u * sr;
@@ -997,11 +1140,11 @@
     }
     // rodas dianteiras menores, espiando dos lados e virando com o volante
     var fSteerX = steer * 3.2 * u, fWide = 1 + Math.abs(steer) * 0.3;
-    wheel(-40 * u + fSteerX, -31 * u, 8 * u * fWide, 12 * u, u, mo.wheel * 1.25);
-    wheel(40 * u + fSteerX, -31 * u, 8 * u * fWide, 12 * u, u, mo.wheel * 1.25);
-    // rodas traseiras grandes, girando com a velocidade
-    wheel(-42 * u, -16 * u, 12 * u, 17 * u, u, mo.wheel);
-    wheel(42 * u, -16 * u, 12 * u, 17 * u, u, mo.wheel);
+    wheel(-41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
+    wheel(41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
+    // rodas traseiras GRANDES, girando com a velocidade (sulcos + calota)
+    wheel(-43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
+    wheel(43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
     // carroceria baixa e larga, bem assentada sobre as rodas
     ctx.beginPath();
     ctx.moveTo(-40 * u, -8 * u);
@@ -1017,7 +1160,7 @@
     ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(-18 * u, -38 * u, 14 * u, 4 * u, -0.18, 0.45);
     // para-lamas sobre as rodas traseiras
-    [-42, 42].forEach(function (wx) {
+    [-43, 43].forEach(function (wx) {
       ctx.beginPath();
       ctx.ellipse(wx * u, -27 * u, 14 * u, 10 * u, 0, Math.PI * 1.02, Math.PI * 1.98);
       ctx.lineWidth = 7.5 * u; ctx.strokeStyle = OUTLINE; ctx.lineCap = "round"; ctx.stroke();
@@ -1112,33 +1255,65 @@
   }
   function wheel(x, y, rx, ry, u, ang) {
     ang = ang || 0;
-    ell(x, y, rx, ry, gradY(y - ry, y + ry, "#3a3f4a", "#101216"), 3 * u, 0);
-    // sulcos do pneu descendo: a roda está girando para a frente
+    ell(x, y, rx, ry, gradY(y - ry, y + ry, "#454b58", "#0c0e12"), 3.2 * u, 0);
+    // sulcos GROSSOS descendo pelo pneu: dá para ver girando de longe
     ctx.save();
-    ctx.beginPath(); ctx.ellipse(x, y, rx - 1.2 * u, ry - 1.2 * u, 0, 0, Math.PI * 2); ctx.clip();
-    var spacing = ry * 0.54;
+    ctx.beginPath(); ctx.ellipse(x, y, rx - 1 * u, ry - 1 * u, 0, 0, Math.PI * 2); ctx.clip();
+    var spacing = ry * 0.46;
     var off = ((ang * ry) % spacing + spacing) % spacing;
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     for (var yy = y - ry - spacing + off; yy < y + ry + spacing; yy += spacing) {
-      ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 3.4 * u;
+      ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 4.6 * u;
       ctx.beginPath();
-      ctx.moveTo(x - rx * 0.88, yy); ctx.lineTo(x, yy + ry * 0.17); ctx.lineTo(x + rx * 0.88, yy);
+      ctx.moveTo(x - rx * 0.95, yy); ctx.lineTo(x, yy + ry * 0.20); ctx.lineTo(x + rx * 0.95, yy);
       ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,.34)"; ctx.lineWidth = 2 * u;
+      ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.lineWidth = 2.2 * u;
       ctx.beginPath();
-      ctx.moveTo(x - rx * 0.88, yy - 2.4 * u); ctx.lineTo(x, yy + ry * 0.17 - 2.4 * u); ctx.lineTo(x + rx * 0.88, yy - 2.4 * u);
+      ctx.moveTo(x - rx * 0.95, yy + 3.4 * u); ctx.lineTo(x, yy + ry * 0.20 + 3.4 * u); ctx.lineTo(x + rx * 0.95, yy + 3.4 * u);
       ctx.stroke();
+    }
+    // laterais claras do pneu
+    ctx.fillStyle = "rgba(255,255,255,.20)";
+    ctx.fillRect(x - rx, y - ry, rx * 0.34, ry * 2);
+    ctx.fillRect(x + rx * 0.66, y - ry, rx * 0.34, ry * 2);
+    ctx.restore();
+    // calota prateada com 3 raios girando + ponto vermelho marcador
+    ell(x, y, rx * 0.58, ry * 0.46, gradY(y - ry * 0.44, y + ry * 0.44, "#ffffff", "#8b95a8"), 2.6 * u, 0);
+    ctx.strokeStyle = "#39414f"; ctx.lineWidth = 3.4 * u; ctx.lineCap = "round";
+    for (var i = 0; i < 3; i++) {
+      var a = ang + i * Math.PI * 2 / 3;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * rx * 0.5, y + Math.sin(a) * ry * 0.4);
+      ctx.stroke();
+    }
+    ell(x + Math.cos(ang) * rx * 0.42, y + Math.sin(ang) * ry * 0.34,
+        rx * 0.20, rx * 0.20, "#ff2e3e", 1.6 * u, 0);
+    ell(x, y, rx * 0.20, ry * 0.17, "#ffd93b", 1.8 * u, 0);
+  }
+  // roda de lado: círculo com blocos de borracha e raios girando
+  function sideWheel(x, y, r, u, ang) {
+    ell(x, y, r, r, gradY(y - r, y + r, "#454b58", "#0c0e12"), 3.2 * u, 0);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, r - 1 * u, 0, Math.PI * 2); ctx.clip();
+    for (var i = 0; i < 10; i++) {
+      var a = ang + i * Math.PI / 5;
+      var bx = x + Math.cos(a) * r * 0.86, by = y + Math.sin(a) * r * 0.86;
+      ctx.save(); ctx.translate(bx, by); ctx.rotate(a + Math.PI / 2);
+      ctx.fillStyle = i % 2 ? "rgba(255,255,255,.9)" : "rgba(160,170,190,.85)";
+      ctx.fillRect(-r * 0.20, -r * 0.13, r * 0.40, r * 0.26);
+      ctx.restore();
     }
     ctx.restore();
-    // aro prateado com parafusos girando junto
-    ell(x, y, rx * 0.52, ry * 0.42, gradY(y - ry * 0.4, y + ry * 0.4, "#ffffff", "#9aa5b8"), 2.2 * u, 0);
-    for (var i = 0; i < 4; i++) {
-      var a = ang + i * Math.PI / 2;
-      ell(x + Math.cos(a) * rx * 0.3, y + Math.sin(a) * ry * 0.24,
-          rx * 0.14, rx * 0.14, "#454d5e", 0, 0);
+    ell(x, y, r * 0.56, r * 0.56, gradY(y - r * 0.56, y + r * 0.56, "#ffffff", "#8b95a8"), 2.6 * u, 0);
+    ctx.strokeStyle = "#39414f"; ctx.lineWidth = 4 * u; ctx.lineCap = "round";
+    for (var j = 0; j < 3; j++) {
+      var a2 = ang + j * Math.PI * 2 / 3;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a2) * r * 0.5, y + Math.sin(a2) * r * 0.5);
+      ctx.stroke();
     }
-    ell(x, y, rx * 0.19, ry * 0.16, "#565e70", 0, 0);
-    shine(x - rx * 0.24, y - ry * 0.22, rx * 0.2, ry * 0.1, -0.5, 0.8);
+    ell(x + Math.cos(ang) * r * 0.42, y + Math.sin(ang) * r * 0.42, r * 0.17, r * 0.17, "#ff2e3e", 1.6 * u, 0);
+    ell(x, y, r * 0.19, r * 0.19, "#ffd93b", 1.8 * u, 0);
   }
   function flame(x, y, u, level) {
     var big = level >= 2 ? 1.35 : 1;
@@ -1156,6 +1331,256 @@
       ctx.closePath();
       ctx.fillStyle = L[0]; ctx.fill();
     });
+  }
+
+  /* ===== vista LATERAL (curva): kart e personagem de lado, olhando p/ frente.
+     Desenhado virado para +x e espelhado conforme o lado da curva;
+     perto do limiar ele vem "encurtado" (3/4) e abre até o perfil cheio. */
+  function drawKartSide(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, mo) {
+    var u = w / 100;
+    var dir = sideAmt >= 0 ? 1 : -1;
+    var a = Math.min(1, Math.abs(sideAmt));
+    var open = 0.66 + 0.40 * ((a - 0.30) / 0.70);   // 3/4 -> perfil cheio
+    var sr = clamp(mo.speedRatio || 0, 0, 1);
+    ctx.save();
+    ctx.translate(cx, baseY);
+    var shK = 1 - Math.min(0.3, hopPx / 110);
+    ell(0, 2.5 * u, 56 * u * open * shK, 9.5 * u * shK, "rgba(8,18,8," + (0.42 * shK) + ")", 0, 0);
+    ell(dir * -36 * u * open, 2 * u, 17 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
+    ell(dir * 38 * u * open, 2 * u, 15 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
+    var bobY = Math.sin(mo.phase) * 1.5 * u * sr;
+    ctx.translate(0, -hopPx + bobY);
+    ctx.scale(dir * open, 1);   // daqui em diante: frente do kart = +x
+    if (mo.star) {
+      var hue = Math.floor((mo.phase * 42) % 360);
+      ell(0, -52 * u, 64 * u, 52 * u, "hsla(" + hue + ",100%,65%,.30)", 0, 0);
+      for (var si = 0; si < 5; si++) {
+        var sa = mo.phase * 0.55 + si * Math.PI * 2 / 5;
+        starPath(Math.cos(sa) * 60 * u, -52 * u + Math.sin(sa) * 46 * u, 6.5 * u, "#ffe66d", 1.8 * u);
+      }
+    }
+    if (boost) {  // chama saindo para trás, na horizontal
+      var flick = (0.85 + Math.random() * 0.45) * (boostLevel >= 2 ? 1.35 : 1);
+      var layers = boostLevel >= 2
+        ? [["#1e7fe0", 1], ["#37c8ff", 0.7], ["#e6fbff", 0.42]]
+        : [["#e85d04", 1], ["#ff9f1a", 0.7], ["#ffe66d", 0.42]];
+      layers.forEach(function (L) {
+        var sc = L[1];
+        ctx.beginPath();
+        ctx.moveTo(-52 * u, -14 * u - 7 * u * sc);
+        ctx.quadraticCurveTo(-52 * u - 18 * u * flick * sc, -14 * u - 4 * u * sc, -52 * u - 34 * u * flick * sc, -14 * u);
+        ctx.quadraticCurveTo(-52 * u - 18 * u * flick * sc, -14 * u + 4 * u * sc, -52 * u, -14 * u + 7 * u * sc);
+        ctx.closePath();
+        ctx.fillStyle = L[0]; ctx.fill();
+      });
+    }
+    // rodas do lado de lá, espiando atrás da carroceria
+    ctx.globalAlpha = 0.55;
+    sideWheel(-30 * u, -16 * u, 15 * u, u, mo.wheel);
+    sideWheel(44 * u, -14 * u, 12.5 * u, u, mo.wheel * 1.2);
+    ctx.globalAlpha = 1;
+    // carroceria comprida: rabeta atrás (-x), bico na frente (+x)
+    ctx.beginPath();
+    ctx.moveTo(-50 * u, -16 * u);
+    ctx.quadraticCurveTo(-54 * u, -34 * u, -40 * u, -38 * u);
+    ctx.quadraticCurveTo(-16 * u, -43 * u, 8 * u, -40 * u);
+    ctx.quadraticCurveTo(40 * u, -38 * u, 58 * u, -24 * u);
+    ctx.quadraticCurveTo(64 * u, -16 * u, 54 * u, -10 * u);
+    ctx.lineTo(-40 * u, -7 * u);
+    ctx.quadraticCurveTo(-50 * u, -8 * u, -50 * u, -16 * u);
+    ctx.closePath();
+    ctx.fillStyle = gradY(-43 * u, -7 * u, pal.light, pal.body);
+    ctx.fill();
+    ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    shine(24 * u, -34 * u, 16 * u, 3.6 * u, -0.12, 0.45);
+    // faixa lateral + emblema na porta
+    ctx.beginPath();
+    ctx.moveTo(-48 * u, -20 * u);
+    ctx.quadraticCurveTo(0, -25 * u, 56 * u, -19 * u);
+    ctx.lineTo(52 * u, -12 * u);
+    ctx.quadraticCurveTo(0, -17 * u, -46 * u, -13 * u);
+    ctx.closePath();
+    ctx.fillStyle = pal.dark; ctx.fill();
+    ell(-6 * u, -27 * u, 10 * u, 8.5 * u, "#ffffff", 2.6 * u, 0);
+    if (kind === "guardiao") starPath(-6 * u, -27 * u, 6.6 * u, "#ffb703", 1.6 * u);
+    else if (kind === "caranguejo") ell(-6 * u, -26 * u, 6.2 * u, 4.8 * u, "#e63946", 1.6 * u, 0);
+    else if (kind === "tartaruga") ell(-6 * u, -27 * u, 6.2 * u, 5.4 * u, "#2fa84e", 1.6 * u, 0);
+    else if (kind === "gaivota") ell(-6 * u, -27 * u, 5.4 * u, 6.4 * u, "#37c8ff", 1.6 * u, 0);
+    else if (kind === "cachorrinho") ell(-6 * u, -25 * u, 5.4 * u, 4.4 * u, "#2b2b33", 1.4 * u, 0);
+    else ell(-6 * u, -28 * u, 7 * u, 4.6 * u, "#ffd93b", 1.6 * u, 0);
+    // farol no bico e escapamento na rabeta
+    ell(56 * u, -21 * u, 5 * u, 4.4 * u, "#fff6bf", 2.4 * u, 0);
+    rrect(-58 * u, -18 * u, 11 * u, 8 * u, 3.5 * u, gradY(-18 * u, -10 * u, "#f4f7fb", "#8b95a8"), 2.4 * u);
+    ell(-56 * u, -14 * u, 2.8 * u, 2.8 * u, "#23262e", 0, 0);
+    // banco e boca do cockpit
+    ctx.save(); ctx.translate(-26 * u, -50 * u); ctx.rotate(-0.16);
+    rrect(-8 * u, -20 * u, 16 * u, 38 * u, 7 * u, gradY(-20 * u, 18 * u, "#3a4152", "#23262e"), 3 * u);
+    ctx.restore();
+    ell(2 * u, -38 * u, 27 * u, 8.5 * u, "#14161c", 0, 0);
+    // personagem de PERFIL, sentado e olhando para a frente (+x)
+    var sway = Math.sin(mo.phase - 0.9) * 1.1 * u * sr;
+    ctx.save();
+    ctx.translate(sway, Math.sin(mo.phase - 1.1) * 1.1 * u * sr);
+    drawSideChar(kind, u, mo);
+    ctx.restore();
+    // coluna e volante de lado, na frente do personagem
+    limb([[40 * u, -34 * u], [31 * u, -50 * u]], 4.5 * u, "#3a4152");
+    ell(30 * u, -52 * u, 5 * u, 12 * u, null, 4.6 * u, 0.25);
+    ctx.strokeStyle = "#3a4152"; ctx.lineWidth = 2.6 * u;
+    ctx.beginPath(); ctx.ellipse(30 * u, -52 * u, 5 * u, 12 * u, 0.25, 0, Math.PI * 2); ctx.stroke();
+    // rodas do lado de cá por cima da carroceria, girando bem visível
+    sideWheel(-36 * u, -17 * u, 18 * u, u, mo.wheel);
+    sideWheel(38 * u, -15 * u, 15 * u, u, mo.wheel * 1.2);
+    // para-lamas
+    [[-36, 19.5], [38, 16.5]].forEach(function (fw) {
+      ctx.beginPath();
+      ctx.arc(fw[0] * u, (fw[0] < 0 ? -17 : -15) * u, fw[1] * u, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.lineWidth = 7 * u; ctx.strokeStyle = OUTLINE; ctx.lineCap = "round"; ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(fw[0] * u, (fw[0] < 0 ? -17 : -15) * u, fw[1] * u, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.lineWidth = 4.2 * u; ctx.strokeStyle = pal.body; ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function drawSideChar(kind, u, mo) {
+    if (kind === "guardiao") {
+      var skin = "#f6b98a";
+      limb([[-2 * u, -44 * u], [14 * u, -40 * u], [28 * u, -30 * u]], 10 * u, "#1d6fe0"); // perna
+      ell(30 * u, -29 * u, 7 * u, 4.6 * u, "#ffffff", 2.4 * u, 0);                          // tênis
+      ell(-8 * u, -64 * u, 17 * u, 20 * u, gradY(-84 * u, -44 * u, "#ffffff", "#dbe4f2"), 3.2 * u, 0.18); // regata
+      ell(-10 * u, -62 * u, 7 * u, 7 * u, "#ffd93b", 2 * u, 0);
+      starPath(-10 * u, -62 * u, 5 * u, "#ff9f1a", 1.4 * u);
+      limb([[-2 * u, -72 * u], [14 * u, -62 * u], [29 * u, -53 * u]], 10 * u, skin);       // braço p/ volante
+      ell(30 * u, -52 * u, 6 * u, 5.4 * u, skin, 2.6 * u, 0);
+      rrect(-4 * u, -90 * u, 12 * u, 12 * u, 4 * u, "#e09a66", 2.6 * u);                    // pescoço
+      ell(4 * u, -98 * u, 20 * u, 19 * u, gradY(-117 * u, -79 * u, "#ffd3ab", skin), 3.4 * u, 0); // cabeça de lado
+      shine(-4 * u, -110 * u, 8 * u, 4.6 * u, -0.5, 0.75);
+      ell(-4 * u, -96 * u, 5.4 * u, 6.4 * u, skin, 2.8 * u, 0);                             // orelha
+      ell(-4 * u, -96 * u, 2.4 * u, 3 * u, "#e88f7a", 0, 0);
+      ell(23 * u, -93 * u, 5 * u, 4.2 * u, skin, 2.4 * u, 0);                               // nariz p/ frente
+      ctx.strokeStyle = "#14161c"; ctx.lineWidth = 3.6 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-4 * u, -103 * u); ctx.lineTo(11 * u, -104 * u); ctx.stroke(); // haste dos óculos
+      rrect(11 * u, -110 * u, 17 * u, 15 * u, 5 * u, "rgba(189,234,255,.5)", 0);
+      ctx.lineWidth = 3.8 * u; ctx.lineJoin = "round";
+      rr(11 * u, -110 * u, 17 * u, 15 * u, 5 * u); ctx.stroke();                            // lente de lado
+      ell(20 * u, -102 * u, 2.7 * u, 3.4 * u, "#1c2430", 0, 0);                             // olho olhando p/ frente
+      shine(15 * u, -106 * u, 3.6 * u, 1.7 * u, -0.7, 0.85);
+      ctx.strokeStyle = "#7a4326"; ctx.lineWidth = 3 * u;
+      ctx.beginPath(); ctx.arc(15 * u, -88 * u, 6 * u, Math.PI * 0.1, Math.PI * 0.62); ctx.stroke(); // sorriso
+      blush(12 * u, -90 * u, 4.6 * u, 3.4 * u);
+    } else if (kind === "caranguejo") {
+      for (var i = 0; i < 3; i++)
+        limb([[(-16 + i * 9) * u, -48 * u], [(-22 + i * 9) * u, -38 * u]], 6 * u, "#e63946");
+      ell(-8 * u, -64 * u, 27 * u, 21 * u, gradY(-85 * u, -43 * u, "#ff8a7a", "#e63946"), 3.4 * u, 0); // casco de lado
+      shine(-16 * u, -76 * u, 10 * u, 5 * u, -0.45, 0.55);
+      starPath(-12 * u, -66 * u, 6.5 * u, "#ffd93b", 1.8 * u);
+      limb([[8 * u, -72 * u], [20 * u, -62 * u]], 9 * u, "#e63946");                        // braço
+      ell(31 * u, -56 * u, 12 * u, 13 * u, gradY(-69 * u, -43 * u, "#ff8a7a", "#e63946"), 3.4 * u, 0.4); // garra no volante
+      ell(38 * u, -66 * u, 7 * u, 10 * u, gradY(-76 * u, -56 * u, "#ff9d8f", "#e63946"), 3 * u, 0.7);
+      ell(36 * u, -58 * u, 5 * u, 7 * u, "#ffd9d2", 0, 0.5);
+      limb([[2 * u, -82 * u], [8 * u, -100 * u]], 5.5 * u, "#c92a37");                       // talos
+      limb([[-6 * u, -82 * u], [-2 * u, -98 * u]], 5.5 * u, "#c92a37");
+      ell(0, -102 * u, 7.4 * u, 8 * u, "#ffffff", 3 * u, 0);
+      ell(11 * u, -104 * u, 8 * u, 8.5 * u, "#ffffff", 3 * u, 0);
+      ell(3.4 * u, -101 * u, 3.4 * u, 3.8 * u, "#1c2430", 0, 0);                            // pupilas p/ frente
+      ell(14.6 * u, -103 * u, 3.8 * u, 4.2 * u, "#1c2430", 0, 0);
+      shine(12.6 * u, -106 * u, 1.7 * u, 1.7 * u, 0, 0.95);
+      blush(14 * u, -60 * u, 5 * u, 3.6 * u);
+    } else if (kind === "tartaruga") {
+      ell(-14 * u, -62 * u, 25 * u, 21 * u, gradY(-83 * u, -41 * u, "#57cc74", "#17632f"), 3.4 * u, 0); // casco
+      ell(-14 * u, -64 * u, 16 * u, 13 * u, "#8fe388", 2.6 * u, 0);
+      ctx.strokeStyle = "#17632f"; ctx.lineWidth = 2.4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.ellipse(-14 * u, -64 * u, 9 * u, 7.4 * u, 0, 0, Math.PI * 2); ctx.stroke();
+      shine(-22 * u, -76 * u, 8 * u, 4.2 * u, -0.45, 0.5);
+      limb([[4 * u, -66 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 10 * u, "#37b558");     // bracinho
+      ell(30 * u, -52 * u, 5.6 * u, 5 * u, "#57cc74", 2.6 * u, 0);
+      limb([[8 * u, -78 * u], [14 * u, -84 * u]], 10 * u, "#37b558");                       // pescoço
+      ell(18 * u, -90 * u, 14 * u, 12.5 * u, gradY(-103 * u, -78 * u, "#8fe388", "#57cc74"), 3.2 * u, 0); // cabeça de lado
+      shine(12 * u, -98 * u, 5 * u, 3 * u, -0.5, 0.7);
+      ell(24 * u, -93 * u, 4.6 * u, 5.2 * u, "#ffffff", 2.4 * u, 0);
+      ell(25.8 * u, -92 * u, 2.4 * u, 2.8 * u, "#1c2430", 0, 0);                            // olho p/ frente
+      shine(24 * u, -95 * u, 1.1 * u, 1.1 * u, 0, 0.95);
+      ctx.strokeStyle = "#17632f"; ctx.lineWidth = 2.4 * u;
+      ctx.beginPath(); ctx.arc(24 * u, -85 * u, 5 * u, Math.PI * 0.05, Math.PI * 0.6); ctx.stroke();
+      blush(18 * u, -84 * u, 4.2 * u, 3 * u);
+    } else if (kind === "gaivota") {
+      [-1, 0, 1].forEach(function (t) {
+        ell((-34 - Math.abs(t) * 2) * u, (-56 + t * 7) * u, 12 * u, 5.4 * u, "#eef4fa", 2.6 * u, t * 0.35); // rabo
+      });
+      ell(-6 * u, -62 * u, 25 * u, 20 * u, gradY(-82 * u, -42 * u, "#ffffff", "#d7e3ee"), 3.4 * u, 0); // corpo
+      ell(-10 * u, -62 * u, 16 * u, 10.5 * u, "#b9cbdd", 2.6 * u, 0.35);                    // asa de lado
+      ctx.strokeStyle = "#8fa6ba"; ctx.lineWidth = 2.4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-22 * u, -66 * u); ctx.quadraticCurveTo(-8 * u, -58 * u, 4 * u, -56 * u); ctx.stroke();
+      limb([[10 * u, -66 * u], [22 * u, -58 * u], [29 * u, -52 * u]], 9 * u, "#dfe7ef");     // pontinha da asa no volante
+      ell(12 * u, -92 * u, 18 * u, 16.5 * u, gradY(-109 * u, -76 * u, "#ffffff", "#e2ecf5"), 3.4 * u, 0); // cabeça de lado
+      ctx.beginPath();
+      ctx.ellipse(10 * u, -100 * u, 13 * u, 8 * u, 0, Math.PI * 1.08, Math.PI * 1.92);
+      ctx.lineWidth = 6.5 * u; ctx.strokeStyle = "#c3d4e4"; ctx.lineCap = "round"; ctx.stroke();
+      limb([[8 * u, -107 * u], [4 * u, -117 * u]], 4.5 * u, "#dfe7ef");
+      limb([[13 * u, -106 * u], [17 * u, -115 * u]], 4.5 * u, "#dfe7ef");
+      ctx.beginPath();                                                                       // bico p/ frente
+      ctx.moveTo(24 * u, -98 * u); ctx.lineTo(46 * u, -90 * u); ctx.lineTo(24 * u, -84 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-98 * u, -84 * u, "#ffb066", "#f2760a"); ctx.fill();
+      ctx.lineWidth = 2.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(36 * u, -90 * u, 2.2 * u, 2.2 * u, "#c6531a", 0, 0);
+      ell(18 * u, -95 * u, 5.4 * u, 6.2 * u, "#ffffff", 2.6 * u, 0);
+      ell(20 * u, -94 * u, 2.8 * u, 3.4 * u, "#1c2430", 0, 0);
+      shine(18.4 * u, -97 * u, 1.4 * u, 1.4 * u, 0, 0.95);
+      blush(14 * u, -86 * u, 4.6 * u, 3.4 * u);
+    } else if (kind === "cachorrinho") {
+      var fur = "#2b2b33", furLight = "#454552", tan = "#c98d54";
+      var wag = Math.sin(mo.phase * 2.2) * 6 * u;
+      limb([[-24 * u, -54 * u], [-38 * u, -62 * u], [-42 * u, -76 * u + wag]], 7 * u, fur);  // rabo abanando
+      ell(-42 * u, -78 * u + wag, 5 * u, 6 * u, tan, 2.4 * u, 0.4);
+      ell(-8 * u, -62 * u, 24 * u, 20 * u, gradY(-82 * u, -42 * u, furLight, fur), 3.4 * u, 0); // corpo
+      shine(-16 * u, -74 * u, 8 * u, 4.2 * u, -0.45, 0.35);
+      limb([[6 * u, -66 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 10 * u, fur);           // patinha
+      ell(30 * u, -52 * u, 6 * u, 5.2 * u, tan, 2.6 * u, 0);
+      ctx.beginPath();
+      ctx.ellipse(2 * u, -78 * u, 13 * u, 8 * u, 0.3, Math.PI * 0.1, Math.PI * 0.95);
+      ctx.lineWidth = 6 * u; ctx.strokeStyle = "#e63946"; ctx.lineCap = "round"; ctx.stroke(); // coleira
+      ell(8 * u, -92 * u, 19.5 * u, 18 * u, gradY(-110 * u, -74 * u, furLight, fur), 3.4 * u, 0); // cabeça de lado
+      ell(-6 * u, -90 * u, 8 * u, 16 * u, gradY(-106 * u, -74 * u, furLight, fur), 3.2 * u, 0.25); // orelha caída
+      ell(-5 * u, -88 * u, 3.6 * u, 10 * u, "#6b4a35", 0, 0.25);
+      shine(0, -103 * u, 7 * u, 4 * u, -0.5, 0.4);
+      ell(16 * u, -100 * u, 4.6 * u, 3 * u, tan, 0, 0.2);
+      ell(24 * u, -86 * u, 11 * u, 8.5 * u, gradY(-95 * u, -78 * u, "#e0aa6e", tan), 2.8 * u, 0); // focinho p/ frente
+      ell(33 * u, -89 * u, 4.6 * u, 3.8 * u, "#14161c", 0, 0);                               // nariz
+      shine(31.4 * u, -90.4 * u, 1.7 * u, 1.1 * u, -0.4, 0.8);
+      rrect(24 * u, -80 * u, 8 * u, 9 * u, 3.6 * u, "#ff8fab", 2.2 * u);                     // linguinha
+      ell(16 * u, -94 * u, 5.6 * u, 6.4 * u, "#ffffff", 2.6 * u, 0);
+      ell(18 * u, -93 * u, 3 * u, 3.6 * u, "#1c2430", 0, 0);
+      shine(16.4 * u, -96 * u, 1.5 * u, 1.5 * u, 0, 0.95);
+      blush(10 * u, -85 * u, 4.4 * u, 3.2 * u);
+    } else { // macaco
+      var mfur = "#8a5a2b", mface = "#f2c894";
+      ctx.strokeStyle = OUTLINE; ctx.lineWidth = 8.5 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(-36 * u, -62 * u, 11 * u, Math.PI * 0.5, Math.PI * 2.1); ctx.stroke(); // rabo enrolado
+      ctx.strokeStyle = mfur; ctx.lineWidth = 5.5 * u;
+      ctx.beginPath(); ctx.arc(-36 * u, -62 * u, 11 * u, Math.PI * 0.5, Math.PI * 2.1); ctx.stroke();
+      ell(-8 * u, -62 * u, 24 * u, 20 * u, gradY(-82 * u, -42 * u, "#a8733d", mfur), 3.4 * u, 0); // corpo
+      ell(2 * u, -58 * u, 13 * u, 12 * u, gradY(-70 * u, -46 * u, "#f7dcb2", mface), 2.6 * u, 0);
+      shine(-16 * u, -74 * u, 8 * u, 4.2 * u, -0.45, 0.4);
+      limb([[6 * u, -68 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 10 * u, mfur);          // braço comprido
+      ell(30 * u, -52 * u, 6 * u, 5.2 * u, mface, 2.6 * u, 0);
+      ell(-8 * u, -94 * u, 8.5 * u, 8.5 * u, gradY(-103 * u, -86 * u, "#a8733d", mfur), 3 * u, 0); // orelha
+      ell(-8 * u, -94 * u, 4.6 * u, 4.6 * u, mface, 0, 0);
+      ell(8 * u, -94 * u, 19.5 * u, 18 * u, gradY(-112 * u, -76 * u, "#a8733d", mfur), 3.4 * u, 0); // cabeça de lado
+      ell(16 * u, -90 * u, 13 * u, 12.5 * u, gradY(-103 * u, -78 * u, "#f7dcb2", mface), 2.8 * u, 0); // rosto de perfil
+      limb([[2 * u, -111 * u], [0, -120 * u]], 4.5 * u, "#6b421c");
+      limb([[8 * u, -111 * u], [10 * u, -120 * u]], 4.5 * u, "#6b421c");
+      ell(19 * u, -96 * u, 5.2 * u, 6 * u, "#ffffff", 2.6 * u, 0);
+      ell(21 * u, -95 * u, 2.8 * u, 3.4 * u, "#1c2430", 0, 0);                               // olho p/ frente
+      shine(19.4 * u, -98 * u, 1.4 * u, 1.4 * u, 0, 0.95);
+      ell(27 * u, -88 * u, 1.9 * u, 1.5 * u, "#6b421c", 0, 0);
+      ctx.fillStyle = "#7d2e1d";
+      ctx.beginPath(); ctx.arc(20 * u, -84 * u, 6.4 * u, Math.PI * 0.05, Math.PI * 0.62); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(20 * u, -84.5 * u, 5 * u, Math.PI * 0.12, Math.PI * 0.55); ctx.closePath(); ctx.fill();
+      blush(12 * u, -86 * u, 4.4 * u, 3.2 * u);
+    }
   }
 
   function drawGuardiao(u) {
@@ -1221,32 +1646,21 @@
     ell(21 * u, -95 * u, 6 * u, 7 * u, skin, 2.8 * u, 0);
     ell(-21 * u, -95 * u, 2.6 * u, 3.4 * u, "#e88f7a", 0, 0);
     ell(21 * u, -95 * u, 2.6 * u, 3.4 * u, "#e88f7a", 0, 0);
-    // cabeça careca, redonda e cheia
+    // COSTAS da cabeça careca olhando para FRENTE (sem rosto virado p/ trás)
     ell(0, -97 * u, 22 * u, 20.5 * u, gradY(-118 * u, -77 * u, "#ffd3ab", skin), 3.4 * u, 0);
     shine(-8 * u, -110 * u, 9 * u, 5 * u, -0.55, 0.75);   // brilho da careca
     shine(-13 * u, -104 * u, 3 * u, 2 * u, -0.55, 0.8);
-    blush(-16 * u, -90 * u, 5 * u, 3.6 * u);              // bochechas cheias
-    blush(16 * u, -90 * u, 5 * u, 3.6 * u);
-    // rosto simpático olhando para trás: óculos pretos grandes
-    [-11, 11].forEach(function (gx) {
-      rrect((gx - 10) * u, -109 * u, 20 * u, 16 * u, 5 * u, "rgba(189,234,255,.5)", 0);
-      ctx.strokeStyle = "#14161c"; ctx.lineWidth = 3.8 * u; ctx.lineJoin = "round";
-      rr((gx - 10) * u, -109 * u, 20 * u, 16 * u, 5 * u); ctx.stroke();
-      ell(gx * u, -101 * u, 2.7 * u, 3.4 * u, "#1c2430", 0, 0);
-      shine((gx - 4) * u, -105 * u, 4 * u, 1.8 * u, -0.7, 0.85);
-    });
-    ctx.strokeStyle = "#14161c"; ctx.lineWidth = 3.6 * u; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-2 * u, -104 * u); ctx.lineTo(2 * u, -104 * u); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-21 * u, -105 * u); ctx.lineTo(-25 * u, -103 * u); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(21 * u, -105 * u); ctx.lineTo(25 * u, -103 * u); ctx.stroke();
-    ctx.strokeStyle = "#7a4326"; ctx.lineWidth = 2.8 * u;
-    ctx.beginPath(); ctx.moveTo(-18 * u, -112 * u); ctx.quadraticCurveTo(-11 * u, -115 * u, -4 * u, -112 * u); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(4 * u, -112 * u); ctx.quadraticCurveTo(11 * u, -115 * u, 18 * u, -112 * u); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, -95 * u, 3.4 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();  // nariz
-    ctx.lineWidth = 3.2 * u;
-    ctx.beginPath(); ctx.arc(0, -90 * u, 8 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();      // sorriso
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath(); ctx.arc(0, -89 * u, 6.4 * u, Math.PI * 0.28, Math.PI * 0.72); ctx.closePath(); ctx.fill();
+    // nuca e dobra do pescoço
+    ctx.strokeStyle = "rgba(160,95,55,.55)"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(0, -92 * u, 13 * u, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -88 * u, 10 * u, Math.PI * 0.3, Math.PI * 0.7); ctx.stroke();
+    // alça dos óculos passando atrás da cabeça até as orelhas
+    ctx.strokeStyle = "#14161c"; ctx.lineWidth = 4.2 * u;
+    ctx.beginPath(); ctx.moveTo(-22 * u, -104 * u);
+    ctx.quadraticCurveTo(0, -97 * u, 22 * u, -104 * u); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1.6 * u;
+    ctx.beginPath(); ctx.moveTo(-20 * u, -105.5 * u);
+    ctx.quadraticCurveTo(0, -99 * u, 20 * u, -105.5 * u); ctx.stroke();
   }
 
   function drawCrab(u) {
@@ -1264,23 +1678,20 @@
     claw(35 * u, -90 * u, u, 1);
     // casco vermelho fofo
     ell(0, -68 * u, 28 * u, 22 * u, gradY(-90 * u, -46 * u, "#ff8a7a", "#e63946"), 3.4 * u, 0);
-    ell(0, -52 * u, 24 * u, 9 * u, "#ffb3ab", 0, 0);       // barriguinha clara
+    ell(0, -52 * u, 24 * u, 9 * u, "#c92a37", 0, 0);       // parte de baixo do casco (costas)
     ctx.strokeStyle = "#b81f2c"; ctx.lineWidth = 2.8 * u; ctx.lineCap = "round";
     ctx.beginPath(); ctx.ellipse(0, -68 * u, 19 * u, 15 * u, 0, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(0, -70 * u, 11 * u, 9 * u, 0, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
     shine(-11 * u, -80 * u, 11 * u, 5.5 * u, -0.45, 0.55);
     ell(-15 * u, -62 * u, 3.4 * u, 2.8 * u, "rgba(255,255,255,.5)", 0, 0);
     ell(14 * u, -66 * u, 2.8 * u, 2.4 * u, "rgba(255,255,255,.5)", 0, 0);
-    blush(-20 * u, -60 * u, 5.5 * u, 3.8 * u);
-    blush(20 * u, -60 * u, 5.5 * u, 3.8 * u);
     starPath(0, -72 * u, 6.5 * u, "#ffd93b", 1.8 * u);     // estrelinha do mar nas costas
-    // olhinhos grandes no talo, olhando para trás
+    // olhinhos no talo olhando para FRENTE: vemos as costas dos globos
     limb([[-8 * u, -86 * u], [-12 * u, -102 * u]], 5.5 * u, "#c92a37");
     limb([[8 * u, -86 * u], [12 * u, -102 * u]], 5.5 * u, "#c92a37");
     [-12, 12].forEach(function (ex) {
-      ell(ex * u, -106 * u, 8 * u, 8.5 * u, "#ffffff", 3 * u, 0);
-      ell(ex * u, -104.5 * u, 3.8 * u, 4.2 * u, "#1c2430", 0, 0);
-      shine((ex - 1.6) * u, -107 * u, 1.7 * u, 1.7 * u, 0, 0.95);
+      ell(ex * u, -106 * u, 8 * u, 8.5 * u, gradY(-114 * u, -98 * u, "#ffffff", "#ffd9d2"), 3 * u, 0);
+      shine((ex - 2.5) * u, -110 * u, 2.6 * u, 2.2 * u, -0.4, 0.9);
     });
   }
   function claw(x, y, u, dir) {
@@ -1319,22 +1730,14 @@
       ctx.stroke();
     });
     shine(-10 * u, -79 * u, 9 * u, 4.5 * u, -0.45, 0.5);
-    // cabecinha fofa espiando por cima do casco
+    // cabecinha de COSTAS espiando por cima do casco, olhando p/ frente
     rrect(-6 * u, -94 * u, 12 * u, 10 * u, 4 * u, "#37b558", 2.6 * u);
     ell(0, -100 * u, 13.5 * u, 12.5 * u, gradY(-113 * u, -88 * u, "#8fe388", "#57cc74"), 3.2 * u, 0);
     shine(-5 * u, -108 * u, 5 * u, 3 * u, -0.5, 0.7);
     ell(6 * u, -110 * u, 2.6 * u, 2.2 * u, "rgba(23,99,47,.45)", 0, 0);   // manchinhas
     ell(-8 * u, -103 * u, 2.2 * u, 1.9 * u, "rgba(23,99,47,.45)", 0, 0);
-    blush(-9 * u, -94 * u, 4.2 * u, 3 * u);
-    blush(9 * u, -94 * u, 4.2 * u, 3 * u);
-    // olhinhos dos lados da cabeça, olhando para trás
-    [-9.5, 9.5].forEach(function (ex) {
-      ell(ex * u, -102 * u, 4.6 * u, 5.2 * u, "#ffffff", 2.4 * u, 0);
-      ell(ex * u, -101 * u, 2.4 * u, 2.8 * u, "#1c2430", 0, 0);
-      shine((ex - 1) * u, -103 * u, 1.1 * u, 1.1 * u, 0, 0.95);
-    });
-    ctx.strokeStyle = "#17632f"; ctx.lineWidth = 2.2 * u; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.arc(0, -95.5 * u, 4 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    ell(4 * u, -96 * u, 3 * u, 2.5 * u, "rgba(23,99,47,.4)", 0, 0);
+    ell(-5 * u, -93 * u, 2.4 * u, 2 * u, "rgba(23,99,47,.4)", 0, 0);
   }
 
   function drawSeagull(u) {
@@ -1352,34 +1755,21 @@
     ctx.ellipse(0, -68 * u, 19 * u, 14 * u, 0, Math.PI * 1.05, Math.PI * 1.95);
     ctx.lineWidth = 9 * u; ctx.strokeStyle = "#b9cbdd"; ctx.lineCap = "round"; ctx.stroke();
     shine(-10 * u, -74 * u, 9 * u, 4.5 * u, -0.45, 0.7);
-    blush(-17 * u, -56 * u, 5 * u, 3.6 * u);
-    blush(17 * u, -56 * u, 5 * u, 3.6 * u);
     // rabinho de penas atrás
     [-14, 0, 14].forEach(function (tx) {
       ell(tx * u, -43 * u, 6 * u, 9 * u, "#eef4fa", 2.6 * u, tx * 0.012);
     });
-    // cabeça branca olhando para trás, bico laranja
+    // COSTAS da cabeça branca olhando para FRENTE (sem olhos nem bico)
     ell(0, -96 * u, 19.5 * u, 18 * u, gradY(-114 * u, -78 * u, "#ffffff", "#e2ecf5"), 3.4 * u, 0);
     ctx.beginPath();
     ctx.ellipse(0, -104 * u, 15 * u, 9 * u, 0, Math.PI * 1.08, Math.PI * 1.92);
     ctx.lineWidth = 7 * u; ctx.strokeStyle = "#c3d4e4"; ctx.lineCap = "round"; ctx.stroke();
+    ctx.strokeStyle = "#b9cbdd"; ctx.lineWidth = 2.4 * u;
+    ctx.beginPath(); ctx.arc(0, -94 * u, 12 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -90 * u, 9 * u, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
     // peninha espetada no topo
     limb([[0, -112 * u], [-3 * u, -122 * u]], 4.5 * u, "#dfe7ef");
     limb([[3 * u, -111 * u], [7 * u, -120 * u]], 4.5 * u, "#dfe7ef");
-    [-8.5, 8.5].forEach(function (ex) {
-      ell(ex * u, -99 * u, 5.4 * u, 6.2 * u, "#ffffff", 2.6 * u, 0);
-      ell(ex * u, -98 * u, 2.8 * u, 3.4 * u, "#1c2430", 0, 0);
-      shine((ex - 1.2) * u, -101 * u, 1.4 * u, 1.4 * u, 0, 0.95);
-    });
-    // bico laranja comprido apontando para a câmera
-    ctx.beginPath();
-    ctx.moveTo(-7 * u, -90 * u); ctx.lineTo(7 * u, -90 * u); ctx.lineTo(0, -78 * u);
-    ctx.closePath();
-    ctx.fillStyle = gradY(-90 * u, -78 * u, "#ffb066", "#f2760a"); ctx.fill();
-    ctx.lineWidth = 2.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
-    ell(0, -84 * u, 2.2 * u, 2.2 * u, "#c6531a", 0, 0);
-    blush(-14 * u, -89 * u, 4.6 * u, 3.4 * u);
-    blush(14 * u, -89 * u, 4.6 * u, 3.4 * u);
   }
 
   function drawPuppy(u) {
@@ -1394,42 +1784,25 @@
     ell(17 * u, -48 * u, 6 * u, 5.2 * u, tan, 2.6 * u, 0);
     // corpinho preto com peitinho caramelo
     ell(0, -62 * u, 24 * u, 21 * u, gradY(-83 * u, -41 * u, furLight, fur), 3.4 * u, 0);
-    ell(0, -52 * u, 13 * u, 10 * u, tan, 0, 0);
+    ell(0, -50 * u, 12 * u, 8 * u, "#3a3a44", 0, 0);  // costas do corpinho
     shine(-10 * u, -74 * u, 9 * u, 4.5 * u, -0.45, 0.35);
     // coleira vermelha com medalhinha
     ctx.beginPath();
     ctx.ellipse(0, -78 * u, 15 * u, 7 * u, 0, Math.PI * 0.12, Math.PI * 0.88);
     ctx.lineWidth = 6 * u; ctx.strokeStyle = "#e63946"; ctx.lineCap = "round"; ctx.stroke();
-    ell(0, -71 * u, 4.4 * u, 4.4 * u, "#ffd93b", 2 * u, 0);
+    ell(0, -72 * u, 3.4 * u, 3.4 * u, "#ffd93b", 1.8 * u, 0);  // argolinha atrás da coleira
     // orelhas caídas compridas
     ell(-21 * u, -94 * u, 8 * u, 17 * u, gradY(-111 * u, -77 * u, furLight, fur), 3.2 * u, 0.22);
     ell(21 * u, -94 * u, 8 * u, 17 * u, gradY(-111 * u, -77 * u, furLight, fur), 3.2 * u, -0.22);
     ell(-20 * u, -92 * u, 3.6 * u, 10 * u, "#6b4a35", 0, 0.22);
     ell(20 * u, -92 * u, 3.6 * u, 10 * u, "#6b4a35", 0, -0.22);
-    // cabeça preta fofa olhando para trás
+    // COSTAS da cabeça preta olhando para FRENTE (sem focinho nem olhos)
     ell(0, -97 * u, 20.5 * u, 19 * u, gradY(-116 * u, -78 * u, furLight, fur), 3.4 * u, 0);
     shine(-8 * u, -109 * u, 8 * u, 4.5 * u, -0.55, 0.4);
-    // manchinhas caramelo sobre os olhos
-    ell(-9.5 * u, -106 * u, 4.6 * u, 3 * u, tan, 0, -0.25);
-    ell(9.5 * u, -106 * u, 4.6 * u, 3 * u, tan, 0, 0.25);
-    [-9.5, 9.5].forEach(function (ex) {
-      ell(ex * u, -99 * u, 5.6 * u, 6.4 * u, "#ffffff", 2.6 * u, 0);
-      ell(ex * u, -98 * u, 3 * u, 3.6 * u, "#1c2430", 0, 0);
-      shine((ex - 1.3) * u, -101 * u, 1.5 * u, 1.5 * u, 0, 0.95);
-    });
-    // focinho caramelo, nariz e linguinha de fora
-    ell(0, -86 * u, 11 * u, 8.5 * u, gradY(-94 * u, -78 * u, "#e0aa6e", tan), 2.8 * u, 0);
-    ell(0, -90 * u, 5 * u, 3.8 * u, "#14161c", 0, 0);
-    shine(-1.8 * u, -91.4 * u, 1.8 * u, 1.1 * u, -0.4, 0.8);
-    ctx.strokeStyle = "#5b3a1e"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(0, -86 * u); ctx.lineTo(0, -82 * u); ctx.stroke();
-    ctx.beginPath(); ctx.arc(-4.5 * u, -84 * u, 4.5 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-    ctx.beginPath(); ctx.arc(4.5 * u, -84 * u, 4.5 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-    rrect(-4.5 * u, -81 * u, 9 * u, 10 * u, 4 * u, "#ff8fab", 2.4 * u);
-    ctx.strokeStyle = "#e56b8c"; ctx.lineWidth = 2 * u;
-    ctx.beginPath(); ctx.moveTo(0, -79 * u); ctx.lineTo(0, -73 * u); ctx.stroke();
-    blush(-16 * u, -89 * u, 4.6 * u, 3.4 * u);
-    blush(16 * u, -89 * u, 4.6 * u, 3.4 * u);
+    ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(0, -96 * u, 13 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -92 * u, 10 * u, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
+    ell(7 * u, -106 * u, 4 * u, 3 * u, "rgba(201,141,84,.35)", 0, 0.3);
   }
 
   function drawMonkey(u) {
@@ -1450,38 +1823,23 @@
     ell(17 * u, -48 * u, 6 * u, 5.2 * u, face, 2.6 * u, 0);
     // corpinho marrom com barriga clarinha
     ell(0, -62 * u, 24 * u, 21 * u, gradY(-83 * u, -41 * u, "#a8733d", fur), 3.4 * u, 0);
-    ell(0, -56 * u, 14 * u, 13 * u, gradY(-69 * u, -43 * u, "#f7dcb2", face), 2.6 * u, 0);
+    ell(0, -54 * u, 13 * u, 11 * u, gradY(-65 * u, -43 * u, "#7d5023", furDark), 2.6 * u, 0); // costas
     shine(-11 * u, -75 * u, 8 * u, 4.2 * u, -0.45, 0.4);
     // orelhas redondas grandes
     [-22, 22].forEach(function (ex) {
       ell(ex * u, -97 * u, 8.5 * u, 8.5 * u, gradY(-105 * u, -89 * u, "#a8733d", fur), 3 * u, 0);
       ell(ex * u, -97 * u, 4.6 * u, 4.6 * u, face, 0, 0);
     });
-    // cabeça marrom com rosto clarinho olhando para trás
+    // COSTAS da cabeça marrom olhando para FRENTE (sem rosto)
     ell(0, -97 * u, 20.5 * u, 19 * u, gradY(-116 * u, -78 * u, "#a8733d", fur), 3.4 * u, 0);
-    ell(0, -93 * u, 15.5 * u, 14.5 * u, gradY(-107 * u, -79 * u, "#f7dcb2", face), 2.8 * u, 0);
+    shine(-8 * u, -109 * u, 8 * u, 4.5 * u, -0.55, 0.4);
+    ctx.strokeStyle = "rgba(107,66,28,.6)"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(0, -96 * u, 13 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -92 * u, 10 * u, Math.PI * 0.25, Math.PI * 0.75); ctx.stroke();
     // topetinho
     limb([[-4 * u, -114 * u], [-7 * u, -122 * u]], 4.5 * u, furDark);
     limb([[1 * u, -115 * u], [1 * u, -124 * u]], 4.5 * u, furDark);
     limb([[6 * u, -114 * u], [10 * u, -121 * u]], 4.5 * u, furDark);
-    [-8, 8].forEach(function (ex) {
-      ell(ex * u, -99 * u, 5.2 * u, 6 * u, "#ffffff", 2.6 * u, 0);
-      ell(ex * u, -98 * u, 2.8 * u, 3.4 * u, "#1c2430", 0, 0);
-      shine((ex - 1.2) * u, -101 * u, 1.4 * u, 1.4 * u, 0, 0.95);
-    });
-    ctx.strokeStyle = furDark; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-13 * u, -106 * u); ctx.quadraticCurveTo(-8 * u, -109 * u, -3 * u, -106 * u); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(3 * u, -106 * u); ctx.quadraticCurveTo(8 * u, -109 * u, 13 * u, -106 * u); ctx.stroke();
-    // focinho com sorriso aberto de macaco arteiro
-    ell(0, -85 * u, 10.5 * u, 7.5 * u, "#f7dcb2", 0, 0);
-    ell(-3.4 * u, -88 * u, 1.9 * u, 1.5 * u, furDark, 0, 0);
-    ell(3.4 * u, -88 * u, 1.9 * u, 1.5 * u, furDark, 0, 0);
-    ctx.fillStyle = "#7d2e1d";
-    ctx.beginPath(); ctx.arc(0, -84 * u, 7 * u, Math.PI * 0.12, Math.PI * 0.88); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath(); ctx.arc(0, -84.5 * u, 5.6 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.closePath(); ctx.fill();
-    blush(-14 * u, -89 * u, 4.6 * u, 3.4 * u);
-    blush(14 * u, -89 * u, 4.6 * u, 3.4 * u);
   }
 
   /* retrato de frente para o cartão de posição */
@@ -1892,7 +2250,9 @@
                  0, false, 0, rv ? rv.yawVis * 0.7 : 0,
                  rv ? { wheel: rv.wheelAng, phase: rv.bob,
                         speedRatio: clamp(rv.speed / 135, 0, 1),
-                        steer: clamp(rv.latVel / 62, -1, 1) } : null);
+                        steer: clamp(rv.latVel / 62, -1, 1),
+                        side: clamp(normAng(rv.ang - camAng) * 1.75 +
+                                    rv.latVel / 62 * 0.28 + rv.yawVis * 0.45, -1, 1) } : null);
       }
     });
 
@@ -1903,13 +2263,15 @@
     var playerX = pp ? clamp(pp.sx + player.steerVis * 8, 150, W - 150) : W / 2;
     var playerY = pp ? pp.sy + 22 : HORIZON + KPERSP / CAM_BACK + 22;
     if (countdown > 0 && keys.gas) playerX += (Math.random() - 0.5) * 3;  // ronco na largada
-    var playerYaw = clamp(normAng(player.ang - camAng), -0.42, 0.42);
-    drawKart(playerX, playerY, playerW, "guardiao",
+    var playerYaw = clamp(normAng(player.ang - camAng), -0.7, 0.7);
+    drawKart(playerX, playerY, playerW, playerMeta.id,
              player.steerVis * (player.drifting ? 1.3 : 0.8) - player.slideVis * 0.5,
              hopPx, player.boostT > 0, player.boostLevel, playerYaw,
              { wheel: player.wheelAng, phase: player.bobPhase,
                speedRatio: clamp(Math.abs(player.speed) / 140, 0, 1),
-               steer: player.steerVis, star: player.starT > 0 });
+               steer: player.steerVis, star: player.starT > 0,
+               side: clamp(playerYaw * 1.45 + player.steerVis * 0.78 +
+                           (player.drifting ? player.driftDir * 0.38 : 0), -1, 1) });
     ctx.restore();
 
     /* HUD da corrida */
@@ -1917,6 +2279,7 @@
     pixelText("VOLTA", 14, 12, 17, "#ff8c42");
     pixelText(Math.min(player.lap, TOTAL_LAPS) + "/" + TOTAL_LAPS, 128, 7, 27, "#ffd93b");
     pixelText(fmtTime(raceTime), W - 14, 12, 17, "#ffffff", "right");
+    if (bestLap > 0) pixelText("REC " + fmtTime(bestLap), W - 14, 36, 10, "#ffd93b", "right");
     var ord = ["1º", "2º", "3º", "4º", "5º", "6º"][pos - 1];
     pixelText(ord, 14, TOP - 66, 46, pos === 1 ? "#ffd93b" : "#ffffff");
     pixelText(Math.max(0, Math.round(player.speed * 1.4)) + "KM/H", W - 14, TOP - 42, 15, "#ffffff", "right");
@@ -1990,14 +2353,14 @@
       ctx.fillText(label, mx(x), my(y) + 0.5);
     }
     rivals.forEach(function (r) { dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
-    dot(player.x, player.y, RACERS[0].dot, true, RACERS[0].label);
+    dot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
 
     /* classificação dos 6: duas fileiras de três cartões ao lado do mapa */
     var list = standings();
     list.forEach(function (entry, idx) {
       var col = idx % 3, row = Math.floor(idx / 3);
       var cx = 164 + col * 156, cy = y0 + 40 + row * 40, cw = 146, ch = 36;
-      var isPlayer = entry.meta.id === "guardiao";
+      var isPlayer = entry.meta.id === playerMeta.id;
       ctx.fillStyle = isPlayer ? "rgba(255,217,59,.20)" : "rgba(255,255,255,.07)";
       rr(cx, cy, cw, ch, 10); ctx.fill();
       ctx.lineWidth = isPlayer ? 3 : 1.5;
@@ -2065,6 +2428,7 @@
     } catch (e) { audioCtx = null; }
   }
   function updateAudio() {
+    updateMusic();
     if (!audioCtx || !engineOsc) return;
     var t = audioCtx.currentTime;
     var ratio;
@@ -2072,10 +2436,30 @@
     else ratio = clamp(Math.abs(player.speed) / 168, 0, 1);
     engineOsc.frequency.setTargetAtTime(56 + ratio * 178 + (keys.gas ? 14 : 0), t, 0.06);
     engineFilter.frequency.setTargetAtTime(360 + ratio * 980, t, 0.08);
-    var eg = !soundOn ? 0 : finished ? 0.012 : (countdown > 0 && !keys.gas ? 0.018 : 0.042);
+    var eg = (!soundOn || screen !== "race" || paused) ? 0 : finished ? 0.012 : (countdown > 0 && !keys.gas ? 0.018 : 0.042);
     engineGain.gain.setTargetAtTime(eg, t, 0.09);
     driftFilter.frequency.setTargetAtTime(680 + Math.min(player.driftTime, 1.5) * 360, t, 0.05);
-    driftGain.gain.setTargetAtTime(soundOn && player.drifting ? 0.055 : 0, t, 0.05);
+    driftGain.gain.setTargetAtTime(soundOn && !paused && screen === "race" && player.drifting ? 0.055 : 0, t, 0.05);
+  }
+  /* musiquinha original em loop (melodia + baixo), só na corrida */
+  var musicStep = 0, musicNext = 0;
+  var MELODY = [523,659,784,659, 880,784,659,587, 523,659,784,1046, 988,880,784,659,
+                587,698,880,698, 784,659,587,523, 587,659,587,494, 523,0,523,0];
+  var BASS = [131,0,196,0, 147,0,196,0, 131,0,196,0, 165,0,196,0,
+              147,0,220,0, 131,0,196,0, 147,0,165,0, 131,0,196,0];
+  function updateMusic() {
+    if (!audioCtx || !soundOn || screen !== "race" || paused || finished) return;
+    var now = audioCtx.currentTime;
+    if (musicNext < now) musicNext = now + 0.05;
+    while (musicNext < now + 0.35) {
+      var delay = musicNext - now;
+      var m = MELODY[musicStep % MELODY.length];
+      var b = BASS[musicStep % BASS.length];
+      if (m) beep(m, 0.19, delay, "square", 0.028);
+      if (b) beep(b, 0.2, delay, "triangle", 0.05);
+      musicStep++;
+      musicNext += 0.21;
+    }
   }
   function beep(freq, dur, delay, type, vol) {
     if (!audioCtx || !soundOn) return;
@@ -2159,6 +2543,18 @@
     " ": "drift", z: "drift", Z: "drift", x: "gas", X: "gas"
   };
   window.addEventListener("keydown", function (e) {
+    if (screen === "select") {
+      if (e.key === "ArrowRight") { e.preventDefault(); selectRacer((selectedIdx + 1) % 6); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); selectRacer((selectedIdx + 5) % 6); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); selectRacer((selectedIdx + 3) % 6); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); selectRacer((selectedIdx + 3) % 6); }
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startRace(); }
+      return;
+    }
+    if ((e.key === "p" || e.key === "P" || e.key === "Escape") && !e.repeat) {
+      e.preventDefault(); togglePause(); return;
+    }
+    if (paused) return;
     if ((e.key === "c" || e.key === "C" || e.key === "Enter") && !e.repeat) {
       e.preventDefault(); initAudio(); useItem(); return;
     }
@@ -2174,14 +2570,85 @@
     if (k) { e.preventDefault(); keys[k] = false; }
   });
 
+  /* ---------------- menu, escolha, pausa ---------------- */
+  function syncCards() {
+    var cards = document.getElementById("cards").children;
+    for (var i = 0; i < cards.length; i++)
+      cards[i].classList.toggle("sel", i === selectedIdx);
+    var rl = document.getElementById("recordLine");
+    rl.textContent = bestTotal > 0
+      ? "⭐ Recorde neste aparelho: " + fmtTime(bestTotal) + (bestLap > 0 ? " · melhor volta " + fmtTime(bestLap) : "")
+      : "Sem recorde ainda — corre para marcar o seu!";
+  }
+  function selectRacer(i) {
+    selectedIdx = i;
+    playerMeta = RACERS[i];
+    syncCards();
+    resetRace();          // grade atrás do menu já com o escolhido
+    initAudio(); beep(880, 0.1, 0, "square", 0.07);
+  }
+  function startRace() {
+    playerMeta = RACERS[selectedIdx];
+    screen = "race"; paused = false;
+    document.getElementById("select").classList.remove("show");
+    document.getElementById("finish").classList.remove("show");
+    resetRace();
+    initAudio(); jingle();
+  }
+  function showSelect() {
+    screen = "select"; paused = false;
+    document.getElementById("finish").classList.remove("show");
+    document.getElementById("pause").classList.remove("show");
+    document.getElementById("select").classList.add("show");
+    selectedIdx = RACERS.indexOf(playerMeta);
+    syncCards();
+    resetRace();
+  }
+  function togglePause() {
+    if (screen !== "race" || finished) return;
+    paused = !paused;
+    document.getElementById("pause").classList.toggle("show", paused);
+    document.getElementById("pauseBtn").textContent = paused ? "▶ Continuar" : "⏸ Pausa";
+    initAudio(); beep(paused ? 440 : 880, 0.12, 0, "square", 0.08);
+  }
+  (function buildCards() {
+    var wrap = document.getElementById("cards");
+    RACERS.forEach(function (r, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "card";
+      b.setAttribute("aria-label", "Correr com " + r.name + " — " + r.desc);
+      var cv = document.createElement("canvas"); cv.width = 120; cv.height = 120;
+      b.appendChild(cv);
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
+      var ds = document.createElement("span"); ds.className = "ds"; ds.textContent = r.desc;
+      b.appendChild(nm); b.appendChild(ds);
+      b.addEventListener("click", function () { selectRacer(i); });
+      b.addEventListener("dblclick", function () { selectRacer(i); startRace(); });
+      wrap.appendChild(b);
+      drawPortraitTo(cv, r.id);
+    });
+    syncCards();
+  })();
+  document.getElementById("startBtn").addEventListener("click", startRace);
+  document.getElementById("changeBtn").addEventListener("click", showSelect);
+  document.getElementById("pauseBtn").addEventListener("click", togglePause);
+  document.getElementById("resumeBtn").addEventListener("click", togglePause);
+  document.getElementById("pauseRestartBtn").addEventListener("click", function () {
+    paused = false; document.getElementById("pause").classList.remove("show");
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa"; resetRace();
+  });
+  document.getElementById("pauseChangeBtn").addEventListener("click", showSelect);
+
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
-  document.getElementById("restartBtn").addEventListener("click", resetRace);
+  document.getElementById("restartBtn").addEventListener("click", function () {
+    if (screen === "race") { paused = false; document.getElementById("pause").classList.remove("show"); resetRace(); }
+  });
   document.getElementById("soundBtn").addEventListener("click", function () {
     soundOn = !soundOn;
     this.textContent = soundOn ? "Som ligado" : "Som desligado";
     if (soundOn) initAudio();
   });
-  document.getElementById("againBtn").addEventListener("click", resetRace);
+  document.getElementById("againBtn").addEventListener("click", startRace);
 
   resetRace();
   requestAnimationFrame(frame);
