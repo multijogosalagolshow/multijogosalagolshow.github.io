@@ -108,6 +108,16 @@
   .ctl .ic { font-size: 30px; line-height: 1; }
   .ctl .lb { font-size: 13px; margin-top: 1px; letter-spacing: -.02em; white-space: nowrap; line-height: 1.05; }
   #btnSandal .lb { font-size: 11.5px; }
+  /* carregamento da sandalhada: depois de cada golpe o botão enche de
+     baixo para cima; só quando encher (4s) libera o próximo golpe */
+  #btnSandal { position: relative; overflow: hidden; }
+  #btnSandal .cdFill {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: rgba(56, 189, 248, .55);
+    transform: scaleY(0); transform-origin: bottom;
+  }
+  #btnSandal .ic, #btnSandal .lb { position: relative; z-index: 1; }
+  #btnSandal.cooling .ic, #btnSandal.cooling .lb { opacity: .45; filter: grayscale(.7); }
   .ctl.big, .ctl.med { width: 76px; height: 76px; }
   .ctl.pressed { background: rgba(90, 180, 240, .8); transform: scale(.93); }
   @media (max-width: 520px) {
@@ -262,7 +272,7 @@
     </div>
     <div class="pad" id="padAct">
       <button class="ctl med" id="btnPower" type="button" aria-label="Poder"><span class="ic" id="powerBtnIcon">❄️</span><span class="lb">Poder</span></button>
-      <button class="ctl med" id="btnSandal" type="button" aria-label="Sandalhada"><span class="ic">🩴</span><span class="lb">Sandalhada</span></button>
+      <button class="ctl med" id="btnSandal" type="button" aria-label="Sandalhada"><span class="cdFill" id="sandalCdFill"></span><span class="ic">🩴</span><span class="lb">Sandalhada</span></button>
       <button class="ctl med" id="btnPunch" type="button" aria-label="Soco"><span class="ic">✊</span><span class="lb">Soco</span></button>
       <button class="ctl big" id="btnJump" type="button" aria-label="Pular"><span class="ic">⬆</span><span class="lb">Pular</span></button>
     </div>
@@ -469,10 +479,13 @@ let bestScore = {};           // melhor pontuação por fase
 let rankSaved = false;
 let soundOn = true;
 
+/* carregamento da sandalhada: depois de cada golpe, 4 segundos sem
+   poder usar de novo (o botão vai enchendo até liberar) */
+const SANDAL_CD = 4;
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
   onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 14,
-  invuln: 0, punchT: 0, sandalT: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
+  invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
   coyote: 0, jumpBuf: 0, runPhase: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y,
   groundPlat: null,
 };
@@ -717,7 +730,7 @@ function buildRioGelado() {
 function placePlayerStart() {
   Object.assign(player, {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
-    coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, sandalT: 0, throwT: 0, powerCd: 0,
+    coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y, groundPlat: null,
   });
   /* Meta da fase: pegar todas as moedas espalhadas pelo caminho.
@@ -734,6 +747,7 @@ function placePlayerStart() {
   outfitShowT = 0;
   camX = 0;
   updateHUD();
+  updateSandalButton();   // fase nova: sandalhada já carregada
 }
 
 function buildLevel(idx) {
@@ -1280,9 +1294,26 @@ function pressPunch() {
   }
   if (boss && bossStarted && overlap(hb, bossBox())) hitBoss(1, false, 'punch');
 }
+/* botão da sandalhada enchendo durante o carregamento: ícone apagado
+   e o azul subindo; encheu, liberou o próximo golpe */
+function updateSandalButton() {
+  const btn = $('btnSandal'), fill = $('sandalCdFill');
+  if (!btn || !fill) return;
+  const cd = player.sandalCd || 0;
+  btn.classList.toggle('cooling', cd > 0);
+  fill.style.transform = 'scaleY(' + (cd > 0 ? clamp(1 - cd / SANDAL_CD, 0, 1) : 0) + ')';
+}
 function pressSandal() {
   if (mode !== 'playing' || outfitShowT > 0 || player.sandalT > 0.12) return;
-  player.sandalT = 0.32; sfx('sandal');
+  if (player.sandalCd > 0) {
+    /* ainda carregando: sem spam de sandália voadora, varia o golpe */
+    if (!player.sandalCdToast || time - player.sandalCdToast > 1.1) {
+      player.sandalCdToast = time;
+      toast('⏳ Sandalhada carregando… varia o golpe: soco, poder, pisão!', 1300);
+    }
+    sfx('clang'); return;
+  }
+  player.sandalT = 0.32; player.sandalCd = SANDAL_CD; updateSandalButton(); sfx('sandal');
   const hb = sandalBox();
   /* chute baixo de perto, como antes... */
   const meleeHit = [];
@@ -1312,7 +1343,8 @@ function pressSandal() {
    pé do herói girando, mira no inimigo mais perto na frente (ou no
    chefão, quando a luta aceita golpe direto), acerta de longe e volta
    para a mão dele. Não gasta poder nenhum e a roupa especial segue
-   com o poder ilimitado. Nas lutas de escolha (quiz da coruja, portas
+   com o poder ilimitado, mas depois de cada golpe a sandalhada fica
+   4 segundos carregando (o botão enche até liberar o próximo). Nas lutas de escolha (quiz da coruja, portas
    do duende, eco do morcego) a sandália NÃO escolhe sozinha: escolher
    continua sendo com soco, poder ou encostando, para não errar pelo
    jogador. Nos escudos de gelo do cavaleiro ela acerta igual ao poder. */
@@ -1637,6 +1669,11 @@ function updatePlayer(dt) {
   p.invuln = Math.max(0, p.invuln - dt);
   p.punchT = Math.max(0, p.punchT - dt);
   p.sandalT = Math.max(0, p.sandalT - dt);
+  if (p.sandalCd > 0) {
+    p.sandalCd = Math.max(0, p.sandalCd - dt);
+    if (p.sandalCd === 0) sfx('sandalCatch');   /* carregou: pode mandar outra */
+    updateSandalButton();
+  }
   p.throwT = Math.max(0, p.throwT - dt);
   p.powerCd = Math.max(0, (p.powerCd || 0) - dt);
   p.hurtT = Math.max(0, p.hurtT - dt);

@@ -104,6 +104,25 @@
   .ctl .ic { font-size: 30px; line-height: 1; }
   .ctl .lb { font-size: 13px; margin-top: 1px; letter-spacing: -.02em; white-space: nowrap; line-height: 1.05; }
   #btnSandal .lb { font-size: 10.5px; letter-spacing: -.03em; }
+  /* carregamento da sandalhada: o botão vai enchendo de azul de baixo
+     para cima durante os 4s de recarga; cheio = pode usar de novo */
+  #btnSandal { position: relative; overflow: hidden; }
+  #btnSandal .charge {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+    background: linear-gradient(180deg, rgba(125,211,252,.9), rgba(14,165,233,.78));
+    pointer-events: none;
+  }
+  #btnSandal .ic, #btnSandal .lb { position: relative; z-index: 1; }
+  #btnSandal.charging { border-color: rgba(255,255,255,.45); }
+  #btnSandal.charging .ic { opacity: .45; }
+  #btnSandal.ready { animation: sandalReady .45s ease; }
+  @keyframes sandalReady {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.14); border-color: #ffd93b;
+          box-shadow: 0 0 0 5px rgba(255,217,59,.55), 0 5px 16px rgba(10,40,80,.35); }
+    100% { transform: scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) { #btnSandal.ready { animation: none; } }
   .ctl.big, .ctl.med { width: 76px; height: 76px; }
   .ctl.pressed { background: rgba(90, 180, 240, .8); transform: scale(.93); }
   @media (max-width: 520px) {
@@ -248,7 +267,7 @@
     </div>
     <div class="pad" id="padAct">
       <button class="ctl med" id="btnPower" type="button" aria-label="Poder"><span class="ic" id="powerBtnIcon">⚡</span><span class="lb">Poder</span></button>
-      <button class="ctl med" id="btnSandal" type="button" aria-label="Jogar a sandália voadora nos inimigos de longe"><span class="ic">🩴</span><span class="lb">Sandalhada</span></button>
+      <button class="ctl med" id="btnSandal" type="button" aria-label="Jogar a sandália voadora nos inimigos de longe"><span class="charge" id="sandalCharge"></span><span class="ic">🩴</span><span class="lb" id="sandalLabel">Sandalhada</span></button>
       <button class="ctl med" id="btnPunch" type="button" aria-label="Soco"><span class="ic">✊</span><span class="lb">Soco</span></button>
       <button class="ctl big" id="btnJump" type="button" aria-label="Pular"><span class="ic">⬆</span><span class="lb">Pular</span></button>
     </div>
@@ -465,6 +484,33 @@ const player = {
   groundPlat: null,
 };
 const keys = { left:false, right:false, jump:false };
+/* Sandalhada com carregamento: ela era forte demais no spam, então cada
+   golpe trava o botão por 4 segundos enquanto ele enche de novo. */
+const SANDAL_CD = 4;
+let sandalBtnKey = '';
+function updateSandalButton(force) {
+  const cd = Math.max(0, player.sandalCd || 0);
+  const key = cd > 0 ? Math.ceil(cd * 20) : 0;
+  if (!force && key === sandalBtnKey) return;
+  const wasCharging = sandalBtnKey !== '' && sandalBtnKey !== 0;
+  sandalBtnKey = key;
+  const btn = $('btnSandal');
+  if (cd > 0) {
+    btn.classList.add('charging'); btn.classList.remove('ready');
+    $('sandalCharge').style.height = ((1 - cd / SANDAL_CD) * 100).toFixed(1) + '%';
+    $('sandalLabel').textContent = '⏳ ' + cd.toFixed(1).replace('.', ',') + 's';
+    btn.setAttribute('aria-label', 'Sandalhada carregando, faltam ' + Math.ceil(cd) + ' segundos');
+  } else {
+    btn.classList.remove('charging');
+    $('sandalCharge').style.height = '0%';
+    $('sandalLabel').textContent = 'Sandalhada';
+    btn.setAttribute('aria-label', 'Jogar a sandália voadora nos inimigos de longe');
+    if (wasCharging && mode === 'playing') {
+      btn.classList.remove('ready'); void btn.offsetWidth; btn.classList.add('ready');
+      sfx('sandalCatch');   // dinzinho de "sandalhada pronta!"
+    }
+  }
+}
 let toastTimer = null;
 
 function cfg() { return LEVELS[levelIdx]; }
@@ -1408,8 +1454,18 @@ function pressPunch() {
   if (boss && bossStarted && overlap(hb, bossBox())) hitBoss(1, false, 'punch');
 }
 function pressSandal() {
-  if (mode !== 'playing' || outfitShowT > 0 || player.sandalCd > 0) return;
-  player.sandalT = 0.32; player.sandalCd = 0.5; sfx('sandal');
+  if (mode !== 'playing' || outfitShowT > 0) return;
+  if (player.sandalCd > 0) {
+    /* ainda carregando: avisa (sem repetir o aviso a cada aperto) */
+    if (!player.sandalCdToast || time - player.sandalCdToast > 1.1) {
+      player.sandalCdToast = time;
+      toast('🩴 Sandalhada carregando… faltam ' +
+        player.sandalCd.toFixed(1).replace('.', ',') + 's', 1100);
+    }
+    sfx('clang'); return;
+  }
+  player.sandalT = 0.32; player.sandalCd = SANDAL_CD; sfx('sandal');
+  updateSandalButton(true);
   const hb = sandalBox();
   enemies.forEach(e => { if (!e.dead && overlap(hb, e)) hitEnemy(e, 1, player.dir); });
   if (boss && bossStarted && boss.kind === 'sanfoneiro') {
@@ -1429,7 +1485,8 @@ function pressSandal() {
 /* ---------- Poder da sandália, igual ao Guardião da Praia ----------
    Botão Sandalhada / tecla X em TODAS as fases: o chinelo azul sai
    girando com rastro, acerta o inimigo de longe e volta para a mão
-   do herói. Não gasta poder nenhum e a roupa especial segue com o
+   do herói. Não gasta poder nenhum, mas tem carregamento de 4s entre
+   golpes (o botão enche mostrando quando libera) e a roupa especial segue com o
    poder ilimitado. No chefão, só machuca na hora certa da luta
    (hitBoss cuida disso: fora da hora bate, faz clang e volta com
    o aviso, sem quebrar a luta de ninguém). Nos chefões de puzzle
@@ -8353,6 +8410,7 @@ function stepGame(dt) {
     updateMusic();
     const dim = player.powerCd > 0;
     if (dim !== powerBtnDim) { powerBtnDim = dim; $('btnPower').style.opacity = dim ? '0.45' : '1'; }
+    updateSandalButton();
     /* câmera */
     if (bossStarted) camX = lerp(camX, boss && boss.kind === 'coruja' ? ARENA_X + 20 : ARENA_X - 40, 0.06);
     else {

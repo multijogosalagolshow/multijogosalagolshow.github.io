@@ -24,7 +24,14 @@ body{font-family:"Nunito",system-ui,sans-serif;background:#38bdf8;user-select:no
 .pad-btn{width:76px;height:76px;border-radius:50%;border:2.5px solid rgba(255,255,255,.75);background:rgba(8,47,73,.62);color:#fff;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;touch-action:none;padding:0;line-height:1.05}
 .pad-btn .ic{font-size:26px;line-height:1}.pad-btn.arrow{font-size:34px}
 .pad-btn.punch{background:rgba(194,65,12,.55)}.pad-btn.jump{background:rgba(2,132,199,.55)}
-.pad-btn.sandal{background:rgba(8,145,178,.55);font-size:11.5px}.pad-btn.power{background:rgba(161,98,7,.6);font-size:11.5px}
+.pad-btn.sandal{background:rgba(8,145,178,.55);font-size:11.5px;position:relative;overflow:hidden}
+.pad-btn.sandal .cd-fill{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(180deg,rgba(253,224,71,.85),rgba(8,145,178,.9));pointer-events:none}
+.pad-btn.sandal .cd-num{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:30px;font-weight:800;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.45),0 0 10px rgba(0,0,0,.35);pointer-events:none}
+.pad-btn.sandal.charging .ic,.pad-btn.sandal.charging .cd-label{opacity:.35;filter:grayscale(.8)}
+.pad-btn.sandal.charging .cd-num{display:flex}
+.pad-btn.sandal .ic,.pad-btn.sandal .cd-label{position:relative;z-index:1}
+.pad-btn.sandal.ready-flash{animation:sandalReady .45s ease-out}
+@keyframes sandalReady{0%{filter:brightness(2.1);transform:scale(1.14)}100%{filter:brightness(1);transform:scale(1)}}.pad-btn.power{background:rgba(161,98,7,.6);font-size:11.5px}
 .pad-btn.pressed{filter:brightness(1.5);transform:scale(.94)}
 body.in-menu .pad,body.in-menu #powers,body.in-menu #bossPanel{display:none!important}
 .overlay{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;padding:64px 16px 20px;overflow-y:auto}
@@ -106,13 +113,13 @@ body.in-menu #fightHint{display:none!important}
 </div>
 <div class="pad right">
   <button class="pad-btn power" data-key="power" type="button"><span class="ic" id="powerIcon">🌂</span><span id="powerLabel">Poder</span></button>
-  <button class="pad-btn sandal" data-key="sandal" type="button"><span class="ic">🩴</span>Sandalhada</button>
+  <button class="pad-btn sandal" id="sandalBtn" data-key="sandal" type="button" aria-label="Sandalhada"><span class="cd-fill" id="sandalFill"></span><span class="ic">🩴</span><span class="cd-label">Sandalhada</span><span class="cd-num" id="sandalNum"></span></button>
   <button class="pad-btn punch" id="punchBtn" data-key="punch" type="button"><span class="ic">👊</span>Soco</button>
   <button class="pad-btn jump" data-key="jump" type="button"><span class="ic">⬆</span><span id="jumpLabel">Pular</span></button>
 </div>
 <div class="overlay show" id="menu">
   <h1 class="title">Guardião <span class="amarelo">da Praia</span></h1>
-  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco • X sandalhada • C poder</div><div class="keys-hint">⚔️ Derrote TODOS os inimigos antes do chefão: ⚡ ROUPA ESPECIAL, poder ilimitado +1 coração!</div><div id="levelGrid"></div>
+  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS os inimigos antes do chefão: ⚡ ROUPA ESPECIAL, poder ilimitado +1 coração!</div><div id="levelGrid"></div>
   <button class="big-btn btn-orange" id="menuRankBtn" type="button" style="width:auto;padding:9px 24px;margin-top:10px;min-height:46px">🏆 Ranking</button>
   <div id="menuRank" class="card" style="display:none;margin-top:12px">
     <h2 style="font-size:26px">🏆 Ranking geral</h2>
@@ -212,6 +219,7 @@ function sfx(name){if(!soundOn)return;ensureAudio();if(!audioCtx)return;
    for(var si=0;si<6;si++)tone(si%2?980:640,.09,'sine',.045,si*.1,si%2?640:980);}
  else if(name==='sandalHit'){tone(150,.13,'square',.14,0,62);tone(1180,.08,'triangle',.08,.02,760);}
  else if(name==='sandalCatch'){tone(784,.09,'triangle',.09);tone(1175,.14,'triangle',.09,.07);}
+ else if(name==='sandalReady'){tone(988,.09,'triangle',.08);tone(1319,.15,'triangle',.09,.07);}
  else if(name==='block'){tone(300,.08,'square',.1);tone(600,.12,'square',.08,.06);}
  else if(name==='stone'){tone(190,.09,'square',.11,0,120);tone(1240,.07,'triangle',.06,.01,820);}
  else if(name==='checkpoint')[523,659,784].forEach(function(f,i){tone(f,.14,'triangle',.1,i*.08);});
@@ -279,6 +287,9 @@ function enemyDefeated(e){
  updateHUD();
 }
 var keys={left:false,right:false,jump:false,down:false,punch:false,sandal:false,power:false},pressed={};
+/* sandalhada forte demais: depois de cada golpe ela carrega
+   4 segundos antes de poder usar de novo (botão enchendo) */
+var SANDAL_CD=4,sandalWasCharging=false,sandalHintT=0;
 function rng(seed){var s=seed;return function(){s=(s*1103515245+12345)%2147483648;return s/2147483648;};}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
@@ -797,7 +808,7 @@ function respawnAtBoss(){
  else if(levelIdx===10){player.x=WORLD_W-880;player.y=GROUND_Y-150;}
  else{player.x=WORLD_W-880;player.y=GROUND_Y-64;}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;
- player.onGround=true;player.punchT=0;player.sandalT=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
+ player.onGround=true;player.punchT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
@@ -819,7 +830,7 @@ function respawnAtCheckpoint(){
  else{player.x=checkpointX;
    player.y=levelIdx===7?225:(levelIdx===9?210:(levelIdx===8?GROUND_Y-130:(levelIdx===10?GROUND_Y-150:GROUND_Y-64)));}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;player.onGround=true;
- player.punchT=0;player.sandalT=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
+ player.punchT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
@@ -1160,9 +1171,12 @@ function update(dt){
    if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')&&winTimer<0&&overlap(fist,boss))damageBoss(1);
  }
  /* sandalhada: chinelo azul sai do pé do herói, gira voando
-    na altura dos inimigos rasteiros e volta para a mão dele */
+    na altura dos inimigos rasteiros e volta para a mão dele;
+    depois do golpe, 4 segundos carregando até liberar de novo */
+ if(pressed.sandal&&p.sandalCd>0&&winTimer<0&&time-sandalHintT>.7){
+   sandalHintT=time;floater(p.x+19,p.y-14,'🩴⏳ '+Math.ceil(p.sandalCd)+'s');}
  if(pressed.sandal&&p.sandalCd<=0&&winTimer<0){
-   p.sandalCd=.55;p.sandalT=.34;sfx('sandal');
+   p.sandalCd=SANDAL_CD;p.sandalT=.34;sfx('sandal');
    var sandalX=p.x+19+p.face*32,sandalY=p.y+p.h-18;
    shots.push({x:sandalX,y:sandalY,startY:sandalY,laneY:levelIdx===5?(bossActive?CASTLE_ARENA_Y-38:p.y+p.h-24):GROUND_Y-38,
      vx:p.face*560,vy:0,kind:'sandal',icon:'🩴',life:2.2,age:0,
@@ -6189,6 +6203,14 @@ function render(){
        circ(wvx-190+wsp*24+Math.sin(time*7+wsp*2)*9,wvy-300+((wsp*37)%86),3.4+(wsp%3)*1.7,'rgba(255,255,255,.92)');
    }
    drawHero(player.x+19,player.y+4,player.face,Math.abs(player.vx)>24?player.walkT:0,player.punchT,lvl.accessory,lvl.vehicle);
+   /* carregamento da sandalhada: barrinha enchendo sobre a cabeça */
+   if(player.sandalCd>0&&state==='play'){
+     var scFrac=1-Math.max(0,player.sandalCd)/SANDAL_CD,scX=player.x+19-27,scY=player.y-70;
+     ctx.fillStyle='rgba(8,47,73,.72)';rr(scX,scY,54,10,5);ctx.fill();
+     ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=1.6;rr(scX,scY,54,10,5);ctx.stroke();
+     if(scFrac>0.02){ctx.fillStyle=scFrac>.75?'#fde047':'#22d3ee';rr(scX+2,scY+2,50*scFrac,6,3);ctx.fill();}
+     emoji('🩴',scX-4,scY+5,15);
+   }
    if(levelIdx===7)drawDiverHarpoon(); /* arma de arpão na mão do mergulhador */
      }
    }
@@ -6239,6 +6261,33 @@ function render(){
  }
  ctx.globalAlpha=1;if(portrait)ctx.restore();camX=rawCamX;camY=rawCamY;
 }
+/* botão da sandalhada enchendo durante os 4s de carregamento:
+   preenchimento subindo, contagem regressiva e brilho ao liberar */
+var sandalBtnEl=document.getElementById('sandalBtn'),
+    sandalFillEl=document.getElementById('sandalFill'),
+    sandalNumEl=document.getElementById('sandalNum');
+function updateSandalBtn(){
+ if(!sandalBtnEl||!player)return;
+ var cd=player.sandalCd||0;
+ if(cd>0&&state==='play'){
+   sandalWasCharging=true;
+   sandalBtnEl.classList.add('charging');
+   sandalFillEl.style.height=Math.round((1-cd/SANDAL_CD)*100)+'%';
+   sandalNumEl.textContent=Math.ceil(cd);
+ }else{
+   sandalBtnEl.classList.remove('charging');
+   sandalFillEl.style.height='0%';
+   sandalNumEl.textContent='';
+   if(sandalWasCharging&&state==='play'){
+     sandalWasCharging=false;
+     sandalBtnEl.classList.remove('ready-flash');void sandalBtnEl.offsetWidth;
+     sandalBtnEl.classList.add('ready-flash');
+     sfx('sandalReady');
+     floater(player.x+19,player.y-16,'🩴 pronta!');
+     burst(player.x+19,player.y+10,'#fde047',8);
+   }else sandalWasCharging=false;
+ }
+}
 var lastTs=0;
 function loop(ts){
  requestAnimationFrame(loop);
@@ -6257,6 +6306,7 @@ function loop(ts){
  /* quadro lento vira dois passos de física: mesmo ritmo, sem pular */
  if(dt>.021){update(dt/2);update(dt/2);}else update(dt);
  render();
+ updateSandalBtn();
 }
 resize();
 requestAnimationFrame(loop);

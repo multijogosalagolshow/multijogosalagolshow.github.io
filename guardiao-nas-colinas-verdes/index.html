@@ -73,6 +73,26 @@
   .pad.actions { display: grid; grid-template-columns: repeat(2, auto); gap: 10px; }
   .pad-btn.sandal { background: rgba(2,132,199,.55); font-size: 11.5px; }
   .pad-btn.sandal.pressed { background: rgba(14,165,233,.9); }
+  /* carregamento da sandalhada: depois do golpe o botao fica escuro e
+     vai enchendo de azul de baixo para cima em 4 segundos; quando
+     enche ate o topo, da um pulinho avisando que ja pode usar */
+  #btnSandal { position: relative; overflow: hidden; }
+  #btnSandal .glyph, #btnSandal .pad-label { position: relative; z-index: 1; }
+  #btnSandal .sandal-fill {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 100%;
+    background: linear-gradient(180deg, rgba(186,230,253,.95), rgba(14,165,233,.95) 55%, rgba(2,132,199,.95));
+    border-top: 3px solid rgba(255,255,255,.95);
+    pointer-events: none; visibility: hidden;
+  }
+  #btnSandal.recharging { background: rgba(15,23,42,.66); }
+  #btnSandal.recharging .sandal-fill { visibility: visible; }
+  #btnSandal.recharging .glyph, #btnSandal.recharging .pad-label { opacity: .75; }
+  #btnSandal.sandal-ready { animation: sandalReady .38s ease-out; }
+  @keyframes sandalReady {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(125,211,252,.95); }
+    45% { transform: scale(1.14); box-shadow: 0 0 0 10px rgba(125,211,252,.35); }
+    100% { transform: scale(1); box-shadow: 0 6px 18px rgba(0,40,70,.35); }
+  }
   .pad-btn.coco { background: rgba(120,72,20,.55); }
   .pad-btn.coco.pressed { background: rgba(180,110,30,.9); }
   .pad-btn.fire { background: rgba(190,40,10,.58); }
@@ -687,7 +707,7 @@
       </div>
       <div class="pad actions">
         <button class="pad-btn coco" id="btnCoco" type="button" aria-label="Jogar coco bomba"><span class="glyph" id="throwGlyph">🥥</span><span class="pad-label" id="throwLabel">Coco</span></button>
-        <button class="pad-btn sandal" id="btnSandal" type="button" aria-label="Dar sandalhada nos inimigos rasteiros"><span class="glyph" id="sandalGlyph">🩴</span><span class="pad-label" id="sandalLabel">Sandalhada</span></button>
+        <button class="pad-btn sandal" id="btnSandal" type="button" aria-label="Dar sandalhada nos inimigos rasteiros"><span class="sandal-fill" id="sandalFill" aria-hidden="true"></span><span class="glyph" id="sandalGlyph">🩴</span><span class="pad-label" id="sandalLabel">Sandalhada</span></button>
         <button class="pad-btn punch" id="btnPunch" type="button" aria-label="Dar soco"><span class="glyph" id="punchGlyph">✊</span><span class="pad-label" id="punchLabel">Soco</span></button>
         <button class="pad-btn" id="btnJump" type="button" aria-label="Pular"><span class="glyph" id="jumpGlyph">⬆</span><span class="pad-label" id="jumpLabel">Pular</span></button>
       </div>
@@ -2599,6 +2619,7 @@ var mode = "start"; /* start | playing | boss | win */
 var currentLevel = 1; /* 1 Colinas | 2 Caverna | 3 Cachoeira | 4 Grande Rio | 5 Lago | 6 Floresta à Noite | 7 Copa das Árvores | 8 Voo sobre a Floresta | 9 Montanha do Castelo | 10 Jardim Labirinto | 11 Masmorras do Castelo | 12 Corredores do Castelo (final) */
 var level, player, particles, floaters, rewards, projectiles, enemyShots, powers;
 var sandalShots = []; /* sandálias voadoras girando (igual à Praia) */
+var SANDAL_RECHARGE = 4; /* segundos de carregamento da sandalhada entre um golpe e outro (pedido do jogador: ela estava roubada) */
 var cameraY = 0; /* Fase 9: câmera subindo a montanha */
 var boss, checkpoint, bossLift = 0;
 var hearts, ringCount, coinCount, cameraX, timeSec, toastTimer, hurtFreeze;
@@ -3493,7 +3514,8 @@ function sandalHitbox() {
 /* ---------- sandália voadora, igual à do Guardião da Praia ----------
    Botão Sandalhada / tecla X em TODAS as fases: o chinelo azul sai do
    pé do herói girando, acerta o inimigo de longe e volta para a mão
-   dele. Não gasta poder nenhum: os poderes próprios de cada fase
+   dele. Não gasta poder nenhum, mas tem carregamento de 4 segundos
+   entre um golpe e outro (o botão vai enchendo até liberar): os poderes próprios de cada fase
    (botão C, rede do rio, vento do céu) continuam como estavam, e a
    roupa especial segue com o poder ilimitado. No chefão, a sandália
    só machuca na hora certa da luta (boca aberta, olhos brilhando,
@@ -3530,6 +3552,50 @@ function sandalTargetAlive(kind, e) {
   if (kind === "lake") return e.state !== "flee" && e.state !== "gone";
   if (kind === "worm") return e.rise > 0.3;
   return true;
+}
+/* carregamento da sandalhada no botão: escurece e enche de azul de
+   baixo para cima; ao completar, pulinho de "pode usar" */
+var sandalBtnEl = null, sandalFillEl = null, sandalWasRecharging = false, sandalFillPct = -1;
+function updateSandalButton() {
+  if (!sandalBtnEl) {
+    sandalBtnEl = document.getElementById("btnSandal");
+    sandalFillEl = document.getElementById("sandalFill");
+    if (!sandalBtnEl || !sandalFillEl) return;
+  }
+  var cd = (player && mode === "playing") ? player.sandalCooldown : 0;
+  if (cd > 0) {
+    var pct = Math.round((1 - cd / SANDAL_RECHARGE) * 100);
+    if (!sandalWasRecharging) sandalBtnEl.classList.add("recharging");
+    if (pct !== sandalFillPct) { sandalFillPct = pct; sandalFillEl.style.height = pct + "%"; }
+    sandalWasRecharging = true;
+  } else {
+    if (sandalWasRecharging) {
+      sandalBtnEl.classList.remove("recharging");
+      sandalBtnEl.classList.remove("sandal-ready");
+      void sandalBtnEl.offsetWidth; /* reinicia a animação do pulinho */
+      sandalBtnEl.classList.add("sandal-ready");
+      setTimeout(function () { sandalBtnEl.classList.remove("sandal-ready"); }, 420);
+    }
+    sandalWasRecharging = false; sandalFillPct = -1;
+  }
+}
+/* barrinha de carregamento sobre a cabeça do herói, para quem joga
+   no teclado (X) e não vê o botão de toque */
+function drawSandalRecharge() {
+  if (!player || mode !== "playing" || player.sandalCooldown <= 0) return;
+  var frac = 1 - player.sandalCooldown / SANDAL_RECHARGE;
+  var cx = player.x + player.w / 2 - cameraX, y = player.y - 54;
+  var w = 56, h = 9;
+  ctx.save();
+  ctx.fillStyle = "rgba(8,32,54,.72)";
+  rr(cx - w / 2, y, w, h, 4.5); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.6;
+  rr(cx - w / 2, y, w, h, 4.5); ctx.stroke();
+  if (frac > 0.02) {
+    ctx.fillStyle = "#38bdf8";
+    rr(cx - w / 2 + 1.5, y + 1.5, Math.max(3, (w - 3) * frac), h - 3, 3); ctx.fill();
+  }
+  ctx.restore();
 }
 function throwSandal() {
   if (!player || mode !== "playing" || sandalShots.length >= 3) return;
@@ -4481,7 +4547,7 @@ function startBossBattle() {
   player.x = boss.x - gap - player.w / 2;
   player.y = boss.y - player.h;
   player.vx = 0; player.vy = 0; player.dir = 1; player.onGround = true;
-  player.knockTimer = 0; player.punchTimer = 0; player.sandalTimer = 0;
+  player.knockTimer = 0; player.punchTimer = 0; player.sandalTimer = 0; player.sandalCooldown = 0;
   boss.state = "intro"; boss.timer = 2.6;
   setChoiceBubble(heroChoiceEl, "❔");
   setChoiceBubble(kingChoiceEl, "👑");
@@ -6732,7 +6798,8 @@ function updateRiver(dt) {
      quando tiver rede guardada --- */
   if (sandalQueued) {
     sandalQueued = false;
-    if (player.netCooldown <= 0) {
+    if (player.sandalCooldown <= 0 && player.netCooldown <= 0) {
+      player.sandalCooldown = SANDAL_RECHARGE;
       player.netCooldown = 0.5; player.sandalTimer = 0.3;
       throwSandal();
       if (powers.net > 0) {
@@ -7179,7 +7246,7 @@ function updateSky(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0) {
-      player.sandalCooldown = 0.55;
+      player.sandalCooldown = SANDAL_RECHARGE;
       throwSandal();
       if (powers.wind > 0) {
         if (!specialSuit) powers.wind--; updateHUD(); sfx("windgust");
@@ -7604,7 +7671,7 @@ function updateMountain(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0) {
-      player.sandalCooldown = 0.5; player.sandalTimer = 0.34;
+      player.sandalCooldown = SANDAL_RECHARGE; player.sandalTimer = 0.34;
       sfx("sandal");
       throwSandal();
     }
@@ -8431,7 +8498,7 @@ function updateLake(dt) {
     if (!player.oxyRescue) {
       player.vy = Math.min(player.vy + 2.2, 3.8);
       if (player.sandalCooldown <= 0) {
-        player.sandalCooldown = 0.5; player.sandalTimer = 0.34;
+        player.sandalCooldown = SANDAL_RECHARGE; player.sandalTimer = 0.34;
         throwSandal();
       }
     }
@@ -9024,7 +9091,7 @@ function update(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0) {
-      player.sandalTimer = 0.34; player.sandalCooldown = 0.5; player.sandalId++;
+      player.sandalTimer = 0.34; player.sandalCooldown = SANDAL_RECHARGE; player.sandalId++;
       sfx("sandal");
       throwSandal();
       var shb0 = sandalHitbox();
@@ -24036,6 +24103,7 @@ function render() {
   ctx.save();
   ctx.translate(0, camYOffset - (currentLevel === 9 ? cameraY : bossLift));
   drawSandalShots();
+  drawSandalRecharge();
   ctx.restore();
   if (suitShowT > 0) drawSuitShow();
   ctx.restore();
@@ -24495,6 +24563,7 @@ function frame(ts) {
     for (var si = 0; si < steps; si++) update(sdt);
   }
   render();
+  updateSandalButton();
 }
 requestAnimationFrame(frame);
 
