@@ -1040,7 +1040,8 @@ $("btnSom").addEventListener("click",function(){
 /* ============================================================
    PISTA PSEUDO-3D
    ============================================================ */
-var SEG_LEN=200, ROAD_W=2200, CAM_H=1150, CAM_DEPTH=0.84, DRAW_DIST=64, VOLTAS=3;
+var SEG_LEN=200, ROAD_W=2200, CAM_H=1150, CAM_DEPTH=0.84, DRAW_DIST=70, VOLTAS=3;
+var LARGURA_KART=880; /* largura de TODOS os karts no mundo: jogador, rivais e chefão iguais */
 var pistaAtual=null, temaAtual=null, segmentos=[], trackLength=0;
 function construirPista(idx){
   var pista=PISTAS[idx], rng=mulberry32(1234+idx*987);
@@ -1626,6 +1627,12 @@ function desenharFundo(tempo){
   }
   ctx.lineTo(W,H*0.55);ctx.closePath();ctx.fillStyle=tema.perto;ctx.fill();
 }
+/* Largura do kart do jogador na tela. Os rivais usam a mesma
+   largura de mundo (LARGURA_KART), então lado a lado com o
+   jogador eles ficam exatamente do mesmo tamanho. */
+function larguraKartJogador(){
+  return Math.min(LARGURA_KART/CAM_H*W/2,H*0.52);
+}
 function desenharCorrida(tempo){
   var tema=temaAtual;
   ctx.setTransform(DPR,0,0,DPR,0,0);
@@ -1634,10 +1641,15 @@ function desenharCorrida(tempo){
   }
   desenharFundo(tempo);
   var posicao=J.total%trackLength;
-  var baseSeg=segmentoEm(posicao);
-  var basePct=(posicao%SEG_LEN)/SEG_LEN;
-  var playerSeg=segmentoEm(posicao+ CAM_H*CAM_DEPTH);
-  var playerPct=((posicao+CAM_H*CAM_DEPTH)%SEG_LEN)/SEG_LEN;
+  /* A câmera fica atrás do jogador: quem está ao lado dele está
+     a playerZ da câmera, e não colado nela (era isso que fazia
+     os rivais ficarem gigantes ao encostar no jogador). */
+  var playerZ=CAM_H*CAM_DEPTH;
+  var camPos=posicao-playerZ;if(camPos<0)camPos+=trackLength;
+  var baseSeg=segmentoEm(camPos);
+  var basePct=(camPos%SEG_LEN)/SEG_LEN;
+  var playerSeg=segmentoEm(posicao);
+  var playerPct=(posicao%SEG_LEN)/SEG_LEN;
   var playerY=lerp(playerSeg.p1.world.y,playerSeg.p2.world.y,playerPct);
   var maxY=H;
   var x=0,dx=-(baseSeg.curve*basePct);
@@ -1646,7 +1658,7 @@ function desenharCorrida(tempo){
   for(var n=0;n<DRAW_DIST;n++){
     var seg=segmentos[(baseSeg.index+n)%segmentos.length];
     var looped=seg.index<baseSeg.index;
-    var camZ=posicao-(looped?trackLength:0);
+    var camZ=camPos-(looped?trackLength:0);
     projetar(seg.p1,J.x*ROAD_W-x,playerY+CAM_H,camZ);
     projetar(seg.p2,J.x*ROAD_W-x-dx,playerY+CAM_H,camZ);
     x+=dx;dx+=seg.curve;
@@ -1658,7 +1670,9 @@ function desenharCorrida(tempo){
     var cor=seg.cor;
     var chao=cor?tema.chaoA:tema.chaoB;
     var borda=cor?tema.bordaA:tema.bordaB;
-    var pistaCor=seg.index<4?(cor?"#22223b":"#ffffff"):(cor?tema.pista:tema.pistaB);
+    /* linha de largada fina: faixa branca e faixa escura logo
+       embaixo do jogador, sem virar um chão branco gigante */
+    var pistaCor=seg.index<2?(seg.index===0?"#22223b":"#ffffff"):(cor?tema.pista:tema.pistaB);
     ctx.fillStyle=chao;ctx.fillRect(0,seg.p2.screen.y,W,seg.p1.screen.y-seg.p2.screen.y);
     var r1=seg.p1.screen.w/7,r2=seg.p2.screen.w/7;
     poligono(seg.p1.screen.x-seg.p1.screen.w-r1,seg.p1.screen.y,
@@ -1685,6 +1699,9 @@ function desenharCorrida(tempo){
     maxY=seg.p1.screen.y;
     /* guarda para desenhar depois, do fundo para a frente */
     (function(segCopia,nCopia){
+      /* objetos, caixas e obstáculos atrás do jogador não desenham:
+         colados na câmera eles explodiriam na tela */
+      if(nCopia*SEG_LEN<CAM_H*CAM_DEPTH-SEG_LEN)return;
       segCopia.objetos.forEach(function(obj){
         desenhaveis.push({rel:nCopia*SEG_LEN,fn:function(){
           var pr=projecoes[segCopia.index];if(!pr)return;
@@ -1718,9 +1735,11 @@ function desenharCorrida(tempo){
     })(seg,n);
   }
   /* oponentes */
+  var kartW=larguraKartJogador();
+  var larguraMundoKart=kartW*CAM_H*2/W;
   J.oponentes.forEach(function(o){
     var rel=o.total-J.total;
-    if(rel<-250||rel>DRAW_DIST*SEG_LEN)return;
+    if(rel<-250||rel>DRAW_DIST*SEG_LEN-CAM_H*CAM_DEPTH)return;
     desenhaveis.push({rel:rel,fn:function(){
       var zAlvo=(posicao+rel)%trackLength;if(zAlvo<0)zAlvo+=trackLength;
       var segO=segmentoEm(zAlvo);
@@ -1729,7 +1748,9 @@ function desenharCorrida(tempo){
       var escala=lerp(pr.p1.scale,pr.p2.scale,pct);
       var centroX=lerp(pr.p1.x,pr.p2.x,pct);
       var baseY=lerp(pr.p1.y,pr.p2.y,pct);
-      var destW=880*escala*W/2*(o.chefao?1.22:1);
+      /* mesmo tamanho do jogador: chefão sem bônus, e ninguém
+         passa do tamanho do jogador nem um pouquinho atrás dele */
+      var destW=Math.min(kartW,larguraMundoKart*escala*W/2);
       if(destW<7)return;
       var destX=centroX+escala*o.faixa*ROAD_W*W/2;
       var quique=Math.abs(Math.sin(tempo*11+o.fase))*destW*0.02*(o.velocidade/J.maxBase);
@@ -1840,7 +1861,7 @@ function desenharProjetilChefao(x,y,r,tempo){
 }
 function desenharJogador(tempo){
   var speedPct=J.velocidade/J.maxBase;
-  var kartW=clamp(Math.min(W*0.36,H*0.52),150,340);
+  var kartW=larguraKartJogador();
   var x=W/2+ (J.derrapando?J.direcaoDrift*kartW*0.05:0);
   var yBase=H-Math.max(8,H*0.015)+Math.sin(tempo*22)*2.2*speedPct;
   var virando=(entrada.dir?1:0)-(entrada.esq?1:0);
