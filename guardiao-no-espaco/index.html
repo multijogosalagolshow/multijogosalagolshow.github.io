@@ -267,9 +267,11 @@
 'use strict';
 /* ================================================================
    Guardião no Espaço — Capítulo 5
-   Plataforma 2D em canvas: 12 fases na neve, chefão em cada fase,
+   Plataforma 2D em canvas: 12 fases no espaço, chefão em cada fase,
    mesmo boneco, mesmos tamanhos e mecânicas dos capítulos anteriores.
-   Só mudam a roupa de neve completa, os cenários e os inimigos.
+   Cada fase tem o seu traçado próprio: andaimes, crateras, cânions,
+   asteroides, corredores, cristais, cauda de cometa, esteiras,
+   estrelas, órbitas, nave mãe e a escadaria do Imperador.
    ================================================================ */
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d', { alpha: false });   // opaco: compositing bem mais leve no celular
@@ -371,15 +373,15 @@ function overlap(a, b) { return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y 
 const LEVELS = [
   { name:'Base de Lançamento',    boss:'Robozão',              kind:'galo',       power:'neve',      pIcon:'⚡', sky:['#050818','#12204d','#2a3a7a'], ground:'#8a97ad', dirt:'#5a6a85', plat:'madeira', fly:'urubu',     roster:['bode','galo','urubu','calango','bode','galinha'], props:['pinheiro','casa','poste','caixaBrinquedo','pinheiro'], btn:['#2563c9','#123a7a'] },
   { name:'Lua',                   boss:'Alienígena Verde',     kind:'sapo',       power:'peixe',     pIcon:'🌙', sky:['#03040f','#0d1430','#232a52'], ground:'#c9ccd6', dirt:'#8f94a6', plat:'gelo',    fly:'garca',     roster:['galinha','sapo','garca','calango','sapo','galinha'], props:['pedraGelo','bandeiraEsqui','iglu','pedraGelo'], btn:['#9aa3b8','#4a5064'], lowGrav:true },
-  { name:'Marte',                 boss:'Marciano',             kind:'boi',        power:'presente',  pIcon:'🔴', sky:['#1a0b14','#4a1a24','#8a3a2a'], ground:'#e08a5a', dirt:'#b85a34', plat:'madeira', fly:'pombo',     roster:['vacaBranca','dancarino','pombo','vacaMarrom','lagarto','dancarino'], props:['pedraGelo','casa','poste','pedraGelo','casa'], btn:['#e0653a','#8a2e14'], flags:true },
+  { name:'Marte',                 boss:'Marciano',             kind:'boi',        power:'presente',  pIcon:'🔴', sky:['#1a0b14','#4a1a24','#8a3a2a'], ground:'#e08a5a', dirt:'#b85a34', plat:'madeira', fly:'pombo',     roster:['vacaBranca','dancarino','pombo','vacaMarrom','lagarto','dancarino'], props:['pedraGelo','caixaBrinquedo','poste','pedraGelo'], btn:['#e0653a','#8a2e14'], dust:true },
   { name:'Cinturão de Asteroides',boss:'Meteoro Gigante',      kind:'bode',       power:'cristal',   pIcon:'☄️', sky:['#04050f','#101736','#26306b'], ground:'#7a7f96', dirt:'#4c5069', plat:'gelo',    fly:'morcego',   roster:['pedraViva','lagarto','morcego','tatu','pedraViva','morcego'], props:['pedraGelo','cristal','pedraGelo','cristal'], btn:['#5a5f85','#262a4d'], cave:true, lowGrav:true },
-  { name:'Estação Espacial',      boss:'Computador Maluco',    kind:'sanfoneiro', power:'pinha',     pIcon:'🛰️', sky:['#060a1e','#14245c','#2a4496'], ground:'#9fb2cc', dirt:'#62779c', plat:'madeira', fly:'gaviao',    roster:['bode','dancarino','gaviao','galo','calango','gaviao'], props:['poste','caixaBrinquedo','torreTeleferico','poste'], btn:['#1593c9','#0b4a7a'] },
+  { name:'Estação Espacial',      boss:'Computador Maluco',    kind:'sanfoneiro', power:'pinha',     pIcon:'🛰️', sky:['#060a1e','#14245c','#2a4496'], ground:'#9fb2cc', dirt:'#62779c', plat:'madeira', fly:'gaviao',    roster:['bode','dancarino','gaviao','galo','calango','gaviao'], props:['poste','caixaBrinquedo','casa','poste'], btn:['#1593c9','#0b4a7a'], flags:true },
   { name:'Planeta de Cristal',    boss:'Cristal Gigante',      kind:'tatu',       power:'bolaGelo',  pIcon:'💎', sky:['#12061f','#2e1450','#5a2a8a'], ground:'#b48ae0', dirt:'#7a4ab0', plat:'gelo',    fly:'garca',     roster:['sapo','galinha','garca','tatu','lagarto','garca'], props:['cristal','pedraGelo','cristal','arbustoNeve'], btn:['#9a4ae0','#4a1a7a'] },
-  { name:'Cometa',                boss:'Cometa Veloz',         kind:'calango',    power:'penaPoder', pIcon:'🌠', sky:['#040714','#0e2a4d','#1d5a8a'], ground:'#a8d8ea', dirt:'#5f97b5', plat:'madeira', fly:'chama',    roster:['lagarto','bode','chama','sapo','chama','gaviao'], props:['cristal','pedraGelo','poste','cristal'], btn:['#1d9ec9','#0b5a7a'], lowGrav:true },
-  { name:'Planeta Robô',          boss:'Robô Gigante',         kind:'espantalho', power:'brinquedo', pIcon:'🤖', sky:['#0a0d1a','#1d2745','#37477a'], ground:'#93a3b8', dirt:'#5b6c85', plat:'madeira', fly:'balao',     roster:['espantalho','dancarino','balao','bode','galo','balao'], props:['caixaBrinquedo','poste','casa','caixaBrinquedo'], btn:['#e0643a','#8a2e14'], factory:true, flags:true },
+  { name:'Cometa',                boss:'Cometa Veloz',         kind:'calango',    power:'penaPoder', pIcon:'🌠', sky:['#040714','#0e2a4d','#1d5a8a'], ground:'#a8d8ea', dirt:'#5f97b5', plat:'madeira', fly:'chama',    roster:['lagarto','bode','chama','sapo','chama','gaviao'], props:['cristal','pedraGelo','poste','cristal'], btn:['#1d9ec9','#0b5a7a'], lowGrav:true, slippery:true },
+  { name:'Planeta Robô',          boss:'Robô Gigante',         kind:'espantalho', power:'brinquedo', pIcon:'🤖', sky:['#0a0d1a','#1d2745','#37477a'], ground:'#93a3b8', dirt:'#5b6c85', plat:'madeira', fly:'balao',     roster:['espantalho','dancarino','balao','bode','galo','balao'], props:['caixaBrinquedo','poste','boneco','caixaBrinquedo'], btn:['#e0643a','#8a2e14'], factory:true },
   { name:'Noite das Estrelas',    boss:'Lua',                  kind:'coruja',     power:'estrela',   pIcon:'⭐', sky:['#02030d','#0a1233','#1d2a63'], ground:'#aab4d6', dirt:'#67719e', plat:'gelo',    fly:'corujaMini',roster:['morcego','corujaMini','calango','chama','corujaMini','lagarto'], props:['pedraGelo','poste','iglu','pedraGelo'], btn:['#3a4ac9','#141c5e'], night:true, aurora:true },
-  { name:'Buraco Negro',          boss:'Buraco Negro Sugador', kind:'bagre',      power:'arpao',     pIcon:'🕳️', sky:['#05030f','#1a0d33','#3a1a63'], ground:'#8a7ab8', dirt:'#52407e', plat:'madeira', fly:'corujaMini',     roster:['corujaMini','sapo','bagre','corujaMini','sapo','bagre'], props:['pedraGelo','cristal','arbustoNeve','pedraGelo'], btn:['#6a2ac9','#2a0d5e'], water:true },
-  { name:'Nave Mãe',              boss:'Capitão Alien',        kind:'cangaceiro', power:'lanca',     pIcon:'👾', sky:['#04140f','#0d3325','#1d6347'], ground:'#8fb8a4', dirt:'#527a66', plat:'gelo',    fly:'urubuFogo', roster:['dancarino','bode','urubuFogo','cangaceiro','calango','urubuFogo'], props:['torreGelo','poste','caixaBrinquedo','torreGelo'], btn:['#1d9e6a','#0b4a2e'], castle:true },
+  { name:'Buraco Negro',          boss:'Buraco Negro Sugador', kind:'bagre',      power:'arpao',     pIcon:'🕳️', sky:['#05030f','#1a0d33','#3a1a63'], ground:'#8a7ab8', dirt:'#52407e', plat:'madeira', fly:'corujaMini',     roster:['corujaMini','sapo','bagre','corujaMini','sapo','bagre'], props:['pedraGelo','cristal','arbustoNeve','pedraGelo'], btn:['#6a2ac9','#2a0d5e'], water:true, pull:true },
+  { name:'Nave Mãe',              boss:'Capitão Alien',        kind:'cangaceiro', power:'lanca',     pIcon:'👾', sky:['#04140f','#0d3325','#1d6347'], ground:'#8fb8a4', dirt:'#527a66', plat:'gelo',    fly:'urubuFogo', roster:['dancarino','bode','urubuFogo','cangaceiro','calango','urubuFogo'], props:['casa','poste','caixaBrinquedo','casa'], btn:['#1d9e6a','#0b4a2e'], castle:true, flags:true },
   { name:'Planeta Final',         boss:'Imperador do Espaço',  kind:'sol',        power:'chocolate', pIcon:'🌌', sky:['#0d0518','#2a1050','#5e1d7a'], ground:'#c9a8e8', dirt:'#8459b5', plat:'gelo',    fly:'urubuFogo', roster:['urubuFogo','calango','chama','bode','cangaceiro','chama'], props:['cristal','torreGelo','pedraGelo','cristal'], btn:['#ffd93b','#b86a00'], solFinal:true, blizzard:true },
 ];
 
@@ -621,85 +623,6 @@ function addEnemy(kind, x, plat) {
   return e;
 }
 
-/* ---------------- Fase 10 Rio Gelado: travessia de plataformas ----------------
-   O rio ocupa a fase inteira e o herói fica SEMPRE em plataforma: não há
-   margem contínua para andar sobre a água. As plataformas principais
-   (docas de madeira e placas de gelo, topo em GROUND_Y) se ligam por vãos
-   de água de 120 — 170 nos três vãos do castor que nada —, todos puláveis
-   com folga no pulo normal. Plataformas altas são caminho de bônus, com
-   flocos e cristais, alcançáveis pulando da plataforma principal.
-   Inimigos revistos, um desafio de cada vez (centros a 700+ um do outro):
-   castor só dentro da água dos vãos, foquinha pequena jogando jato de água
-   com aviso de cima da plataforma alta, foca pulando só na plataforma
-   principal firme e garça voando com aviso antes do rasante. */
-const RIO_MAIN = [   // [x, largura] das plataformas principais, topo em GROUND_Y
-  [-200, 840], [760, 620], [1500, 620], [2240, 420], [2830, 420], [3370, 620],
-  [4110, 620], [4900, 420], [5440, 620], [6180, 620], [6920, 420], [7510, 920],
-];
-const RIO_ELEV = [   // [x, y, largura] das plataformas altas de bônus
-  [860, 332, 180], [1100, 268, 150], [1680, 332, 180], [2340, 332, 180],
-  [3470, 332, 180], [3710, 268, 150], [4210, 332, 180], [5000, 332, 180],
-  [5740, 332, 180], [6280, 332, 180], [6520, 268, 150], [7180, 332, 140],
-  [7560, 332, 180],
-];
-const RIO_BAGRE_GAPS = [2660, 4730, 7340];   // vãos de 170 com castor na água
-function buildRioGelado() {
-  /* vãos de água entre as plataformas principais */
-  for (let i = 0; i + 1 < RIO_MAIN.length; i++) {
-    const end = RIO_MAIN[i][0] + RIO_MAIN[i][1];
-    pits.push({ x: end, w: RIO_MAIN[i + 1][0] - end });
-  }
-  /* plataformas principais: alterna doca de madeira e placa de gelo */
-  const mainPlats = RIO_MAIN.map((m, i) => {
-    const s = { x: m[0], y: GROUND_Y, w: m[1], h: 40, plat: true, rio: true, stone: i % 2 === 1 };
-    solids.push(s);
-    return s;
-  });
-  /* plataformas altas de bônus, com flocos em cima */
-  const elevPlats = RIO_ELEV.map(e => {
-    const s = { x: e[0], y: e[1], w: e[2], h: 34, plat: true };
-    solids.push(s);
-    coinLine(e[0] + 26, e[1] - 50, 3);
-    return s;
-  });
-  /* flocos em arco sobre cada vão, marcando o caminho do pulo */
-  pits.forEach(p => coinArc(p.x - 30, GROUND_Y - 66, 5, p.w + 60));
-  coinLine(420, GROUND_Y - 60, 4);            // largada
-  coinLine(7700, GROUND_Y - 60, 5);           // respiro antes do chefão
-  /* cristais nas plataformas altas e no respiro */
-  stars.push({ x: 1175, y: 222, taken: false, ph: 1 });
-  stars.push({ x: 2430, y: 286, taken: false, ph: 2 });
-  stars.push({ x: 3785, y: 222, taken: false, ph: 3 });
-  stars.push({ x: 6595, y: 222, taken: false, ph: 4 });
-  stars.push({ x: 8060, y: GROUND_Y - 120, taken: false, ph: 5 });
-  /* coração na plataforma do checkpoint, poder no respiro do chefão */
-  pickups.push({ x: 4400, y: GROUND_Y - 52, kind: 'heart', taken: false, ph: 1 });
-  pickups.push({ x: 7920, y: GROUND_Y - 52, kind: 'power', taken: false, ph: 0 });
-  /* blocos de gelo para cabeçada, sempre sobre plataforma principal
-     e sem plataforma alta atravessando o pulo */
-  const blockContents = [['stone','?coin','stone'], ['?power','stone','?coin'], ['stone','?star','stone'], ['?coin','stone','?heart'], ['stone','?power','stone']];
-  [2920, 4420, 5520, 7000, 7820].forEach((x, i) =>
-    addBlockRow(x, blockContents[(i + 9) % blockContents.length]));
-  /* arena do Castor Rei: pedras e trenó sobre a água funda, vãos de 50-60 */
-  solids.push({ x: 8460, y: 408, w: 150, h: 58, plat: true, stone: true, arenaRock: true });
-  bagreRaft = { x: 8660, y: 424, w: 190, h: 26, plat: true, raft: true, baseX: 8660, baseY: 424 };
-  solids.push(bagreRaft);
-  solids.push({ x: 8910, y: 392, w: 150, h: 74, plat: true, stone: true, arenaRock: true });
-  solids.push({ x: 9120, y: 408, w: 150, h: 58, plat: true, stone: true, arenaRock: true });
-
-  /* Inimigos: um desafio de cada vez, cada um no seu lugar */
-  addEnemy('corujaMini', 1022);                              // estrela maluca voando sobre a 2ª plataforma
-  addEnemy('caranguejo', 1738, elevPlats[2]);                // buraco negro pequeno na plataforma alta: poder com aviso
-  addEnemy('sapo', 3642, mainPlats[5]);                      // alien pulador só na plataforma firme
-  addEnemy('caranguejo', 5778, elevPlats[8]);                // buraco negro pequeno na plataforma alta
-  addEnemy('sapo', 6520, mainPlats[9]);                      // alien pulador na plataforma firme
-  RIO_BAGRE_GAPS.forEach(gx => {                            // castor só dentro da água do vão
-    const e = addEnemy('bagre', gx + 85 - 38);
-    e.swimAmp = 16;
-    e.swimMin = gx + 6;
-    e.swimMax = gx + 170 - e.w - 6;
-  });
-}
 function placePlayerStart() {
   Object.assign(player, {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
@@ -722,147 +645,362 @@ function placePlayerStart() {
   updateHUD();
 }
 
+/* ================================================================
+   TRAÇADO PRÓPRIO DE CADA FASE DO ESPAÇO
+   Nada aqui é copiado da Neve: cada fase tem o seu desenho de
+   caminho, pensado para o lugar onde o herói está.
+   1 Base: torres de andaime subindo e descendo ao lado do foguete
+   2 Lua: crateras com borda alta e gravidade fraca
+   3 Marte: cânions com mesas altas e poeira vermelha
+   4 Asteroides: travessia pulando de asteroide em asteroide
+   5 Estação: corredores com decks, escadas e portas
+   6 Cristal: plataformas de cristal em onda, subindo e descendo
+   7 Cometa: deslizando pela cauda longa e escorregadia
+   8 Planeta Robô: esteiras que empurram e engrenagens que sobem
+   9 Noite das Estrelas: plataformas em forma de estrela
+   10 Buraco Negro: plataformas orbitando, com puxão no ar
+   11 Nave Mãe: corredores da nave com elevadores
+   12 Planeta Final: escadaria grandona até a arena do Imperador
+   Tamanhos mantidos: mesma largura de fase, mesma distância até o
+   chefão, mesmo boneco, mesmos inimigos, bônus e chefões.
+   plats: [x, y, largura, estilo, extra] · terrain: [x, y, largura, estilo]
+   enemies: [tipo, x] no chão · [tipo, x, 'p', índice da plataforma]
+            [tipo, x, 't', índice do terreno] · ['bagre', x, 'gap']
+   ================================================================ */
+const SPACE_LAYOUTS = [
+  { /* 1 Base de Lançamento — torres de andaime */
+    pits: [[2380, 150], [5480, 160]],
+    terrain: [[430, 404, 230, 'pad']],
+    plats: [
+      [760,396,170,'andaime'],[1010,332,170,'andaime'],[1260,268,170,'andaime'],[1510,332,170,'andaime'],[1760,396,170,'andaime'],
+      [2780,396,170,'andaime'],[3030,332,170,'andaime'],[3280,268,170,'andaime'],[3530,332,170,'andaime'],[3780,396,170,'andaime'],
+      [5900,396,170,'andaime'],[6150,332,170,'andaime'],[6400,268,170,'andaime'],[6650,332,170,'andaime'],[6900,396,170,'andaime'],
+    ],
+    blocks: [2050, 4050, 5000, 7200, 7850],
+    stars: [[1345,196],[3365,196],[6485,196],[4700,364],[8060,340]],
+    enemies: [['urubu',1500],['calango',0,'p',2],['calango',2200],['urubu',2700],['galinha',0,'p',7],
+              ['galinha',4250],['galo',5050],['urubu',6350],['bode',7450]],
+  },
+  { /* 2 Lua — crateras e gravidade fraca */
+    pits: [[2380, 140], [5180, 150]],
+    terrain: [[920,404,240,'cratera'],[1580,404,240,'cratera'],[3020,388,260,'cratera'],
+              [3760,388,260,'cratera'],[5620,404,240,'cratera'],[6340,404,240,'cratera'],[6920,372,240,'cratera']],
+    plats: [[1900,300,150,'lua'],[2140,214,140,'lua'],[4280,300,150,'lua'],[6560,300,150,'lua'],[7240,300,150,'lua']],
+    blocks: [1240, 3380, 4780, 5940, 7520],
+    stars: [[1350,364],[2210,142],[3520,364],[6635,228],[8060,340]],
+    enemies: [['galinha',1350],['galinha',0,'p',0],['garca',2100],['sapo',3520],['sapo',4250],
+              ['calango',6100],['garca',6600],['calango',0,'p',3],['sapo',7650]],
+  },
+  { /* 3 Marte — cânions e mesas */
+    pits: [[2080, 170], [5120, 160]],
+    terrain: [[1120,348,560,'mesa'],[2620,308,640,'mesa'],[5660,348,660,'mesa'],[6780,308,560,'mesa']],
+    plats: [[880,404,170,'canyon'],[1740,404,170,'canyon'],[2360,404,170,'canyon'],[3320,404,170,'canyon'],
+            [5400,404,170,'canyon'],[6380,404,170,'canyon'],[7400,404,170,'canyon']],
+    blocks: [520, 3820, 4300, 4820, 7700],
+    stars: [[1400,252],[2940,212],[5990,252],[7060,212],[8060,340]],
+    enemies: [['dancarino',0,'t',0],['espiga',0,'p',1],['pombo',2300],['lagarto',3600],['vacaBranca',4100],
+              ['dancarino',0,'t',2],['pombo',6200],['lagarto',0,'t',3],['vacaMarrom',7950]],
+  },
+  { /* 4 Cinturão de Asteroides — pulando de asteroide em asteroide */
+    grounds: [[-200,900],[1600,520],[2880,520],[4200,800],[5800,520],[7120,2580]],
+    terrain: [],
+    plats: [
+      [820,396,150,'asteroide'],[1080,332,150,'asteroide'],[1340,396,150,'asteroide'],
+      [2240,332,140,'asteroide'],[2480,268,140,'asteroide'],[2720,332,140,'asteroide'],
+      [3520,396,150,'asteroide'],[3780,320,150,'asteroide'],[4040,396,150,'asteroide'],
+      [5120,332,150,'asteroide'],[5380,256,150,'asteroide'],[5640,332,150,'asteroide'],
+      [6440,396,150,'asteroide'],[6700,320,150,'asteroide'],[6960,396,150,'asteroide'],
+    ],
+    blocks: [1720, 3000, 4780, 5920, 7600],
+    stars: [[2550,196],[4650,364],[5455,184],[6775,248],[8060,340]],
+    enemies: [['pedraViva',0,'p',0],['lagarto',1950],['morcego',2550],['lagarto',3140],['pedraViva',0,'p',7],
+              ['morcego',5450],['lagarto',6100],['pedraViva',0,'p',12],['tatu',7750]],
+  },
+  { /* 5 Estação Espacial — corredores, decks e portas */
+    pits: [[2520, 150], [5580, 150]],
+    terrain: [[2280,340,84,'porta'],[5480,340,84,'porta']],
+    plats: [
+      [760,396,160,'corredor'],[1000,332,160,'corredor'],[1240,268,160,'corredor'],[1480,204,620,'corredor'],
+      [2820,396,160,'corredor'],[3060,332,160,'corredor'],[3300,268,160,'corredor'],[3540,204,620,'corredor'],
+      [4920,332,520,'corredor'],
+      [5880,396,160,'corredor'],[6120,332,160,'corredor'],[6360,268,160,'corredor'],[6600,204,620,'corredor'],
+    ],
+    blocks: [420, 2140, 4320, 7300, 7850],
+    stars: [[1790,132],[3850,132],[4700,364],[6910,132],[8060,340]],
+    enemies: [['galinha',600],['dancarino',0,'p',3],['gaviao',2700],['bode',3950],['galo',5050],
+              ['sanfoninha',0,'p',8],['gaviao',6200],['dancarino',0,'p',12],['bode',7600]],
+  },
+  { /* 6 Planeta de Cristal — plataformas de cristal em onda */
+    pits: [[2120, 150], [6180, 160]],
+    terrain: [[1480,404,210,'cristal'],[3420,372,230,'cristal'],[6640,404,210,'cristal']],
+    plats: [
+      [720,396,160,'cristal'],[980,332,160,'cristal'],[1240,268,160,'cristal'],[1780,332,160,'cristal'],
+      [2380,396,160,'cristal'],[2640,332,160,'cristal'],[2900,268,160,'cristal'],
+      [3820,332,160,'cristal'],[4080,268,160,'cristal'],[4340,332,160,'cristal'],
+      [4920,396,160,'cristal'],[5180,332,160,'cristal'],[5440,268,160,'cristal'],[5700,332,160,'cristal'],
+      [6420,396,160,'cristal'],[6960,332,160,'cristal'],[7220,396,160,'cristal'],
+    ],
+    blocks: [420, 3080, 4520, 5920, 7620],
+    stars: [[1320,196],[2980,196],[4700,364],[5520,196],[8060,340]],
+    enemies: [['galinha',560],['garca',2000],['caranguejo',0,'p',6],['sapo',3150],['lagarto',4750],
+              ['lagarto',5250],['garca',5550],['galinha',0,'p',13],['sapo',7650]],
+  },
+  { /* 7 Cometa — deslizando pela cauda */
+    grounds: [[-200,900],[2840,560],[4300,800],[5540,560],[7120,2580]],
+    terrain: [],
+    plats: [
+      [820,268,560,'cometa'],[1500,332,560,'cometa'],[2180,396,560,'cometa'],
+      [3520,268,560,'cometa'],[4200,332,560,'cometa'],[4880,396,560,'cometa'],
+      [6220,268,560,'cometa'],[6900,332,560,'cometa'],
+    ],
+    blocks: [420, 3000, 5700, 7620, 7920],
+    stars: [[1100,196],[3800,196],[4700,364],[6500,196],[8060,340]],
+    enemies: [['lagarto',0,'p',0],['chama',1800],['lagarto',3050],['sapo',0,'p',3],['chama',4600],
+              ['bode',5800],['sapo',0,'p',5],['gaviao',6600],['bode',7750]],
+  },
+  { /* 8 Planeta Robô — esteiras e engrenagens */
+    pits: [[2720, 160], [6000, 160]],
+    terrain: [[1480,372,320,'fabrica'],[3920,340,340,'fabrica'],[7240,372,300,'fabrica']],
+    plats: [
+      [760,396,620,'esteira',{conv:1}],[2040,332,160,'engrenagem',{move:'y',amp:52,sp:1.7}],
+      [2280,268,360,'esteira',{conv:-1}],[3020,396,620,'esteira',{conv:1}],
+      [4420,332,160,'engrenagem',{move:'y',amp:52,sp:1.9}],[4720,268,520,'esteira',{conv:1}],
+      [5560,396,360,'esteira',{conv:-1}],[6260,332,160,'engrenagem',{move:'y',amp:52,sp:1.7}],
+      [6520,396,620,'esteira',{conv:1}],
+    ],
+    blocks: [420, 1860, 3660, 5320, 7620],
+    stars: [[2120,232],[4500,232],[4700,364],[6340,232],[8060,340]],
+    enemies: [['dancarino',0,'t',0],['pintinho',0,'p',2],['balao',2400],['espantalho',0,'t',1],['bode',5000],
+              ['cacto',0,'p',5],['balao',6600],['dancarino',0,'t',2],['galo',7900]],
+  },
+  { /* 9 Noite das Estrelas — plataformas estrela */
+    grounds: [[-200,1000],[1700,700],[3300,700],[4300,800],[6000,700],[7300,2400]],
+    terrain: [],
+    plats: [
+      [900,396,160,'estrela'],[1180,332,160,'estrela'],[1460,268,160,'estrela'],
+      [2520,396,160,'estrela'],[2800,332,160,'estrela'],[3080,268,160,'estrela'],
+      [4080,396,160,'estrela'],
+      [5220,396,160,'estrela'],[5500,332,160,'estrela'],[5780,268,160,'estrela'],
+      [6820,396,160,'estrela'],[7060,332,160,'estrela'],
+    ],
+    blocks: [420, 1880, 4780, 6180, 7620],
+    stars: [[1260,262],[2880,262],[4700,364],[5580,262],[8060,340]],
+    enemies: [['morcego',1300],['calango',2050],['corujaMini',2900],['corujinha',0,'p',4],['lagarto',3650],
+              ['chama',4400],['corujaMini',5600],['calango',6350],['morcego',7050]],
+  },
+  { /* 10 Buraco Negro — plataformas orbitando com puxão */
+    grounds: [[-200,900],[4300,800],[7120,1160]],
+    terrain: [],
+    plats: [
+      [820,360,170,'orbita',{orbit:1}],[1120,300,170,'orbita',{orbit:1}],[1420,360,170,'orbita',{orbit:1}],
+      [1720,300,170,'orbita',{orbit:1}],[2020,360,170,'orbita',{orbit:1}],[2320,300,170,'orbita',{orbit:1}],
+      [2620,360,170,'orbita',{orbit:1}],[2920,300,170,'orbita',{orbit:1}],[3220,360,170,'orbita',{orbit:1}],
+      [3520,300,170,'orbita',{orbit:1}],[3820,360,170,'orbita',{orbit:1}],[4120,396,170,'orbita',{orbit:1}],
+      [5220,360,170,'orbita',{orbit:1}],[5520,300,170,'orbita',{orbit:1}],[5820,360,170,'orbita',{orbit:1}],
+      [6120,300,170,'orbita',{orbit:1}],[6420,360,170,'orbita',{orbit:1}],[6720,300,170,'orbita',{orbit:1}],
+      [7020,396,170,'orbita',{orbit:1}],
+    ],
+    blocks: [420, 4420, 4780, 7600, 7920],
+    coinArcs: [[760,330,5,320],[1360,330,5,320],[1960,330,5,320],[2560,330,5,320],
+               [3160,330,5,320],[3760,330,5,320],[5160,330,5,320],[5760,330,5,320],
+               [6360,330,5,320],[6960,350,5,320]],
+    stars: [[1505,290],[2705,290],[4700,364],[5905,290],[8060,340]],
+    power: [8150, 408],
+    enemies: [['corujaMini',1500],['bagre',990,'gap'],['bagre',2590,'gap'],['corujaMini',3200],['sapo',4550],
+              ['bagre',5490,'gap'],['corujaMini',5800],['bagre',6390,'gap'],['sapo',7450],['caranguejo',7850]],
+  },
+  { /* 11 Nave Mãe — corredores da nave com elevadores */
+    pits: [[2480, 150], [5920, 150]],
+    terrain: [[1680,340,84,'porta'],[5720,340,84,'porta']],
+    plats: [
+      [820,332,700,'nave'],[1820,332,160,'nave',{move:'y',amp:64,sp:1.6}],[2060,204,620,'nave'],
+      [2920,332,700,'nave'],[3820,332,160,'nave',{move:'y',amp:64,sp:1.8}],[4060,204,620,'nave'],
+      [4920,332,700,'nave'],[6180,332,160,'nave',{move:'y',amp:64,sp:1.6}],[6420,204,620,'nave'],
+    ],
+    blocks: [420, 1560, 3640, 4720, 7120, 7620],
+    stars: [[1170,262],[2370,134],[3270,262],[6730,134],[8060,340]],
+    enemies: [['galinha',600],['dancarino',0,'p',0],['urubuFogo',2300],['bode',3300],['cangaceiro',4450],
+              ['sanfoninha',0,'p',6],['urubuFogo',6500],['dancarino',0,'p',8],['bode',7750]],
+  },
+  { /* 12 Planeta Final — escadaria do Imperador */
+    pits: [[5120, 150]],
+    terrain: [[900,404,300,'escada'],[1300,348,300,'escada'],[1700,292,620,'escada'],
+              [2420,348,300,'escada'],[2820,404,300,'escada'],
+              [5320,404,300,'escada'],[5720,348,300,'escada'],[6120,292,620,'escada'],
+              [6840,348,300,'escada'],[7240,404,300,'escada']],
+    plats: [[1850,204,170,'estrela'],[3820,332,180,'cristal'],[4120,268,160,'cristal'],[6250,204,170,'estrela']],
+    blocks: [420, 3320, 4520, 4820, 7620],
+    stars: [[1935,134],[4200,198],[4700,364],[6335,134],[8060,340]],
+    enemies: [['calango',0,'t',2],['urubuFogo',2000],['chama',3900],['bode',4300],['cangaceiro',4950],
+              ['calango',0,'t',7],['urubuFogo',6400],['chama',7600],['bode',8000]],
+  },
+];
+
 function buildLevel(idx) {
   const c = LEVELS[idx];
+  const L = SPACE_LAYOUTS[idx];
   solids = []; blocks = []; coins = []; stars = []; pickups = []; enemies = [];
   pits = []; particles = []; floaters = []; shots = []; enemyShots = []; beams = []; sandalShots = [];
   checkpointOn = false; bossStarted = false; boss = null; shake = 0; bagreRaft = null;
   blocksBroken = 0; solidsCache = null; solidsCacheKey = '';
   solPlat = null; groundFires = [];
 
-  /* Rio Gelado tem travessia própria, só de plataformas sobre a água */
-  if (idx === 9) { buildRioGelado(); placePlayerStart(); return; }
-
-  /* Buracos no chão */
-  const pitDefs = [[2150, 150], [3900, 160], [5750, 150], [7050, 160]];  // vão justo para pular, igual às Colinas
-  if (idx === 1) pitDefs.push([8560, 140], [8820, 140], [9060, 140]);  // buracos do Tatu-Bola Rei na arena
-  pitDefs.forEach(p => pits.push({ x: p[0], w: p[1] }));
-
-  /* Chão em segmentos, sem buraco */
-  let gx = -200;
-  const sorted = pits.slice().sort((a, b) => a.x - b.x);
-  sorted.forEach(p => { solids.push({ x: gx, y: GROUND_Y, w: p.x - gx, h: 140, ground: true }); gx = p.x + p.w; });
-  solids.push({ x: gx, y: GROUND_Y, w: WORLD_W + 400 - gx, h: 140, ground: true });
-
-  /* Moedas em arco sobre os buracos */
-  pits.forEach(p => {
-    if (p.x < ARENA_X) coinArc(p.x - 30, GROUND_Y - 66, 5, p.w + 60);  // moedas no arco do pulo
-  });
-
-  /* Trechos da fase: plataformas, blocos e coletáveis.
-     Topo das plataformas alinhado, sem caixa em cima de plataforma de subida. */
-  const segX = [760, 1420, 2620, 3220, 4280, 5020, 6220, 6620, 7560];
-  segX.forEach((x, i) => {
-    const pat = (i + idx) % 4;
-    if (pat === 0) {
-      addPlat(x, 332, 180); addPlat(x + 250, 268, 150);
-      coinLine(x + 26, 282, 3); coinLine(x + 276, 222, 3);
-      stars.push({ x: x + 330, y: 196, taken: false, ph: i });
-    } else if (pat === 1) {
-      addPlat(x, 332, 180); coinLine(x + 26, 282, 3);
-      addPlat(x + 240, 268, 150); coinLine(x + 266, 222, 3);
-    } else if (pat === 2) {
-      addPlat(x, 332, 180); addPlat(x + 240, 268, 150); addPlat(x + 450, 204, 150);
-      coinArc(x - 10, 292, 5, 300);
-      stars.push({ x: x + 526, y: 158, taken: false, ph: i * 2 });
-    } else {
-      addPlat(x + 40, 332, 180); coinLine(x + 66, 282, 3);
-      addPlat(x + 290, 268, 150); coinLine(x + 316, 222, 3);
+  /* chão: ou segmentos próprios (asteroides, cometa, estrelas, buraco
+     negro — o vazio fica entre eles) ou chão inteiro com os buracos
+     desenhados para aquela fase */
+  if (L.grounds) {
+    L.grounds.forEach(g => solids.push({ x: g[0], y: GROUND_Y, w: g[1], h: 140, ground: true, pad: true }));
+    const segs = L.grounds.slice().sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i + 1 < segs.length; i++) {
+      const end = segs[i][0] + segs[i][1];
+      if (segs[i + 1][0] > end) pits.push({ x: end, w: segs[i + 1][0] - end });
     }
-  });
-  /* Serra: degraus de pedra subindo */
-  if (c.serra) {
-    for (let i = 0; i < 5; i++) addPlat(2980 + i * 210, 368 - i * 58, 180, 34);
-    for (let i = 0; i < 5; i++) addPlat(5980 + i * 210, 368 - i * 58, 180, 34);
-    coinArc(3000, 306, 6, 900); coinArc(6000, 306, 6, 900);
+  } else {
+    (L.pits || []).forEach(p => pits.push({ x: p[0], w: p[1] }));
+    let gx = -200;
+    pits.slice().sort((a, b) => a.x - b.x).forEach(p => {
+      solids.push({ x: gx, y: GROUND_Y, w: p.x - gx, h: 140, ground: true });
+      gx = p.x + p.w;
+    });
+    solids.push({ x: gx, y: GROUND_Y, w: WORLD_W + 400 - gx, h: 140, ground: true });
   }
-  /* Blocos dourados com interrogação + blocos de pedra (estilo Colinas),
-     altos: acima da cabeça do herói, para pular e dar a cabeçada */
+  /* arena do Cristal Gigante: os 3 buracos de onde ele sai */
+  if (c.kind === 'tatu') {
+    pits.push({ x: 8560, w: 140 }, { x: 8820, w: 140 }, { x: 9060, w: 140 });
+    solids = solids.flatMap(sd => !sd.ground ? [sd]
+      : sd.x >= ARENA_X ? []
+      : [Object.assign({}, sd, { w: Math.min(sd.w, ARENA_X - sd.x) })]);
+    let gx = ARENA_X;
+    [[8560,140],[8820,140],[9060,140]].forEach(p => {
+      solids.push({ x: gx, y: GROUND_Y, w: p[0] - gx, h: 140, ground: true });
+      gx = p[0] + p[1];
+    });
+    solids.push({ x: gx, y: GROUND_Y, w: WORLD_W + 400 - gx, h: 140, ground: true });
+  }
+
+  /* terreno alto do lugar: borda de cratera, mesa de cânion, fábrica,
+     porta, escadaria, plataforma de lançamento */
+  const terrainSolids = (L.terrain || []).map(t => {
+    const s = { x: t[0], y: t[1], w: t[2], h: VIEW_H - t[1] + 60, ground: true, terrain: true, style: t[3] };
+    solids.push(s);
+    if (t[2] >= 260) coinLine(t[0] + t[2] / 2 - 48, t[1] - 50, 3);
+    return s;
+  });
+
+  /* plataformas do lugar, cada uma com o seu desenho */
+  const platSolids = (L.plats || []).map(p => {
+    const extra = p[4] || {};
+    const s = { x: p[0], y: p[1], w: p[2], h: 34, plat: true, style: p[3],
+                baseX: p[0], baseY: p[1], dx: 0, dy: 0 };
+    if (extra.conv) s.conveyor = extra.conv;
+    if (extra.move) s.move = { axis: extra.move, amp: extra.amp || 52, sp: extra.sp || 1.7, ph: hash(p[0]) * 6.28 };
+    if (extra.orbit) s.move = { axis: 'orbit', ampX: 60, ampY: 30, sp: 1.35, ph: 0 };
+    solids.push(s);
+    if (!s.move && p[2] >= 140) {
+      const n = p[2] >= 500 ? 5 : 3;
+      coinLine(p[0] + p[2] / 2 - (n - 1) * 24, p[1] - 50, n);
+    }
+    return s;
+  });
+
+  /* estrelinhas em arco sobre os buracos puláveis */
+  pits.forEach(p => { if (p.x < ARENA_X && p.w <= 260) coinArc(p.x - 30, GROUND_Y - 66, 5, p.w + 60); });
+  (L.coinArcs || []).forEach(a => coinArc(a[0], a[1], a[2], a[3]));
+  coinLine(420, GROUND_Y - 60, 4);            // largada
+  coinLine(7820, GROUND_Y - 60, 5);           // respiro antes do chefão
+  (L.stars || []).forEach((s, i) => stars.push({ x: s[0], y: s[1], taken: false, ph: i + 1 }));
+  const heartPos = L.heart || [4700, GROUND_Y - 52];
+  const powerPos = L.power || [7960, GROUND_Y - 52];
+  pickups.push({ x: heartPos[0], y: heartPos[1], kind: 'heart', taken: false, ph: 1 });
+  pickups.push({ x: powerPos[0], y: powerPos[1], kind: 'power', taken: false, ph: 0 });
+
+  /* blocos para cabeçada, nos lugares desenhados de cada fase */
   const blockContents = [['stone','?coin','stone'], ['?power','stone','?coin'], ['stone','?star','stone'], ['?coin','stone','?heart'], ['stone','?power','stone']];
-  const placedRows = [];
-  [1180, 2980, 4780, 6420, 7420].forEach((x, i) => {
-    if (c.serra && (i === 1 || i === 3)) return;
-    const bx = blockRowX(x, placedRows, idx, c);
-    placedRows.push(bx);
-    addBlockRow(bx, blockContents[(i + idx) % blockContents.length]);
-  });
-  if (idx === 6) {
-    /* subida da montanha do teleférico, arena da Águia da Neve: degraus de pedra até o topo.
-       Cair é só voltar para o degrau de baixo, sem buraco injusto. */
-    solids.push({ x: 8520, y: 392, w: 170, h: 34, plat: true });
-    solids.push({ x: 8720, y: 328, w: 170, h: 34, plat: true });
-    solids.push({ x: 8920, y: 264, w: 170, h: 34, plat: true });
-    solids.push({ x: 9120, y: 200, w: 160, h: 34, plat: true });
-  }
-  /* Fase 5: arena da perseguição de esqui é a descida limpa,
-     sem plataforma — o desafio é pular os obstáculos */
-  if (idx === 1) {
-    /* 2 plataformas da arena do Pinguim Rei: subir para desviar do poder dele */
-    solids.push({ x: 8620, y: 318, w: 170, h: 34, plat: true });
-    solids.push({ x: 8920, y: 318, w: 170, h: 34, plat: true });
-  }
-  if (idx === 11) {
-    /* plataforma de madeira da arena do Rei do Sol: queima com o poder
-       do céu, some e depois aparece em outro lugar */
+  (L.blocks || []).forEach((x, i) => addBlockRow(x, blockContents[(i + idx) % blockContents.length]));
+
+  /* arena de cada chefão, combinando com a fase */
+  if (c.kind === 'galo') {
+    solids.push({ x: 8750, y: 332, w: 180, h: 34, plat: true, style: 'andaime' });
+  } else if (c.kind === 'sapo') {
+    solids.push({ x: 8700, y: 332, w: 170, h: 34, plat: true, style: 'lua' });
+    solids.push({ x: 8980, y: 268, w: 150, h: 34, plat: true, style: 'lua' });
+  } else if (c.kind === 'boi') {
+    solids.push({ x: 8800, y: 332, w: 180, h: 34, plat: true, style: 'canyon' });
+  } else if (c.kind === 'sanfoneiro') {
+    /* painéis do jogo do eco na estação: chão e decks */
+    solids.push({ x: 8500, y: 332, w: 180, h: 34, plat: true, style: 'corredor' });
+    solids.push({ x: 8740, y: 268, w: 160, h: 34, plat: true, style: 'corredor' });
+  } else if (c.kind === 'calango') {
+    /* cabeça do cometa: degraus de gelo até o topo */
+    solids.push({ x: 8520, y: 392, w: 170, h: 34, plat: true, style: 'cometa' });
+    solids.push({ x: 8720, y: 328, w: 170, h: 34, plat: true, style: 'cometa' });
+    solids.push({ x: 8920, y: 264, w: 170, h: 34, plat: true, style: 'cometa' });
+    solids.push({ x: 9120, y: 200, w: 160, h: 34, plat: true, style: 'cometa' });
+  } else if (c.kind === 'cangaceiro') {
+    /* escudos da Nave Mãe em cima dos decks da arena */
+    solids.push({ x: 8510, y: 316, w: 150, h: 34, plat: true, style: 'nave' });
+    solids.push({ x: 8710, y: 248, w: 150, h: 34, plat: true, style: 'nave' });
+    solids.push({ x: 8920, y: 316, w: 140, h: 34, plat: true, style: 'nave' });
+  } else if (c.kind === 'bagre') {
+    /* pedras orbitando o buraco negro da arena */
+    solids.push({ x: 8460, y: 408, w: 150, h: 58, plat: true, stone: true, arenaRock: true });
+    bagreRaft = { x: 8660, y: 424, w: 190, h: 26, plat: true, raft: true, baseX: 8660, baseY: 424 };
+    solids.push(bagreRaft);
+    solids.push({ x: 8910, y: 392, w: 150, h: 74, plat: true, stone: true, arenaRock: true });
+    solids.push({ x: 9120, y: 408, w: 150, h: 58, plat: true, stone: true, arenaRock: true });
+  } else if (c.kind === 'sol') {
+    /* plataforma estrela do Imperador: queima, some e volta em outro lugar */
     solPlat = { x: SOL_PLAT_SPOTS[0].x, y: SOL_PLAT_SPOTS[0].y, w: 180, h: 34,
-      plat: true, wood: true, spot: 0, state: 'ok', t: 0, disabled: false };
+      plat: true, style: 'estrela', spot: 0, state: 'ok', t: 0, disabled: false };
     solids.push(solPlat);
   }
-  if (idx === 3) {
-    /* Arena do Morcego do Gelo: 2 plataformas para pular nas notas de cima
-       e fugir do vento forte do fole entre as sequências */
-    solids.push({ x: 8500, y: 332, w: 180, h: 34, plat: true });
-    solids.push({ x: 8740, y: 268, w: 160, h: 34, plat: true });
-  }
-  if (idx === 10) {
-    /* Arena do Cavaleiro do Gelo: acampamento de tiro ao alvo, com 3 plataformas
-       para pular e desviar da rolha e da peixeira (alvos em cima delas) */
-    solids.push({ x: 8510, y: 316, w: 150, h: 34, plat: true });
-    solids.push({ x: 8710, y: 248, w: 150, h: 34, plat: true });
-    solids.push({ x: 8920, y: 316, w: 140, h: 34, plat: true });
-  }
-  coinLine(420, GROUND_Y - 60, 4);
-  coinLine(7820, GROUND_Y - 60, 5);   // respiro antes do chefão
-  stars.push({ x: 8060, y: GROUND_Y - 120, taken: false, ph: 3 });
-  pickups.push({ x: 7960, y: GROUND_Y - 52, kind: 'power', taken: false, ph: 0 });
-  pickups.push({ x: 4700, y: GROUND_Y - 52, kind: 'heart', taken: false, ph: 1 });
+  /* bode (perseguição no cinturão), espantalho (portas do robô) e
+     coruja (quiz da Lua): arena limpa, como a luta pede */
 
-  /* Inimigos bem separados: um desafio de cada vez */
-  const slots = [980, 1750, 2480, 3350, 4150, 5150, 6000, 6800, 7520];
-  let ri = 0;
-  slots.forEach(x => {
-    if (pits.some(p => x > p.x - 260 && x < p.x + p.w + 200)) return;
-    if (Math.abs(x - CHECKPOINT_X) < 420) return;
-    const rk = c.roster[ri % c.roster.length]; addEnemy(rk === 'bagre' ? 'sapo' : rk, x); ri++;  // bagre só na água
-  });
-  /* Voador próprio da fase, circulando com aviso antes do rasante */
-  [2850, 6350].forEach(x => {
-    const flyCount = enemies.filter(e => KIND[e.kind].beh === 'fly').length;
-    if (flyCount < 3 && enemies.every(e => Math.abs(e.x - x) > 380)) addEnemy(c.fly, x);
-  });
-  /* Plataforma é lugar de bichinho pequeno que joga poder com aviso;
-     animal de 4 patas fica sempre no chão */
-  const platKinds = idx === 7 ? ['pintinho', 'cacto'] : [PLAT_KIND[idx]];
-  const platCands = solids.filter(s => s.plat && s.w >= 150 && s.y <= 332)
-    .sort((a, b) => a.x - b.x);
-  const usedPlat = new Set();
-  [1500, 2900, 4700, 6500].forEach((tx, ti) => {
-    let best = null, bestD = 1e9;
-    platCands.forEach(s => {
-      if (usedPlat.has(s)) return;
-      const cx = s.x + s.w / 2, dd = Math.abs(cx - tx);
-      if (dd < bestD) { bestD = dd; best = s; }
-    });
-    if (!best || bestD > 620) return;
-    const ex = best.x + best.w / 2 - 36;
-    if (enemies.some(e => !e.plat && KIND[e.kind].beh !== 'fly' && Math.abs(e.x - ex) < 300)) return;
-    if (blocks.some(b => ex < b.x + b.w && ex + 72 > b.x && best.y - 110 < b.y + b.h && best.y > b.y)) return;
-    usedPlat.add(best);
-    addEnemy(platKinds[ti % platKinds.length], ex, best);
+  /* inimigos nos lugares desenhados de cada fase */
+  (L.enemies || []).forEach(en => {
+    const kind = en[0];
+    if (en[2] === 'p') {
+      const plat = platSolids[en[3]];
+      addEnemy(kind, plat.x + plat.w / 2 - KIND[kind].w / 2, plat);
+    } else if (en[2] === 't') {
+      const terr = terrainSolids[en[3]];
+      addEnemy(kind, terr.x + terr.w / 2 - KIND[kind].w / 2, terr);
+    } else if (en[2] === 'gap') {
+      const e = addEnemy(kind, en[1] + 27);
+      e.swimAmp = 16;
+      e.swimMin = en[1] + 4;
+      e.swimMax = en[1] + 130 - e.w - 4;
+    } else {
+      addEnemy(kind, en[1]);
+    }
   });
 
   placePlayerStart();
 }
+
+/* plataformas que se mexem: engrenagem e elevador sobem e descem,
+   plataforma do buraco negro orbita — e levam o herói junto */
+function updateMovingPlats(dt) {
+  solids.forEach(s => {
+    if (!s.move) return;
+    const px = s.x, py = s.y;
+    const t = time * s.move.sp + s.move.ph;
+    if (s.move.axis === 'orbit') {
+      s.x = s.baseX + Math.cos(t) * s.move.ampX;
+      s.y = s.baseY + Math.sin(t) * s.move.ampY;
+    } else if (s.move.axis === 'y') {
+      s.y = s.baseY + Math.sin(t) * s.move.amp;
+    } else {
+      s.x = s.baseX + Math.sin(t) * s.move.amp;
+    }
+    s.dx = s.x - px; s.dy = s.y - py;
+    if (mode === 'playing' && player.groundPlat === s && !player.dead) {
+      player.x += s.dx; player.y += s.dy;
+    }
+  });
+}
+
 
 /* ---------------- HUD e telas ---------------- */
 function updateHUD() {
@@ -1010,7 +1148,7 @@ function startLevel(i) {
   $('bossBar').classList.add('hidden');
   updateHUD();
   toast(i === 9
-    ? 'Rio Gelado: pula nas plataformas!'
+    ? 'Buraco Negro: pula nas plataformas orbitando, cuidado com o puxão!'
     : 'Fase ' + (i + 1) + ' — ' + cfg().name, i === 9 ? 2800 : 2000);
   resize();
 }
@@ -1127,7 +1265,7 @@ function saveRanking(list) {
   try { localStorage.setItem(RANK_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
 }
 function rankingHTML(list, highlight) {
-  if (!list.length) return '<p>Ainda ninguém zerou o Capítulo 4. Seja o primeiro!</p>';
+  if (!list.length) return '<p>Ainda ninguém zerou o Capítulo 5. Seja o primeiro!</p>';
   const medals = ['🥇', '🥈', '🥉'];
   let h = '<div id="rankList">';
   list.slice(0, 10).forEach((r, i) => {
@@ -1688,7 +1826,7 @@ function collectCheck() {
   });
   if (!checkpointOn && player.x > CHECKPOINT_X) {
     checkpointOn = true; sfx('checkpoint');
-    toast('🚩 Checkpoint! Fogueira acesa para esquentar no meio do caminho', 2200);
+    toast('🚩 Checkpoint! Bandeira fincada no meio do caminho', 2200);
     burst(CHECKPOINT_X, GROUND_Y - 90, '#ffb703', 20, 3.6);
   }
 }
@@ -1719,8 +1857,8 @@ function updatePlayer(dt) {
   p.jumpBuf = Math.max(0, p.jumpBuf - dt);
 
   const speed = 4.7;
-  /* gelo escorregadio no Lago Congelado e na Descida de Esqui:
-     acelera e freia devagarzinho, deslizando na neve */
+  /* cauda do cometa escorregadia: acelera e freia devagarzinho,
+     deslizando no gelo do cometa */
   const slippery = cfg().slippery && p.onGround;
   const accel = slippery ? 0.09 : 0.35, brake = slippery ? 0.045 : 0.4;
   if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, accel); p.dir = -1; }
@@ -1732,6 +1870,26 @@ function updatePlayer(dt) {
     burst(p.x + 16, p.y + p.h, '#ffffff', 7, 2.2);
   }
   p.vy = Math.min(p.vy + (cfg().lowGrav ? (keys.jump && p.vy < 0 ? 0.24 : 0.34) : (keys.jump && p.vy < 0 ? 0.42 : 0.58)), cfg().lowGrav ? 9 : 14);
+
+  /* puxão do buraco negro: no ar, ele puxa o herói para o centro
+     dos redemoinhos — dá para vencer andando contra, mas muda o pulo */
+  if (cfg().pull && !p.onGround && !bossStarted) {
+    [2500, 6150].forEach(cx0 => {
+      const dx = cx0 - (p.x + 16), dy = 300 - (p.y + 32);
+      const d = Math.hypot(dx, dy);
+      if (d > 60 && d < 640) {
+        const f = 0.62 * (1 - d / 720);
+        p.x += dx / d * f;
+        p.vy += dy / d * 0.035;
+        if (Math.random() < 0.3)
+          particles.push({ x: p.x + 16 + (Math.random() - .5) * 70, y: p.y + 32 + (Math.random() - .5) * 70,
+            vx: dx / d * 2.6, vy: dy / d * 2.6, life: .4, t: 0, color: 'rgba(220,180,255,.9)', r: 2.8, grav: 0 });
+      }
+    });
+  }
+  /* esteira do planeta robô empurra quem está em cima dela */
+  if (p.onGround && p.groundPlat && p.groundPlat.conveyor)
+    p.x += p.groundPlat.conveyor * 1.7;
 
   const list = allSolids();
   /* eixo X */
@@ -1801,18 +1959,17 @@ function updatePlayer(dt) {
     sfx(water ? 'splash' : 'hurt');
     p.hearts--; updateHUD(); shake = Math.max(shake, 4);
     if (p.hearts <= 0) { p.dead = true; p.y = GROUND_Y - p.h; loseLevel(); return; }
-    if (water && !bossStarted) { p.x = p.lastSafeX; p.y = p.lastSafeY - p.h - 6; }
+    if (!bossStarted) { p.x = p.lastSafeX; p.y = p.lastSafeY - p.h - 6; }
     else { p.x = bossStarted ? ARENA_X + 150 : Math.max(120, p.lastSafeX - 60); p.y = GROUND_Y - p.h - 6; }
     p.vx = 0; p.vy = 0; p.invuln = 1.8;
     toast(water ? '🕳️ O buraco negro sugou! Cuidado!' : 'Opa! Cuidado com o buraco', 1700);
     return;
   }
-  if (p.onGround && !bossStarted) {
-    if (p.groundPlat && p.groundPlat.rio) {
-      /* última plataforma principal segura do Rio Gelado */
-      p.lastSafeX = clamp(p.x, p.groundPlat.x + 8, p.groundPlat.x + p.groundPlat.w - p.w - 8);
-      p.lastSafeY = p.groundPlat.y;
-    } else if (p.y + p.h <= GROUND_Y + 2) p.lastSafeX = Math.max(p.lastSafeX, p.x);
+  if (p.onGround && !bossStarted && p.groundPlat) {
+    /* último lugar firme onde o herói pisou: chão, mesa, deck,
+       asteroide, estrela ou plataforma orbitando */
+    p.lastSafeX = clamp(p.x, p.groundPlat.x + 6, p.groundPlat.x + p.groundPlat.w - p.w - 6);
+    p.lastSafeY = p.groundPlat.y;
   }
   collectCheck();
 }
@@ -4226,28 +4383,116 @@ function snowMountain(x, baseY, w, h, col, dark) {
   poly([[x + w * 0.5, baseY - h], [x + w, baseY], [x + w * 0.62, baseY]], dark);
 }
 function drawFar(c) {
-  /* montanhas e crateras do planeta ao fundo, em silhueta */
+  /* fundo próprio de cada lugar do espaço, em silhueta */
   const baseY = GROUND_Y + 4;
-  for (let layer = 0; layer < 2; layer++) {
-    const par = layer === 0 ? 0.16 : 0.3;
-    const col = layer === 0 ? 'rgba(20,26,58,.55)' : 'rgba(14,18,44,.8)';
-    const span = 430;
-    const start = Math.floor(camX * par / span) - 1;
-    for (let i = start; i < start + 5; i++) {
-      const x = i * span - camX * par + hash(i * 3.3 + layer * 17 + levelIdx) * 90;
-      const h = (layer === 0 ? 150 : 105) + hash(i * 7.1 + layer) * 80;
+  const par = 0.22, span = 460;
+  const start = Math.floor(camX * par / span) - 1;
+  for (let i = start; i < start + 5; i++) {
+    const x = i * span - camX * par + hash(i * 3.3 + levelIdx * 7) * 80;
+    const h = 110 + hash(i * 7.1 + levelIdx) * 90;
+    const col = 'rgba(13,17,42,.78)', col2 = 'rgba(22,28,64,.55)';
+    if (levelIdx === 2 || levelIdx === 11) {
+      /* mesas de cânion / torres do planeta final: topo reto */
+      const w = 300 + hash(i * 5.3) * 140;
+      poly([[x, baseY], [x + 34, baseY - h], [x + w - 34, baseY - h], [x + w, baseY]], col);
+      line(x + 40, baseY - h + 34, x + w - 40, baseY - h + 34, 'rgba(255,255,255,.14)', 5);
+      line(x + 58, baseY - h + 70, x + w - 58, baseY - h + 70, 'rgba(255,255,255,.10)', 5);
+      if (levelIdx === 11) starShape(x + w / 2, baseY - h - 22, 11, 'rgba(255,217,59,.85)');
+    } else if (levelIdx === 4 || levelIdx === 10) {
+      /* módulos da estação / corredores da nave: painéis e janelas */
+      const w = 330;
+      rr(x, baseY - h - 60, w, h + 60, 18); ctx.fillStyle = col; ctx.fill();
+      ctx.strokeStyle = 'rgba(140,200,255,.35)'; ctx.lineWidth = 3; ctx.stroke();
+      for (let wy = 0; wy < 3; wy++) for (let wx = 0; wx < 4; wx++) {
+        ctx.globalAlpha = 0.35 + 0.6 * Math.abs(Math.sin(time * 1.7 + i * 3 + wx * 2 + wy));
+        rr(x + 34 + wx * 74, baseY - h - 28 + wy * 52, 40, 26, 7);
+        ctx.fillStyle = levelIdx === 10 ? '#8ff5c8' : '#8fe3ff'; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      line(x + w / 2, baseY - h - 60, x + w / 2, baseY - h - 96, col, 6);
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 3 + i));
+      circ(x + w / 2, baseY - h - 100, 5, '#ff5964'); ctx.globalAlpha = 1;
+    } else if (levelIdx === 7) {
+      /* fábrica do planeta robô: chaminés e engrenagem girando */
+      rr(x + 40, baseY - h, 240, h, 10); ctx.fillStyle = col; ctx.fill();
+      rr(x + 80, baseY - h - 74, 34, 80, 6); ctx.fillStyle = col; ctx.fill();
+      rr(x + 190, baseY - h - 52, 34, 58, 6); ctx.fillStyle = col; ctx.fill();
+      ctx.save(); ctx.translate(x + 160, baseY - h - 44); ctx.rotate(time * 0.5 + i);
+      for (let tth = 0; tth < 8; tth++) {
+        ctx.rotate(Math.PI / 4);
+        rr(-9, -52, 18, 24, 5); ctx.fillStyle = col2; ctx.fill();
+      }
+      circ(0, 0, 34, col2); circ(0, 0, 14, 'rgba(140,200,255,.35)');
+      ctx.restore();
+      for (let wx = 0; wx < 3; wx++) {
+        ctx.globalAlpha = 0.4 + 0.55 * Math.abs(Math.sin(time * 2 + i + wx * 2.4));
+        rr(x + 74 + wx * 66, baseY - 64, 36, 28, 6); ctx.fillStyle = '#ffd93b'; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    } else if (levelIdx === 3 || levelIdx === 9) {
+      /* asteroides / pedras orbitando ao fundo */
+      const ax = x + 150, ay = baseY - h - 40 + Math.sin(time * 0.8 + i * 2) * 10;
+      poly([[ax - 90, ay + 26], [ax - 52, ay - 40], [ax + 26, ay - 58], [ax + 92, ay - 8], [ax + 58, ay + 44], [ax - 30, ay + 52]], col);
+      circ(ax - 26, ay - 8, 15, 'rgba(255,255,255,.13)');
+      circ(ax + 36, ay + 16, 10, 'rgba(255,255,255,.11)');
+      if (levelIdx === 9) {
+        ctx.strokeStyle = 'rgba(190,120,255,.5)'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.ellipse(ax, ay + 8, 128, 26, -0.22 + Math.sin(time + i) * 0.05, 0, 6.283); ctx.stroke();
+      }
+    } else if (levelIdx === 5) {
+      /* espigões de cristal */
+      [[0, 0.62], [86, 1], [172, 0.74]].forEach((sp, j) => {
+        const sx = x + 60 + sp[0], sh = h * sp[1] + 50;
+        poly([[sx - 40, baseY], [sx, baseY - sh], [sx + 40, baseY]],
+             j === 1 ? 'rgba(90,42,138,.72)' : 'rgba(58,30,96,.78)');
+        poly([[sx, baseY - sh], [sx + 16, baseY], [sx - 6, baseY]], 'rgba(220,180,255,.28)');
+      });
+      starShape(x + 146, baseY - h - 66, 8, 'rgba(255,255,255,.9)');
+    } else if (levelIdx === 6) {
+      /* rastros de gelo da cauda do cometa */
+      for (let j = 0; j < 3; j++) {
+        ctx.strokeStyle = 'rgba(140,230,255,' + (0.34 - j * 0.09) + ')';
+        ctx.lineWidth = 13 - j * 3.4; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - 60, baseY - 40 - j * 56);
+        ctx.quadraticCurveTo(x + 200, baseY - 130 - j * 52, x + 470, baseY - 210 - j * 44);
+        ctx.stroke();
+      }
+      circ(x + 330, baseY - h - 70, 26, col2);
+      circ(x + 320, baseY - h - 78, 7, 'rgba(255,255,255,.2)');
+    } else if (levelIdx === 8) {
+      /* estrelas grandonas da noite */
+      starShape(x + 130, baseY - h - 60, 34 + Math.sin(time * 2 + i) * 4, 'rgba(255,217,59,.5)');
+      starShape(x + 300, baseY - h + 6, 20, 'rgba(255,255,255,.45)');
+      poly([[x, baseY], [x + 190, baseY - 74], [x + 390, baseY]], col);
+    } else {
+      /* base de lançamento / Lua: montanhas do planeta com antena */
       const w = 300 + hash(i * 5.3) * 160;
       poly([[x, baseY], [x + w * 0.5, baseY - h], [x + w, baseY]], col);
       circ(x + w * 0.5, baseY - h + 14, 7, 'rgba(255,255,255,.5)');
-      if (hash(i * 9.7 + layer) > 0.55) { /* anteninha no topo */
-        line(x + w * 0.5, baseY - h, x + w * 0.5, baseY - h - 30, col, 5);
+      if (levelIdx === 1) { /* borda de cratera ao fundo */
+        ell(x + w * 0.5, baseY - 12, 96, 17, 'rgba(255,255,255,.16)');
+        ell(x + w * 0.5, baseY - 12, 66, 11, 'rgba(0,0,0,.35)');
+      }
+      if (hash(i * 9.7) > 0.45) {
+        line(x + w * 0.5, baseY - h, x + w * 0.5, baseY - h - 32, col, 5);
         ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 3 + i));
-        circ(x + w * 0.5, baseY - h - 34, 4.4, '#ff5964');
+        circ(x + w * 0.5, baseY - h - 36, 4.6, '#ff5964');
         ctx.globalAlpha = 1;
+      }
+      if (levelIdx === 0 && hash(i * 4.1) > 0.5) { /* torre de lançamento */
+        const tx = x + w + 30;
+        line(tx, baseY, tx, baseY - 190, col, 9);
+        line(tx - 26, baseY, tx, baseY - 120, col, 6);
+        line(tx + 26, baseY, tx, baseY - 120, col, 6);
+        line(tx - 34, baseY - 168, tx + 34, baseY - 168, col, 7);
+        ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 4 + i * 2));
+        circ(tx, baseY - 196, 5.4, '#ffd93b'); ctx.globalAlpha = 1;
       }
     }
   }
 }
+
 /* ---- elementos da neve ---- */
 function drawPine(x, y, sc, decorated) {
   ell(x, y + 4, 34 * sc, 7 * sc, 'rgba(90,140,190,.35)');
@@ -4598,11 +4843,14 @@ function drawProps(c) {
     if (pits.some(p => wx > p.x - 70 && wx < p.x + p.w + 70)) continue;
     if (Math.abs(wx - CHECKPOINT_X) < 150) continue;
     const kind = c.props[Math.abs(i * 2 + levelIdx) % c.props.length];
-    if (c.water && kind === 'pinheiro') continue;
-    /* Rio Gelado: enfeite só em cima de plataforma principal, nada flutuando na água */
-    if (c.water && !solids.some(s => s.rio && wx >= s.x + 30 && wx <= s.x + s.w - 30)) continue;
+    /* enfeite só onde tem chão de verdade embaixo: nada flutuando
+       no vazio dos asteroides, do cometa, das estrelas ou do buraco negro */
+    const surf = solids.filter(sd => sd.ground && wx >= sd.x + 26 && wx <= sd.x + sd.w - 26)
+      .sort((a, b) => a.y - b.y)[0];
+    if (!surf) continue;
+    if (Math.abs(wx - CHECKPOINT_X) < 190) continue;
     const s = 0.85 + hash(i * 9.1) * 0.4;
-    drawProp(kind, wx - camX, GROUND_Y + 4, s, Math.abs(i));
+    drawProp(kind, wx - camX, surf.y + 4, s, Math.abs(i));
   }
   /* luzinhas de Natal penduradas (vila e fábrica) */
   if (c.flags) {
@@ -4630,12 +4878,12 @@ function drawProps(c) {
 
 function drawDeepWater(c) {
   if (!c.water) return;
-  const wy = RIO_WATER_Y;   // superfície do rio, logo abaixo do topo das plataformas
+  const wy = RIO_WATER_Y;   // vazio roxo embaixo das plataformas orbitando
   ctx.fillStyle = linGrad('deepWater', 0, wy, 0, VIEW_H,
-    [[0, '#5ec8e8'], [0.35, '#2196c4'], [1, '#0d5a86']]);
+    [[0, '#5e2ab0'], [0.35, '#3a1a7a'], [1, '#0d0524']]);
   ctx.fillRect(0, wy, VIEW_W, VIEW_H - wy);
   /* espuma da superfície */
-  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(220,180,255,.9)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   for (let i = 0; i < 14; i++) {
     const wx = ((i * 149 - camX * 0.9 - time * 30) % (VIEW_W + 140) + VIEW_W + 140) % (VIEW_W + 140) - 70;
     ctx.beginPath(); ctx.arc(wx, wy + 7 + (i % 2) * 6, 17, 0.15, Math.PI - 0.15); ctx.stroke();
@@ -4651,7 +4899,7 @@ function drawDeepWater(c) {
   for (let i = 0; i < 9; i++) {
     const px = ((i * 211 - camX * 0.85) % (VIEW_W + 180) + VIEW_W + 180) % (VIEW_W + 180) - 90;
     for (let j = -2; j <= 2; j++)
-      line(px, VIEW_H, px + j * 7 + Math.sin(time * 2 + i + j) * 3, VIEW_H - 26 - Math.abs(2 - Math.abs(j)) * 6, 'rgba(46,139,120,.8)', 3.4);
+      line(px, VIEW_H, px + j * 7 + Math.sin(time * 2 + i + j) * 3, VIEW_H - 26 - Math.abs(2 - Math.abs(j)) * 6, 'rgba(190,120,255,.8)', 3.4);
     ell(px + 70, VIEW_H - 4, 26, 10, 'rgba(120,170,215,.55)');
   }
 }
@@ -4660,10 +4908,10 @@ function drawBagreArenaWater() {
   if (levelIdx !== 9) return;
   const x0 = ARENA_X + 54 - camX;
   ctx.fillStyle = linGrad('bagreWater', 0, BAGRE_WATER_Y, 0, VIEW_H,
-    [[0, '#63cdea'], [0.35, '#2196c4'], [1, '#0a4f78']]);
+    [[0, '#6a34c9'], [0.35, '#3a1a7a'], [1, '#0d0524']]);
   ctx.fillRect(x0, BAGRE_WATER_Y, WORLD_W + 80 - (ARENA_X + 54), VIEW_H - BAGRE_WATER_Y);
   /* margem de areia onde a terra acaba e a água começa */
-  ell(x0 + 8, BAGRE_WATER_Y + 18, 34, 34, '#dff2fb');
+  ell(x0 + 8, BAGRE_WATER_Y + 18, 34, 34, '#8a7ab8');
   ell(x0 + 2, BAGRE_WATER_Y + 6, 28, 15, '#ffffff');
   /* ondinhas da superfície */
   ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
@@ -4682,7 +4930,7 @@ function drawBagreArenaWater() {
     const px = x0 + 70 + i * 118;
     for (let j = -2; j <= 2; j++)
       line(px, VIEW_H, px + j * 7 + Math.sin(time * 2 + i + j) * 3,
-        VIEW_H - 28 - Math.abs(2 - Math.abs(j)) * 7, 'rgba(46,139,87,.85)', 3.6);
+        VIEW_H - 28 - Math.abs(2 - Math.abs(j)) * 7, 'rgba(190,120,255,.85)', 3.6);
     ell(px + 58, VIEW_H - 5, 30, 11, 'rgba(120,170,215,.6)');
   }
 }
@@ -4693,11 +4941,11 @@ function drawBagreWaterFront() {
   /* véu do rio na travessia: cobre a parte mergulhada das plataformas e
      do castor dos vãos, deixando o topo firme bem visível */
   ctx.fillStyle = linGrad('rioFront', 0, RIO_WATER_Y, 0, VIEW_H,
-    [[0, 'rgba(99,205,234,.34)'], [0.4, 'rgba(33,150,196,.42)'], [1, 'rgba(10,79,120,.55)']]);
+    [[0, 'rgba(150,90,230,.30)'], [0.4, 'rgba(90,42,176,.38)'], [1, 'rgba(13,5,36,.55)']]);
   ctx.fillRect(0, RIO_WATER_Y + 3, Math.max(0, ARENA_X + 54 - camX), VIEW_H - RIO_WATER_Y);
   const x0 = ARENA_X + 54 - camX;
   ctx.fillStyle = linGrad('bagreFront', 0, BAGRE_WATER_Y, 0, VIEW_H,
-    [[0, 'rgba(99,205,234,.42)'], [0.4, 'rgba(33,150,196,.5)'], [1, 'rgba(10,79,120,.62)']]);
+    [[0, 'rgba(150,90,230,.36)'], [0.4, 'rgba(90,42,176,.46)'], [1, 'rgba(13,5,36,.62)']]);
   ctx.fillRect(x0, BAGRE_WATER_Y + 3, WORLD_W + 80 - (ARENA_X + 54), VIEW_H - BAGRE_WATER_Y);
   ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 3.6; ctx.lineCap = 'round';
   for (let i = 0; i < 12; i++) {
@@ -4711,18 +4959,19 @@ function drawGround(c) {
     const x = p.x - camX;
     if (x + p.w < -40 || x > VIEW_W + 40) return;
     if (c.water) {
-      ctx.fillStyle = linGrad('pitWater', 0, RIO_WATER_Y, 0, VIEW_H,
+      /* vazio roxo sugando embaixo das plataformas orbitando */
+      ctx.fillStyle = linGrad('pitVoid', 0, RIO_WATER_Y, 0, VIEW_H,
         [[0, '#5e2ab0'], [1, '#0d0524']]);
       ctx.fillRect(x, RIO_WATER_Y, p.w, VIEW_H - RIO_WATER_Y);
-      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3.4;
-      for (let i = 0; i < 4; i++) {
-        const wx = x + 26 + i * (p.w / 4) + Math.sin(time * 2.6 + i * 2 + p.x) * 7;
-        ctx.beginPath(); ctx.arc(wx, RIO_WATER_Y + 14 + (i % 2) * 15, 16, 0.15, Math.PI - 0.15); ctx.stroke();
+      ctx.strokeStyle = 'rgba(220,180,255,.85)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const wx = x + p.w / 2 + Math.sin(time * 2.4 + i * 2.1 + p.x) * Math.min(40, p.w * 0.24);
+        ctx.beginPath(); ctx.arc(wx, RIO_WATER_Y + 26 + i * 15, 15 + i * 7,
+          time * 2 + i, time * 2 + i + 4.2); ctx.stroke();
       }
-      ell(x + p.w * 0.3, RIO_WATER_Y + 8, 30, 7, 'rgba(255,255,255,.85)');
-      ell(x + p.w * 0.74, RIO_WATER_Y + 24, 24, 6, 'rgba(255,255,255,.7)');
+      starShape(x + p.w * 0.3, RIO_WATER_Y + 18, 5.4, 'rgba(255,255,255,.9)');
     } else {
-      ctx.fillStyle = linGrad('pitIce', 0, GROUND_Y, 0, VIEW_H,
+      ctx.fillStyle = linGrad('pitSpace', 0, GROUND_Y, 0, VIEW_H,
         [[0, '#1d2a63'], [1, '#050818']]);
       ctx.fillRect(x, GROUND_Y, p.w, VIEW_H - GROUND_Y);
       starShape(x + p.w * 0.3, GROUND_Y + 34, 6, 'rgba(255,255,255,.9)');
@@ -4730,39 +4979,80 @@ function drawGround(c) {
       circ(x + p.w * 0.52, GROUND_Y + 24, 2.4, '#ffffff');
     }
   });
-  /* chão de neve fofa com brilho, ou gelo liso no lago congelado */
+  /* chão e terreno alto de cada lugar */
   solids.forEach(s => {
     if (!s.ground) return;
-    const x = s.x - camX;
+    const x = s.x - camX, y = s.y;
     if (x + s.w < -40 || x > VIEW_W + 40) return;
-    ctx.fillStyle = linGrad('ground' + levelIdx, 0, GROUND_Y, 0, VIEW_H,
-      [[0, c.ground], [0.24, c.dirt], [1, '#141a38']]);
-    ctx.fillRect(x, GROUND_Y, s.w, VIEW_H - GROUND_Y + 4);
-    ctx.fillStyle = 'rgba(255,255,255,.55)';
-    ctx.fillRect(x, GROUND_Y, s.w, 7);
-    line(x, GROUND_Y + 1.5, x + s.w, GROUND_Y + 1.5, 'rgba(10,14,40,.65)', 3);
+    const bottom = VIEW_H + 4;
+    if (s.pad && !s.terrain) {
+      /* pedaço de planeta flutuando: afina embaixo, como asteroide */
+      poly([[x, y], [x + s.w, y], [x + s.w - 46, bottom - 26],
+            [x + s.w / 2, bottom + 16], [x + 46, bottom - 26]],
+           linGrad('ground' + levelIdx, 0, GROUND_Y, 0, VIEW_H,
+             [[0, c.ground], [0.24, c.dirt], [1, '#141a38']]), 3.4);
+    } else {
+      ctx.fillStyle = linGrad('ground' + levelIdx, 0, GROUND_Y, 0, VIEW_H,
+        [[0, c.ground], [0.24, c.dirt], [1, '#141a38']]);
+      ctx.fillRect(x, y, s.w, bottom - y);
+      ctx.strokeStyle = 'rgba(10,14,40,.65)'; ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, s.w, bottom - y);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(x, y, s.w, 7);
+    line(x, y + 1.5, x + s.w, y + 1.5, 'rgba(10,14,40,.65)', 3);
+    /* enfeite do topo conforme o lugar */
+    if (s.style === 'cratera') {
+      ell(x + s.w / 2, y + 8, s.w * 0.36, 12, 'rgba(0,0,0,.34)');
+      ell(x + s.w / 2, y + 6, s.w * 0.42, 13, 'rgba(255,255,255,.28)');
+      ell(x + s.w / 2, y + 7, s.w * 0.3, 9, 'rgba(70,74,96,.85)');
+      circ(x + 34, y + 26, 7, 'rgba(0,0,0,.25)'); circ(x + s.w - 40, y + 34, 6, 'rgba(0,0,0,.22)');
+    } else if (s.style === 'mesa' || s.style === 'escada') {
+      for (let ly = y + 30; ly < Math.min(bottom, y + 150); ly += 34)
+        line(x + 8, ly, x + s.w - 8, ly, 'rgba(0,0,0,.24)', 5);
+      if (s.style === 'escada') {
+        ctx.fillStyle = 'rgba(255,217,59,.85)';
+        ctx.fillRect(x, y, s.w, 5);
+        starShape(x + s.w / 2, y - 4, 8, '#ffd93b');
+      }
+    } else if (s.style === 'fabrica') {
+      for (let wx = x + 26; wx < x + s.w - 30; wx += 62) {
+        rr(wx, y + 34, 38, 30, 6);
+        ctx.fillStyle = 'rgba(255,217,59,.8)'; ctx.fill();
+        ctx.lineWidth = 2.8; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      }
+      for (let px = x + 18; px < x + s.w - 8; px += 44)
+        circ(px, y + 16, 3.6, '#dfe7f2');
+    } else if (s.style === 'porta') {
+      /* porta da estação/nave: moldura com luzinha */
+      rr(x + 8, y + 16, s.w - 16, Math.min(150, bottom - y - 20), 12);
+      ctx.fillStyle = levelIdx === 10 ? '#1d6347' : '#2563c9'; ctx.fill();
+      ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      line(x + s.w / 2, y + 18, x + s.w / 2, y + 160, 'rgba(255,255,255,.65)', 4);
+      circ(x + s.w / 2, y + 44, 11, '#8fe3ff', 3);
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 4 + s.x));
+      circ(x + s.w / 2, y + 22, 5, '#57cc5e'); ctx.globalAlpha = 1;
+    } else if (s.style === 'pad') {
+      ctx.strokeStyle = 'rgba(255,217,59,.9)'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(x + s.w / 2, y + 9, s.w * 0.34, 9, 0, 0, 6.283); ctx.stroke();
+      starShape(x + s.w / 2, y + 9, 8, '#ffd93b');
+    } else if (s.style === 'cristal') {
+      [[0.24, 34], [0.52, 48], [0.78, 30]].forEach((cr, j) => {
+        const cxp = x + s.w * cr[0];
+        poly([[cxp - 15, y + 4], [cxp, y - cr[1]], [cxp + 15, y + 4]],
+             ['#c98af0', '#8fe3ff', '#ff9ad5'][j], 2.8);
+      });
+    }
+    /* craterinhas e brilhos no chão */
     const startI = Math.max(0, Math.floor((camX - s.x) / 92));
     for (let i = startI; i < startI + 14; i++) {
       const wx = s.x + i * 92 + hash(i * 3.3 + levelIdx) * 44;
       const sx = wx - camX;
-      if (sx < -60 || sx > VIEW_W + 60 || wx > s.x + s.w - 20) continue;
-      if (c.ice) {
-        ctx.strokeStyle = 'rgba(90,160,215,.75)'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(sx, GROUND_Y + 16);
-        ctx.lineTo(sx + 26, GROUND_Y + 26); ctx.lineTo(sx + 14, GROUND_Y + 38);
-        ctx.moveTo(sx + 26, GROUND_Y + 26); ctx.lineTo(sx + 48, GROUND_Y + 30);
-        ctx.stroke();
-        ell(sx + 56, GROUND_Y + 15, 20, 4.6, 'rgba(255,255,255,.85)');
-      } else {
-        ell(sx + 20, GROUND_Y + 20, 26, 7, 'rgba(0,0,0,.28)');
-        ell(sx + 58, GROUND_Y + 44 + hash(i) * 16, 18, 6, 'rgba(0,0,0,.22)');
-        if (hash(i * 7.1) > 0.5) starShape(sx + 44, GROUND_Y + 13, 4.6, 'rgba(255,255,255,.95)');
-      }
+      if (sx < -60 || sx > VIEW_W + 60 || wx > s.x + s.w - 20 || wx < s.x + 16) continue;
+      ell(sx + 20, y + 22, 24, 6.4, 'rgba(0,0,0,.26)');
+      ell(sx + 58, y + 46 + hash(i) * 14, 16, 5.4, 'rgba(0,0,0,.2)');
+      if (hash(i * 7.1) > 0.55) starShape(sx + 44, y + 13, 4.4, 'rgba(255,255,255,.95)');
     }
-    ctx.fillStyle = 'rgba(90,150,200,.45)';
-    ctx.fillRect(x, GROUND_Y, 7, VIEW_H - GROUND_Y);
-    ctx.fillRect(x + s.w - 7, GROUND_Y, 7, VIEW_H - GROUND_Y);
   });
   drawDeepWater(c);
   drawBagreArenaWater();
@@ -4771,75 +5061,190 @@ function drawGround(c) {
 
 function drawPlatform(s, c) {
   const x = s.x - camX, y = s.y;
-  if (x + s.w < -40 || x > VIEW_W + 40) return;
+  if (x + s.w < -60 || x > VIEW_W + 60) return;
   if (s.disabled && s.state !== 'appearing') return;
   if (s.state === 'appearing') ctx.globalAlpha = 0.45 + Math.sin(time * 12) * 0.25;
-  if (s.raft) {  // trenó de madeira do Castor Rei, deslizando no rio gelado
-    const tilt = Math.sin(time * 2.2) * 0.018 +
-      (boss && boss.state === 'cast' && boss.next === 'redemoinho' ? Math.sin(time * 11) * 0.055 : 0);
+  const st = s.style || (c.plat === 'madeira' ? 'corredor' : 'lua');
+  if (s.raft) {
+    /* pedra grande orbitando o buraco negro da arena */
+    const tilt = Math.sin(time * 2.2) * 0.03 +
+      (boss && boss.state === 'cast' && boss.next === 'redemoinho' ? Math.sin(time * 11) * 0.06 : 0);
     ctx.save();
     ctx.translate(x + s.w / 2, y + 10); ctx.rotate(tilt); ctx.translate(-(x + s.w / 2), -(y + 10));
-    ell(x + s.w / 2, BAGRE_WATER_Y + 10, s.w * 0.48, 9, 'rgba(10,79,120,.45)');
-    for (let i = 0; i < 3; i++) {
-      const ly = y + 2 + i * 8;
-      rr(x + 4, ly, s.w - 8, 11, 5);
-      ctx.fillStyle = i % 2 ? '#a86a38' : '#c98a4e'; ctx.fill();
-      ctx.lineWidth = 2.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,.92)';
-    ctx.fillRect(x + 8, y, s.w - 16, 5);
-    /* patins do trenó, curvados na frente */
-    ctx.strokeStyle = '#8a97a5'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - 6, y + 34); ctx.lineTo(x + s.w - 16, y + 34);
-    ctx.quadraticCurveTo(x + s.w + 12, y + 34, x + s.w + 8, y + 12);
-    ctx.stroke();
-    line(x + 26, y + 24, x + 26, y + 34, '#5a6a7a', 6);
-    line(x + s.w - 40, y + 24, x + s.w - 40, y + 34, '#5a6a7a', 6);
-    line(x + 22, y + 4, x + 22, y - 58, '#7a4e26', 6);
-    poly([[x + 22, y - 58], [x + 58, y - 48 + Math.sin(time * 5) * 3], [x + 22, y - 36]], '#e63946', 2.6);
+    ctx.strokeStyle = 'rgba(220,180,255,.8)'; ctx.lineWidth = 4.4;
+    ctx.beginPath(); ctx.ellipse(x + s.w / 2, y + 16, s.w * 0.62, 17, -0.1, 0, 6.283); ctx.stroke();
+    poly([[x, y + 8], [x + 22, y - 4], [x + s.w - 26, y - 4], [x + s.w, y + 10],
+          [x + s.w - 40, y + 34], [x + s.w / 2, y + 48], [x + 40, y + 34]], '#8a7ab8', 3.6);
+    poly([[x + 22, y - 4], [x + s.w - 26, y - 4], [x + s.w - 48, y + 8], [x + 44, y + 8]], '#c9b8ec');
+    circ(x + s.w * 0.34, y + 16, 8, 'rgba(50,36,90,.55)');
+    circ(x + s.w * 0.68, y + 12, 6, 'rgba(50,36,90,.5)');
+    starShape(x + s.w / 2, y - 12, 8, '#ffd93b');
     ctx.restore();
     return;
   }
-  if (s.stone) {  // bloco de gelo de travessia do rio gelado
-    ell(x + s.w / 2, y + s.h + 8, s.w * 0.46, 8, 'rgba(13,90,134,.45)');
-    poly([[x, y + 14], [x + 10, y], [x + s.w - 12, y], [x + s.w, y + 12], [x + s.w - 8, y + s.h + 8], [x + 8, y + s.h + 8]], '#bfe2f8', 3.6);
-    poly([[x + 10, y], [x + s.w - 12, y], [x + s.w - 22, y + 9], [x + 20, y + 9]], '#ffffff');
-    line(x + s.w * 0.4, y + 12, x + s.w * 0.5, y + s.h, 'rgba(90,150,200,.7)', 3);
+  if (s.stone) {
+    /* pedra orbitando na arena do buraco negro */
+    ctx.strokeStyle = 'rgba(220,180,255,.65)'; ctx.lineWidth = 3.6;
+    ctx.beginPath(); ctx.ellipse(x + s.w / 2, y + 20, s.w * 0.6, 15, -0.12, 0, 6.283); ctx.stroke();
+    poly([[x, y + 14], [x + 12, y], [x + s.w - 14, y], [x + s.w, y + 12],
+          [x + s.w - 22, y + s.h + 14], [x + s.w / 2, y + s.h + 30], [x + 22, y + s.h + 14]], '#8a7ab8', 3.6);
+    poly([[x + 12, y], [x + s.w - 14, y], [x + s.w - 30, y + 10], [x + 28, y + 10]], '#c9b8ec');
+    circ(x + s.w * 0.4, y + 22, 7, 'rgba(50,36,90,.55)');
+    circ(x + s.w * 0.7, y + 30, 5.4, 'rgba(50,36,90,.5)');
     return;
   }
-  ell(x + s.w / 2, y + s.h + 12, s.w * 0.42, 9, 'rgba(70,120,180,.3)');
-  if (s.rio) {
-    /* doca do Rio Gelado: estacas de madeira mergulhando no rio */
-    for (let px = x + 42; px < x + s.w - 20; px += 150) {
-      rr(px, y + s.h - 6, 17, VIEW_H - y - s.h + 6, 6);
-      ctx.fillStyle = '#7a4e26'; ctx.fill();
-      ctx.lineWidth = 2.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
-      ell(px + 8, RIO_WATER_Y + 9, 25, 6, 'rgba(255,255,255,.75)');
+  if (st === 'andaime') {
+    /* andaime da base: pernas de metal até o chão, tábua com corrimão */
+    const legBottom = Math.min(GROUND_Y + 6, y + 220);
+    line(x + 14, y + 30, x + 14, legBottom, '#5a6a85', 8);
+    line(x + s.w - 14, y + 30, x + s.w - 14, legBottom, '#5a6a85', 8);
+    line(x + 14, y + 44, x + s.w - 14, legBottom - 12, 'rgba(90,106,133,.85)', 5);
+    line(x + s.w - 14, y + 44, x + 14, legBottom - 12, 'rgba(90,106,133,.85)', 5);
+    rr(x, y, s.w, 30, 7); ctx.fillStyle = '#f4841a'; ctx.fill();
+    ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    rr(x, y, s.w, 11, 6); ctx.fillStyle = '#ffd93b'; ctx.fill();
+    for (let px = x + 22; px < x + s.w - 8; px += 36) line(px, y + 13, px, y + 27, 'rgba(90,40,0,.55)', 3.4);
+    line(x + 6, y - 26, x + s.w - 6, y - 26, '#dfe7f2', 5);
+    line(x + 10, y, x + 10, y - 26, '#9fb2cc', 5);
+    line(x + s.w - 10, y, x + s.w - 10, y - 26, '#9fb2cc', 5);
+    circ(x + 14, y + 15, 3.6, '#22344f'); circ(x + s.w - 14, y + 15, 3.6, '#22344f');
+  } else if (st === 'lua' || st === 'asteroide' || st === 'canyon') {
+    /* pedra do lugar: Lua cinza, asteroide pontudo, cânion vermelho */
+    const cols = st === 'canyon' ? ['#c96a42', '#e89a6a', 'rgba(90,36,16,.55)']
+      : st === 'asteroide' ? ['#7a7f96', '#a8adc2', 'rgba(40,44,70,.6)']
+      : ['#a8adc2', '#d6d9e4', 'rgba(70,74,96,.55)'];
+    poly([[x, y + 9], [x + 13, y], [x + s.w - 15, y], [x + s.w, y + 11],
+          [x + s.w - 26, y + s.h + 12], [x + s.w / 2, y + s.h + (st === 'asteroide' ? 30 : 16)],
+          [x + 26, y + s.h + 12]], cols[0], 3.6);
+    poly([[x + 13, y], [x + s.w - 15, y], [x + s.w - 32, y + 12], [x + 30, y + 12]], cols[1]);
+    circ(x + s.w * 0.3, y + 20, 6.4, cols[2]);
+    circ(x + s.w * 0.66, y + 17, 5, cols[2]);
+    if (st === 'asteroide') starShape(x + s.w * 0.5, y + 8, 5.4, 'rgba(255,255,255,.95)');
+  } else if (st === 'corredor' || st === 'nave') {
+    /* deck de metal da estação/nave, com luzinhas e porta nas pontas */
+    const main = st === 'nave' ? '#527a66' : '#5a6a85';
+    const top = st === 'nave' ? '#b8e6cc' : '#dfe7f2';
+    if (s.move) { /* elevador: cabos para cima */
+      line(x + 18, y, x + 18, y - 130, 'rgba(200,220,240,.7)', 4);
+      line(x + s.w - 18, y, x + s.w - 18, y - 130, 'rgba(200,220,240,.7)', 4);
+      poly([[x + s.w / 2 - 13, y - 34], [x + s.w / 2, y - 52], [x + s.w / 2 + 13, y - 34]],
+           Math.sin(time * 5) > 0 ? '#ffd93b' : '#f4841a', 2.6);
     }
-  }
-  if (c.plat === 'madeira' || s.wood) {
+    rr(x, y, s.w, s.h, 9); ctx.fillStyle = main; ctx.fill();
+    ctx.lineWidth = 3.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    rr(x, y, s.w, 12, 7); ctx.fillStyle = top; ctx.fill();
+    line(x + 4, y + 13, x + s.w - 4, y + 13, 'rgba(10,20,40,.7)', 3);
+    for (let px = x + 34; px < x + s.w - 12; px += 52) line(px, y + 14, px, y + s.h - 4, 'rgba(10,20,40,.45)', 3);
+    for (let px = x + 26; px < x + s.w - 10; px += 58) {
+      ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(time * 4 + px));
+      circ(px, y + s.h + 4, 3.8, st === 'nave' ? '#57cc8a' : '#4cc9f0'); ctx.globalAlpha = 1;
+    }
+    if (s.w >= 400) { /* portinha desenhada no deck comprido */
+      const dxp = x + s.w / 2;
+      rr(dxp - 27, y - 74, 54, 74, 10);
+      ctx.fillStyle = st === 'nave' ? '#1d6347' : '#2563c9'; ctx.fill();
+      ctx.lineWidth = 3.2; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      circ(dxp, y - 50, 10, '#8fe3ff', 2.8);
+      line(dxp, y - 72, dxp, y - 2, 'rgba(255,255,255,.6)', 3.4);
+    }
+  } else if (st === 'cristal') {
+    /* plataforma de cristal com reflexo brilhando */
+    ctx.save(); ctx.shadowColor = 'rgba(190,120,255,.8)'; ctx.shadowBlur = glowBlur(13);
+    poly([[x, y + 10], [x + 16, y], [x + s.w - 16, y], [x + s.w, y + 10],
+          [x + s.w - 34, y + s.h + 16], [x + s.w / 2, y + s.h + 34], [x + 34, y + s.h + 16]],
+         'rgba(150,90,230,.92)', 3.4);
+    ctx.restore();
+    poly([[x + 16, y], [x + s.w - 16, y], [x + s.w - 40, y + 13], [x + 40, y + 13]], 'rgba(230,205,255,.95)');
+    const shine = ((time * 90 + s.x) % (s.w + 80)) - 40;
+    poly([[x + shine, y + 2], [x + shine + 22, y + 2], [x + shine + 6, y + s.h + 8], [x + shine - 16, y + s.h + 8]],
+         'rgba(255,255,255,.5)');
+    line(x + s.w * 0.34, y + 12, x + s.w * 0.44, y + s.h + 12, 'rgba(255,255,255,.55)', 3.4);
+    line(x + s.w * 0.68, y + 12, x + s.w * 0.6, y + s.h + 10, 'rgba(255,255,255,.45)', 3.4);
+    starShape(x + s.w * 0.82, y - 6, 6.4, '#ffffff');
+  } else if (st === 'cometa') {
+    /* cauda do cometa: gelo comprido com rastros para trás */
+    for (let j = 0; j < 3; j++) {
+      ctx.strokeStyle = 'rgba(140,230,255,' + (0.55 - j * 0.14) + ')';
+      ctx.lineWidth = 9 - j * 2.4; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + 30, y + 14 + j * 9);
+      ctx.quadraticCurveTo(x - 90, y + 4 + j * 12 + Math.sin(time * 3 + j + s.x) * 4, x - 190, y - 16 + j * 16);
+      ctx.stroke();
+    }
+    poly([[x, y + 10], [x + 18, y], [x + s.w - 20, y], [x + s.w, y + 12],
+          [x + s.w - 30, y + s.h], [x + 30, y + s.h]], '#a8d8ea', 3.6);
+    poly([[x + 18, y], [x + s.w - 20, y], [x + s.w - 44, y + 12], [x + 42, y + 12]], '#eaf9ff');
+    for (let px = x + 60; px < x + s.w - 30; px += 92)
+      starShape(px, y + 9, 5.4, 'rgba(255,255,255,.95)');
+    line(x + s.w * 0.4, y + 14, x + s.w * 0.48, y + s.h - 4, 'rgba(70,140,180,.65)', 3.2);
+  } else if (st === 'esteira') {
+    /* esteira do planeta robô: setas mostram para onde empurra */
+    rr(x, y, s.w, s.h, 10); ctx.fillStyle = '#37477a'; ctx.fill();
+    ctx.lineWidth = 3.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    rr(x + 4, y + 3, s.w - 8, 15, 7); ctx.fillStyle = '#1d2745'; ctx.fill();
+    const dir = s.conveyor || 1;
+    const off = ((time * 130 * dir) % 56 + 56) % 56;
+    ctx.fillStyle = '#ffd93b';
+    for (let px = x + 14 + off - 56; px < x + s.w - 16; px += 56) {
+      if (px < x + 8) continue;
+      poly([[px, y + 5], [px + 16 * dir, y + 10.5], [px, y + 16]], '#ffd93b');
+    }
+    for (let px = x + 26; px < x + s.w - 12; px += 52) {
+      circ(px, y + s.h - 7, 6.4, '#9fb2cc', 2.6);
+      circ(px, y + s.h - 7, 2.4, '#22344f');
+    }
+    circ(x + 13, y + 10, 7, '#e63946', 2.8);
+    circ(x + s.w - 13, y + 10, 7, '#e63946', 2.8);
+  } else if (st === 'engrenagem') {
+    /* engrenagem grandona girando, com tábua em cima */
+    ctx.save();
+    ctx.translate(x + s.w / 2, y + 44); ctx.rotate(time * 1.1 + s.x * 0.01);
+    for (let tth = 0; tth < 9; tth++) {
+      ctx.rotate(Math.PI * 2 / 9);
+      rr(-11, -58, 22, 26, 6); ctx.fillStyle = '#7a8cab'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    }
+    circ(0, 0, 42, '#93a3b8', 3.6);
+    circ(0, 0, 17, '#37477a', 3.2);
+    circ(0, 0, 6.4, '#ffd93b', 2.4);
+    ctx.restore();
+    rr(x, y, s.w, 26, 8); ctx.fillStyle = '#f4841a'; ctx.fill();
+    ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    rr(x, y, s.w, 10, 6); ctx.fillStyle = '#ffd93b'; ctx.fill();
+    circ(x + 15, y + 13, 3.6, '#22344f'); circ(x + s.w - 15, y + 13, 3.6, '#22344f');
+  } else if (st === 'estrela') {
+    /* plataforma em forma de estrela dourada */
+    ctx.save(); ctx.shadowColor = 'rgba(255,198,26,.9)'; ctx.shadowBlur = glowBlur(15);
+    starShape(x + s.w / 2, y + 26, s.w * 0.52, '#ffd93b', Math.sin(time * 1.6 + s.x) * 0.06);
+    ctx.restore();
+    starShape(x + s.w / 2, y + 26, s.w * 0.4, '#ffe97a', Math.sin(time * 1.6 + s.x) * 0.06);
+    rr(x + 8, y - 3, s.w - 16, 13, 7); ctx.fillStyle = '#fff3b0'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#b86a00'; ctx.stroke();
+    circ(x + s.w / 2 - 13, y + 30, 3.6, '#8a5200');
+    circ(x + s.w / 2 + 13, y + 30, 3.6, '#8a5200');
+    ctx.beginPath(); ctx.arc(x + s.w / 2, y + 34, 10, 0.3, Math.PI - 0.3);
+    ctx.strokeStyle = '#8a5200'; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.stroke();
+  } else if (st === 'orbita') {
+    /* pedra com anel orbitando o buraco negro */
+    ctx.strokeStyle = 'rgba(220,180,255,.85)'; ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.ellipse(x + s.w / 2, y + 20, s.w * 0.62, 16, -0.14 + Math.sin(time * 1.8 + s.baseX) * 0.06, 0, 6.283);
+    ctx.stroke();
+    poly([[x, y + 10], [x + 16, y], [x + s.w - 18, y], [x + s.w, y + 12],
+          [x + s.w - 32, y + s.h + 12], [x + s.w / 2, y + s.h + 28], [x + 32, y + s.h + 12]], '#8a7ab8', 3.6);
+    poly([[x + 16, y], [x + s.w - 18, y], [x + s.w - 38, y + 11], [x + 36, y + 11]], '#c9b8ec');
+    circ(x + s.w * 0.36, y + 19, 6.4, 'rgba(50,36,90,.55)');
+    circ(x + s.w * 0.68, y + 16, 5, 'rgba(50,36,90,.5)');
+    const oa = time * 2.2 + s.baseX * 0.01;
+    circ(x + s.w / 2 + Math.cos(oa) * s.w * 0.62, y + 20 + Math.sin(oa) * 16, 5, '#ffd93b', 2.2);
+  } else {
     rr(x, y, s.w, s.h, 9); ctx.fillStyle = '#7a8cab'; ctx.fill();
     ctx.lineWidth = 3.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
     rr(x, y, s.w, 12, 7); ctx.fillStyle = '#dfe7f2'; ctx.fill();
-    line(x + 4, y + 13, x + s.w - 4, y + 13, 'rgba(20,30,55,.75)', 3);
-    for (let px = x + 34; px < x + s.w - 12; px += 46) line(px, y + 14, px, y + s.h - 4, 'rgba(20,30,55,.5)', 3);
-    circ(x + 14, y + s.h / 2 + 5, 3.4, '#ffd93b'); circ(x + s.w - 14, y + s.h / 2 + 5, 3.4, '#ffd93b');
-    for (let px = x + 26; px < x + s.w - 10; px += 58) {
-      ctx.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(time * 4 + px));
-      circ(px, y + s.h + 4, 3.6, '#4cc9f0'); ctx.globalAlpha = 1;
-    }
-  } else { /* gelo */
-    poly([[x, y + 8], [x + 12, y], [x + s.w - 14, y], [x + s.w, y + 10],
-          [x + s.w - 16, y + s.h], [x + 18, y + s.h]], '#8a8fa8', 3.6);
-    poly([[x + 12, y], [x + s.w - 14, y], [x + s.w - 30, y + 13], [x + 28, y + 13]], '#c9ccd6');
-    circ(x + s.w * 0.3, y + 20, 6, 'rgba(60,64,90,.55)');
-    circ(x + s.w * 0.68, y + 17, 4.6, 'rgba(60,64,90,.5)');
-    for (let px = x + 26; px < x + s.w - 12; px += 48)
-      poly([[px, y + s.h - 2], [px + 7, y + s.h + 14], [px + 14, y + s.h - 2]], '#6a6f8c');
   }
   if (s.state === 'appearing') ctx.globalAlpha = 1;
 }
+
 function drawBlocks() {
   blocks.forEach(b => {
     if (b.broken) return;
@@ -6625,11 +7030,11 @@ function drawEnemies() {
 
 function drawCalangoMountain() {
   if (levelIdx !== 6) return;
-  /* a grande montanha nevada atrás dos degraus da arena da Águia */
+  /* a cabeça do cometa atrás dos degraus de gelo da arena */
   const pts = [[8340, GROUND_Y], [8500, 398], [8700, 334], [8900, 270], [9100, 206],
                [9300, 206], [9300, GROUND_Y]].map(p => [p[0] - camX, p[1]]);
-  poly(pts, linGrad('montanhaNeve', 0, 190, 0, GROUND_Y,
-    [[0, '#eaf7ff'], [0.55, '#c4e0f4'], [1, '#9ac4e4']]), 4);
+  poly(pts, linGrad('cabecaCometa', 0, 190, 0, GROUND_Y,
+    [[0, '#eaf9ff'], [0.55, '#a8d8ea'], [1, '#5f97b5']]), 4);
   ctx.strokeStyle = 'rgba(90,150,200,.5)'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
   for (let i = 1; i <= 4; i++) {
     ctx.beginPath();
@@ -6643,30 +7048,29 @@ function drawCalangoMountain() {
   ctx.beginPath();
   pts.slice(0, 6).forEach((p, j) => j === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]));
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.stroke();
-  /* cabos e cabine do teleférico chegando no topo */
-  line(8340 - camX, 128, 9300 - camX, 96, 'rgba(44,66,95,.85)', 3.4);
-  line(8340 - camX, 152, 9300 - camX, 120, 'rgba(44,66,95,.7)', 3);
-  const cabX = 9160 - camX;
-  line(cabX, 104, cabX, 130, '#2c425f', 5);
-  rr(cabX - 36, 130, 72, 56, 12); ctx.fillStyle = '#e63946'; ctx.fill();
-  ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
-  rr(cabX - 27, 138, 54, 27, 7); ctx.fillStyle = '#dff4ff'; ctx.fill();
-  ctx.lineWidth = 2.6; ctx.stroke();
-  ell(cabX, 128, 34, 6, '#ffffff');
-  drawPine(9262 - camX, 210, 0.72, false);
-  drawPine(8420 - camX, GROUND_Y + 2, 0.8, false);
+  /* rastros de gelo saindo da cabeça do cometa */
+  for (let j = 0; j < 3; j++) {
+    ctx.strokeStyle = 'rgba(140,230,255,' + (0.6 - j * 0.16) + ')';
+    ctx.lineWidth = 10 - j * 2.6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(9300 - camX, 190 + j * 44);
+    ctx.quadraticCurveTo(8800 - camX, 130 + j * 40, 8360 - camX, 84 + j * 34);
+    ctx.stroke();
+  }
+  drawProp('cristal', 9262 - camX, 210, 0.72, 1);
+  drawProp('pedraGelo', 8420 - camX, GROUND_Y + 2, 0.8, 2);
 }
 
 function drawTatuHoles() {
-  if (levelIdx !== 1) return;
-  /* buracos redondos no gelo do lago, de onde o Pinguim Rei sai */
+  if (levelIdx !== 5) return;
+  /* buracos de cristal de onde o Cristal Gigante sai */
   TATU_HOLES.forEach((hx, i) => {
     const x = hx - camX;
     if (x < -180 || x > VIEW_W + 180) return;
-    ell(x, GROUND_Y + 12, 104, 21, '#ffffff');
-    ell(x, GROUND_Y + 8, 88, 17, '#bfe2f8');
-    ell(x, GROUND_Y + 7, 72, 15, '#14719e', 3.4);
-    ell(x, GROUND_Y + 10, 54, 10, '#0b4a73');
+    ell(x, GROUND_Y + 12, 104, 21, '#e6cdff');
+    ell(x, GROUND_Y + 8, 88, 17, '#b48ae0');
+    ell(x, GROUND_Y + 7, 72, 15, '#4a1a7a', 3.4);
+    ell(x, GROUND_Y + 10, 54, 10, '#2e1450');
     ctx.beginPath(); ctx.ellipse(x, GROUND_Y + 7, 72, 15, 0, Math.PI * 1.08, Math.PI * 1.92);
     ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 4; ctx.stroke();
     [-1, 1].forEach(d => {
@@ -6675,7 +7079,7 @@ function drawTatuHoles() {
       ctx.moveTo(x + d * 84, GROUND_Y + 12);
       ctx.lineTo(x + d * 112, GROUND_Y + 20); ctx.lineTo(x + d * 100, GROUND_Y + 30);
       ctx.stroke();
-      poly([[x + d * 92, GROUND_Y + 16], [x + d * 104, GROUND_Y - 8], [x + d * 114, GROUND_Y + 16]], '#dff4ff', 2.4);
+      poly([[x + d * 92, GROUND_Y + 16], [x + d * 104, GROUND_Y - 14], [x + d * 114, GROUND_Y + 16]], '#c98af0', 2.4);
     });
     if (boss && bossStarted && boss.holeIdx === i && boss.state === 'hidden')
       warnMark(x, GROUND_Y - 52, 1);
@@ -7691,7 +8095,17 @@ function drawParticles() {
 }
 
 function drawWeatherFront(c) {
-  /* poeira de estrelas flutuando; na fase final, chuva de meteoros */
+  /* poeira de estrelas flutuando; em Marte, poeira vermelha soprando;
+     na fase final, chuva de meteoros */
+  if (c.dust) {
+    for (let i = 0; i < 70; i += lowQ ? 2 : 1) {
+      const fx = ((hash(i * 3.7) * (VIEW_W + 200) + time * (150 + hash(i) * 130)) % (VIEW_W + 200) + VIEW_W + 200) % (VIEW_W + 200) - 100;
+      const fy = 60 + ((hash(i * 9.3) * 400 + Math.sin(time * 2 + i) * 22) % 420);
+      ctx.globalAlpha = 0.16 + hash(i * 7.7) * 0.4;
+      ell(fx, fy, 16 + hash(i * 5.9) * 30, 5 + hash(i) * 6, '#e89a6a');
+    }
+    ctx.globalAlpha = 1;
+  }
   const n = c.blizzard ? 90 : 44;
   for (let i = 0; i < n; i += lowQ ? 2 : 1) {
     const fx = ((hash(i * 3.7) * (VIEW_W + 160) + time * (c.blizzard ? 190 : 26) + Math.sin(time * 1.6 + i * 2.2) * 18) % (VIEW_W + 160) + VIEW_W + 160) % (VIEW_W + 160) - 80;
@@ -7726,8 +8140,17 @@ function draw() {
   if (shake > 0.2) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake * 0.7);
   drawSky(c);
   drawFar(c);
-  drawProps(c);
-  drawGround(c);
+  if (mode === 'menu') {
+    /* menu limpo: só o chãozinho onde o herói espera, sem terreno da fase */
+    ctx.fillStyle = linGrad('menuGround', 0, GROUND_Y, 0, VIEW_H,
+      [[0, c.ground], [0.3, c.dirt], [1, '#141a38']]);
+    ctx.fillRect(0, GROUND_Y, VIEW_W, VIEW_H - GROUND_Y);
+    ctx.fillStyle = 'rgba(255,255,255,.5)';
+    ctx.fillRect(0, GROUND_Y, VIEW_W, 7);
+  } else {
+    drawProps(c);
+    drawGround(c);
+  }
   if (boss && bossStarted && boss.kind === 'bode' && boss.chase && mode !== 'menu') {
     /* descida rolando: pinheiros passando e rastros na neve */
     const dist = boss.chase.dist;
@@ -7919,6 +8342,7 @@ function stepGame(dt) {
     return;
   }
 
+  updateMovingPlats(dt);
   if (mode === 'playing') {
     updateBagreRaft(dt);
     if (!player.dead) updatePlayer(dt);
@@ -8024,7 +8448,7 @@ window.GS = { startLevel, showMenu, player, LEVELS, keys, pressPunch, pressSanda
               get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
               get blocks() { return blocks; }, get enemies() { return enemies; },
               get pickups() { return pickups; },
-              get coins() { return coins; }, collectCheck,
+              get coins() { return coins; }, get stars() { return stars; }, collectCheck,
               get coinGoal() { return { total: levelCoinTotal, taken: levelCoinsTaken, allCoinsHeart, extraHeartBonus, heartsOnRetry: heartsOnRetry() }; },
               defeatEnemy, unlockSpecialOutfit,
               get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry() }; },
