@@ -88,9 +88,12 @@
   .hudCaixa{background:rgba(255,255,255,.13);border:3px solid rgba(255,255,255,.55);border-radius:14px;
     padding:3px 12px;font-weight:700;line-height:1.1;text-align:center;min-height:48px;display:flex;flex-direction:column;justify-content:center}
   .hudCaixa small{font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;color:#bfe6ff;font-weight:600}
-  #hudPosicao{font-size:1.7rem;color:#ffd93b}
+  #hudPosicao{font-size:2.35rem;line-height:.92;color:#ffd93b;
+    text-shadow:2px 2px 0 #0b2239,-1px -1px 0 #0b2239,1px -1px 0 #0b2239,-1px 1px 0 #0b2239}
+  #hud .hudPosicaoCaixa{background:transparent;border-color:transparent;padding:0 4px}
   #hudVolta,#hudTempo,#hudVelocidade{font-size:1.12rem}
-  #hudItem{flex-direction:row;align-items:center;gap:8px;background:#ffffff}
+  #hudItem{flex-direction:row;align-items:center;gap:8px;background:#ffffff;
+    border:4px solid #0b2239;border-radius:14px;box-shadow:0 3px 0 #0b2239}
   #hudItemNome{color:#16324f}
   #hudItem canvas{width:40px;height:40px}
   #hudItemNome{font-size:.95rem;max-width:110px;text-align:left}
@@ -170,6 +173,9 @@
     font-weight:700;font-size:1.15rem;margin:12px 0;box-shadow:0 4px 0 #16324f}
   .botoesPainel{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:14px}
   .botoesPainel .btnGrande{font-size:1.05rem;padding:11px 18px}
+  .botoesFim{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .botoesFim button{width:100%;min-height:56px}
+  .botoesFim .btnVoltar{font-size:1.02rem}
   #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:80;max-width:92vw;
     background:#16324f;color:#fff;border:3px solid #ffd93b;border-radius:16px;padding:10px 18px;
     font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -186,8 +192,8 @@
     <h1>CORRIDA MALUCA<br><span class="amarelo">DO GUARDIÃO</span></h1>
     <p class="sub">12 pistas pelos mundos da série, chefões corredores e muita sandália voadora!</p>
     <div class="como">
-      <span>◀ ▶ virar</span><span>▲ acelerar</span><span>▼ frear</span>
-      <span>ESPAÇO = item</span><span>Frear + virar = derrapagem com turbo!</span>
+      <span>◀ ▶ virar o kart</span><span>▲ acelerar</span><span>▼ frear / ré</span>
+      <span>ESPAÇO = item</span><span>Segurar ▼ + virar = derrapagem com turbo!</span>
     </div>
   </header>
 
@@ -214,13 +220,13 @@
 
 <div id="telaCorrida" class="oculto">
   <div id="hud">
-    <div class="hudCaixa"><small>Posição</small><span id="hudPosicao">8º</span></div>
-    <div class="hudCaixa"><small>Volta</small><span id="hudVolta">1/3</span></div>
-    <div class="hudCaixa"><small>Tempo</small><span id="hudTempo">0:00</span></div>
     <div class="hudCaixa" id="hudItem">
       <canvas id="hudItemIcone" width="80" height="80" aria-hidden="true"></canvas>
       <span id="hudItemNome">Sem item</span>
     </div>
+    <div class="hudCaixa hudPosicaoCaixa"><small>Posição</small><span id="hudPosicao">8º</span></div>
+    <div class="hudCaixa"><small>Volta</small><span id="hudVolta">1/3</span></div>
+    <div class="hudCaixa"><small>Tempo</small><span id="hudTempo">0:00</span></div>
     <div class="hudEspaco"></div>
     <div class="hudCaixa"><small>Velocidade</small><span id="hudVelocidade">0</span></div>
     <button class="hudBtn" id="btnSom" aria-label="Ligar ou desligar o som">Som: sim</button>
@@ -241,7 +247,8 @@
         <div class="botoesPainel">
           <button class="btnGrande" id="btnContinuar">Continuar ▶</button>
           <button class="btnGrande btnAzul" id="btnReiniciar">Recomeçar</button>
-          <button class="btnVoltar" id="btnSairPausa">Trocar de pista</button>
+          <button class="btnVoltar" id="btnSairPausa">Escolher pista</button>
+          <button class="btnVoltar" id="btnTrocarCorredorPausa">Trocar de corredor</button>
         </div>
       </div>
     </div>
@@ -252,10 +259,11 @@
         <p id="fimTexto"></p>
         <div class="bannerDesbloqueio oculto" id="bannerDesbloqueio"></div>
         <div class="resultadoLista" id="resultadoLista"></div>
-        <div class="botoesPainel">
-          <button class="btnGrande" id="btnDeNovo">Correr de novo</button>
-          <button class="btnGrande btnAzul" id="btnTrocarPista">Trocar pista</button>
-          <button class="btnVoltar" id="btnTrocarCorredor">Trocar corredor</button>
+        <div class="botoesPainel botoesFim">
+          <button class="btnGrande" id="btnProximaPista">Próxima pista ▶</button>
+          <button class="btnGrande btnAzul" id="btnDeNovo">Correr de novo</button>
+          <button class="btnVoltar" id="btnTrocarPista">Escolher pista</button>
+          <button class="btnVoltar" id="btnTrocarCorredor">Trocar de corredor</button>
         </div>
       </div>
     </div>
@@ -270,7 +278,7 @@
       <button class="btnToque" id="btnItem" aria-label="Usar item">
         <canvas id="btnItemIcone" width="88" height="88" aria-hidden="true"></canvas><small>ITEM</small>
       </button>
-      <button class="btnToque" id="btnFrear" aria-label="Frear">▼<small>FREAR</small></button>
+      <button class="btnToque" id="btnFrear" aria-label="Frear, dar ré e derrapar">▼<small>FREIO/RÉ</small></button>
       <button class="btnToque" id="btnAcelerar" aria-label="Acelerar">▲<small>ACELERAR</small></button>
     </div>
   </div>
@@ -973,7 +981,7 @@ function montarPistas(){
       '<div class="temaPista">'+tema.nome+' • 3 voltas</div>'+
       '<div class="nomePista">'+(idx+1)+'. '+p.nome+'</div>'+
       '<div class="chefaoPista">Chefão corredor: <b>'+p.chefaoNome+'</b></div>'+
-      '<div class="itemChefao">Item dele: '+p.itemChefao+' — desvie mudando de lado!</div>'+
+      '<div class="itemChefao">Item dele: '+p.itemChefao+' — desvie saindo da mira!</div>'+
       desbloqueiaHtml+'</div>';
     btn.addEventListener("click",function(){iniciarCorrida(idx);});
     grid.appendChild(btn);
@@ -1038,77 +1046,130 @@ $("btnSom").addEventListener("click",function(){
 });
 
 /* ============================================================
-   PISTA PSEUDO-3D
+   PISTA DE VERDADE (estilo Mario Kart)
+   Circuito fechado desenhado por uma curva suave: o kart tem
+   direção livre, vira para os lados e a câmera vai atrás e
+   acima dele. Sair da pista desacelera.
    ============================================================ */
-var SEG_LEN=200, ROAD_W=2200, CAM_H=1150, CAM_DEPTH=0.84, DRAW_DIST=70, VOLTAS=3;
-var LARGURA_KART=880; /* largura de TODOS os karts no mundo: jogador, rivais e chefão iguais */
-var pistaAtual=null, temaAtual=null, segmentos=[], trackLength=0;
-function construirPista(idx){
-  var pista=PISTAS[idx], rng=mulberry32(1234+idx*987);
-  segmentos=[];var lastY=0;
-  function addSegment(curve,y){
-    var n=segmentos.length;
-    segmentos.push({
-      index:n,curve:curve,
-      p1:{world:{x:0,y:lastY,z:n*SEG_LEN},camera:{},screen:{}},
-      p2:{world:{x:0,y:y,z:(n+1)*SEG_LEN},camera:{},screen:{}},
-      cor:Math.floor(n/3)%2, objetos:[], caixa:null, obstaculo:null
-    });
-    lastY=y;
-  }
-  function addRoad(enter,hold,leave,curve,yFinal){
-    var startY=lastY,total=enter+hold+leave;
-    for(var n=0;n<enter;n++)addSegment(curve*(n/enter),lerp(startY,yFinal,n/total));
-    for(var n2=0;n2<hold;n2++)addSegment(curve,lerp(startY,yFinal,(enter+n2)/total));
-    for(var n3=0;n3<leave;n3++)addSegment(curve*(1-n3/leave),lerp(startY,yFinal,(enter+hold+n3)/total));
-  }
-  addRoad(25,35,25,0,0); /* reta de largada */
-  var alvo=820+idx*18, direcao=1;
-  while(segmentos.length<alvo){
-    var sorteio=rng();
-    if(sorteio<0.22){
-      addRoad(10,18+Math.floor(rng()*22),10,0,(rng()-0.5)*900);
-    }else{
-      direcao=rng()<0.72?-direcao:direcao;
-      var curva=direcao*(2.1+rng()*2.6)*Math.min(1.25,pista.dif*0.72);
-      addRoad(22,26+Math.floor(rng()*30),22,curva,(rng()-0.5)*1300);
-    }
-  }
-  addRoad(20,30,20,0,0);
-  /* fecha o circuito na mesma altura */
-  var alturaFinal=lastY;
-  for(var i=segmentos.length-40;i<segmentos.length;i++){
-    var t=(i-(segmentos.length-40))/40;
-    segmentos[i].p2.world.y=lerp(segmentos[i].p2.world.y,0,t);
-    if(i+1<segmentos.length)segmentos[i+1].p1.world.y=segmentos[i].p2.world.y;
-  }
-  trackLength=segmentos.length*SEG_LEN;
-  /* objetos, caixas de item e obstáculos */
-  var tema=TEMAS[pista.tema];
-  for(var s=8;s<segmentos.length;s++){
-    if(s%6===0||s%6===3){
-      var lado=(Math.floor(s/6)%2===0)?-1:1;
-      if(s%6===3)lado=-lado;
-      segmentos[s].objetos.push({
-        tipo:tema.objetos[Math.floor(rng()*tema.objetos.length)],
-        offset:lado*(1.85+rng()*1.5)
-      });
-    }
-  }
-  var faixas=[-0.62,0,0.62];
-  for(var c=95;c<segmentos.length-30;c+=105){
-    segmentos[c].caixa=faixas[Math.floor(c/105)%3];
-    segmentos[c+1].caixa=faixas[(Math.floor(c/105)+1)%3];
-  }
-  for(var o=150;o<segmentos.length-40;o+=137){
-    if(segmentos[o].caixa===null)
-      segmentos[o].obstaculo={tipo:tema.obstaculo,faixa:(rng()<0.5?-0.55:0.55)};
-  }
+var VOLTAS=3;
+var TRACK_HALF=285;      /* metade da largura da pista (bem larga) */
+var KART_W_WORLD=96;     /* largura de TODOS os karts no mundo */
+var CAM_BACK=335, CAM_H=255;
+var pistaAtual=null, temaAtual=null;
+var trackPts=[], trackLen=0, trackBounds=null;
+var objetosPista=[], caixasPista=[], obstaculosPista=[];
+function angleDiff(a,b){
+  var d=(a-b)%(Math.PI*2);
+  if(d>Math.PI)d-=Math.PI*2;
+  if(d<-Math.PI)d+=Math.PI*2;
+  return d;
 }
-function segmentoEm(z){
-  var n=segmentos.length;
-  var idx=Math.floor(z/SEG_LEN)%n;if(idx<0)idx+=n;
-  return segmentos[idx];
+function construirPista(idx){
+  var pista=PISTAS[idx], rng=mulberry32(4321+idx*1237);
+  /* formato do circuito: raio que ondula com harmônicos,
+     gerando curvas para os dois lados e S de verdade */
+  var forca=0.72+pista.dif*0.2;
+  var a2=(0.1+rng()*0.08)*forca, a3=(0.06+rng()*0.07)*forca, a5=(0.025+rng()*0.04)*forca;
+  var soma=a2+a3+a5;
+  if(soma>0.34){var esc=0.34/soma;a2*=esc;a3*=esc;a5*=esc;}
+  var f2=rng()*6.28, f3=rng()*6.28, f5=rng()*6.28;
+  var R=1620+rng()*180;
+  var elongX=1.1+rng()*0.28, elongY=0.84+rng()*0.16;
+  var rot=rng()*6.28, cosR=Math.cos(rot), sinR=Math.sin(rot);
+  var brutos=[], M=900;
+  for(var i=0;i<M;i++){
+    var th=i/M*Math.PI*2-Math.PI/2;
+    var r=R*(1+a2*Math.sin(2*th+f2)+a3*Math.sin(3*th+f3)+a5*Math.sin(5*th+f5));
+    var px=Math.cos(th)*r*elongX, py=Math.sin(th)*r*elongY;
+    brutos.push({x:px*cosR-py*sinR, y:px*sinR+py*cosR});
+  }
+  /* reamostra com espaçamento igual ao longo do circuito */
+  var cum=[0];
+  for(var j=1;j<=M;j++){
+    var p0=brutos[j-1], p1=brutos[j%M];
+    cum.push(cum[j-1]+Math.hypot(p1.x-p0.x,p1.y-p0.y));
+  }
+  trackLen=cum[M];
+  var N=640, ds=trackLen/N;
+  trackPts=[];
+  var cursor=0;
+  for(var k=0;k<N;k++){
+    var alvo=k*ds;
+    while(cursor<M-1&&cum[cursor+1]<alvo)cursor++;
+    var segLen=Math.max(0.001,cum[cursor+1]-cum[cursor]);
+    var t=(alvo-cum[cursor])/segLen;
+    var q0=brutos[cursor%M], q1=brutos[(cursor+1)%M];
+    trackPts.push({x:lerp(q0.x,q1.x,t), y:lerp(q0.y,q1.y,t), s:alvo});
+  }
+  for(var n=0;n<N;n++){
+    var ant=trackPts[(n-1+N)%N], dep=trackPts[(n+1)%N], pt=trackPts[n];
+    var tx=dep.x-ant.x, ty=dep.y-ant.y, tl=Math.hypot(tx,ty)||1;
+    pt.tx=tx/tl; pt.ty=ty/tl;
+    pt.nx=pt.ty; pt.ny=-pt.tx; /* normal para a direita de quem corre */
+    pt.heading=Math.atan2(pt.ty,pt.tx);
+  }
+  for(var c=0;c<N;c++){
+    var pa=trackPts[(c-2+N)%N], pd=trackPts[(c+2)%N];
+    trackPts[c].curve=angleDiff(pd.heading,pa.heading)/(4*ds);
+  }
+  trackBounds={minX:1e9,maxX:-1e9,minY:1e9,maxY:-1e9};
+  trackPts.forEach(function(p){
+    trackBounds.minX=Math.min(trackBounds.minX,p.x);trackBounds.maxX=Math.max(trackBounds.maxX,p.x);
+    trackBounds.minY=Math.min(trackBounds.minY,p.y);trackBounds.maxY=Math.max(trackBounds.maxY,p.y);
+  });
+  /* objetos de beira de pista (fora do asfalto e longe de
+     qualquer outro trecho do circuito) */
+  var tema=TEMAS[pista.tema];
+  objetosPista=[];
+  for(var o=4;o<N;o+=8){
+    var lado=(Math.floor(o/8)%2===0)?-1:1;
+    if(rng()<0.22)lado=-lado;
+    var lat=lado*(TRACK_HALF+150+rng()*270);
+    var base=trackPts[o];
+    var ox=base.x+base.nx*lat, oy=base.y+base.ny*lat;
+    var perto=false;
+    for(var v=0;v<N;v+=6){
+      var dx=trackPts[v].x-ox, dy=trackPts[v].y-oy;
+      if(dx*dx+dy*dy<(TRACK_HALF+70)*(TRACK_HALF+70)){perto=true;break;}
+    }
+    if(perto)continue;
+    objetosPista.push({
+      tipo:tema.objetos[Math.floor(rng()*tema.objetos.length)],
+      x:ox, y:oy, w:250+rng()*110
+    });
+  }
+  /* fileiras de caixas de item atravessando a pista */
+  caixasPista=[];
+  [0.14,0.36,0.58,0.8].forEach(function(frac,linha){
+    [-0.55,0,0.55].forEach(function(faixa,col){
+      var pos=pontoEm(frac*trackLen,faixa*TRACK_HALF);
+      caixasPista.push({id:linha+"-"+col,x:pos.x,y:pos.y});
+    });
+  });
+  /* obstáculos espalhados */
+  obstaculosPista=[];
+  [0.24,0.47,0.69,0.9].forEach(function(frac,i){
+    var faixa=(i%2===0)?-0.48:0.48;
+    var pos=pontoEm(frac*trackLen,faixa*TRACK_HALF);
+    obstaculosPista.push({id:"obs"+i,tipo:tema.obstaculo,x:pos.x,y:pos.y});
+  });
+}
+function amostraEm(s){
+  var N=trackPts.length, ds=trackLen/N;
+  var sw=((s%trackLen)+trackLen)%trackLen;
+  var f=sw/ds, i=Math.floor(f)%N, t=f-Math.floor(f);
+  var a=trackPts[i], b=trackPts[(i+1)%N];
+  return {
+    x:lerp(a.x,b.x,t), y:lerp(a.y,b.y,t),
+    tx:lerp(a.tx,b.tx,t), ty:lerp(a.ty,b.ty,t),
+    nx:lerp(a.nx,b.nx,t), ny:lerp(a.ny,b.ny,t),
+    heading:a.heading+angleDiff(b.heading,a.heading)*t,
+    curve:lerp(a.curve,b.curve,t), index:i, s:sw
+  };
+}
+function pontoEm(s,lateral){
+  var a=amostraEm(s);
+  return {x:a.x+a.nx*lateral, y:a.y+a.ny*lateral, heading:a.heading, curve:a.curve};
 }
 
 /* ============================================================
@@ -1125,22 +1186,29 @@ function criarOponentes(pista){
   if(extra.tipo!==corredorSel.tipo)comuns.push(extra);
   while(comuns.length<6)comuns.push({tipo:"sapo",nome:"Sapinho",kart:"#38b000"});
   var rng=mulberry32(pista.nome.length*331+17);
+  var faixas=[-0.55,0.5,-0.15,0.62,-0.62,0.15];
   for(var i=0;i<6;i++){
     var c=comuns[i];
     lista.push({
       tipo:c.tipo,nome:c.nome,kart:c.kart,chefao:false,
-      total:1500+i*430, faixa:[-0.62,0.55,-0.25,0.68,-0.68,0.25][i],
-      faixaBase:[-0.62,0.55,-0.25,0.68,-0.68,0.25][i],
-      velocidade:0, base:0.845+i*0.014+rng()*0.012,
-      fase:rng()*10, giro:0, terminou:0
+      total:170+i*135, faixa:faixas[i], faixaBase:faixas[i],
+      velocidade:0, base:665*(0.815+i*0.013+rng()*0.01),
+      fase:rng()*10, giro:0, terminou:0, x:0, y:0, heading:0
     });
   }
   lista.push({
     tipo:pista.chefao,nome:pista.chefaoNome,kart:pista.kartChefao,chefao:true,
-    total:4400,faixa:0,faixaBase:0,velocidade:0,
-    base:Math.min(0.992,0.952+pista.dif*0.016),fase:3,giro:0,terminou:0
+    total:780,faixa:0,faixaBase:0,velocidade:0,
+    base:665*Math.min(0.972,0.915+pista.dif*0.024),fase:3,giro:0,terminou:0,x:0,y:0,heading:0
   });
+  lista.forEach(function(o){posicionarOponente(o);});
   return lista;
+}
+function posicionarOponente(o){
+  var pos=pontoEm(o.total,o.faixa*TRACK_HALF);
+  var frente=pontoEm(o.total+36,o.faixa*TRACK_HALF);
+  o.x=pos.x; o.y=pos.y;
+  o.heading=Math.atan2(frente.y-pos.y,frente.x-pos.x);
 }
 function iniciarCorrida(idx){
   garantirAudio();
@@ -1148,25 +1216,34 @@ function iniciarCorrida(idx){
   pistaAtual=PISTAS[idx];temaAtual=TEMAS[pistaAtual.tema];
   construirPista(idx);
   var stats=corredorSel;
+  var largada=pontoEm(-150,-85);
   J={
     pistaIdx:idx, estado:"contagem", contagem:3.0, tempo:0,
-    total:0, x:0, velocidade:0,
-    maxBase:11800*(0.935+stats.vel*0.026),
-    aceleracao:11800/(4.6-stats.ace*0.42),
-    controle:0.78+stats.con*0.1,
+    total:-150, x:largada.x, y:largada.y, heading:largada.heading,
+    camHeading:largada.heading, velX:0, velY:0, velocidade:0,
+    maxBase:660*(0.94+stats.vel*0.024),
+    aceleracao:255+stats.ace*50,
+    controle:1.28+stats.con*0.13,
     item:null, roleta:0, escudo:0, estrela:0, turbo:0, giro:0, invencivel:0,
     derrapando:0, cargaDrift:0, direcaoDrift:0,
     oponentes:criarOponentes(pistaAtual),
-    caixasPegadas:{}, obstaculosBatidos:{}, batidaCooldown:0,
-    ataqueChefao:{proximo:13+Math.random()*4,fase:"espera",tempo:0,faixaAlvo:0},
-    sandaliaVoo:null, confetes:[], posicao:8, voltaAvisada:1,
-    fimInfo:null, bgOffset:0, tremor:0
+    caixasPegadas:{}, obstaculosBatidos:{}, batidaCooldown:0, objetoCooldown:0,
+    ataqueChefao:{proximo:12+Math.random()*4,fase:"espera",tempo:0,alvoX:0,alvoY:0,deX:0,deY:0},
+    sandaliaVoo:null, confetes:[], posicao:8,
+    fimInfo:null, tremor:0, foraDaPista:false, foraAviso:0,
+    nearestIdx:amostraEm(-150).index, prevS:(((-150)%trackLen)+trackLen)%trackLen,
+    lateral:-85
   };
+  entrada.esq=entrada.dir=entrada.acel=entrada.freio=false;
+  ["btnEsq","btnDir","btnAcelerar","btnFrear","btnItem"].forEach(function(id){
+    $(id).classList.remove("ativo");
+  });
   $("menu").classList.add("oculto");
   $("barraAcao").classList.add("oculto");
   $("telaCorrida").classList.remove("oculto");
   $("painelPausa").classList.add("oculto");
   $("painelFim").classList.add("oculto");
+  $("alertaChefao").classList.remove("mostra");
   $("contagem").textContent="3";
   $("contagem").classList.remove("oculto");
   atualizarIconeItem();
@@ -1257,7 +1334,7 @@ function girarJogador(motivo){
     J.escudo=0;somBatida();recado("O Escudo de Concha te salvou!",1800);return;
   }
   if(J.invencivel>0)return;
-  J.giro=1.15;J.invencivel=2.2;J.velocidade*=0.32;J.derrapando=0;J.cargaDrift=0;
+  J.giro=1.15;J.invencivel=2.2;J.velX*=0.3;J.velY*=0.3;J.velocidade*=0.3;J.derrapando=0;J.cargaDrift=0;
   J.tremor=0.5;somBatida();
   recado(motivo,2100);
 }
@@ -1267,6 +1344,71 @@ function posicaoAtual(){
   var pos=1;
   J.oponentes.forEach(function(o){if(o.total>J.total)pos++;});
   return pos;
+}
+function voltaAtual(){
+  return clamp(Math.floor(J.total/trackLen)+1,1,VOLTAS);
+}
+function atualizarProgressoJogador(){
+  var N=trackPts.length, ds=trackLen/N;
+  var melhor=J.nearestIdx, melhorDist=Infinity;
+  for(var d=-34;d<=54;d++){
+    var i=((J.nearestIdx+d)%N+N)%N;
+    var dx=J.x-trackPts[i].x, dy=J.y-trackPts[i].y;
+    var dist=dx*dx+dy*dy;
+    if(dist<melhorDist){melhorDist=dist;melhor=i;}
+  }
+  J.nearestIdx=melhor;
+  var p=trackPts[melhor];
+  var relX=J.x-p.x, relY=J.y-p.y;
+  var aoLongo=clamp(relX*p.tx+relY*p.ty,-ds/2,ds/2);
+  var sLocal=((melhor*ds+aoLongo)%trackLen+trackLen)%trackLen;
+  J.lateral=relX*p.nx+relY*p.ny;
+  var delta=sLocal-J.prevS;
+  if(delta>trackLen/2)delta-=trackLen;
+  if(delta<-trackLen/2)delta+=trackLen;
+  if(Math.abs(delta)<ds*70)J.total+=delta;
+  J.prevS=sLocal;
+}
+function atualizarOponentes(dt,valendo){
+  var totalCorrida=VOLTAS*trackLen;
+  J.oponentes.forEach(function(o){
+    if(o.terminou){o.velocidade=Math.max(0,o.velocidade-260*dt);}
+    else{
+      /* freia antes das curvas fechadas */
+      var curvaFrente=Math.abs(amostraEm(o.total+330).curve);
+      var alvo=o.base*(1-clamp(curvaFrente*120,0,0.34));
+      if(valendo){
+        /* elástico leve para a corrida ficar justa */
+        var rel=o.total-J.total;
+        if(rel<-2600)alvo*=1+Math.min(0.05,(-rel-2600)/90000);
+        if(rel>3400)alvo*=1-Math.min(0.04,(rel-3400)/110000);
+      }
+      if(o.giro>0){o.giro-=dt;alvo*=0.22;}
+      var taxa=o.velocidade<alvo?300:620;
+      o.velocidade+=clamp(alvo-o.velocidade,-taxa*dt,taxa*dt);
+      o.total+=o.velocidade*dt;
+      /* passeia pela pista inteira e desvia de obstáculo */
+      var faixaAlvo=o.faixaBase+Math.sin(J.tempo*0.45+o.fase)*0.3;
+      obstaculosPista.forEach(function(obs){
+        var dx=obs.x-o.x, dy=obs.y-o.y;
+        if(dx*dx+dy*dy<380*380){
+          var latObs=0;
+          var amostra=amostraEm(o.total);
+          latObs=(obs.x-amostra.x)*amostra.nx+(obs.y-amostra.y)*amostra.ny;
+          if(Math.abs(latObs/TRACK_HALF-o.faixa)<0.42)
+            faixaAlvo=latObs>0?-0.55:0.55;
+        }
+      });
+      /* não fica colado atrás do jogador: muda de lado e passa */
+      var relJ=o.total-J.total;
+      if(valendo&&relJ<0&&relJ>-420&&Math.abs(o.faixa-J.lateral/TRACK_HALF)<0.4)
+        faixaAlvo=o.faixa<(J.lateral/TRACK_HALF)?-0.68:0.68;
+      o.faixa+=clamp(faixaAlvo-o.faixa,-0.55*dt,0.55*dt);
+      o.faixa=clamp(o.faixa,-0.8,0.8);
+      if(o.total>=totalCorrida&&!o.terminou)o.terminou=J.tempo;
+    }
+    posicionarOponente(o);
+  });
 }
 function atualizar(dt){
   if(J.estado==="contagem"){
@@ -1278,27 +1420,38 @@ function atualizar(dt){
       J.estado="correndo";tocarTom(880,0.45,"square",0.2);
       $("contagem").textContent="VAI!";
       setTimeout(function(){$("contagem").classList.add("oculto");},650);
-      recado("VAI! Frear + virar nas curvas = derrapagem com turbo!",2600);
+      recado("VAI! Segure FREIO + vire nas curvas para derrapar e ganhar turbo!",3000);
     }else{
       $("contagem").textContent=String(Math.max(1,agora));
     }
     return;
   }
+  if(J.estado==="fim"){
+    /* o kart rola devagar atrás do painel de resultado */
+    J.velX*=Math.exp(-1.1*dt);J.velY*=Math.exp(-1.1*dt);
+    J.x+=J.velX*dt;J.y+=J.velY*dt;
+    J.velocidade=Math.hypot(J.velX,J.velY);
+    atualizarOponentes(dt,false);
+    J.camHeading+=angleDiff(J.heading,J.camHeading)*Math.min(1,dt*5);
+    return;
+  }
   if(J.estado!=="correndo")return;
   J.tempo+=dt;
-  var seg=segmentoEm(J.total);
-  var speedPct=J.velocidade/J.maxBase;
-  var maxAtual=J.maxBase*(J.turbo>0?1.34:(J.estrela>0?1.2:1));
-
-  /* direção e derrapagem */
   var virando=(entrada.dir?1:0)-(entrada.esq?1:0);
-  if(entrada.freio&&virando!==0&&speedPct>0.52&&!J.derrapando&&J.giro<=0){
+  var dirX=Math.cos(J.heading), dirY=Math.sin(J.heading);
+  var rightX=dirY, rightY=-dirX;
+  var vf=J.velX*dirX+J.velY*dirY;   /* velocidade para a frente */
+  var vr=J.velX*rightX+J.velY*rightY; /* velocidade de lado (derrapagem) */
+  var maxAtual=J.maxBase*(J.turbo>0?1.34:(J.estrela>0?1.18:1));
+
+  /* derrapagem: segurar o freio virando */
+  if(entrada.freio&&virando!==0&&vf>J.maxBase*0.42&&!J.derrapando&&J.giro<=0){
     J.derrapando=1;J.direcaoDrift=virando;J.cargaDrift=0;
-    recado("Derrapando! Segura para carregar o turbo!",1300);
+    recado("Derrapando! Segura para carregar o turbo e solta o freio!",1500);
   }
   if(J.derrapando){
-    if(!entrada.freio||virando===0||virando!==J.direcaoDrift||speedPct<0.3){
-      if(J.cargaDrift>0.55){
+    if(!entrada.freio||virando===0||Math.hypot(J.velX,J.velY)<J.maxBase*0.2||J.giro>0){
+      if(J.cargaDrift>0.55&&J.giro<=0){
         J.turbo=Math.max(J.turbo,0.7+J.cargaDrift*0.75);
         somTurbo();recado(J.cargaDrift>1.35?"TURBO MÁXIMO da derrapagem!":"Turbo da derrapagem!",1500);
       }
@@ -1307,61 +1460,124 @@ function atualizar(dt){
       J.cargaDrift=Math.min(1.8,J.cargaDrift+dt);
     }
   }
-  var dx=dt*2.15*J.controle*Math.max(0.25,speedPct);
-  if(J.giro<=0){
-    J.x+=virando*dx*(J.derrapando?1.45:1);
-    J.x-=dx*speedPct*seg.curve*0.3*(J.derrapando?0.55:1);
-  }
-  J.x=clamp(J.x,-2.25,2.25);
-  J.bgOffset+=seg.curve*speedPct*dt*0.9;
 
-  /* velocidade */
+  /* direção livre: o kart vira de verdade, para os dois lados */
+  if(J.giro<=0&&Math.abs(vf)>6){
+    var fatorVelocidade=clamp(vf/230,-1,1);
+    var taxaVirada=J.controle;
+    if(J.derrapando)taxaVirada*=virando===J.direcaoDrift?1.25:0.45;
+    J.heading-=virando*taxaVirada*fatorVelocidade*dt;
+  }
+  dirX=Math.cos(J.heading);dirY=Math.sin(J.heading);
+  rightX=dirY;rightY=-dirX;
+  vf=J.velX*dirX+J.velY*dirY;
+  vr=J.velX*rightX+J.velY*rightY;
+
+  /* acelerar / frear / ré */
   if(J.giro>0){
-    J.giro-=dt;J.velocidade=Math.max(0,J.velocidade-J.maxBase*1.4*dt);
-  }else if(entrada.acel){
-    J.velocidade+=J.aceleracao*dt*(J.turbo>0?1.7:1);
-  }else if(entrada.freio&&!J.derrapando){
-    J.velocidade-=J.maxBase*1.15*dt;
+    J.giro-=dt;vf=Math.max(0,vf-620*dt);
+  }else if(J.derrapando){
+    if(entrada.acel&&vf<maxAtual)vf+=J.aceleracao*0.72*dt;
+    vf-=55*dt;
   }else{
-    J.velocidade-=J.maxBase*0.16*dt;
+    if(entrada.acel&&vf<maxAtual)vf+=J.aceleracao*dt*(J.turbo>0?1.55:1);
+    if(entrada.freio){
+      if(vf>35)vf-=780*dt;                 /* freio */
+      else vf=Math.max(-195,vf-330*dt);     /* ré */
+    }
   }
-  var foraDaPista=Math.abs(J.x)>1.06;
-  if(foraDaPista&&J.turbo<=0&&J.estrela<=0){
-    var limite=J.maxBase*0.42;
-    if(J.velocidade>limite)J.velocidade=Math.max(limite,J.velocidade-J.maxBase*1.5*dt);
-    J.tremor=Math.max(J.tremor,0.12);
+  if(J.turbo>0){
+    J.turbo-=dt;
+    if(vf<maxAtual)vf=Math.min(maxAtual,vf+560*dt);
   }
-  J.velocidade=clamp(J.velocidade,0,maxAtual);
-  if(J.turbo>0){J.turbo-=dt;J.velocidade=Math.min(maxAtual,J.velocidade+J.maxBase*0.9*dt);}
+  if(!entrada.acel&&!entrada.freio&&J.turbo<=0)
+    vf-=vf*0.22*dt+(vf>0?26*dt:(vf<0?-26*dt:0));
+  vf-=vf*0.045*dt; /* arrasto do ar */
+
+  /* fora da pista desacelera (grama, areia, neve...) */
+  J.foraDaPista=Math.abs(J.lateral)>TRACK_HALF+8;
+  if(J.foraDaPista&&J.turbo<=0&&J.estrela<=0){
+    var limiteFora=J.maxBase*0.4;
+    if(vf>limiteFora)vf=Math.max(limiteFora,vf-900*dt);
+    if(Math.abs(vf)>60)J.tremor=Math.max(J.tremor,0.1);
+    J.foraAviso-=dt;
+    if(J.foraAviso<=0&&vf>80){
+      recado("Fora da pista! Volta para o caminho, herói!",1600);
+      J.foraAviso=4;
+    }
+  }
+  vf=clamp(vf,-210,J.maxBase*1.38);
+
+  /* aderência: normal gruda, derrapando desliza de lado */
+  var aderencia=J.derrapando?2.6:(J.giro>0?3:9.5);
+  vr*=Math.exp(-aderencia*dt);
+  J.velX=dirX*vf+rightX*vr;
+  J.velY=dirY*vf+rightY*vr;
+  /* limita o angulo de deslize: derrapa de lado sem rodopiar */
+  var magVel=Math.hypot(J.velX,J.velY);
+  if(magVel>40&&vf>0){
+    var deslize=angleDiff(Math.atan2(J.velY,J.velX),J.heading);
+    var deslizeMax=J.derrapando?0.66:0.38;
+    if(Math.abs(deslize)>deslizeMax){
+      var novoAng=J.heading+(deslize>0?deslizeMax:-deslizeMax);
+      J.velX=Math.cos(novoAng)*magVel;
+      J.velY=Math.sin(novoAng)*magVel;
+      vf=magVel*Math.cos(deslizeMax);
+    }
+  }
+  J.velocidade=vf;
+
+  var voltaAntes=voltaAtual();
+  J.x+=J.velX*dt;
+  J.y+=J.velY*dt;
+  atualizarProgressoJogador();
+  var voltaAgora=voltaAtual();
+  if(voltaAgora>voltaAntes){
+    recado(voltaAgora===VOLTAS?"ÚLTIMA VOLTA! Força, herói!":"Volta "+voltaAgora+" de "+VOLTAS+"!",2200);
+    tocarTom(784,0.18,"triangle",0.18);tocarTom(1047,0.22,"triangle",0.18,0.12);
+  }
+  J.camHeading+=angleDiff(J.heading,J.camHeading)*Math.min(1,dt*7.5);
+
   if(J.estrela>0)J.estrela-=dt;
   if(J.escudo>0)J.escudo-=dt;
   if(J.invencivel>0)J.invencivel-=dt;
   if(J.tremor>0)J.tremor-=dt;
   if(J.batidaCooldown>0)J.batidaCooldown-=dt;
+  if(J.objetoCooldown>0)J.objetoCooldown-=dt;
 
-  var voltaAntes=Math.floor(J.total/trackLength)+1;
-  J.total+=J.velocidade*dt;
-  var voltaAgora=Math.floor(J.total/trackLength)+1;
-  if(voltaAgora>voltaAntes&&voltaAgora<=VOLTAS){
-    recado(voltaAgora===VOLTAS?"ÚLTIMA VOLTA! Força, herói!":"Volta "+voltaAgora+" de "+VOLTAS+"!",2200);
-    tocarTom(784,0.18,"triangle",0.18);tocarTom(1047,0.22,"triangle",0.18,0.12);
-  }
-
-  /* caixa de item / obstáculo no segmento atual */
-  var segAtual=segmentoEm(J.total);
-  var chaveCaixa=voltaAntes+":"+segAtual.index;
-  if(segAtual.caixa!==null&&Math.abs(J.x-segAtual.caixa)<0.48&&!J.caixasPegadas[chaveCaixa]){
-    if(!J.item&&J.roleta<=0){J.caixasPegadas[chaveCaixa]=true;pegarCaixa();}
-  }
-  if(segAtual.obstaculo&&Math.abs(J.x-segAtual.obstaculo.faixa)<0.34){
-    var chaveObs=voltaAntes+":"+segAtual.index;
-    if(!J.obstaculosBatidos[chaveObs]){
-      J.obstaculosBatidos[chaveObs]=true;
+  /* caixas de item e obstáculos */
+  var chaveVolta=voltaAtual();
+  caixasPista.forEach(function(caixa){
+    var dx=caixa.x-J.x, dy=caixa.y-J.y;
+    if(dx*dx+dy*dy<74*74&&!J.caixasPegadas[chaveVolta+":"+caixa.id]){
+      if(!J.item&&J.roleta<=0){J.caixasPegadas[chaveVolta+":"+caixa.id]=true;pegarCaixa();}
+    }
+  });
+  obstaculosPista.forEach(function(obs){
+    var dx=obs.x-J.x, dy=obs.y-J.y;
+    if(dx*dx+dy*dy<60*60&&!J.obstaculosBatidos[chaveVolta+":"+obs.id]){
+      J.obstaculosBatidos[chaveVolta+":"+obs.id]=true;
       if(J.estrela>0){recado("Você atropelou o obstáculo com a estrela!",1500);somBatida();}
       else if(J.escudo>0){J.escudo=0;somBatida();recado("O escudo quebrou no obstáculo!",1700);}
       else if(J.invencivel<=0){
-        J.velocidade*=0.38;J.tremor=0.45;J.invencivel=1.4;somBatida();
+        J.velX*=0.36;J.velY*=0.36;J.tremor=0.45;J.invencivel=1.4;somBatida();
         recado("Ai! Bateu no obstáculo!",1600);
+      }
+    }
+  });
+  /* bater em árvore, cacto, cristal... empurra de volta */
+  if(J.objetoCooldown<=0){
+    for(var oi=0;oi<objetosPista.length;oi++){
+      var ob=objetosPista[oi];
+      var odx=J.x-ob.x, ody=J.y-ob.y;
+      var od2=odx*odx+ody*ody;
+      if(od2<62*62&&od2>0.01){
+        var od=Math.sqrt(od2);
+        J.x=ob.x+odx/od*62;J.y=ob.y+ody/od*62;
+        J.velX*=0.45;J.velY*=0.45;J.tremor=0.35;somBatida();
+        J.objetoCooldown=0.7;
+        recado("Ai! Bateu no enfeite da pista!",1300);
+        break;
       }
     }
   }
@@ -1377,35 +1593,19 @@ function atualizar(dt){
     if(J.roleta<=0)sortearItem();
   }
 
-  /* oponentes */
-  var totalCorrida=VOLTAS*trackLength;
+  /* rivais correndo pela pista inteira, ultrapassando */
+  atualizarOponentes(dt,true);
   J.oponentes.forEach(function(o){
-    if(o.terminou)return;
-    var segO=segmentoEm(o.total);
-    var alvo=J.maxBase*o.base;
-    /* elástico leve para a corrida ficar justa e emocionante */
-    var rel=o.total-J.total;
-    if(rel<-9000)alvo*=1+Math.min(0.045,(-rel-9000)/450000);
-    if(rel>14000)alvo*=1-Math.min(0.035,(rel-14000)/500000);
-    alvo*=1-Math.min(0.16,Math.abs(segO.curve)*0.021);
-    if(o.giro>0){o.giro-=dt;alvo*=0.25;}
-    var taxa=o.velocidade<alvo?J.maxBase*0.32:J.maxBase*0.8;
-    o.velocidade+=clamp(alvo-o.velocidade,-taxa*dt,taxa*dt);
-    o.total+=o.velocidade*dt;
-    o.faixa=o.faixaBase+Math.sin(J.tempo*0.55+o.fase)*0.24-segO.curve*0.045;
-    o.faixa=clamp(o.faixa,-0.85,0.85);
-    if(o.total>=totalCorrida){o.total=totalCorrida;o.terminou=J.tempo;}
-
-    /* batida com o jogador */
-    var rel2=o.total-J.total;
-    if(Math.abs(rel2)<330&&Math.abs(o.faixa-J.x)<0.4&&J.batidaCooldown<=0&&J.giro<=0){
+    var dx=o.x-J.x, dy=o.y-J.y;
+    if(dx*dx+dy*dy<80*80&&J.batidaCooldown<=0&&J.giro<=0){
       J.batidaCooldown=0.9;
       if(J.estrela>0){
         o.giro=2.4;o.velocidade*=0.3;somBatida();
         recado("Estrela acertou "+o.nome+"!",1600);
-      }else if(speedPct>0.25){
-        J.velocidade*=0.82;J.tremor=0.3;somBatida();
-        J.x+=J.x<o.faixa?-0.22:0.22;
+      }else if(Math.abs(J.velocidade)>70){
+        var dist=Math.max(1,Math.hypot(dx,dy));
+        J.x-=dx/dist*26;J.y-=dy/dist*26;
+        J.velX*=0.8;J.velY*=0.8;J.tremor=0.3;somBatida();
         recado("Encostou em "+o.nome+"!",1200);
       }
     }
@@ -1424,28 +1624,34 @@ function atualizar(dt){
     }
   }
 
-  /* ataque do chefão */
+  /* ataque do chefão: mira marcada no chão, desvie dela */
   var chefao=J.oponentes[J.oponentes.length-1];
   var atk=J.ataqueChefao;
+  var distChefao=Math.hypot(chefao.x-J.x,chefao.y-J.y);
   if(!chefao.terminou&&chefao.giro<=0){
     if(atk.fase==="espera"){
       atk.tempo+=dt;
-      if(atk.tempo>=atk.proximo&&Math.abs(chefao.total-J.total)<21000){
-        atk.fase="aviso";atk.tempo=0;atk.faixaAlvo=J.x;
+      if(atk.tempo>=atk.proximo&&distChefao<2100){
+        atk.fase="aviso";atk.tempo=0;
+        atk.alvoX=J.x+J.velX*1.55;atk.alvoY=J.y+J.velY*1.55;
         var alerta=$("alertaChefao");
-        alerta.textContent="⚠ "+chefao.nome+" vai jogar "+pistaAtual.itemChefao+"! Mude de lado!";
+        alerta.textContent="⚠ "+chefao.nome+" vai jogar "+pistaAtual.itemChefao+"! Saia da mira vermelha!";
         alerta.classList.add("mostra");
         tocarTom(988,0.14,"square",0.15);tocarTom(988,0.14,"square",0.15,0.2);
       }
     }else if(atk.fase==="aviso"){
       atk.tempo+=dt;
-      if(atk.tempo>=1.15){atk.fase="voando";atk.tempo=0;$("alertaChefao").classList.remove("mostra");}
+      if(atk.tempo>=1.15){
+        atk.fase="voando";atk.tempo=0;
+        atk.deX=chefao.x;atk.deY=chefao.y;
+        $("alertaChefao").classList.remove("mostra");
+      }
     }else if(atk.fase==="voando"){
       atk.tempo+=dt;
       if(atk.tempo>=0.85){
         atk.fase="espera";atk.tempo=0;
         atk.proximo=Math.max(10,17-pistaAtual.dif*2.2)+Math.random()*4;
-        if(Math.abs(J.x-atk.faixaAlvo)<0.52){
+        if(Math.hypot(J.x-atk.alvoX,J.y-atk.alvoY)<115){
           girarJogador(pistaAtual.itemChefao+" do "+chefao.nome+" te acertou!");
         }else{
           recado("Você desviou do "+pistaAtual.itemChefao+"! Boa, herói!",1700);
@@ -1460,16 +1666,15 @@ function atualizar(dt){
 
   J.posicao=posicaoAtual();
 
-  /* fim */
-  if(J.total>=totalCorrida){
-    J.total=totalCorrida;
+  if(J.total>=VOLTAS*trackLen){
     finalizarCorrida();
   }
 
   /* motor e derrapagem */
   if(somLigado&&audioCtx&&motorGain){
-    motorOsc.frequency.value=52+speedPct*135+(entrada.acel?14:0);
-    motorGain.gain.value=J.estado==="correndo"?0.028+speedPct*0.03:0;
+    var pctSom=clamp(Math.abs(J.velocidade)/J.maxBase,0,1.3);
+    motorOsc.frequency.value=52+pctSom*135+(entrada.acel?14:0);
+    motorGain.gain.value=J.estado==="correndo"?0.028+pctSom*0.03:0;
     driftGain.gain.value=J.derrapando?0.05:0;
   }
 }
@@ -1503,7 +1708,7 @@ function finalizarCorrida(){
     " Tempo: "+formatarTempo(J.tempo)+".";
   var banner=$("bannerDesbloqueio");
   if(novoDesbloqueio){
-    banner.textContent="🎉 NOVO CORREDOR DESBLOQUEADO: "+novoDesbloqueio.nome+"! Volte à escolha de corredor para correr com ele.";
+    banner.textContent="🎉 NOVO CORREDOR DESBLOQUEADO: "+novoDesbloqueio.nome+"! Toque em Trocar de corredor para correr com ele.";
     banner.classList.remove("oculto");
     somFanfarra();
   }else{
@@ -1519,10 +1724,13 @@ function finalizarCorrida(){
     return b.total-a.total;
   });
   $("resultadoLista").innerHTML=todos.map(function(r,i){
-    var dist=r.eu?"":(r.terminou?formatarTempo(r.terminou):Math.max(0,Math.round((J.total-r.total)/48))+" m atrás");
+    var dist=r.eu?"":(r.terminou?formatarTempo(r.terminou):Math.max(0,Math.round((J.total-r.total)/9))+" m atrás");
     return '<div class="'+(r.eu?"eu":"")+'"><span class="pos">'+(i+1)+'º</span><span>'+
       (r.chefao?"♛ ":"")+r.nome+'</span><span class="dist">'+dist+'</span></div>';
   }).join("");
+  $("btnProximaPista").textContent=J.pistaIdx>=PISTAS.length-1
+    ? "Próxima pista: 1ª ▶"
+    : "Próxima pista ▶";
   setTimeout(function(){$("painelFim").classList.remove("oculto");},900);
 }
 function formatarTempo(s){
@@ -1532,6 +1740,8 @@ function formatarTempo(s){
 
 /* ============================================================
    DESENHO DA CORRIDA
+   Câmera atrás e acima do kart (estilo Mario Kart): o mundo
+   gira conforme a direção do kart e a pista curva de verdade.
    ============================================================ */
 var canvas=$("jogo"),ctx=canvas.getContext("2d");
 var W=960,H=540,DPR=1;
@@ -1544,29 +1754,63 @@ function redimensionar(){
 }
 window.addEventListener("resize",function(){if(J)redimensionar();});
 
-function projetar(p,camX,camY,camZ){
-  p.camera.x=(p.world.x||0)-camX;
-  p.camera.y=p.world.y-camY;
-  p.camera.z=p.world.z-camZ;
-  p.screen.scale=CAM_DEPTH/Math.max(1,p.camera.z);
-  p.screen.x=Math.round(W/2+p.screen.scale*p.camera.x*W/2);
-  p.screen.y=Math.round(H/2-p.screen.scale*p.camera.y*H/2);
-  p.screen.w=Math.round(p.screen.scale*ROAD_W*W/2);
+/* câmera do quadro atual */
+var camX=0,camY=0,camDirX=1,camDirY=0,camRightX=0,camRightY=-1;
+var focalX=600,focalY=320,horizonte=160;
+function prepararCamera(){
+  camDirX=Math.cos(J.camHeading);camDirY=Math.sin(J.camHeading);
+  camRightX=camDirY;camRightY=-camDirX;
+  camX=J.x-camDirX*CAM_BACK;
+  camY=J.y-camDirY*CAM_BACK;
+  focalX=W*0.66;focalY=H*0.6;horizonte=H*0.3;
 }
-function poligono(x1,y1,x2,y2,x3,y3,x4,y4,cor){
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineTo(x3,y3);ctx.lineTo(x4,y4);
+function paraCamera(x,y){
+  var rx=x-camX, ry=y-camY;
+  return {f:rx*camDirX+ry*camDirY, r:rx*camRightX+ry*camRightY};
+}
+function projetar(x,y,altura){
+  var c=paraCamera(x,y);
+  if(c.f<35)return null;
+  return {
+    x:W/2+c.r/c.f*focalX,
+    y:horizonte+(CAM_H-(altura||0))/c.f*focalY,
+    f:c.f, r:c.r, escala:focalX/c.f
+  };
+}
+/* polígono no chão, recortado no plano da câmera */
+function quadChao(pontos,cor){
+  var cam=pontos.map(function(p){return paraCamera(p[0],p[1]);});
+  var recortado=[];
+  for(var i=0;i<cam.length;i++){
+    var atual=cam[i], anterior=cam[(i+cam.length-1)%cam.length];
+    var dentroAtual=atual.f>=42, dentroAnterior=anterior.f>=42;
+    if(dentroAtual!==dentroAnterior){
+      var t=(42-anterior.f)/(atual.f-anterior.f);
+      recortado.push({f:42,r:lerp(anterior.r,atual.r,t)});
+    }
+    if(dentroAtual)recortado.push(atual);
+  }
+  if(recortado.length<3)return;
+  ctx.beginPath();
+  recortado.forEach(function(c,i){
+    var sx=W/2+c.r/c.f*focalX;
+    var sy=horizonte+CAM_H/c.f*focalY;
+    if(i===0)ctx.moveTo(sx,sy);else ctx.lineTo(sx,sy);
+  });
   ctx.closePath();ctx.fillStyle=cor;ctx.fill();
 }
 function desenharFundo(tempo){
   var tema=temaAtual;
-  var grad=ctx.createLinearGradient(0,0,0,H*0.58);
+  var grad=ctx.createLinearGradient(0,0,0,H*0.36);
   grad.addColorStop(0,tema.ceu[0]);grad.addColorStop(1,tema.ceu[1]);
-  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
-  ctx.fillStyle=tema.chaoB;ctx.fillRect(0,H*0.52,W,H*0.48);
-  var desloc=(-J.bgOffset*46)%(W*1.4);
-  /* sol / lua */
-  var solX=W*0.8+desloc*0.25,solY=H*0.16,solR=Math.min(W,H)*0.085;
-  if(temaAtual===TEMAS.sertao||temaAtual===TEMAS.praia){
+  ctx.fillStyle=grad;ctx.fillRect(0,0,W,H*0.36);
+  ctx.fillStyle=tema.chaoB;ctx.fillRect(0,horizonte,W,H-horizonte);
+  /* o cenário gira junto quando o kart vira */
+  var giro=((J.camHeading%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+  var desloc=giro/(Math.PI*2)*W*2.4;
+  var solX=((W*0.8+desloc*0.35)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2;
+  var solY=H*0.14,solR=Math.min(W,H)*0.08;
+  if(pistaAtual.tema==="sertao"||pistaAtual.tema==="praia"){
     ctx.beginPath();ctx.arc(solX,solY,solR*1.45,0,Math.PI*2);
     ctx.fillStyle="rgba(255,217,59,.35)";ctx.fill();
   }
@@ -1575,40 +1819,39 @@ function desenharFundo(tempo){
     var rng=mulberry32(42);
     ctx.fillStyle="#ffffff";
     for(var i=0;i<90;i++){
-      var sx=((rng()*W*1.6+desloc*0.5)%W+W)%W,sy=rng()*H*0.44;
+      var sx=((rng()*W*1.6+desloc*0.5)%W+W)%W,sy=rng()*H*0.3;
       ctx.globalAlpha=0.45+0.55*Math.abs(Math.sin(tempo*1.6+i));
       ctx.fillRect(sx,sy,3,3);
     }
     ctx.globalAlpha=1;
     if(pistaAtual.tema==="espaco"){
-      circ(ctx,W*0.16+desloc*0.2,H*0.2,Math.min(W,H)*0.07,"#ff8fab");
-      ctx.beginPath();ctx.ellipse(W*0.16+desloc*0.2,H*0.2,Math.min(W,H)*0.12,Math.min(W,H)*0.035,-0.35,0,Math.PI*2);
+      var planetaX=((W*0.16+desloc*0.2)%(W*1.3)+W*1.3)%(W*1.3)-W*0.15;
+      circ(ctx,planetaX,H*0.17,Math.min(W,H)*0.065,"#ff8fab");
+      ctx.beginPath();ctx.ellipse(planetaX,H*0.17,Math.min(W,H)*0.11,Math.min(W,H)*0.032,-0.35,0,Math.PI*2);
       ctx.strokeStyle="#ffd93b";ctx.lineWidth=6;ctx.stroke();
-      circ(ctx,W*0.62+desloc*0.3,H*0.12,Math.min(W,H)*0.045,"#4cc9f0");
     }
   }else{
-    /* nuvens fofas */
     ctx.fillStyle="rgba(255,255,255,.94)";
     for(var n=0;n<5;n++){
       var nx=(((n*0.27+0.08)*W*1.5+desloc*0.7)%(W*1.3)+W*1.3)%(W*1.3)-W*0.15;
-      var ny=H*(0.09+ (n%3)*0.07),nr=Math.min(W,H)*0.045;
+      var ny=H*(0.07+(n%3)*0.06),nr=Math.min(W,H)*0.042;
       ctx.beginPath();
       ctx.arc(nx,ny,nr,0,Math.PI*2);ctx.arc(nx+nr*1.1,ny+nr*0.25,nr*0.78,0,Math.PI*2);
       ctx.arc(nx-nr*1.1,ny+nr*0.3,nr*0.7,0,Math.PI*2);ctx.fill();
     }
   }
   /* camada distante: mar / montanhas / dunas */
-  ctx.beginPath();ctx.moveTo(0,H*0.53);
+  ctx.beginPath();ctx.moveTo(0,horizonte+4);
   for(var x=0;x<=W;x+=24){
-    var yy=H*0.53-Math.abs(Math.sin((x-desloc)*0.006+2))*H*0.13-Math.abs(Math.sin((x-desloc)*0.017))*H*0.035;
+    var yy=horizonte+4-Math.abs(Math.sin((x-desloc)*0.006+2))*H*0.11-Math.abs(Math.sin((x-desloc)*0.017))*H*0.03;
     ctx.lineTo(x,yy);
   }
-  ctx.lineTo(W,H*0.53);ctx.closePath();ctx.fillStyle=tema.longe;ctx.fill();
+  ctx.lineTo(W,horizonte+4);ctx.closePath();ctx.fillStyle=tema.longe;ctx.fill();
   if(pistaAtual.tema==="praia"){
-    ctx.fillStyle="rgba(255,255,255,.5)";
+    ctx.fillStyle="rgba(255,255,255,.55)";
     for(var o=0;o<14;o++){
       var ox=((o*173-desloc*1.4)%(W+120)+W+120)%(W+120)-60;
-      ctx.fillRect(ox,H*0.47+ (o%3)*7,42,4);
+      ctx.fillRect(ox,horizonte-H*0.035+(o%3)*6,42,4);
     }
   }
   if(pistaAtual.tema==="neve"){
@@ -1620,18 +1863,17 @@ function desenharFundo(tempo){
     }
   }
   /* camada perto */
-  ctx.beginPath();ctx.moveTo(0,H*0.55);
+  ctx.beginPath();ctx.moveTo(0,horizonte+H*0.03);
   for(var x2=0;x2<=W;x2+=24){
-    var yy2=H*0.55-Math.abs(Math.sin((x2-desloc*1.7)*0.009))*H*0.06;
+    var yy2=horizonte+H*0.03-Math.abs(Math.sin((x2-desloc*1.7)*0.009))*H*0.045;
     ctx.lineTo(x2,yy2);
   }
-  ctx.lineTo(W,H*0.55);ctx.closePath();ctx.fillStyle=tema.perto;ctx.fill();
+  ctx.lineTo(W,horizonte+H*0.03);ctx.closePath();ctx.fillStyle=tema.perto;ctx.fill();
 }
-/* Largura do kart do jogador na tela. Os rivais usam a mesma
-   largura de mundo (LARGURA_KART), então lado a lado com o
-   jogador eles ficam exatamente do mesmo tamanho. */
+/* largura do kart do jogador na tela; os rivais usam a mesma
+   largura de mundo, então lado a lado ficam do mesmo tamanho */
 function larguraKartJogador(){
-  return Math.min(LARGURA_KART/CAM_H*W/2,H*0.52);
+  return KART_W_WORLD*(W*0.66)/CAM_BACK;
 }
 function desenharCorrida(tempo){
   var tema=temaAtual;
@@ -1639,164 +1881,193 @@ function desenharCorrida(tempo){
   if(J.tremor>0){
     ctx.translate((Math.random()-0.5)*J.tremor*16,(Math.random()-0.5)*J.tremor*12);
   }
+  prepararCamera();
   desenharFundo(tempo);
-  var posicao=J.total%trackLength;
-  /* A câmera fica atrás do jogador: quem está ao lado dele está
-     a playerZ da câmera, e não colado nela (era isso que fazia
-     os rivais ficarem gigantes ao encostar no jogador). */
-  var playerZ=CAM_H*CAM_DEPTH;
-  var camPos=posicao-playerZ;if(camPos<0)camPos+=trackLength;
-  var baseSeg=segmentoEm(camPos);
-  var basePct=(camPos%SEG_LEN)/SEG_LEN;
-  var playerSeg=segmentoEm(posicao);
-  var playerPct=(posicao%SEG_LEN)/SEG_LEN;
-  var playerY=lerp(playerSeg.p1.world.y,playerSeg.p2.world.y,playerPct);
-  var maxY=H;
-  var x=0,dx=-(baseSeg.curve*basePct);
-  var desenhaveis=[];
-  var projecoes={};
-  for(var n=0;n<DRAW_DIST;n++){
-    var seg=segmentos[(baseSeg.index+n)%segmentos.length];
-    var looped=seg.index<baseSeg.index;
-    var camZ=camPos-(looped?trackLength:0);
-    projetar(seg.p1,J.x*ROAD_W-x,playerY+CAM_H,camZ);
-    projetar(seg.p2,J.x*ROAD_W-x-dx,playerY+CAM_H,camZ);
-    x+=dx;dx+=seg.curve;
-    seg.p1.screen.clip=maxY;
-    projecoes[seg.index]={p1:{x:seg.p1.screen.x,y:seg.p1.screen.y,w:seg.p1.screen.w,scale:seg.p1.screen.scale},
-                           p2:{x:seg.p2.screen.x,y:seg.p2.screen.y,w:seg.p2.screen.w,scale:seg.p2.screen.scale},
-                           rel:n*SEG_LEN};
-    if(seg.p1.camera.z<=CAM_DEPTH||seg.p2.screen.y>=seg.p1.screen.y||seg.p2.screen.y>=maxY)continue;
-    var cor=seg.cor;
-    var chao=cor?tema.chaoA:tema.chaoB;
-    var borda=cor?tema.bordaA:tema.bordaB;
-    /* linha de largada fina: faixa branca e faixa escura logo
-       embaixo do jogador, sem virar um chão branco gigante */
-    var pistaCor=seg.index<2?(seg.index===0?"#22223b":"#ffffff"):(cor?tema.pista:tema.pistaB);
-    ctx.fillStyle=chao;ctx.fillRect(0,seg.p2.screen.y,W,seg.p1.screen.y-seg.p2.screen.y);
-    var r1=seg.p1.screen.w/7,r2=seg.p2.screen.w/7;
-    poligono(seg.p1.screen.x-seg.p1.screen.w-r1,seg.p1.screen.y,
-             seg.p1.screen.x-seg.p1.screen.w,seg.p1.screen.y,
-             seg.p2.screen.x-seg.p2.screen.w,seg.p2.screen.y,
-             seg.p2.screen.x-seg.p2.screen.w-r2,seg.p2.screen.y,borda);
-    poligono(seg.p1.screen.x+seg.p1.screen.w+r1,seg.p1.screen.y,
-             seg.p1.screen.x+seg.p1.screen.w,seg.p1.screen.y,
-             seg.p2.screen.x+seg.p2.screen.w,seg.p2.screen.y,
-             seg.p2.screen.x+seg.p2.screen.w+r2,seg.p2.screen.y,borda);
-    poligono(seg.p1.screen.x-seg.p1.screen.w,seg.p1.screen.y,
-             seg.p1.screen.x+seg.p1.screen.w,seg.p1.screen.y,
-             seg.p2.screen.x+seg.p2.screen.w,seg.p2.screen.y,
-             seg.p2.screen.x-seg.p2.screen.w,seg.p2.screen.y,pistaCor);
-    if(cor&&seg.index>=4){
-      var f1=seg.p1.screen.w*0.028,f2=seg.p2.screen.w*0.028;
-      [-0.36,0.36].forEach(function(faixa){
-        poligono(seg.p1.screen.x+faixa*seg.p1.screen.w-f1,seg.p1.screen.y,
-                 seg.p1.screen.x+faixa*seg.p1.screen.w+f1,seg.p1.screen.y,
-                 seg.p2.screen.x+faixa*seg.p2.screen.w+f2,seg.p2.screen.y,
-                 seg.p2.screen.x+faixa*seg.p2.screen.w-f2,seg.p2.screen.y,tema.faixa);
-      });
+
+  /* textura do chão fora da pista (dá sensação de velocidade) */
+  ctx.fillStyle=tema.chaoA;
+  var passoGrade=270;
+  var gx0=Math.floor((J.x-2400)/passoGrade), gx1=Math.ceil((J.x+2400)/passoGrade);
+  var gy0=Math.floor((J.y-2400)/passoGrade), gy1=Math.ceil((J.y+2400)/passoGrade);
+  for(var gx=gx0;gx<=gx1;gx++){
+    for(var gy=gy0;gy<=gy1;gy++){
+      if((gx+gy)%2!==0)continue;
+      var prGrade=projetar(gx*passoGrade,gy*passoGrade,0);
+      if(!prGrade||prGrade.f>2600)continue;
+      if(Math.abs(prGrade.r)>prGrade.f*1.7)continue;
+      ctx.globalAlpha=0.35;
+      ctx.beginPath();
+      ctx.ellipse(prGrade.x,prGrade.y,prGrade.escala*62,prGrade.escala*20,0,0,Math.PI*2);
+      ctx.fill();
     }
-    maxY=seg.p1.screen.y;
-    /* guarda para desenhar depois, do fundo para a frente */
-    (function(segCopia,nCopia){
-      /* objetos, caixas e obstáculos atrás do jogador não desenham:
-         colados na câmera eles explodiriam na tela */
-      if(nCopia*SEG_LEN<CAM_H*CAM_DEPTH-SEG_LEN)return;
-      segCopia.objetos.forEach(function(obj){
-        desenhaveis.push({rel:nCopia*SEG_LEN,fn:function(){
-          var pr=projecoes[segCopia.index];if(!pr)return;
-          var escala=pr.p1.scale;
-          var destW=1900*escala*W/2;
-          if(destW<4)return;
-          var destX=pr.p1.x+escala*obj.offset*ROAD_W*W/2;
-          desenharObjeto(ctx,obj.tipo,destX,pr.p1.y,destW,pistaAtual.tema);
-        }});
-      });
-      var volta=Math.floor(J.total/trackLength)+1;
-      if(segCopia.caixa!==null&&!J.caixasPegadas[volta+":"+segCopia.index]){
-        desenhaveis.push({rel:nCopia*SEG_LEN-40,fn:function(){
-          var pr=projecoes[segCopia.index];if(!pr)return;
-          var escala=pr.p1.scale,destW=760*escala*W/2;
-          if(destW<5)return;
-          var destX=pr.p1.x+escala*segCopia.caixa*ROAD_W*W/2;
-          var flutua=Math.sin(tempo*4+segCopia.index)*destW*0.07;
-          desenharCaixaItem(destX,pr.p1.y-destW*0.62+flutua,destW,tempo);
-        }});
-      }
-      if(segCopia.obstaculo){
-        desenhaveis.push({rel:nCopia*SEG_LEN-20,fn:function(){
-          var pr=projecoes[segCopia.index];if(!pr)return;
-          var escala=pr.p1.scale,destW=620*escala*W/2;
-          if(destW<5)return;
-          var destX=pr.p1.x+escala*segCopia.obstaculo.faixa*ROAD_W*W/2;
-          desenharObstaculo(ctx,segCopia.obstaculo.tipo,destX,pr.p1.y,destW);
-        }});
-      }
-    })(seg,n);
   }
-  /* oponentes */
-  var kartW=larguraKartJogador();
-  var larguraMundoKart=kartW*CAM_H*2/W;
-  J.oponentes.forEach(function(o){
-    var rel=o.total-J.total;
-    if(rel<-250||rel>DRAW_DIST*SEG_LEN-CAM_H*CAM_DEPTH)return;
-    desenhaveis.push({rel:rel,fn:function(){
-      var zAlvo=(posicao+rel)%trackLength;if(zAlvo<0)zAlvo+=trackLength;
-      var segO=segmentoEm(zAlvo);
-      var pr=projecoes[segO.index];if(!pr)return;
-      var pct=(zAlvo%SEG_LEN)/SEG_LEN;
-      var escala=lerp(pr.p1.scale,pr.p2.scale,pct);
-      var centroX=lerp(pr.p1.x,pr.p2.x,pct);
-      var baseY=lerp(pr.p1.y,pr.p2.y,pct);
-      /* mesmo tamanho do jogador: chefão sem bônus, e ninguém
-         passa do tamanho do jogador nem um pouquinho atrás dele */
-      var destW=Math.min(kartW,larguraMundoKart*escala*W/2);
-      if(destW<7)return;
-      var destX=centroX+escala*o.faixa*ROAD_W*W/2;
-      var quique=Math.abs(Math.sin(tempo*11+o.fase))*destW*0.02*(o.velocidade/J.maxBase);
-      if(o.giro>0){
-        desenharCorredor(ctx,o.tipo,destX,baseY-quique,destW,
-          {kart:o.kart,tempo:tempo,giro:Math.sin(tempo*16)*0.5});
-        desenharEstrelinhas(destX,baseY-destW*1.05,destW*0.3,tempo);
-      }else{
-        desenharCorredor(ctx,o.tipo,destX,baseY-quique,destW,
-          {kart:o.kart,tempo:tempo,inclinacao:clamp(-segO.curve*0.03,-0.14,0.14)});
+  ctx.globalAlpha=1;
+
+  /* pista: trechos do fundo para a frente */
+  var N=trackPts.length;
+  var trechos=[];
+  for(var i=0;i<N;i++){
+    var a=trackPts[i], b=trackPts[(i+1)%N];
+    var ca=paraCamera(a.x,a.y), cb=paraCamera(b.x,b.y);
+    var fMed=(ca.f+cb.f)/2;
+    if(fMed>3050)continue;
+    if(Math.max(ca.f,cb.f)<42)continue;
+    if(Math.abs((ca.r+cb.r)/2)>Math.max(ca.f,cb.f)*1.9+700)continue;
+    trechos.push({i:i,f:fMed});
+  }
+  trechos.sort(function(p,q){return q.f-p.f;});
+  trechos.forEach(function(tr){
+    var i=tr.i, a=trackPts[i], b=trackPts[(i+1)%N];
+    var faixaCor=Math.floor(i/3)%2;
+    /* borda colorida (zebra) */
+    var hb=TRACK_HALF+36;
+    quadChao([
+      [a.x-a.nx*hb,a.y-a.ny*hb],[a.x+a.nx*hb,a.y+a.ny*hb],
+      [b.x+b.nx*hb,b.y+b.ny*hb],[b.x-b.nx*hb,b.y-b.ny*hb]
+    ],faixaCor?tema.bordaA:tema.bordaB);
+    /* asfalto */
+    quadChao([
+      [a.x-a.nx*TRACK_HALF,a.y-a.ny*TRACK_HALF],[a.x+a.nx*TRACK_HALF,a.y+a.ny*TRACK_HALF],
+      [b.x+b.nx*TRACK_HALF,b.y+b.ny*TRACK_HALF],[b.x-b.nx*TRACK_HALF,b.y-b.ny*TRACK_HALF]
+    ],Math.floor(i/4)%2?tema.pista:tema.pistaB);
+    if(tr.f<2100){
+      /* linhas das bordas */
+      [-1,1].forEach(function(lado){
+        var l1=lado*(TRACK_HALF-20), l2=lado*(TRACK_HALF-4);
+        quadChao([
+          [a.x+a.nx*l1,a.y+a.ny*l1],[a.x+a.nx*l2,a.y+a.ny*l2],
+          [b.x+b.nx*l2,b.y+b.ny*l2],[b.x+b.nx*l1,b.y+b.ny*l1]
+        ],tema.faixa);
+      });
+      /* tracejado do meio */
+      if(Math.floor(i/5)%2===0){
+        quadChao([
+          [a.x-a.nx*13,a.y-a.ny*13],[a.x+a.nx*13,a.y+a.ny*13],
+          [b.x+b.nx*13,b.y+b.ny*13],[b.x-b.nx*13,b.y-b.ny*13]
+        ],tema.faixa);
       }
-      if(o.chefao&&destW>34){
+    }
+  });
+  /* linha de largada xadrez */
+  var largA=amostraEm(-58), largB=amostraEm(58);
+  for(var col=0;col<8;col++){
+    for(var lin=0;lin<2;lin++){
+      var lat0=-TRACK_HALF+col*(2*TRACK_HALF/8), lat1=-TRACK_HALF+(col+1)*(2*TRACK_HALF/8);
+      var pA=lin===0?largA:amostraEm(0), pB=lin===0?amostraEm(0):largB;
+      quadChao([
+        [pA.x+pA.nx*lat0,pA.y+pA.ny*lat0],[pA.x+pA.nx*lat1,pA.y+pA.ny*lat1],
+        [pB.x+pB.nx*lat1,pB.y+pB.ny*lat1],[pB.x+pB.nx*lat0,pB.y+pB.ny*lat0]
+      ],(col+lin)%2?"#22223b":"#ffffff");
+    }
+  }
+
+  /* objetos, caixas, obstáculos e rivais: fundo para a frente */
+  var desenhaveis=[];
+  objetosPista.forEach(function(obj){
+    var pr=projetar(obj.x,obj.y,0);
+    if(!pr||pr.f<130||pr.f>2900||Math.abs(pr.r)>pr.f*1.6)return;
+    desenhaveis.push({f:pr.f,fn:function(){
+      var destW=Math.min(W*0.95,obj.w*pr.escala);
+      if(destW<6)return;
+      desenharObjeto(ctx,obj.tipo,pr.x,pr.y,destW,pistaAtual.tema);
+    }});
+  });
+  var volta=voltaAtual();
+  caixasPista.forEach(function(caixa){
+    if(J.caixasPegadas[volta+":"+caixa.id])return;
+    var pr=projetar(caixa.x,caixa.y,0);
+    if(!pr||pr.f>2900||Math.abs(pr.r)>pr.f*1.6)return;
+    desenhaveis.push({f:pr.f,fn:function(){
+      var destW=94*pr.escala;
+      if(destW<6)return;
+      var flutua=Math.sin(tempo*4+caixa.x*0.01)*destW*0.08;
+      desenharCaixaItem(pr.x,pr.y-destW*0.66+flutua,destW,tempo);
+    }});
+  });
+  obstaculosPista.forEach(function(obs){
+    var pr=projetar(obs.x,obs.y,0);
+    if(!pr||pr.f>2900||Math.abs(pr.r)>pr.f*1.6)return;
+    desenhaveis.push({f:pr.f,fn:function(){
+      var destW=108*pr.escala;
+      if(destW<6)return;
+      desenharObstaculo(ctx,obs.tipo,pr.x,pr.y,destW);
+    }});
+  });
+  var kartW=larguraKartJogador();
+  J.oponentes.forEach(function(o){
+    var pr=projetar(o.x,o.y,0);
+    if(!pr||pr.f<70||pr.f>2900||Math.abs(pr.r)>pr.f*1.7)return;
+    desenhaveis.push({f:pr.f,fn:function(){
+      /* mesmo tamanho do jogador: chefão sem bônus de tamanho */
+      var destW=Math.min(kartW,KART_W_WORLD*pr.escala);
+      if(destW<7)return;
+      var quique=Math.abs(Math.sin(tempo*11+o.fase))*destW*0.02*clamp(o.velocidade/665,0,1);
+      var inclinacao=clamp(-angleDiff(o.heading,J.camHeading),-0.55,0.55)*0.72;
+      if(o.giro>0){
+        desenharCorredor(ctx,o.tipo,pr.x,pr.y-quique,destW,
+          {kart:o.kart,tempo:tempo,giro:Math.sin(tempo*16)*0.5});
+        desenharEstrelinhas(pr.x,pr.y-destW*1.05,destW*0.3,tempo);
+      }else{
+        desenharCorredor(ctx,o.tipo,pr.x,pr.y-quique,destW,
+          {kart:o.kart,tempo:tempo,inclinacao:inclinacao});
+      }
+      if(o.chefao&&destW>36){
         ctx.font="700 "+Math.max(12,destW*0.17)+"px Fredoka,sans-serif";
         ctx.textAlign="center";ctx.textBaseline="bottom";
         var rotulo="♛ "+o.nome;
         var largTexto=ctx.measureText(rotulo).width+18;
-        rr(ctx,destX-largTexto/2,baseY-destW*1.42-Math.max(12,destW*0.17)-8,largTexto,Math.max(12,destW*0.17)+12,9);
+        rr(ctx,pr.x-largTexto/2,pr.y-destW*1.42-Math.max(12,destW*0.17)-8,largTexto,Math.max(12,destW*0.17)+12,9);
         ctx.fillStyle="rgba(255,217,59,.95)";ctx.fill();
         ctx.lineWidth=3;ctx.strokeStyle=OUTLINE;ctx.stroke();
         ctx.fillStyle="#16324f";
-        ctx.fillText(rotulo,destX,baseY-destW*1.42-2);
+        ctx.fillText(rotulo,pr.x,pr.y-destW*1.42-2);
       }
     }});
   });
-  desenhaveis.sort(function(a,b){return b.rel-a.rel;});
+  desenhaveis.sort(function(p,q){return q.f-p.f;});
   desenhaveis.forEach(function(d){d.fn();});
 
-  /* projétil do chefão vindo na sua direção */
+  /* mira e projétil do chefão */
   var atk=J.ataqueChefao;
-  if(atk.fase==="voando"){
-    var t=atk.tempo/0.85;
-    var alvoX=W/2+(atk.faixaAlvo-J.x)*W*0.34;
-    var px=lerp(W/2,alvoX,t),py=lerp(H*0.46,H*0.86,t*t);
-    var pr2=lerp(14,64,t);
-    desenharProjetilChefao(px,py,pr2,tempo);
-    ctx.beginPath();ctx.ellipse(alvoX,H*0.9,54,13,0,0,Math.PI*2);
-    ctx.strokeStyle="rgba(230,57,70,.9)";ctx.lineWidth=5;ctx.stroke();
+  if(atk.fase==="aviso"||atk.fase==="voando"){
+    var prAlvo=projetar(atk.alvoX,atk.alvoY,0);
+    if(prAlvo){
+      var raioX=115*prAlvo.escala;
+      ctx.beginPath();
+      ctx.ellipse(prAlvo.x,prAlvo.y,raioX,raioX*0.38,0,0,Math.PI*2);
+      ctx.strokeStyle="rgba(230,57,70,.95)";
+      ctx.lineWidth=4+Math.sin(tempo*14)*1.6;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(prAlvo.x,prAlvo.y,raioX*0.45,raioX*0.17,0,0,Math.PI*2);
+      ctx.stroke();
+    }
+    if(atk.fase==="voando"){
+      var t=atk.tempo/0.85;
+      var px=lerp(atk.deX,atk.alvoX,t), py=lerp(atk.deY,atk.alvoY,t);
+      var prProj=projetar(px,py,170*Math.sin(Math.PI*t));
+      if(prProj)desenharProjetilChefao(prProj.x,prProj.y,clamp(56*prProj.escala,12,72),tempo);
+    }
   }
-  /* sandália voando para a frente */
-  if(J.sandaliaVoo){
+  /* sandália voando atrás do rival */
+  if(J.sandaliaVoo&&J.sandaliaVoo.alvo){
     var ts=J.sandaliaVoo.tempo/J.sandaliaVoo.duracao;
-    var sx=lerp(W/2,W/2+Math.sin(ts*9)*40,ts);
-    var sy=lerp(H*0.8,H*0.47,ts);
-    ctx.save();ctx.translate(sx,sy);ctx.rotate(ts*12);
-    desenharItem(ctx,"sandalia",0,0,lerp(46,15,ts));
-    ctx.restore();
+    var alvo=J.sandaliaVoo.alvo;
+    var sx=lerp(J.x,alvo.x,ts), sy=lerp(J.y,alvo.y,ts);
+    var prSand=projetar(sx,sy,120*Math.sin(Math.PI*ts)+40);
+    if(prSand){
+      ctx.save();ctx.translate(prSand.x,prSand.y);ctx.rotate(ts*12);
+      desenharItem(ctx,"sandalia",0,0,clamp(52*prSand.escala,14,58));
+      ctx.restore();
+    }
+  }else if(J.sandaliaVoo){
+    var ts2=J.sandaliaVoo.tempo/J.sandaliaVoo.duracao;
+    var prSand2=projetar(J.x+Math.cos(J.heading)*700*ts2,J.y+Math.sin(J.heading)*700*ts2,80+120*ts2);
+    if(prSand2){
+      ctx.save();ctx.translate(prSand2.x,prSand2.y);ctx.rotate(ts2*12);
+      desenharItem(ctx,"sandalia",0,0,clamp(52*prSand2.escala,10,58));
+      ctx.restore();
+    }
   }
 
   desenharJogador(tempo);
@@ -1860,15 +2131,19 @@ function desenharProjetilChefao(x,y,r,tempo){
   ctx.restore();
 }
 function desenharJogador(tempo){
-  var speedPct=J.velocidade/J.maxBase;
+  var pr=projetar(J.x,J.y,0);
   var kartW=larguraKartJogador();
-  var x=W/2+ (J.derrapando?J.direcaoDrift*kartW*0.05:0);
-  var yBase=H-Math.max(8,H*0.015)+Math.sin(tempo*22)*2.2*speedPct;
+  var x=pr?clamp(pr.x,W*0.14,W*0.86):W/2;
+  var speedPct=clamp(Math.abs(J.velocidade)/J.maxBase,0,1.3);
+  var yBase=(pr?pr.y:H*0.76)+Math.sin(tempo*22)*2.2*speedPct;
   var virando=(entrada.dir?1:0)-(entrada.esq?1:0);
-  var inclinacao=J.derrapando?J.direcaoDrift*0.34:virando*0.11*speedPct;
-  /* fumaça / faíscas da derrapagem */
-  if(J.derrapando&&speedPct>0.3){
-    var corFaisca=J.cargaDrift>1.35?"#ff8500":(J.cargaDrift>0.55?"#4cc9f0":"rgba(255,255,255,.85)");
+  /* o kart aponta para onde está virando de verdade */
+  var inclinacao=clamp(-angleDiff(J.heading,J.camHeading)*0.9,-0.6,0.6)
+    +(J.derrapando?J.direcaoDrift*0.24:virando*0.06*speedPct);
+  /* fumaça da derrapagem / poeira fora da pista */
+  if((J.derrapando&&speedPct>0.3)||(J.foraDaPista&&speedPct>0.25)){
+    var corFaisca=J.foraDaPista?temaAtual.chaoA
+      :(J.cargaDrift>1.35?"#ff8500":(J.cargaDrift>0.55?"#4cc9f0":"rgba(255,255,255,.85)"));
     for(var i=0;i<7;i++){
       var lado=i%2?1:-1;
       circ(ctx,x+lado*kartW*0.42+(Math.random()-0.5)*26,yBase-8-Math.random()*20,
@@ -1918,40 +2193,54 @@ function desenharJogador(tempo){
     if(pct>0){rr(ctx,bx+2,by+2,(bw-4)*pct,11,6);
       ctx.fillStyle=J.cargaDrift>1.35?"#ff8500":(J.cargaDrift>0.55?"#4cc9f0":"#adb5bd");ctx.fill();}
   }
+  if(J.velocidade<-25){
+    ctx.font="700 "+Math.max(13,kartW*0.13)+"px Fredoka,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="bottom";
+    ctx.fillStyle="#ffffff";
+    ctx.strokeStyle=OUTLINE;ctx.lineWidth=4;
+    ctx.strokeText("RÉ",x,yBase-kartW*1.18);
+    ctx.fillText("RÉ",x,yBase-kartW*1.18);
+  }
 }
 function desenharMinimapa(){
   var cv=$("minimapa"),cx=cv.getContext("2d");
   var w=cv.width,h=cv.height;
   cx.clearRect(0,0,w,h);
-  var rng=mulberry32(777+J.pistaIdx*131);
-  var raios=[];for(var i=0;i<14;i++)raios.push(0.68+rng()*0.3);
-  function ponto(frac){
-    var a=frac*Math.PI*2-Math.PI/2;
-    var idxF=frac*14,idx=Math.floor(idxF)%14,idx2=(idx+1)%14;
-    var r=lerp(raios[idx],raios[idx2],idxF-Math.floor(idxF));
-    return [w/2+Math.cos(a)*w*0.4*r,h/2+Math.sin(a)*h*0.4*r];
+  if(!trackBounds)return;
+  var margem=26;
+  var esc=Math.min((w-margem*2)/(trackBounds.maxX-trackBounds.minX),
+                   (h-margem*2)/(trackBounds.maxY-trackBounds.minY));
+  var centroX=(trackBounds.minX+trackBounds.maxX)/2;
+  var centroY=(trackBounds.minY+trackBounds.maxY)/2;
+  function ponto(x,y){
+    return [w/2+(x-centroX)*esc, h/2-(y-centroY)*esc];
   }
+  /* formato de verdade da pista */
   cx.beginPath();
-  for(var s=0;s<=60;s++){var p=ponto(s/60);if(s===0)cx.moveTo(p[0],p[1]);else cx.lineTo(p[0],p[1]);}
-  cx.closePath();cx.strokeStyle="rgba(255,255,255,.95)";cx.lineWidth=13;cx.lineJoin="round";cx.stroke();
-  cx.strokeStyle="#5b7a99";cx.lineWidth=8;cx.stroke();
-  var largada=ponto(0);
+  trackPts.forEach(function(p,i){
+    var q=ponto(p.x,p.y);
+    if(i===0)cx.moveTo(q[0],q[1]);else cx.lineTo(q[0],q[1]);
+  });
+  cx.closePath();
+  cx.strokeStyle="rgba(255,255,255,.95)";cx.lineWidth=15;cx.lineJoin="round";cx.stroke();
+  cx.strokeStyle="#5b7a99";cx.lineWidth=9;cx.stroke();
+  var largada=ponto(trackPts[0].x,trackPts[0].y);
   cx.fillStyle="#ffd93b";cx.fillRect(largada[0]-7,largada[1]-7,14,14);
   cx.lineWidth=3;cx.strokeStyle=OUTLINE;cx.strokeRect(largada[0]-7,largada[1]-7,14,14);
   J.oponentes.forEach(function(o){
-    var p=ponto((o.total%trackLength)/trackLength);
+    var p=ponto(o.x,o.y);
     circ(cx,p[0],p[1],o.chefao?10:7,o.kart);
     if(o.chefao){cx.fillStyle="#16324f";cx.font="700 13px Fredoka,sans-serif";
       cx.textAlign="center";cx.textBaseline="middle";cx.fillText("♛",p[0],p[1]+1);}
   });
-  var pj=ponto((J.total%trackLength)/trackLength);
+  var pj=ponto(J.x,J.y);
   circ(cx,pj[0],pj[1],11,"#ffffff");
   circ(cx,pj[0],pj[1],6.5,"#e63946",false);
 }
 function atualizarHUD(){
   $("hudPosicao").textContent=J.posicao+"º";
   $("hudPosicao").style.color=J.posicao===1?"#06d6a0":(J.posicao<=3?"#ffd93b":"#ffffff");
-  var volta=clamp(Math.floor(J.total/trackLength)+1,1,VOLTAS);
+  var volta=voltaAtual();
   $("hudVolta").textContent=volta+"/"+VOLTAS;
   $("hudTempo").textContent=formatarTempo(J.tempo);
   $("hudVelocidade").textContent=String(Math.round(J.velocidade/J.maxBase*118))+" km/h";
@@ -2028,6 +2317,11 @@ $("btnContinuar").addEventListener("click",alternarPausa);
 $("btnReiniciar").addEventListener("click",function(){iniciarCorrida(J.pistaIdx);});
 $("btnSairPausa").addEventListener("click",function(){sairParaMenu("pista");});
 $("btnDeNovo").addEventListener("click",function(){iniciarCorrida(J.pistaIdx);});
+$("btnProximaPista").addEventListener("click",function(){
+  var proxima=(J.pistaIdx+1)%PISTAS.length;
+  iniciarCorrida(proxima);
+});
+$("btnTrocarCorredorPausa").addEventListener("click",function(){sairParaMenu("corredor");});
 $("btnTrocarPista").addEventListener("click",function(){sairParaMenu("pista");});
 $("btnTrocarCorredor").addEventListener("click",function(){sairParaMenu("corredor");});
 document.addEventListener("visibilitychange",function(){
