@@ -80,22 +80,56 @@
     margin: 2px 0 0; font-family: "Press Start 2P", monospace;
     font-size: clamp(14px, 3.4vw, 26px); color: #ffd93b; text-shadow: 3px 3px 0 #b33; line-height: 1.45;
   }
-  .select .sub { margin: 0; font-weight: 700; font-size: clamp(12px, 2.2vw, 16px); color: #dfe5ff; }
-  .cards {
-    flex: 1; min-height: 0; width: 100%; max-width: 640px;
-    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 8px;
+  .select .sub { margin: 0; font-weight: 700; font-size: clamp(11px, 2vw, 15px); color: #dfe5ff; line-height: 1.2; }
+  .tabs { display: flex; gap: 8px; }
+  .tab {
+    font: inherit; font-weight: 900; font-size: clamp(12px, 2.4vw, 16px); cursor: pointer;
+    color: #dfe5ff; background: rgba(10,16,38,.55); border: 3px solid rgba(255,255,255,.35);
+    border-radius: 999px; padding: 5px 18px; min-height: 36px;
   }
+  .tab.sel { background: #ffd93b; color: #40260a; border-color: #fff3b0; }
+  .cards {
+    flex: 1; min-height: 0; width: 100%; max-width: 660px;
+    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 6px;
+  }
+  .cards.hidden { display: none; }
   .card {
-    font: inherit; cursor: pointer; color: #fff; border-radius: 14px; padding: 6px 4px;
+    position: relative;
+    font: inherit; cursor: pointer; color: #fff; border-radius: 12px; padding: 3px 2px;
     background: rgba(255,255,255,.10); border: 3px solid rgba(255,255,255,.28);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
     min-height: 0; overflow: hidden;
   }
-  .card canvas { width: 34%; max-width: 76px; min-width: 34px; height: auto; }
-  .card .nm { font-weight: 900; font-size: clamp(12px, 2.4vw, 17px); line-height: 1.1; }
-  .card .ds { font-size: clamp(10px, 1.9vw, 13px); color: #c9d4ff; line-height: 1.15; }
+  .card canvas { width: 36%; max-width: 62px; min-width: 26px; height: auto; }
+  .card.trackCard canvas { width: 84%; max-width: 118px; min-width: 52px; border-radius: 7px; }
+  .card .nm { font-weight: 900; font-size: clamp(10px, 2.1vw, 15px); line-height: 1.08; }
+  .card.trackCard .nm { font-size: clamp(9.5px, 1.9vw, 13.5px); }
+  .card .ds { font-size: clamp(8.5px, 1.6vw, 11.5px); color: #c9d4ff; line-height: 1.1; }
   .card.sel { border-color: #ffd93b; background: rgba(255,217,59,.22); box-shadow: 0 0 0 2px rgba(255,217,59,.5), 0 6px 18px rgba(0,0,0,.4); }
-  .startBtn { font-size: clamp(15px, 3vw, 21px); padding: 9px 42px; min-height: 44px; }
+  .card.focus { outline: 2px dashed rgba(255,255,255,.8); outline-offset: -6px; }
+  .card.locked { background: rgba(8,10,24,.45); }
+  .card.locked canvas { filter: grayscale(.85) brightness(.62); }
+  .card .lock {
+    position: absolute; top: 2px; right: 5px; font-size: clamp(12px, 2.4vw, 18px);
+    text-shadow: 0 2px 3px rgba(0,0,0,.7);
+  }
+  .startBtn { font-size: clamp(14px, 2.8vw, 20px); padding: 7px 40px; min-height: 42px; }
+  @media (max-width: 640px) {
+    .select { gap: 2px; padding: 5px 6px; }
+    .select h2 { font-size: 14px; margin: 0; }
+    .select .sub { font-size: 10.5px; }
+    #menuSummary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    #recordLine { display: none; }
+    .tab { min-height: 30px; padding: 2px 14px; font-size: 13px; }
+    .cards { gap: 4px; }
+    .card { border-width: 2px; border-radius: 9px; padding: 2px 1px; }
+    .card canvas { width: 38%; min-width: 26px; }
+    .card.trackCard canvas { width: 38%; min-width: 30px; }
+    .card .nm { font-size: 10px; }
+    .card.trackCard .nm { font-size: 9.5px; line-height: 1.05; }
+    .card .ds { display: none; }
+    .startBtn { min-height: 36px; padding: 4px 34px; font-size: 15px; }
+  }
   .controls {
     display: flex; align-items: stretch; justify-content: space-between; gap: 10px;
     padding: 8px 10px 10px; max-width: 980px; width: 100%; margin: 0 auto;
@@ -148,22 +182,30 @@
 <body>
   <div class="stage">
     <div class="frame">
-      <canvas id="game" width="640" height="480" aria-label="Corrida com 6 corredores: Guardião, Caranguejo, Tartaruga, Gaivota, Cachorrinho preto e Macaco"></canvas>
+      <canvas id="game" width="640" height="480" aria-label="Corrida Maluca do Guardião: 12 pistas de kart e jet ski, 11 corredores jogáveis"></canvas>
       <div class="finish" id="finish">
         <h2 id="finishTitle">FIM!</h2>
         <div class="podium" id="podium"></div>
         <p id="finishText"></p>
+        <p id="unlockLine" style="color:#ffd93b"></p>
         <div class="standList" id="standList"></div>
         <div class="finishBtns">
           <button id="againBtn" type="button">Correr de novo</button>
           <button id="changeBtn" type="button" class="alt">Trocar corredor</button>
+          <button id="changeTrackBtn" type="button" class="alt">Trocar pista</button>
         </div>
       </div>
       <div class="select show" id="select">
         <h2>🏁 Corrida Maluca</h2>
-        <p class="sub">Escolha seu corredor · 3 voltas · itens na pista</p>
+        <p class="sub">12 pistas · 11 corredores · kart e jet ski · 3 voltas</p>
+        <div class="tabs">
+          <button class="tab sel" id="tabTracks" type="button">🗺 Pistas</button>
+          <button class="tab" id="tabRacers" type="button">🏎 Corredores</button>
+        </div>
+        <p class="sub" id="menuSummary"></p>
         <p class="sub" id="recordLine"></p>
-        <div class="cards" id="cards"></div>
+        <div class="cards" id="trackCards"></div>
+        <div class="cards hidden" id="cards"></div>
         <button class="startBtn" id="startBtn" type="button">🏁 CORRER!</button>
       </div>
       <div class="finish" id="pause">
@@ -172,6 +214,7 @@
           <button id="resumeBtn" type="button">Continuar</button>
           <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
+          <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
         </div>
       </div>
     </div>
@@ -214,12 +257,100 @@
   var ctx = canvas.getContext("2d");
   ctx.imageSmoothingEnabled = false;
 
-  /* ---------------- pista: linha central fechada ---------------- */
-  var CTRL = [
-    [512, 852], [700, 832], [848, 762], [882, 618], [792, 518], [824, 378],
-    [724, 258], [562, 302], [432, 208], [298, 248], [218, 378], [302, 502],
-    [208, 622], [248, 772], [380, 852]
+  /* ---------------- 12 pistas dos capítulos da série ---------------- */
+  function th(o) {
+    var d = {
+      skyTop: "#19b6e8", skyMid: "#7fe3f7", skyBot: "#c9f6ff", hill: "#27ae60", hill2: "#1e8449",
+      ground: ["#35b558", "#2da84e"], groundRGB: [[53, 181, 88], [45, 168, 78]],
+      road: "#8d939c", roadLight: "#959ca6", edge: ["#e63946", "#f8f9fa"], line: "rgba(255,255,255,.92)",
+      mapBg: "#0d3b2e", deco: ["tree", "tires"], horizon: "hills", grip: 1, turn: 1, offTop: 58
+    };
+    for (var k in o) d[k] = o[k];
+    return d;
+  }
+  function makeCtrl(radii, rot, squash) {
+    var pts = [], n = radii.length;
+    for (var i = 0; i < n; i++) {
+      var a = (90 + (rot || 0) - i * 360 / n) * Math.PI / 180;
+      pts.push([512 + Math.cos(a) * radii[i], 512 + Math.sin(a) * radii[i] * (squash || 0.82)]);
+    }
+    return pts;
+  }
+  var TRACKS = [
+    { id: "praia", name: "Praia do Calçadão", cap: "Cap. 1 · Praia", vehicle: "kart", boss: null,
+      ctrl: makeCtrl([330, 352, 322, 288, 302, 342, 366, 342, 302, 278, 302, 336], 0, 0.82),
+      theme: th({ horizon: "beach", ground: ["#f6d98b", "#eec96f"], groundRGB: [[246, 217, 139], [238, 201, 111]],
+        road: "#c98d54", roadLight: "#dda968", edge: ["#e63946", "#ffffff"], hill: "#37c8ff", hill2: "#1598c9",
+        mapBg: "#7a4a21", deco: ["palm", "umbrella", "palm", "tires"], offTop: 52 }) },
+    { id: "jetski", name: "Jet Ski no Mar", cap: "Cap. 1 · Praia", vehicle: "jetski", boss: "tubarao",
+      ctrl: makeCtrl([342, 312, 352, 376, 332, 288, 302, 346, 370, 336, 302, 322], 14, 0.83),
+      theme: th({ horizon: "sea", ground: ["#0b6fb8", "#095f9e"], groundRGB: [[11, 111, 184], [9, 95, 158]],
+        road: "#17b6d9", roadLight: "#3fd2ef", edge: ["#ffffff", "#bdf3ff"], line: "rgba(255,255,255,.85)",
+        hill: "#1598c9", hill2: "#0d6e96", mapBg: "#073b63", deco: ["palm", "rock"], grip: 0.55, turn: 0.96, offTop: 66 }) },
+    { id: "colinas", name: "Colinas Verdes", cap: "Cap. 2 · Colinas", vehicle: "kart", boss: null,
+      ctrl: [[512, 852], [700, 832], [848, 762], [882, 618], [792, 518], [824, 378],
+             [724, 258], [562, 302], [432, 208], [298, 248], [218, 378], [302, 502],
+             [208, 622], [248, 772], [380, 852]],
+      theme: th({}) },
+    { id: "caverna", name: "Caverna de Cristal", cap: "Cap. 2 · Colinas", vehicle: "kart", boss: "ciclope",
+      ctrl: makeCtrl([302, 342, 366, 322, 278, 302, 346, 370, 332, 288, 312, 342], -12, 0.84),
+      theme: th({ horizon: "cave", skyTop: "#120826", skyMid: "#2a1454", skyBot: "#3d1e6e",
+        ground: ["#2c2140", "#241a36"], groundRGB: [[44, 33, 64], [36, 26, 54]],
+        road: "#5b5470", roadLight: "#6d6484", edge: ["#37c8ff", "#b197fc"], hill: "#1d1236", hill2: "#150c28",
+        mapBg: "#170d2e", deco: ["crystal", "rock", "crystal", "lamp"], offTop: 56 }) },
+    { id: "cachoeira", name: "Cachoeira das Colinas", cap: "Cap. 2 · Colinas", vehicle: "kart", boss: null,
+      ctrl: makeCtrl([352, 332, 298, 322, 360, 376, 336, 302, 288, 316, 352, 342], 8, 0.81),
+      theme: th({ horizon: "falls", ground: ["#2fae5f", "#279854"], groundRGB: [[47, 174, 95], [39, 152, 84]],
+        road: "#7d8894", roadLight: "#8b97a3", edge: ["#37c8ff", "#ffffff"], mapBg: "#0a3d33",
+        deco: ["tree", "reed", "tree", "tires"], grip: 0.88, offTop: 56 }) },
+    { id: "sertao", name: "Sertão da Caatinga", cap: "Cap. 3 · Sertão", vehicle: "kart", boss: "reisol",
+      ctrl: makeCtrl([366, 342, 302, 278, 312, 352, 376, 352, 316, 288, 322, 356], -6, 0.82),
+      theme: th({ horizon: "desert", skyTop: "#ff9f1a", skyMid: "#ffd93b", skyBot: "#fff3b0",
+        ground: ["#e8b06a", "#dda254"], groundRGB: [[232, 176, 106], [221, 162, 84]],
+        road: "#b07a45", roadLight: "#c08a52", edge: ["#ffffff", "#e63946"], hill: "#c96f2e", hill2: "#a8551f",
+        mapBg: "#6b3a14", deco: ["cactus", "rock", "cactus", "tires"], offTop: 56 }) },
+    { id: "feira", name: "Feira do Sertão", cap: "Cap. 3 · Sertão", vehicle: "kart", boss: null,
+      ctrl: makeCtrl([322, 352, 376, 346, 306, 288, 322, 356, 370, 342, 302, 316], 18, 0.84),
+      theme: th({ horizon: "fair", skyTop: "#ff8c42", skyMid: "#ffc46b", skyBot: "#ffe9b8",
+        ground: ["#d9a05b", "#cc914c"], groundRGB: [[217, 160, 91], [204, 145, 76]],
+        road: "#9c6b3d", roadLight: "#ad7a48", edge: ["#e63946", "#ffd93b"], hill: "#b5651d", hill2: "#8f4c14",
+        mapBg: "#5c3410", deco: ["stall", "flag", "stall", "barrel"], offTop: 54 }) },
+    { id: "acude", name: "Jet Ski no Açude", cap: "Cap. 3 · Sertão", vehicle: "jetski", boss: null,
+      ctrl: makeCtrl([346, 376, 352, 316, 288, 312, 352, 370, 342, 306, 292, 326], -16, 0.83),
+      theme: th({ horizon: "lake", skyTop: "#ff9f1a", skyMid: "#ffd93b", skyBot: "#fff3b0",
+        ground: ["#0e7d86", "#0a6b73"], groundRGB: [[14, 125, 134], [10, 107, 115]],
+        road: "#1cb5a6", roadLight: "#3fd0bd", edge: ["#ffffff", "#ffe9b8"], line: "rgba(255,255,255,.85)",
+        hill: "#c96f2e", hill2: "#a8551f", mapBg: "#07444a", deco: ["reed", "rock", "palm"],
+        grip: 0.55, turn: 0.96, offTop: 66 }) },
+    { id: "neve", name: "Neve dos Pinheiros", cap: "Cap. 4 · Neve", vehicle: "kart", boss: null,
+      ctrl: makeCtrl([332, 302, 336, 366, 342, 302, 282, 316, 356, 376, 342, 316], 10, 0.82),
+      theme: th({ horizon: "snow", skyTop: "#7cc4ff", skyMid: "#bdeaff", skyBot: "#ffffff",
+        ground: ["#f4f9ff", "#e2eefb"], groundRGB: [[244, 249, 255], [226, 238, 251]],
+        road: "#9db8cc", roadLight: "#b3c9da", edge: ["#e63946", "#ffffff"], hill: "#d7e9f7", hill2: "#b9d4ea",
+        mapBg: "#33506e", deco: ["pine", "snowman", "pine", "tires"], grip: 0.78, offTop: 50 }) },
+    { id: "lago", name: "Lago Congelado", cap: "Cap. 4 · Neve", vehicle: "kart", boss: "reigelo",
+      ctrl: makeCtrl([376, 352, 322, 302, 332, 362, 376, 346, 312, 292, 326, 362], -4, 0.80),
+      theme: th({ horizon: "ice", skyTop: "#5aa9e6", skyMid: "#a8dcff", skyBot: "#eaf7ff",
+        ground: ["#eaf6ff", "#d8ecfb"], groundRGB: [[234, 246, 255], [216, 236, 251]],
+        road: "#8fd8f2", roadLight: "#b5e9fa", edge: ["#ffffff", "#37c8ff"], line: "rgba(255,255,255,.95)",
+        hill: "#cfe6f7", hill2: "#a9cbe8", mapBg: "#274a66", deco: ["pine", "crystal", "snowman", "pine"],
+        grip: 0.45, turn: 0.94, offTop: 48 }) },
+    { id: "lua", name: "Espaço: na Lua", cap: "Cap. 5 · Espaço", vehicle: "kart", boss: null,
+      ctrl: makeCtrl([316, 352, 380, 352, 312, 288, 322, 362, 380, 346, 306, 332], 20, 0.83),
+      theme: th({ horizon: "moon", skyTop: "#05060f", skyMid: "#0d1030", skyBot: "#1b2050",
+        ground: ["#8b8f9c", "#7a7e8c"], groundRGB: [[139, 143, 156], [122, 126, 140]],
+        road: "#565b6b", roadLight: "#666c7e", edge: ["#ffd93b", "#ffffff"], hill: "#6d7182", hill2: "#555a6a",
+        mapBg: "#14172e", deco: ["rock", "lamp", "rock", "flag"], grip: 0.82, turn: 0.94, offTop: 60 }) },
+    { id: "planeta", name: "Planeta Final", cap: "Cap. 5 · Espaço", vehicle: "kart", boss: "imperador",
+      ctrl: makeCtrl([362, 326, 288, 316, 356, 380, 352, 312, 282, 316, 356, 376], -18, 0.84),
+      theme: th({ horizon: "alien", skyTop: "#1b0533", skyMid: "#4a1278", skyBot: "#8a3ffc",
+        ground: ["#3d2b63", "#332457"], groundRGB: [[61, 43, 99], [51, 36, 87]],
+        road: "#6d5aa8", roadLight: "#7f6cbc", edge: ["#ff7eb6", "#37c8ff"], hill: "#2a1a4d", hill2: "#1d1236",
+        mapBg: "#1d0d3d", deco: ["alien", "crystal", "alien", "lamp"], grip: 0.9, offTop: 60 }) }
   ];
+  var selectedTrackIdx = 0, currentTrack = TRACKS[0];
+
+  /* ---------------- linha central fechada da pista atual ---------------- */
   function catmull(p0, p1, p2, p3, t) {
     var t2 = t * t, t3 = t2 * t;
     return [
@@ -227,20 +358,27 @@
       0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
     ];
   }
-  var CENTER = [], SEG_LEN = [], TRACK_LEN = 0;
-  (function buildCenter() {
-    var n = CTRL.length, per = 44, i, j;
+  function splinePoints(ctrl, per) {
+    var pts = [], n = ctrl.length, i, j;
     for (i = 0; i < n; i++) {
-      var p0 = CTRL[(i - 1 + n) % n], p1 = CTRL[i], p2 = CTRL[(i + 1) % n], p3 = CTRL[(i + 2) % n];
-      for (j = 0; j < per; j++) CENTER.push(catmull(p0, p1, p2, p3, j / per));
+      var p0 = ctrl[(i - 1 + n) % n], p1 = ctrl[i], p2 = ctrl[(i + 1) % n], p3 = ctrl[(i + 2) % n];
+      for (j = 0; j < per; j++) pts.push(catmull(p0, p1, p2, p3, j / per));
     }
-    for (i = 0; i < CENTER.length; i++) {
-      var a = CENTER[i], b = CENTER[(i + 1) % CENTER.length];
+    return pts;
+  }
+  var CENTER = [], SEG_LEN = [], TRACK_LEN = 0, NPTS = 0, CUM = [0];
+  function buildCenter(ctrl) {
+    CENTER = splinePoints(ctrl, 44);
+    NPTS = CENTER.length;
+    SEG_LEN = []; TRACK_LEN = 0;
+    for (var i = 0; i < NPTS; i++) {
+      var a = CENTER[i], b = CENTER[(i + 1) % NPTS];
       var d = Math.hypot(b[0] - a[0], b[1] - a[1]);
       SEG_LEN.push(d); TRACK_LEN += d;
     }
-  })();
-  var NPTS = CENTER.length;
+    CUM = [0];
+    for (var ci = 1; ci <= NPTS; ci++) CUM.push(CUM[ci - 1] + SEG_LEN[ci - 1]);
+  }
   function pointAt(s) { // s em unidades de mundo ao longo da pista
     var wrapped = ((s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
     var acc = 0, i = 0;
@@ -260,22 +398,52 @@
     }
     return { idx: best, dist: Math.sqrt(bestD) };
   }
-  // distância acumulada até cada ponto da linha central
-  var CUM = [0];
-  for (var ci = 1; ci <= NPTS; ci++) CUM.push(CUM[ci - 1] + SEG_LEN[ci - 1]);
 
-  /* ---------------- textura da pista (vista de cima) ---------------- */
+  /* ---------------- textura da pista (vista de cima, por tema) ---------------- */
   var TEX = 1024;
   var texCanvas = document.createElement("canvas");
   texCanvas.width = TEX; texCanvas.height = TEX;
   var texData = null;
-  (function paintTrack() {
+  function paintTrack() {
+    var theme = currentTrack.theme, jetski = currentTrack.vehicle === "jetski";
     var c = texCanvas.getContext("2d");
     var i, j;
-    // grama xadrez
+    var seed = 987654321;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    // chão xadrez do tema (grama, areia, água, neve, lua...)
     for (i = 0; i < TEX / 64; i++) for (j = 0; j < TEX / 64; j++) {
-      c.fillStyle = (i + j) % 2 ? "#35b558" : "#2da84e";
+      c.fillStyle = theme.ground[(i + j) % 2];
       c.fillRect(i * 64, j * 64, 64, 64);
+    }
+    // textura do chão: respingos, crateras, cristais ou brilho de neve
+    for (i = 0; i < 800; i++) {
+      c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.13)" : "rgba(0,0,0,.10)";
+      c.fillRect(rnd() * TEX, rnd() * TEX, 3 + rnd() * 6, 2 + rnd() * 4);
+    }
+    if (theme.horizon === "moon" || theme.horizon === "alien") {
+      for (i = 0; i < 30; i++) {
+        var cxr = rnd() * TEX, cyr = rnd() * TEX, cr = 12 + rnd() * 34;
+        c.beginPath(); c.ellipse(cxr, cyr, cr, cr * 0.72, 0, 0, Math.PI * 2);
+        c.fillStyle = "rgba(0,0,0,.16)"; c.fill();
+        c.lineWidth = 4; c.strokeStyle = "rgba(255,255,255,.20)"; c.stroke();
+      }
+    }
+    if (theme.horizon === "cave" || theme.horizon === "alien") {
+      var glow = ["#37c8ff", "#ff7eb6", "#b197fc", "#7be495"];
+      for (i = 0; i < 110; i++) {
+        c.fillStyle = glow[i % 4];
+        var gx = rnd() * TEX, gy = rnd() * TEX, gs = 3 + rnd() * 6;
+        c.beginPath();
+        c.moveTo(gx, gy - gs); c.lineTo(gx + gs * 0.6, gy); c.lineTo(gx, gy + gs); c.lineTo(gx - gs * 0.6, gy);
+        c.closePath(); c.fill();
+      }
+    }
+    if (jetski) { // ondinhas na água
+      c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 3; c.lineCap = "round";
+      for (i = 0; i < 170; i++) {
+        var wx = rnd() * TEX, wy = rnd() * TEX, wl = 16 + rnd() * 30;
+        c.beginPath(); c.arc(wx, wy, wl / 2, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
+      }
     }
     function strokePath(width, style, dash) {
       c.beginPath();
@@ -285,21 +453,6 @@
       c.setLineDash(dash || []);
       c.stroke(); c.setLineDash([]);
     }
-    // bordas vermelho/branco alternadas
-    var step = 7;
-    c.lineCap = "butt";
-    for (i = 0; i < NPTS; i += step) {
-      c.beginPath();
-      c.moveTo(CENTER[i][0], CENTER[i][1]);
-      for (j = 1; j <= step; j++) c.lineTo(CENTER[(i + j) % NPTS][0], CENTER[(i + j) % NPTS][1]);
-      c.lineWidth = ROAD_HALF * 2 + 18;
-      c.strokeStyle = (Math.floor(i / step) % 2) ? "#e63946" : "#f8f9fa";
-      c.lineJoin = "round";
-      c.stroke();
-    }
-    strokePath(ROAD_HALF * 2 + 4, "#f1f3f5");        // linha branca da beira
-    strokePath(ROAD_HALF * 2 - 4, "#8d939c");        // asfalto cinza
-    strokePath(ROAD_HALF * 2 - 34, "#959ca6");       // miolo um pouco mais claro
     function strokeOffset(off, width, style, dash) {
       c.beginPath();
       for (var k = 0; k <= NPTS; k++) {
@@ -311,12 +464,51 @@
       c.lineWidth = width; c.strokeStyle = style; c.lineJoin = "round"; c.lineCap = "round";
       c.setLineDash(dash || []); c.stroke(); c.setLineDash([]);
     }
-    // linhas brancas das beiras e tracejados de faixa (mostram a largura da pista)
-    strokeOffset(-(ROAD_HALF - 9), 4, "rgba(255,255,255,.92)");
-    strokeOffset(ROAD_HALF - 9, 4, "rgba(255,255,255,.92)");
-    strokeOffset(-ROAD_HALF * 0.48, 4, "rgba(255,255,255,.5)", [26, 34]);
-    strokeOffset(ROAD_HALF * 0.48, 4, "rgba(255,255,255,.5)", [26, 34]);
-    strokePath(6, "#ffffff", [34, 38]);              // tracejado central
+    // bordas alternadas (ou espuma branca no canal do jet ski)
+    var step = 7;
+    c.lineCap = "butt";
+    for (i = 0; i < NPTS; i += step) {
+      c.beginPath();
+      c.moveTo(CENTER[i][0], CENTER[i][1]);
+      for (j = 1; j <= step; j++) c.lineTo(CENTER[(i + j) % NPTS][0], CENTER[(i + j) % NPTS][1]);
+      c.lineWidth = ROAD_HALF * 2 + 18;
+      c.strokeStyle = theme.edge[Math.floor(i / step) % 2];
+      c.lineJoin = "round";
+      c.stroke();
+    }
+    strokePath(ROAD_HALF * 2 + 4, theme.edge[1]);
+    strokePath(ROAD_HALF * 2 - 4, theme.road);
+    strokePath(ROAD_HALF * 2 - 34, theme.roadLight);
+    if (theme.horizon === "beach") { // tábuas do calçadão atravessando a pista
+      c.strokeStyle = "rgba(122,74,33,.55)"; c.lineWidth = 5; c.lineCap = "round";
+      for (var s = 0; s < TRACK_LEN; s += 46) {
+        var pp = pointAt(s), prx = -Math.sin(pp.ang), pry = Math.cos(pp.ang);
+        c.beginPath();
+        c.moveTo(pp.x - prx * (ROAD_HALF - 4), pp.y - pry * (ROAD_HALF - 4));
+        c.lineTo(pp.x + prx * (ROAD_HALF - 4), pp.y + pry * (ROAD_HALF - 4));
+        c.stroke();
+      }
+    }
+    if (theme.horizon === "ice") { // rachaduras no gelo
+      c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 3; c.lineCap = "round";
+      for (i = 0; i < 60; i++) {
+        var ip = pointAt(rnd() * TRACK_LEN);
+        var ilat = (rnd() - 0.5) * ROAD_HALF * 1.5;
+        var ix = ip.x + (-Math.sin(ip.ang)) * ilat, iy = ip.y + Math.cos(ip.ang) * ilat;
+        c.beginPath(); c.moveTo(ix, iy);
+        c.lineTo(ix + (rnd() - 0.5) * 90, iy + (rnd() - 0.5) * 90);
+        c.lineTo(ix + (rnd() - 0.5) * 130, iy + (rnd() - 0.5) * 130);
+        c.stroke();
+      }
+    }
+    // linhas das beiras e tracejados (no jet ski: espuma do canal)
+    strokeOffset(-(ROAD_HALF - 9), jetski ? 7 : 4, theme.line, jetski ? [30, 22] : null);
+    strokeOffset(ROAD_HALF - 9, jetski ? 7 : 4, theme.line, jetski ? [30, 22] : null);
+    if (!jetski) {
+      strokeOffset(-ROAD_HALF * 0.48, 4, "rgba(255,255,255,.5)", [26, 34]);
+      strokeOffset(ROAD_HALF * 0.48, 4, "rgba(255,255,255,.5)", [26, 34]);
+    }
+    strokePath(6, jetski ? "rgba(255,255,255,.55)" : "#ffffff", [34, 38]);
     // linha de largada xadrez
     var sp = pointAt(0);
     var rx = -Math.sin(sp.ang), ry = Math.cos(sp.ang);
@@ -329,24 +521,55 @@
       c.fillRect(-6.5, -6.5, 13, 13); c.restore();
     }
     texData = c.getImageData(0, 0, TEX, TEX).data;
-  })();
+  }
 
   /* ---------------- objetos na beira da pista ---------------- */
   var deco = [];
-  (function buildDeco() {
-    for (var s = 60; s < TRACK_LEN; s += 95) {
-      var p = pointAt(s);
-      var side = (Math.floor(s / 95) % 2) ? 1 : -1;
-      var kind = (Math.floor(s / 95) % 3 === 0) ? "tires" : "tree";
-      var off = ROAD_HALF + (kind === "tires" ? 20 : 30) + ((s * 7) % 16);
+  function buildDeco() {
+    deco = [];
+    var kinds = currentTrack.theme.deco, n = 0;
+    if (currentTrack.vehicle === "jetski") {
+      // boias dos dois lados do canal + ilhotas com palmeira/pedra/junco
+      for (var s = 40; s < TRACK_LEN; s += 105, n++) {
+        var p = pointAt(s);
+        [-1, 1].forEach(function (side) {
+          deco.push({
+            x: p.x + (-Math.sin(p.ang)) * (ROAD_HALF + 14) * side,
+            y: p.y + (Math.cos(p.ang)) * (ROAD_HALF + 14) * side,
+            kind: "buoy", seed: s + side * 7, variant: (n + (side > 0 ? 1 : 0)) % 2
+          });
+        });
+        if (n % 4 === 2) {
+          var side2 = n % 8 === 2 ? 1 : -1;
+          deco.push({
+            x: p.x + (-Math.sin(p.ang)) * (ROAD_HALF + 92) * side2,
+            y: p.y + (Math.cos(p.ang)) * (ROAD_HALF + 92) * side2,
+            kind: kinds[n % kinds.length], seed: s * 3, variant: n % 3
+          });
+        }
+      }
+      return;
+    }
+    for (var s2 = 60; s2 < TRACK_LEN; s2 += 92, n++) {
+      var p2 = pointAt(s2);
+      var side3 = n % 2 ? 1 : -1;
+      var kind = kinds[n % kinds.length];
+      var off = ROAD_HALF + 28 + ((s2 * 7) % 18);
       deco.push({
-        x: p.x + (-Math.sin(p.ang)) * off * side,
-        y: p.y + (Math.cos(p.ang)) * off * side,
-        kind: kind,
-        seed: s
+        x: p2.x + (-Math.sin(p2.ang)) * off * side3,
+        y: p2.y + (Math.cos(p2.ang)) * off * side3,
+        kind: kind, seed: s2, variant: n % 3
       });
     }
-  })();
+  }
+  function buildTrack(track) {
+    currentTrack = track;
+    buildCenter(track.ctrl);
+    paintTrack();
+    buildDeco();
+  }
+  buildTrack(currentTrack);
+
 
   /* ---------------- estado da corrida ---------------- */
   var RACERS = [
@@ -355,20 +578,50 @@
     { id: "tartaruga",  name: "Tartaruga",  color: "#1d9e4b", dot: "#2ed573", label: "T", top: 136, turn: 1.08, accel: 1.12, desc: "Arrancada forte" },
     { id: "gaivota",    name: "Gaivota",    color: "#37c8ff", dot: "#7fe3f7", label: "V", top: 144, turn: 0.94, accel: 0.98, desc: "Mais rápida" },
     { id: "cachorrinho",name: "Cachorrinho",color: "#8a3ffc", dot: "#b197fc", label: "P", top: 139, turn: 1.06, accel: 1.06, desc: "Ágil e esperto" },
-    { id: "macaco",     name: "Macaco",     color: "#2f9e44", dot: "#69db7c", label: "M", top: 142, turn: 0.97, accel: 1.04, desc: "Turbo arteiro" }
+    { id: "macaco",     name: "Macaco",     color: "#2f9e44", dot: "#69db7c", label: "M", top: 142, turn: 0.97, accel: 1.04, desc: "Turbo arteiro" },
+    { id: "tubarao",    name: "Tubarão",    color: "#5b7a99", dot: "#9fc7e8", label: "B", top: 146, turn: 1.02, accel: 1.00, desc: "Chefão da Praia", boss: true, unlockTrack: "jetski" },
+    { id: "ciclope",    name: "Ciclope",    color: "#37b558", dot: "#7be495", label: "O", top: 143, turn: 1.16, accel: 0.96, desc: "Chefão das Colinas", boss: true, unlockTrack: "caverna" },
+    { id: "reisol",     name: "Rei do Sol", color: "#ff9f1a", dot: "#ffd93b", label: "S", top: 147, turn: 0.95, accel: 1.05, desc: "Chefão do Sertão", boss: true, unlockTrack: "sertao" },
+    { id: "reigelo",    name: "Rei do Gelo",color: "#37c8ff", dot: "#bdeaff", label: "I", top: 145, turn: 1.10, accel: 1.00, desc: "Chefão da Neve", boss: true, unlockTrack: "lago" },
+    { id: "imperador",  name: "Imperador",  color: "#8a3ffc", dot: "#d0bfff", label: "E", top: 149, turn: 1.05, accel: 1.08, desc: "Chefão final", boss: true, unlockTrack: "planeta" }
   ];
-  var playerMeta = RACERS[0], selectedIdx = 0, screen = "select", paused = false;
-  var lapStart = 0, bestLap = 0, bestTotal = 0, newRecord = false;
+  function racerById(id) {
+    for (var i = 0; i < RACERS.length; i++) if (RACERS[i].id === id) return RACERS[i];
+    return RACERS[0];
+  }
+  function trackById(id) {
+    for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
+    return TRACKS[0];
+  }
+  /* chefões desbloqueados, salvos neste aparelho */
+  var unlockedBosses = [];
   try {
-    bestLap = parseFloat(localStorage.getItem("corridaMalucaBestLap")) || 0;
-    bestTotal = parseFloat(localStorage.getItem("corridaMalucaBestTotal")) || 0;
-  } catch (e) { bestLap = 0; bestTotal = 0; }
+    unlockedBosses = JSON.parse(localStorage.getItem("corridaMalucaUnlocked") || "[]");
+    if (!Array.isArray(unlockedBosses)) unlockedBosses = [];
+  } catch (e) { unlockedBosses = []; }
+  function isUnlocked(meta) { return !meta.boss || unlockedBosses.indexOf(meta.id) >= 0; }
+  function saveUnlocks() {
+    try { localStorage.setItem("corridaMalucaUnlocked", JSON.stringify(unlockedBosses)); } catch (e) {}
+  }
+  var playerMeta = RACERS[0], selectedIdx = 0, screen = "select", paused = false;
+  var lapStart = 0, bestLap = 0, bestTotal = 0, newRecord = false, justUnlocked = null;
+  function loadRecords() {   // recorde de cada pista, salvo neste aparelho
+    try {
+      bestLap = parseFloat(localStorage.getItem("corridaMalucaBestLap_" + currentTrack.id)) || 0;
+      bestTotal = parseFloat(localStorage.getItem("corridaMalucaBestTotal_" + currentTrack.id)) || 0;
+      if (currentTrack.id === "colinas" && !bestTotal) {   // recorde antigo da pista teste
+        bestLap = parseFloat(localStorage.getItem("corridaMalucaBestLap")) || 0;
+        bestTotal = parseFloat(localStorage.getItem("corridaMalucaBestTotal")) || 0;
+      }
+    } catch (e) { bestLap = 0; bestTotal = 0; }
+  }
   function saveRecords() {
     try {
-      if (bestLap > 0) localStorage.setItem("corridaMalucaBestLap", String(bestLap));
-      if (bestTotal > 0) localStorage.setItem("corridaMalucaBestTotal", String(bestTotal));
+      if (bestLap > 0) localStorage.setItem("corridaMalucaBestLap_" + currentTrack.id, String(bestLap));
+      if (bestTotal > 0) localStorage.setItem("corridaMalucaBestTotal_" + currentTrack.id, String(bestTotal));
     } catch (e) {}
   }
+  loadRecords();
   var player, rivals, raceTime, countdown, finished, particles;
   var goT, countStage, items, projectiles, itemMsg, itemMsgT, itemMsgColor;
   var heldItem, itemRollT, itemRollFinal, rollTickT;
@@ -379,7 +632,7 @@
     player = {
       x: start.x, y: start.y, ang: start.ang, speed: 0, vx: 0, vy: 0,
       idx: start.idx, progress: -26, lap: 1, lat: 0, trackAng: start.ang,
-      hopT: 0, drifting: false, driftTime: 0, driftDir: 0,
+      hopT: 0, hopDur: 0.34, drifting: false, driftTime: 0, driftDir: 0,
       boostT: 0, boostLevel: 0, steerAngle: 0, steerVis: 0, slideVis: 0, offRoad: false,
       wheelAng: 0, bobPhase: 0, starT: 0
     };
@@ -390,9 +643,22 @@
       { s: 16, lat: -34, phase: 4.1 }, { s: 16, lat: 34, phase: 1.3 },
       { s: 2,  lat: 0,   phase: 5.2 }
     ];
-    var others = RACERS.filter(function (r) { return r.id !== playerMeta.id; });
+    /* rivais: o chefão da pista sempre entra (é ele que desbloqueia);
+       no Planeta Final vêm todos os chefões; o resto gira entre os 6 */
+    var others = [];
+    if (currentTrack.id === "planeta") {
+      RACERS.forEach(function (r) { if (r.boss && r.id !== playerMeta.id) others.push(r); });
+    } else if (currentTrack.boss && currentTrack.boss !== playerMeta.id) {
+      others.push(racerById(currentTrack.boss));
+    }
+    var base = RACERS.slice(0, 6).filter(function (r) { return r.id !== playerMeta.id; });
+    for (var bi = 0; others.length < 5 && bi < base.length; bi++)
+      others.push(base[(bi + selectedTrackIdx) % base.length]);
+    others = others.slice(0, 5);
     var grid = slots.map(function (sl, i) {
-      return { meta: others[i], s: sl.s, lat: sl.lat, top: others[i].top - 10, phase: sl.phase };
+      var diff = Math.min(4, selectedTrackIdx * 0.35);
+      return { meta: others[i], s: sl.s, lat: sl.lat,
+               top: others[i].top - 10 + (others[i].boss ? 3 : 0) + diff, phase: sl.phase };
     });
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
@@ -405,7 +671,7 @@
       r.y = rp.y + (Math.cos(rp.ang)) * r.lat;
       r.ang = rp.ang;
     });
-    raceTime = 0; countdown = 3.0; finished = false; particles = []; lapStart = 0; newRecord = false; paused = false;
+    raceTime = 0; countdown = 3.0; finished = false; justUnlocked = null; particles = []; lapStart = 0; newRecord = false; paused = false;
     document.getElementById("pause").classList.remove("show");
     heldItem = null; itemRollT = 0; itemRollFinal = null; rollTickT = 0;
     syncItemButton();
@@ -511,7 +777,8 @@
 
     /* pulinho + derrapada deslizando de lado, com fumaça e turbo ao soltar */
     if (driftPressedEdge && Math.abs(fSpeed) > 20) {
-      player.hopT = 0.34;
+      player.hopDur = currentTrack.theme.horizon === "moon" ? 0.58 : 0.34;   // gravidade da Lua
+      player.hopT = player.hopDur;
       if (steerInput !== 0) player.driftDir = steerInput;
     }
     driftPressedEdge = false;
@@ -539,13 +806,13 @@
     /* virar: forte em velocidade média, um pouco menos no talo; derrapando vira mais */
     var speedFactor = clamp(Math.abs(fSpeed) / 44, 0, 1);
     var highDamp = 1 - 0.26 * clamp((Math.abs(fSpeed) - 92) / 58, 0, 1);
-    var turnRate = 2.05 * playerMeta.turn * speedFactor * highDamp * (player.drifting ? 1.3 : 1);
+    var turnRate = 2.05 * playerMeta.turn * currentTrack.theme.turn * speedFactor * highDamp * (player.drifting ? 1.3 : 1);
     player.ang += player.steerAngle * turnRate * dt * (fSpeed < 0 ? -1 : 1);
     if (player.drifting) player.ang += player.driftDir * 0.2 * speedFactor * dt;
     fx = Math.cos(player.ang); fy = Math.sin(player.ang); rx = -fy; ry = fx;
 
     /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
-    var topSpeed = player.offRoad ? 58 : playerMeta.top;
+    var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top;
     if (player.boostT > 0) topSpeed = 180;
     if (player.starT > 0) {
       player.starT -= dt;
@@ -564,7 +831,7 @@
     player.vx *= dragK; player.vy *= dragK;
 
     /* aderência: no normal o kart gruda na direção; derrapando, desliza de lado */
-    var grip = player.drifting ? 1.5 : (player.hopT > 0 ? 3.2 : 8.5);
+    var grip = (player.drifting ? 1.5 : (player.hopT > 0 ? 3.2 : 8.5)) * currentTrack.theme.grip;
     var latVel = player.vx * rx + player.vy * ry;
     var gripK = 1 - Math.exp(-grip * dt);
     player.vx -= rx * latVel * gripK;
@@ -588,7 +855,7 @@
       var exSide = Math.random() < 0.5 ? -1 : 1;
       particles.push({ x: player.x - fx * 9 + rx * 6 * exSide, y: player.y - fy * 9 + ry * 6 * exSide,
         vx: -fx * 30 + rx * exSide * 5, vy: -fy * 30 + ry * exSide * 5,
-        life: 0.5, maxLife: 0.5, kind: "puff" });
+        life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : "puff" });
     }
     var slideTarget = spd > 15 ? clamp(normAng(Math.atan2(player.vy, player.vx) - player.ang), -0.6, 0.6) : 0;
     player.slideVis += (slideTarget - player.slideVis) * Math.min(1, dt * 8);
@@ -599,7 +866,8 @@
         particles.push({ x: player.x - fx * 7 + rx * 6 * dside, y: player.y - fy * 7 + ry * 6 * dside,
           vx: -fx * 26 + rx * dside * 12 + (Math.random() - 0.5) * 16,
           vy: -fy * 26 + ry * dside * 12 + (Math.random() - 0.5) * 16,
-          life: 0.75, maxLife: 0.75, kind: "dust" });
+          life: 0.75, maxLife: 0.75, kind: currentTrack.vehicle === "jetski" ? "foam" :
+            (currentTrack.theme.horizon === "snow" || currentTrack.theme.horizon === "ice") ? "snow" : "dust" });
       }
     }
 
@@ -676,7 +944,7 @@
       if (r.speed > 42 && Math.random() < dt * 6) {
         particles.push({ x: r.x - Math.cos(r.ang) * 9, y: r.y - Math.sin(r.ang) * 9,
           vx: -Math.cos(r.ang) * 26, vy: -Math.sin(r.ang) * 26,
-          life: 0.5, maxLife: 0.5, kind: "puff" });
+          life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : "puff" });
       }
 
       var p = pointAt(r.s);
@@ -721,7 +989,9 @@
         y: player.y - fy * 8 + ry * 7 * side,
         vx: -fx * 24 + rx * side * 11, vy: -fy * 24 + ry * side * 11,
         life: 0.55, maxLife: 0.55,
-        kind: player.driftTime > 1.25 ? "smokeBlue" : "smoke"
+        kind: currentTrack.vehicle === "jetski" ? "foam" :
+              (currentTrack.theme.horizon === "snow" || currentTrack.theme.horizon === "ice") ? "snow" :
+              player.driftTime > 1.25 ? "smokeBlue" : "smoke"
       });
     }
   }
@@ -872,13 +1142,32 @@
     if (bestLap === 0 || finalLap < bestLap) bestLap = finalLap;
     if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
     saveRecords();
+    /* venceu o chefão da pista? ele vira corredor jogável, salvo no aparelho */
+    justUnlocked = null;
+    if (currentTrack.boss && currentTrack.boss !== playerMeta.id) {
+      var bossMeta = racerById(currentTrack.boss);
+      var bossRival = null;
+      rivals.forEach(function (r) { if (r.meta.id === bossMeta.id) bossRival = r; });
+      if (bossRival && player.progress > bossRival.progress && !isUnlocked(bossMeta)) {
+        unlockedBosses.push(bossMeta.id);
+        saveUnlocks();
+        justUnlocked = bossMeta;
+        buildRacerCards();
+      }
+    }
     var list = standings();
     var pos = positionOf(player.progress);
     var titles = ["1º LUGAR! 🏆", "2º LUGAR! 🥈", "3º LUGAR! 🥉", "4º LUGAR!", "5º LUGAR!", "6º LUGAR!"];
     document.getElementById("finishTitle").textContent = titles[pos - 1];
     document.getElementById("finishText").textContent =
       playerMeta.name + " · " + TOTAL_LAPS + " voltas em " + fmtTime(raceTime) +
+      " · " + currentTrack.name +
       (newRecord ? " · NOVO RECORDE! ⭐" : bestTotal > 0 ? " · recorde " + fmtTime(bestTotal) : "");
+    document.getElementById("unlockLine").textContent = justUnlocked
+      ? "🔓 DESBLOQUEOU: " + justUnlocked.name + " agora é jogável!"
+      : (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
+          ? "Chegue na frente do " + racerById(currentTrack.boss).name + " para desbloqueá-lo!"
+          : "");
     // pódio 2º - 1º - 3º com retratos
     var podium = document.getElementById("podium");
     podium.innerHTML = "";
@@ -946,7 +1235,8 @@
           data[o] = texData[t]; data[o + 1] = texData[t + 1]; data[o + 2] = texData[t + 2];
         } else {
           var chk = (((wx / 64) | 0) + ((wy / 64) | 0)) & 1;
-          data[o] = chk ? 53 : 45; data[o + 1] = chk ? 181 : 168; data[o + 2] = chk ? 88 : 78;
+          var rgb = currentTrack.theme.groundRGB[chk];
+          data[o] = rgb[0]; data[o + 1] = rgb[1]; data[o + 2] = rgb[2];
         }
         data[o + 3] = 255;
         wx += stepX; wy += stepY;
@@ -957,29 +1247,188 @@
   }
 
   function drawSky(ang) {
+    var theme = currentTrack.theme, hz = theme.horizon;
     var grad = ctx.createLinearGradient(0, 0, 0, HORIZON + 6);
-    grad.addColorStop(0, "#19b6e8"); grad.addColorStop(0.75, "#7fe3f7"); grad.addColorStop(1, "#c9f6ff");
+    grad.addColorStop(0, theme.skyTop); grad.addColorStop(0.75, theme.skyMid); grad.addColorStop(1, theme.skyBot);
     ctx.fillStyle = grad; ctx.fillRect(0, -8, W, HORIZON + 10);
     var PAN = 1280;
     var off = ((-ang * 210) % PAN + PAN) % PAN;
+    var dark = hz === "cave" || hz === "moon" || hz === "alien";
     for (var k = -1; k < 2; k++) {
       var ox = k * PAN - off;
-      // nuvens
-      ctx.fillStyle = "rgba(255,255,255,.95)";
-      cloud(ox + 150, 30, 1); cloud(ox + 560, 18, 0.8); cloud(ox + 980, 38, 1.15); cloud(ox + 1210, 22, 0.7);
-      // castelo
-      castle(ox + 330, HORIZON);
-      castle(ox + 1080, HORIZON);
-      // colinas e árvores do horizonte
-      ctx.fillStyle = "#27ae60";
-      for (var i = 0; i < 16; i++) {
-        var hx = ox + i * 84 + ((i * 37) % 30);
-        ctx.beginPath(); ctx.arc(hx, HORIZON + 4, 30 + (i % 3) * 9, Math.PI, 0); ctx.fill();
+      var i, hx, tx;
+      if (dark) { // estrelas / poeira de cristal
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        for (i = 0; i < 70; i++) {
+          var sx = ox + ((i * 173) % PAN), sy = 6 + ((i * 97) % 104);
+          var ss = (i % 3 === 0) ? 2.6 : 1.6;
+          ctx.fillRect(sx, sy, ss, ss);
+        }
+      } else {
+        ctx.fillStyle = "rgba(255,255,255,.95)";
+        cloud(ox + 150, 30, 1); cloud(ox + 560, 18, 0.8); cloud(ox + 980, 38, 1.15); cloud(ox + 1210, 22, 0.7);
       }
-      ctx.fillStyle = "#1e8449";
+      if (hz === "desert" || hz === "fair" || hz === "lake") { // solzão do sertão
+        ctx.fillStyle = "#fff3b0";
+        ctx.beginPath(); ctx.arc(ox + 640, 52, 40, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffd93b";
+        ctx.beginPath(); ctx.arc(ox + 640, 52, 31, 0, Math.PI * 2); ctx.fill();
+      }
+      if (hz === "beach" || hz === "sea") {
+        ctx.fillStyle = "#fff3b0";
+        ctx.beginPath(); ctx.arc(ox + 1040, 40, 27, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffd93b";
+        ctx.beginPath(); ctx.arc(ox + 1040, 40, 21, 0, Math.PI * 2); ctx.fill();
+      }
+      if (hz === "moon") { // Terra no céu
+        ctx.beginPath(); ctx.arc(ox + 980, 44, 27, 0, Math.PI * 2);
+        ctx.fillStyle = "#2f8bff"; ctx.fill();
+        ctx.fillStyle = "#35c95f";
+        ctx.beginPath(); ctx.ellipse(ox + 970, 36, 12, 8, 0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ox + 992, 54, 9, 6, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.85)";
+        ctx.beginPath(); ctx.ellipse(ox + 984, 30, 13, 4.5, 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(ox + 966, 56, 11, 4, -0.2, 0, Math.PI * 2); ctx.fill();
+      }
+      if (hz === "alien") { // planeta com anel
+        ctx.save();
+        ctx.translate(ox + 950, 48); ctx.rotate(-0.28);
+        ctx.beginPath(); ctx.ellipse(0, 0, 62, 15, 0, 0, Math.PI * 2);
+        ctx.lineWidth = 8; ctx.strokeStyle = "rgba(255,126,182,.75)"; ctx.stroke();
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(ox + 950, 48, 30, 0, Math.PI * 2);
+        ctx.fillStyle = "#ff7eb6"; ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.35)";
+        ctx.beginPath(); ctx.ellipse(ox + 938, 38, 13, 8, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "rgba(138,63,252,.55)";
+        ctx.beginPath(); ctx.ellipse(ox + 962, 58, 12, 7, 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      if (hz === "cave") { // estalactites no teto da caverna
+        ctx.fillStyle = "#1d1236";
+        for (i = 0; i < 18; i++) {
+          var stx = ox + i * 74 + ((i * 41) % 30), stl = 26 + (i % 4) * 13;
+          ctx.beginPath();
+          ctx.moveTo(stx - 17, -8); ctx.lineTo(stx + 17, -8); ctx.lineTo(stx, stl);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      if (hz === "hills" || hz === "falls") {
+        castle(ox + 330, HORIZON);
+        castle(ox + 1080, HORIZON);
+      }
+      if (hz === "falls") { // cachoeira + arco-íris
+        var rainbow = ["#e63946", "#ff9f1a", "#ffd93b", "#35c95f", "#37c8ff"];
+        for (i = 0; i < rainbow.length; i++) {
+          ctx.beginPath();
+          ctx.arc(ox + 660, HORIZON + 4, 118 - i * 9, Math.PI * 1.08, Math.PI * 1.92);
+          ctx.lineWidth = 8; ctx.strokeStyle = rainbow[i]; ctx.stroke();
+        }
+        ctx.fillStyle = "#7fe3f7";
+        ctx.fillRect(ox + 626, 46, 68, HORIZON - 46);
+        ctx.fillStyle = "rgba(255,255,255,.75)";
+        for (i = 0; i < 5; i++) ctx.fillRect(ox + 634 + i * 13, 46, 5, HORIZON - 46);
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        ctx.beginPath(); ctx.ellipse(ox + 660, HORIZON - 2, 52, 11, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      if (hz === "fair") { // bandeirolas da feira
+        var flagCols = ["#e63946", "#ffd93b", "#35c95f", "#37c8ff", "#ff7eb6"];
+        for (var row = 0; row < 2; row++) {
+          ctx.strokeStyle = "rgba(90,50,16,.8)"; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          for (i = 0; i <= 16; i++) {
+            var bx = ox + i * 80, by = 16 + row * 34 + Math.sin(i / 16 * Math.PI * 4) * 9;
+            if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
+          }
+          ctx.stroke();
+          for (i = 0; i < 32; i++) {
+            var fx2 = ox + i * 40 + 8, fy2 = 18 + row * 34 + Math.sin((i * 40 + 8) / 1280 * Math.PI * 4) * 9;
+            ctx.fillStyle = flagCols[i % 5];
+            ctx.beginPath();
+            ctx.moveTo(fx2, fy2); ctx.lineTo(fx2 + 17, fy2); ctx.lineTo(fx2 + 8.5, fy2 + 15);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+      }
+      // morros / montanhas / mesas do horizonte
+      ctx.fillStyle = theme.hill;
+      if (hz === "desert" || hz === "fair" || hz === "lake") {
+        for (i = 0; i < 6; i++) { // mesas chapadas do sertão
+          hx = ox + i * 224 + ((i * 53) % 60);
+          ctx.fillRect(hx, HORIZON - 34 - (i % 3) * 9, 150, 40 + (i % 3) * 9);
+          ctx.beginPath();
+          ctx.moveTo(hx - 16, HORIZON + 4); ctx.lineTo(hx, HORIZON - 34 - (i % 3) * 9);
+          ctx.lineTo(hx + 150, HORIZON - 34 - (i % 3) * 9); ctx.lineTo(hx + 166, HORIZON + 4);
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (hz === "snow" || hz === "ice") {
+        for (i = 0; i < 8; i++) { // montanhas nevadas
+          hx = ox + i * 168 + ((i * 37) % 40);
+          var mh = 52 + (i % 3) * 18;
+          ctx.beginPath();
+          ctx.moveTo(hx - 92, HORIZON + 4); ctx.lineTo(hx, HORIZON - mh); ctx.lineTo(hx + 92, HORIZON + 4);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(hx - 24, HORIZON - mh + 24); ctx.lineTo(hx, HORIZON - mh); ctx.lineTo(hx + 24, HORIZON - mh + 24);
+          ctx.lineTo(hx + 9, HORIZON - mh + 17); ctx.lineTo(hx, HORIZON - mh + 24); ctx.lineTo(hx - 9, HORIZON - mh + 17);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = theme.hill;
+        }
+      } else if (hz === "beach" || hz === "sea") {
+        ctx.fillRect(ox, HORIZON - 20, PAN, 24);   // faixa do mar no horizonte
+        ctx.fillStyle = "rgba(255,255,255,.8)";
+        for (i = 0; i < 16; i++) ctx.fillRect(ox + i * 82 + ((i * 29) % 34), HORIZON - 16 + (i % 3) * 5, 30, 3);
+        if (hz === "sea") { // barquinho à vela
+          var boatX = ox + 430;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(boatX, HORIZON - 52); ctx.lineTo(boatX, HORIZON - 20); ctx.lineTo(boatX + 26, HORIZON - 20);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#e63946";
+          ctx.beginPath();
+          ctx.moveTo(boatX - 24, HORIZON - 18); ctx.lineTo(boatX + 30, HORIZON - 18);
+          ctx.lineTo(boatX + 20, HORIZON - 8); ctx.lineTo(boatX - 14, HORIZON - 8);
+          ctx.closePath(); ctx.fill();
+        }
+      } else {
+        for (i = 0; i < 16; i++) {
+          hx = ox + i * 84 + ((i * 37) % 30);
+          ctx.beginPath(); ctx.arc(hx, HORIZON + 4, 30 + (i % 3) * 9, Math.PI, 0); ctx.fill();
+        }
+      }
+      // silhuetas da beira: árvores, pinheiros, cactos, cristais, plantas alien
+      ctx.fillStyle = theme.hill2;
       for (i = 0; i < 22; i++) {
-        var tx = ox + i * 60 + ((i * 53) % 26);
-        ctx.beginPath(); ctx.arc(tx, HORIZON - 6 - (i % 4) * 3, 11 + (i % 3) * 3, 0, Math.PI * 2); ctx.fill();
+        tx = ox + i * 60 + ((i * 53) % 26);
+        var ty = HORIZON - 4 - (i % 4) * 3;
+        if (hz === "snow" || hz === "ice" || hz === "hills" || hz === "falls") {
+          ctx.beginPath();
+          ctx.moveTo(tx - 11, ty + 4); ctx.lineTo(tx, ty - 26 - (i % 3) * 5); ctx.lineTo(tx + 11, ty + 4);
+          ctx.closePath(); ctx.fill();
+        } else if (hz === "desert" || hz === "fair" || hz === "lake") {
+          ctx.fillRect(tx - 3, ty - 24, 6, 28);
+          ctx.fillRect(tx - 11, ty - 18, 5, 12); ctx.fillRect(tx + 6, ty - 21, 5, 14);
+        } else if (hz === "cave" || hz === "alien") {
+          ctx.beginPath();
+          ctx.moveTo(tx - 8, ty + 4); ctx.lineTo(tx, ty - 30 - (i % 3) * 8); ctx.lineTo(tx + 8, ty + 4);
+          ctx.closePath();
+          ctx.fillStyle = i % 3 === 0 ? "#37c8ff" : i % 3 === 1 ? "#ff7eb6" : "#b197fc";
+          ctx.fill();
+          ctx.fillStyle = theme.hill2;
+        } else if (hz === "beach") {
+          ctx.fillRect(tx - 2, ty - 20, 4, 24);
+          ctx.beginPath(); ctx.arc(tx, ty - 22, 13, Math.PI, 0); ctx.fill();
+        } else if (hz !== "sea" && hz !== "moon") {
+          ctx.beginPath(); ctx.arc(tx, ty - 6, 11 + (i % 3) * 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (hz === "snow" || hz === "ice") { // neve caindo
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        for (i = 0; i < 46; i++) {
+          var nx = ox + ((i * 149 + Math.floor(performance.now() / 28) * (1 + i % 3)) % PAN);
+          var ny = (i * 83 + Math.floor(performance.now() / 36) * (2 + i % 2)) % (HORIZON + 8);
+          ctx.beginPath(); ctx.arc(nx, ny, 1.8 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
   }
@@ -1100,10 +1549,19 @@
       tartaruga:   { body: "#ffc61a", light: "#ffe066", dark: "#d99a06", deep: "#9c6d04" },
       gaivota:     { body: "#e8eef4", light: "#ffffff", dark: "#8fa6ba", deep: "#5b6b82" },
       cachorrinho: { body: "#8a3ffc", light: "#b197fc", dark: "#5f27b8", deep: "#3d1678" },
-      macaco:      { body: "#2f9e44", light: "#69db7c", dark: "#1e6b2e", deep: "#12451d" }
+      macaco:      { body: "#2f9e44", light: "#69db7c", dark: "#1e6b2e", deep: "#12451d" },
+      tubarao:     { body: "#5b7a99", light: "#9fc7e8", dark: "#39536e", deep: "#24394e" },
+      ciclope:     { body: "#37b558", light: "#7be495", dark: "#1e7a3c", deep: "#124d25" },
+      reisol:      { body: "#ff9f1a", light: "#ffd93b", dark: "#d97a06", deep: "#9c5604" },
+      reigelo:     { body: "#37c8ff", light: "#bdeaff", dark: "#1598c9", deep: "#0d6e96" },
+      imperador:   { body: "#8a3ffc", light: "#d0bfff", dark: "#5f27b8", deep: "#3d1678" }
     };
     var pal = PALS[kind] || PALS.guardiao;
     var sideAmt = clamp(mo.side || 0, -1, 1);
+    if (currentTrack.vehicle === "jetski") {
+      drawJetSki(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, lean, yaw, mo);
+      return;
+    }
     if (Math.abs(sideAmt) > 0.30) {
       drawKartSide(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, mo);
       return;
@@ -1200,6 +1658,29 @@
       ctx.fillStyle = "#ffd93b"; ctx.fill();
       ctx.lineWidth = 1.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
       ell(8.6 * u, -20 * u, 1.8 * u, 1.8 * u, "#6b421c", 0, 0);
+    } else if (kind === "tubarao") {
+      ctx.beginPath();
+      ctx.moveTo(-6 * u, -11 * u); ctx.quadraticCurveTo(2 * u, -25 * u, 7 * u, -11 * u);
+      ctx.closePath(); ctx.fillStyle = "#5b7a99"; ctx.fill();
+      ctx.lineWidth = 1.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    } else if (kind === "ciclope") {
+      ell(0, -17.5 * u, 6.4 * u, 6.4 * u, "#ffffff", 1.6 * u, 0);
+      ell(0, -17.5 * u, 3 * u, 3 * u, "#1c2430", 0, 0);
+    } else if (kind === "reisol") {
+      starPath(0, -17.5 * u, 7 * u, "#ff9f1a", 1.6 * u);
+      ell(0, -17.5 * u, 3.2 * u, 3.2 * u, "#ffd93b", 0, 0);
+    } else if (kind === "reigelo") {
+      ctx.strokeStyle = "#37c8ff"; ctx.lineWidth = 2.2 * u; ctx.lineCap = "round";
+      for (var fi = 0; fi < 3; fi++) {
+        var fa = fi * Math.PI / 3;
+        ctx.beginPath();
+        ctx.moveTo(-Math.cos(fa) * 6 * u, -17.5 * u - Math.sin(fa) * 6 * u);
+        ctx.lineTo(Math.cos(fa) * 6 * u, -17.5 * u + Math.sin(fa) * 6 * u);
+        ctx.stroke();
+      }
+    } else if (kind === "imperador") {
+      ell(0, -17.5 * u, 4.6 * u, 6.2 * u, "#e63946", 1.6 * u, 0);
+      shine(-1.6 * u, -20 * u, 1.6 * u, 2.4 * u, -0.4, 0.8);
     } else {
       ctx.beginPath();
       for (var hi = 0; hi < 6; hi++) {
@@ -1236,12 +1717,7 @@
     ctx.translate(0, -38 * u);
     ctx.rotate(charRoll);
     ctx.translate(swayX, 47 * u + charBob);
-    if (kind === "guardiao") drawGuardiao(u);
-    else if (kind === "caranguejo") drawCrab(u);
-    else if (kind === "gaivota") drawSeagull(u);
-    else if (kind === "cachorrinho") drawPuppy(u);
-    else if (kind === "macaco") drawMonkey(u);
-    else drawTurtle(u);
+    drawCharBack(kind, u);
     ctx.restore();
     // borda da frente do cockpit por cima do quadril: ele está dentro do kart
     ctx.beginPath();
@@ -1407,7 +1883,8 @@
     else if (kind === "tartaruga") ell(-6 * u, -27 * u, 6.2 * u, 5.4 * u, "#2fa84e", 1.6 * u, 0);
     else if (kind === "gaivota") ell(-6 * u, -27 * u, 5.4 * u, 6.4 * u, "#37c8ff", 1.6 * u, 0);
     else if (kind === "cachorrinho") ell(-6 * u, -25 * u, 5.4 * u, 4.4 * u, "#2b2b33", 1.4 * u, 0);
-    else ell(-6 * u, -28 * u, 7 * u, 4.6 * u, "#ffd93b", 1.6 * u, 0);
+    else if (kind === "macaco") ell(-6 * u, -28 * u, 7 * u, 4.6 * u, "#ffd93b", 1.6 * u, 0);
+    else ell(-6 * u, -27 * u, 5.6 * u, 6.4 * u, pal.dark, 1.6 * u, 0);
     // farol no bico e escapamento na rabeta
     ell(56 * u, -21 * u, 5 * u, 4.4 * u, "#fff6bf", 2.4 * u, 0);
     rrect(-58 * u, -18 * u, 11 * u, 8 * u, 3.5 * u, gradY(-18 * u, -10 * u, "#f4f7fb", "#8b95a8"), 2.4 * u);
@@ -1554,7 +2031,7 @@
       ell(18 * u, -93 * u, 3 * u, 3.6 * u, "#1c2430", 0, 0);
       shine(16.4 * u, -96 * u, 1.5 * u, 1.5 * u, 0, 0.95);
       blush(10 * u, -85 * u, 4.4 * u, 3.2 * u);
-    } else { // macaco
+    } else if (kind === "macaco") {
       var mfur = "#8a5a2b", mface = "#f2c894";
       ctx.strokeStyle = OUTLINE; ctx.lineWidth = 8.5 * u; ctx.lineCap = "round";
       ctx.beginPath(); ctx.arc(-36 * u, -62 * u, 11 * u, Math.PI * 0.5, Math.PI * 2.1); ctx.stroke(); // rabo enrolado
@@ -1580,7 +2057,693 @@
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(20 * u, -84.5 * u, 5 * u, Math.PI * 0.12, Math.PI * 0.55); ctx.closePath(); ctx.fill();
       blush(12 * u, -86 * u, 4.4 * u, 3.2 * u);
+    } else {
+      drawBossSide(kind, u, mo);
     }
+  }
+
+  function drawCharBack(kind, u) {
+    if (kind === "guardiao") drawGuardiao(u);
+    else if (kind === "caranguejo") drawCrab(u);
+    else if (kind === "gaivota") drawSeagull(u);
+    else if (kind === "cachorrinho") drawPuppy(u);
+    else if (kind === "macaco") drawMonkey(u);
+    else if (kind === "tartaruga") drawTurtle(u);
+    else drawBossBack(kind, u);
+  }
+
+  /* chefões de COSTAS, sentados e olhando para a frente */
+  function drawBossBack(kind, u) {
+    if (kind === "tubarao") {
+      // nadadeiras até o volante
+      limb([[-18 * u, -66 * u], [-32 * u, -58 * u], [-18 * u, -49 * u]], 10 * u, "#5b7a99");
+      limb([[18 * u, -66 * u], [32 * u, -58 * u], [18 * u, -49 * u]], 10 * u, "#5b7a99");
+      ell(-17 * u, -48 * u, 6 * u, 5 * u, "#39536e", 2.6 * u, 0);
+      ell(17 * u, -48 * u, 6 * u, 5 * u, "#39536e", 2.6 * u, 0);
+      // corpo cinza-azulado com barriga clara nas costas baixas
+      ell(0, -62 * u, 25 * u, 22 * u, gradY(-84 * u, -40 * u, "#9fc7e8", "#5b7a99"), 3.4 * u, 0);
+      shine(-11 * u, -74 * u, 9 * u, 4.5 * u, -0.45, 0.55);
+      // nadadeira dorsal bem no meio das costas
+      ctx.beginPath();
+      ctx.moveTo(-4 * u, -52 * u);
+      ctx.quadraticCurveTo(2 * u, -84 * u, 13 * u, -88 * u);
+      ctx.quadraticCurveTo(10 * u, -66 * u, 12 * u, -52 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-88 * u, -52 * u, "#7ba7c9", "#39536e"); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      // cabeça de tubarão de costas + guelras
+      ell(0, -96 * u, 21 * u, 19 * u, gradY(-115 * u, -77 * u, "#9fc7e8", "#5b7a99"), 3.4 * u, 0);
+      shine(-8 * u, -108 * u, 8 * u, 4.5 * u, -0.55, 0.6);
+      ctx.strokeStyle = "rgba(36,57,78,.65)"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
+      [-1, 1].forEach(function (sd) {
+        for (var gi = 0; gi < 3; gi++) {
+          ctx.beginPath();
+          ctx.arc(sd * (13 + gi * 3.4) * u, -94 * u, 7 * u, Math.PI * 0.3, Math.PI * 0.72);
+          ctx.stroke();
+        }
+      });
+      // pontinha da nadadeira do topo
+      ctx.beginPath();
+      ctx.moveTo(-3 * u, -112 * u); ctx.quadraticCurveTo(3 * u, -126 * u, 10 * u, -124 * u);
+      ctx.quadraticCurveTo(7 * u, -116 * u, 8 * u, -111 * u); ctx.closePath();
+      ctx.fillStyle = "#39536e"; ctx.fill();
+      ctx.lineWidth = 2.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    } else if (kind === "ciclope") {
+      var gskin = "#57cc74", gdark = "#2fa84e";
+      limb([[-19 * u, -68 * u], [-33 * u, -58 * u], [-18 * u, -49 * u]], 12 * u, gskin);
+      limb([[19 * u, -68 * u], [33 * u, -58 * u], [18 * u, -49 * u]], 12 * u, gskin);
+      ell(-17 * u, -48 * u, 6.4 * u, 5.4 * u, gdark, 2.6 * u, 0);
+      ell(17 * u, -48 * u, 6.4 * u, 5.4 * u, gdark, 2.6 * u, 0);
+      // colete de couro marrom nas costas musculosas
+      ell(0, -62 * u, 26 * u, 22 * u, gradY(-84 * u, -40 * u, "#a8733d", "#6b421c"), 3.4 * u, 0);
+      ctx.strokeStyle = "#4d2c10"; ctx.lineWidth = 3 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-20 * u, -76 * u); ctx.lineTo(20 * u, -50 * u); ctx.stroke();
+      ell(0, -63 * u, 5 * u, 5 * u, "#ffd93b", 2.2 * u, 0);
+      shine(-12 * u, -76 * u, 8 * u, 4 * u, -0.45, 0.4);
+      // orelhas pontudas
+      [-1, 1].forEach(function (sd) {
+        ctx.beginPath();
+        ctx.moveTo(sd * 17 * u, -104 * u); ctx.lineTo(sd * 30 * u, -112 * u); ctx.lineTo(sd * 20 * u, -90 * u);
+        ctx.closePath();
+        ctx.fillStyle = gskin; ctx.fill();
+        ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      });
+      // COSTAS da cabeçona verde de um olho só, olhando p/ frente
+      ell(0, -97 * u, 22 * u, 20 * u, gradY(-117 * u, -77 * u, "#8fe388", gskin), 3.4 * u, 0);
+      shine(-9 * u, -109 * u, 9 * u, 5 * u, -0.55, 0.55);
+      ctx.strokeStyle = "rgba(23,99,47,.55)"; ctx.lineWidth = 2.6 * u;
+      ctx.beginPath(); ctx.arc(0, -95 * u, 13 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+      // chifre no topo + tufo de cabelo
+      ctx.beginPath();
+      ctx.moveTo(-6 * u, -114 * u); ctx.quadraticCurveTo(0, -132 * u, 9 * u, -130 * u);
+      ctx.quadraticCurveTo(6 * u, -120 * u, 7 * u, -113 * u); ctx.closePath();
+      ctx.fillStyle = "#f7e3b8"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      limb([[-10 * u, -112 * u], [-14 * u, -121 * u]], 5 * u, "#17632f");
+      limb([[12 * u, -111 * u], [17 * u, -119 * u]], 5 * u, "#17632f");
+    } else if (kind === "reisol") {
+      // manto dourado com sol bordado nas costas
+      limb([[-18 * u, -66 * u], [-32 * u, -58 * u], [-18 * u, -49 * u]], 10.5 * u, "#f6b98a");
+      limb([[18 * u, -66 * u], [32 * u, -58 * u], [18 * u, -49 * u]], 10.5 * u, "#f6b98a");
+      ell(-17 * u, -48 * u, 6 * u, 5.2 * u, "#f6b98a", 2.6 * u, 0);
+      ell(17 * u, -48 * u, 6 * u, 5.2 * u, "#f6b98a", 2.6 * u, 0);
+      ctx.beginPath();
+      ctx.moveTo(-24 * u, -80 * u); ctx.quadraticCurveTo(0, -86 * u, 24 * u, -80 * u);
+      ctx.quadraticCurveTo(27 * u, -58 * u, 22 * u, -42 * u);
+      ctx.quadraticCurveTo(0, -37 * u, -22 * u, -42 * u);
+      ctx.quadraticCurveTo(-27 * u, -58 * u, -24 * u, -80 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-86 * u, -40 * u, "#ffd93b", "#ff9f1a"); ctx.fill();
+      ctx.lineWidth = 3.4 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      starPath(0, -60 * u, 11 * u, "#e85d04", 2.2 * u);
+      ell(0, -60 * u, 5 * u, 5 * u, "#fff3b0", 0, 0);
+      // raios do sol ao redor da cabeça
+      for (var ri = 0; ri < 12; ri++) {
+        var ra = ri * Math.PI / 6;
+        var rx1 = Math.cos(ra) * 24 * u, ry1 = -97 * u + Math.sin(ra) * 23 * u;
+        var rx2 = Math.cos(ra) * 35 * u, ry2 = -97 * u + Math.sin(ra) * 34 * u;
+        limb([[rx1, ry1], [rx2, ry2]], 6 * u, ri % 2 ? "#ff9f1a" : "#ffd93b");
+      }
+      ell(0, -97 * u, 22 * u, 20.5 * u, gradY(-118 * u, -77 * u, "#ffe66d", "#ffb703"), 3.4 * u, 0);
+      shine(-8 * u, -110 * u, 9 * u, 5 * u, -0.55, 0.7);
+      // coroa de ouro por cima dos raios
+      ctx.beginPath();
+      ctx.moveTo(-14 * u, -112 * u); ctx.lineTo(-14 * u, -126 * u); ctx.lineTo(-7 * u, -117 * u);
+      ctx.lineTo(0, -129 * u); ctx.lineTo(7 * u, -117 * u); ctx.lineTo(14 * u, -126 * u);
+      ctx.lineTo(14 * u, -112 * u); ctx.closePath();
+      ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(0, -117 * u, 3.4 * u, 3.4 * u, "#e63946", 1.8 * u, 0);
+    } else if (kind === "reigelo") {
+      limb([[-18 * u, -66 * u], [-32 * u, -58 * u], [-18 * u, -49 * u]], 10.5 * u, "#bdeaff");
+      limb([[18 * u, -66 * u], [32 * u, -58 * u], [18 * u, -49 * u]], 10.5 * u, "#bdeaff");
+      ell(-17 * u, -48 * u, 6 * u, 5.2 * u, "#eaf7ff", 2.6 * u, 0);
+      ell(17 * u, -48 * u, 6 * u, 5.2 * u, "#eaf7ff", 2.6 * u, 0);
+      // manto azul de gelo com gola de pele branca
+      ctx.beginPath();
+      ctx.moveTo(-24 * u, -80 * u); ctx.quadraticCurveTo(0, -86 * u, 24 * u, -80 * u);
+      ctx.quadraticCurveTo(27 * u, -58 * u, 22 * u, -42 * u);
+      ctx.quadraticCurveTo(0, -37 * u, -22 * u, -42 * u);
+      ctx.quadraticCurveTo(-27 * u, -58 * u, -24 * u, -80 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-86 * u, -40 * u, "#37c8ff", "#1598c9"); ctx.fill();
+      ctx.lineWidth = 3.4 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 3 * u; ctx.lineCap = "round";
+      for (var fi = 0; fi < 3; fi++) {
+        var fa = fi * Math.PI / 3;
+        ctx.beginPath();
+        ctx.moveTo(-Math.cos(fa) * 8 * u, -60 * u - Math.sin(fa) * 8 * u);
+        ctx.lineTo(Math.cos(fa) * 8 * u, -60 * u + Math.sin(fa) * 8 * u);
+        ctx.stroke();
+      }
+      ell(0, -80 * u, 20 * u, 8 * u, "#ffffff", 2.8 * u, 0);   // gola de pele
+      // cabelo branco comprido nas costas da cabeça
+      ell(0, -94 * u, 21 * u, 24 * u, gradY(-118 * u, -70 * u, "#ffffff", "#d7e9f7"), 3.4 * u, 0);
+      ctx.strokeStyle = "rgba(120,170,210,.7)"; ctx.lineWidth = 2.6 * u;
+      [-12, -5, 3, 11].forEach(function (hx) {
+        ctx.beginPath(); ctx.moveTo(hx * u, -112 * u);
+        ctx.quadraticCurveTo((hx - 2) * u, -92 * u, hx * u, -74 * u); ctx.stroke();
+      });
+      shine(-9 * u, -109 * u, 8 * u, 4.5 * u, -0.55, 0.8);
+      // coroa de pontas de gelo
+      ctx.beginPath();
+      ctx.moveTo(-16 * u, -110 * u);
+      ctx.lineTo(-15 * u, -128 * u); ctx.lineTo(-8 * u, -116 * u);
+      ctx.lineTo(-3 * u, -134 * u); ctx.lineTo(3 * u, -117 * u);
+      ctx.lineTo(9 * u, -130 * u); ctx.lineTo(15 * u, -116 * u);
+      ctx.lineTo(16 * u, -110 * u); ctx.closePath();
+      ctx.fillStyle = gradY(-134 * u, -110 * u, "#eaf7ff", "#8fd8f2"); ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(0, -114 * u, 3.4 * u, 4.2 * u, "#37c8ff", 1.8 * u, 0);
+    } else { // imperador
+      // capa roxa com gola alta e ombreiras douradas
+      limb([[-18 * u, -66 * u], [-32 * u, -58 * u], [-18 * u, -49 * u]], 10.5 * u, "#5f27b8");
+      limb([[18 * u, -66 * u], [32 * u, -58 * u], [18 * u, -49 * u]], 10.5 * u, "#5f27b8");
+      ell(-17 * u, -48 * u, 6 * u, 5.2 * u, "#d0bfff", 2.6 * u, 0);
+      ell(17 * u, -48 * u, 6 * u, 5.2 * u, "#d0bfff", 2.6 * u, 0);
+      ctx.beginPath();
+      ctx.moveTo(-25 * u, -82 * u); ctx.quadraticCurveTo(0, -88 * u, 25 * u, -82 * u);
+      ctx.quadraticCurveTo(29 * u, -56 * u, 23 * u, -40 * u);
+      ctx.quadraticCurveTo(0, -35 * u, -23 * u, -40 * u);
+      ctx.quadraticCurveTo(-29 * u, -56 * u, -25 * u, -82 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-88 * u, -38 * u, "#8a3ffc", "#3d1678"); ctx.fill();
+      ctx.lineWidth = 3.4 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.strokeStyle = "#ffd93b"; ctx.lineWidth = 3 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(0, -84 * u); ctx.lineTo(0, -42 * u); ctx.stroke();
+      ell(0, -62 * u, 6 * u, 7.5 * u, "#e63946", 2.2 * u, 0);   // gema nas costas da capa
+      shine(-2 * u, -65 * u, 2 * u, 3 * u, -0.4, 0.8);
+      [-24, 24].forEach(function (sx) {   // ombreiras
+        ell(sx * u, -78 * u, 10 * u, 8 * u, gradY(-86 * u, -70 * u, "#ffe66d", "#d99a06"), 2.8 * u, 0);
+      });
+      // capacete roxo de costas com crista dourada
+      ell(0, -97 * u, 21 * u, 20 * u, gradY(-117 * u, -77 * u, "#b197fc", "#5f27b8"), 3.4 * u, 0);
+      shine(-8 * u, -109 * u, 8 * u, 4.5 * u, -0.55, 0.6);
+      ctx.beginPath();
+      ctx.moveTo(-4 * u, -114 * u);
+      ctx.quadraticCurveTo(0, -134 * u, 10 * u, -130 * u);
+      ctx.quadraticCurveTo(6 * u, -120 * u, 8 * u, -112 * u);
+      ctx.closePath();
+      ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      [-1, 1].forEach(function (sd) {   // chifrinhos laterais do capacete
+        ctx.beginPath();
+        ctx.moveTo(sd * 18 * u, -106 * u); ctx.lineTo(sd * 29 * u, -116 * u); ctx.lineTo(sd * 21 * u, -94 * u);
+        ctx.closePath();
+        ctx.fillStyle = "#ffd93b"; ctx.fill();
+        ctx.lineWidth = 2.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      });
+    }
+  }
+
+  /* chefões de PERFIL na curva, olhando para a frente (+x) */
+  function drawBossSide(kind, u, mo) {
+    if (kind === "tubarao") {
+      ctx.beginPath();   // cauda atrás
+      ctx.moveTo(-26 * u, -58 * u); ctx.lineTo(-46 * u, -76 * u); ctx.lineTo(-42 * u, -54 * u);
+      ctx.lineTo(-46 * u, -38 * u); ctx.closePath();
+      ctx.fillStyle = "#39536e"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(-6 * u, -62 * u, 26 * u, 21 * u, gradY(-83 * u, -41 * u, "#9fc7e8", "#5b7a99"), 3.4 * u, 0);
+      ell(2 * u, -52 * u, 18 * u, 11 * u, "#eaf6ff", 0, 0);   // barriga clara
+      ctx.beginPath();   // dorsal de lado
+      ctx.moveTo(-16 * u, -76 * u); ctx.quadraticCurveTo(-8 * u, -98 * u, 4 * u, -100 * u);
+      ctx.quadraticCurveTo(-2 * u, -86 * u, 2 * u, -76 * u); ctx.closePath();
+      ctx.fillStyle = "#39536e"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      limb([[8 * u, -66 * u], [20 * u, -58 * u], [29 * u, -52 * u]], 10 * u, "#5b7a99");
+      ell(30 * u, -52 * u, 6 * u, 5 * u, "#39536e", 2.6 * u, 0);
+      // focinho pontudo com dentões para a frente
+      ctx.beginPath();
+      ctx.moveTo(-4 * u, -108 * u);
+      ctx.quadraticCurveTo(24 * u, -106 * u, 38 * u, -92 * u);
+      ctx.quadraticCurveTo(26 * u, -84 * u, 8 * u, -82 * u);
+      ctx.quadraticCurveTo(-8 * u, -88 * u, -4 * u, -108 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-108 * u, -82 * u, "#9fc7e8", "#5b7a99"); ctx.fill();
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      for (var ti = 0; ti < 4; ti++) {
+        var tx = (14 + ti * 6) * u;
+        ctx.beginPath();
+        ctx.moveTo(tx, -88 * u); ctx.lineTo(tx + 4.6 * u, -88 * u); ctx.lineTo(tx + 2.3 * u, -81 * u);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.strokeStyle = "#24394e"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(8 * u, -88 * u); ctx.quadraticCurveTo(22 * u, -85 * u, 36 * u, -91 * u); ctx.stroke();
+      ell(16 * u, -98 * u, 5 * u, 5.6 * u, "#ffffff", 2.6 * u, 0);
+      ell(18 * u, -97 * u, 2.7 * u, 3.2 * u, "#1c2430", 0, 0);
+      shine(15 * u, -100.5 * u, 1.4 * u, 1.4 * u, 0, 0.95);
+      ctx.strokeStyle = "rgba(36,57,78,.65)"; ctx.lineWidth = 2.4 * u;
+      [0, 1, 2].forEach(function (gi) {
+        ctx.beginPath(); ctx.arc((2 - gi * 4) * u, -94 * u, 6 * u, Math.PI * 0.35, Math.PI * 0.68); ctx.stroke();
+      });
+    } else if (kind === "ciclope") {
+      ell(-8 * u, -62 * u, 25 * u, 21 * u, gradY(-83 * u, -41 * u, "#a8733d", "#6b421c"), 3.4 * u, 0);
+      limb([[6 * u, -68 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 12 * u, "#57cc74");
+      ell(30 * u, -52 * u, 6.4 * u, 5.4 * u, "#2fa84e", 2.6 * u, 0);
+      ctx.beginPath();   // orelha pontuda
+      ctx.moveTo(-8 * u, -102 * u); ctx.lineTo(-22 * u, -110 * u); ctx.lineTo(-12 * u, -88 * u);
+      ctx.closePath(); ctx.fillStyle = "#57cc74"; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(8 * u, -94 * u, 20 * u, 19 * u, gradY(-113 * u, -75 * u, "#8fe388", "#57cc74"), 3.4 * u, 0);
+      shine(0, -105 * u, 7 * u, 4 * u, -0.5, 0.55);
+      ctx.beginPath();   // chifre
+      ctx.moveTo(2 * u, -111 * u); ctx.quadraticCurveTo(8 * u, -128 * u, 17 * u, -126 * u);
+      ctx.quadraticCurveTo(13 * u, -117 * u, 14 * u, -110 * u); ctx.closePath();
+      ctx.fillStyle = "#f7e3b8"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      // UM olhão olhando para a frente
+      ell(17 * u, -97 * u, 9.5 * u, 10.5 * u, "#ffffff", 3 * u, 0);
+      ell(20.5 * u, -96 * u, 4.6 * u, 5.4 * u, "#1c2430", 0, 0);
+      shine(16 * u, -101 * u, 2.2 * u, 2.2 * u, 0, 0.95);
+      ctx.strokeStyle = "#17632f"; ctx.lineWidth = 4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(8 * u, -108 * u); ctx.lineTo(26 * u, -106 * u); ctx.stroke();
+      // boca com presa para cima
+      ctx.fillStyle = "#7d2e1d";
+      ctx.beginPath(); ctx.arc(19 * u, -82 * u, 7 * u, Math.PI * 0.05, Math.PI * 0.7); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(22 * u, -79 * u); ctx.lineTo(26 * u, -79 * u); ctx.lineTo(24 * u, -86 * u);
+      ctx.closePath(); ctx.fill();
+      blush(10 * u, -85 * u, 4.6 * u, 3.4 * u);
+    } else if (kind === "reisol") {
+      ell(-8 * u, -62 * u, 25 * u, 21 * u, gradY(-83 * u, -41 * u, "#ffd93b", "#ff9f1a"), 3.4 * u, 0);
+      starPath(-12 * u, -62 * u, 7 * u, "#e85d04", 1.8 * u);
+      limb([[6 * u, -68 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 10.5 * u, "#f6b98a");
+      ell(30 * u, -52 * u, 6 * u, 5.2 * u, "#f6b98a", 2.6 * u, 0);
+      for (var ri = 0; ri < 12; ri++) {
+        var ra = ri * Math.PI / 6;
+        limb([[8 * u + Math.cos(ra) * 21 * u, -94 * u + Math.sin(ra) * 20 * u],
+              [8 * u + Math.cos(ra) * 31 * u, -94 * u + Math.sin(ra) * 30 * u]],
+             5.5 * u, ri % 2 ? "#ff9f1a" : "#ffd93b");
+      }
+      ell(8 * u, -94 * u, 19.5 * u, 18.5 * u, gradY(-113 * u, -76 * u, "#ffe66d", "#ffb703"), 3.4 * u, 0);
+      shine(1 * u, -105 * u, 7 * u, 4 * u, -0.5, 0.7);
+      ctx.beginPath();   // coroa de lado
+      ctx.moveTo(-4 * u, -108 * u); ctx.lineTo(-4 * u, -121 * u); ctx.lineTo(3 * u, -113 * u);
+      ctx.lineTo(9 * u, -124 * u); ctx.lineTo(15 * u, -113 * u); ctx.lineTo(20 * u, -120 * u);
+      ctx.lineTo(20 * u, -108 * u); ctx.closePath();
+      ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(8 * u, -112 * u, 3 * u, 3 * u, "#e63946", 1.6 * u, 0);
+      ell(17 * u, -96 * u, 5.2 * u, 6 * u, "#ffffff", 2.6 * u, 0);
+      ell(19 * u, -95 * u, 2.8 * u, 3.4 * u, "#1c2430", 0, 0);
+      shine(15.6 * u, -98.5 * u, 1.4 * u, 1.4 * u, 0, 0.95);
+      ell(26 * u, -90 * u, 4.4 * u, 3.8 * u, "#ffb703", 2.2 * u, 0);   // nariz
+      ctx.strokeStyle = "#9c5604"; ctx.lineWidth = 3 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(17 * u, -85 * u, 6.4 * u, Math.PI * 0.08, Math.PI * 0.62); ctx.stroke();
+      blush(12 * u, -87 * u, 4.6 * u, 3.4 * u);
+    } else if (kind === "reigelo") {
+      ell(-8 * u, -62 * u, 25 * u, 21 * u, gradY(-83 * u, -41 * u, "#37c8ff", "#1598c9"), 3.4 * u, 0);
+      ell(-4 * u, -79 * u, 17 * u, 7 * u, "#ffffff", 2.6 * u, 0);
+      limb([[6 * u, -68 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 10.5 * u, "#bdeaff");
+      ell(30 * u, -52 * u, 6 * u, 5.2 * u, "#eaf7ff", 2.6 * u, 0);
+      // cabelo e barba brancos de perfil
+      ell(2 * u, -90 * u, 19 * u, 23 * u, gradY(-113 * u, -67 * u, "#ffffff", "#d7e9f7"), 3.4 * u, 0);
+      ell(14 * u, -92 * u, 15 * u, 15 * u, gradY(-107 * u, -77 * u, "#eaf7ff", "#bdeaff"), 3 * u, 0);
+      ctx.beginPath();   // barba pontuda para a frente/baixo
+      ctx.moveTo(8 * u, -84 * u); ctx.quadraticCurveTo(26 * u, -82 * u, 24 * u, -66 * u);
+      ctx.quadraticCurveTo(16 * u, -74 * u, 12 * u, -66 * u);
+      ctx.quadraticCurveTo(6 * u, -76 * u, 8 * u, -84 * u);
+      ctx.closePath(); ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.beginPath();   // coroa de gelo de lado
+      ctx.moveTo(-6 * u, -106 * u); ctx.lineTo(-5 * u, -124 * u); ctx.lineTo(2 * u, -112 * u);
+      ctx.lineTo(8 * u, -129 * u); ctx.lineTo(14 * u, -113 * u); ctx.lineTo(20 * u, -122 * u);
+      ctx.lineTo(21 * u, -106 * u); ctx.closePath();
+      ctx.fillStyle = gradY(-129 * u, -106 * u, "#eaf7ff", "#8fd8f2"); ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(17 * u, -95 * u, 5 * u, 5.8 * u, "#ffffff", 2.6 * u, 0);
+      ell(19 * u, -94 * u, 2.7 * u, 3.3 * u, "#144a96", 0, 0);
+      shine(15.6 * u, -97.5 * u, 1.4 * u, 1.4 * u, 0, 0.95);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4.4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(11 * u, -102 * u); ctx.lineTo(23 * u, -101 * u); ctx.stroke();  // sobrancelha branca
+      ell(27 * u, -89 * u, 4.2 * u, 3.6 * u, "#bdeaff", 2.2 * u, 0);
+    } else { // imperador
+      ctx.beginPath();   // capa voando atrás
+      ctx.moveTo(-16 * u, -80 * u);
+      ctx.quadraticCurveTo(-44 * u, -72 * u, -46 * u, -46 * u);
+      ctx.quadraticCurveTo(-30 * u, -52 * u, -18 * u, -44 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-80 * u, -44 * u, "#8a3ffc", "#3d1678"); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(-8 * u, -62 * u, 24 * u, 20 * u, gradY(-82 * u, -42 * u, "#8a3ffc", "#5f27b8"), 3.4 * u, 0);
+      ell(-16 * u, -76 * u, 9.5 * u, 7.5 * u, gradY(-84 * u, -69 * u, "#ffe66d", "#d99a06"), 2.8 * u, 0);
+      limb([[6 * u, -68 * u], [18 * u, -58 * u], [29 * u, -52 * u]], 10.5 * u, "#5f27b8");
+      ell(30 * u, -52 * u, 6 * u, 5.2 * u, "#d0bfff", 2.6 * u, 0);
+      // capacete roxo de perfil com crista e chifre
+      ell(8 * u, -94 * u, 19.5 * u, 18.5 * u, gradY(-113 * u, -76 * u, "#b197fc", "#5f27b8"), 3.4 * u, 0);
+      shine(1 * u, -105 * u, 7 * u, 4 * u, -0.5, 0.6);
+      ctx.beginPath();
+      ctx.moveTo(0, -110 * u); ctx.quadraticCurveTo(6 * u, -129 * u, 16 * u, -125 * u);
+      ctx.quadraticCurveTo(11 * u, -116 * u, 13 * u, -109 * u); ctx.closePath();
+      ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-8 * u, -104 * u); ctx.lineTo(-20 * u, -114 * u); ctx.lineTo(-11 * u, -90 * u);
+      ctx.closePath(); ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 2.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      // rosto de perfil: olho brilhando e queixo de imperador
+      ell(16 * u, -90 * u, 13 * u, 12.5 * u, gradY(-103 * u, -78 * u, "#d0bfff", "#9775fa"), 2.8 * u, 0);
+      ell(19 * u, -95 * u, 5 * u, 5.8 * u, "#2a0a4d", 2.4 * u, 0);
+      ell(20.5 * u, -94.5 * u, 2.2 * u, 2.8 * u, "#ff2e3e", 0, 0);
+      ctx.strokeStyle = "#3d1678"; ctx.lineWidth = 3.4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(12 * u, -102 * u); ctx.lineTo(24 * u, -100 * u); ctx.stroke();
+      ctx.beginPath(); ctx.arc(19 * u, -84 * u, 5.6 * u, Math.PI * 0.1, Math.PI * 0.55); ctx.stroke();
+      ell(8 * u, -108 * u, 3.6 * u, 4.6 * u, "#e63946", 1.8 * u, 0);   // gema do capacete
+    }
+  }
+
+  /* retrato de frente dos chefões (cartão e pódio) */
+  function drawBossPortrait(kind, u) {
+    if (kind === "tubarao") {
+      ell(0, 42 * u, 36 * u, 22 * u, gradY(20 * u, 64 * u, "#9fc7e8", "#5b7a99"), 3.6 * u, 0);
+      ell(0, 44 * u, 22 * u, 15 * u, "#eaf6ff", 2.6 * u, 0);
+      ctx.beginPath();   // dorsal no topo
+      ctx.moveTo(-4 * u, -30 * u); ctx.quadraticCurveTo(2 * u, -52 * u, 13 * u, -50 * u);
+      ctx.quadraticCurveTo(9 * u, -38 * u, 10 * u, -29 * u); ctx.closePath();
+      ctx.fillStyle = "#39536e"; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(0, -6 * u, 33 * u, 30 * u, gradY(-36 * u, 24 * u, "#9fc7e8", "#5b7a99"), 3.6 * u, 0);
+      shine(-12 * u, -22 * u, 11 * u, 5.5 * u, -0.5, 0.6);
+      ell(0, 12 * u, 24 * u, 15 * u, "#eaf6ff", 2.8 * u, 0);   // focinho claro
+      [-15, 15].forEach(function (ex) {
+        ell(ex * u, -12 * u, 8 * u, 9 * u, "#ffffff", 3.2 * u, 0);
+        ell(ex * u, -10 * u, 4 * u, 4.8 * u, "#1c2430", 0, 0);
+        shine((ex - 1.8) * u, -14 * u, 1.9 * u, 1.9 * u, 0, 0.95);
+      });
+      ctx.strokeStyle = "#24394e"; ctx.lineWidth = 3.6 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, 4 * u, 16 * u, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+      ctx.fillStyle = "#ffffff";   // dentões
+      for (var ti = 0; ti < 5; ti++) {
+        var tx = (-14 + ti * 7) * u, ty = (13.5 - Math.abs(ti - 2) * 1.6) * u;
+        ctx.beginPath();
+        ctx.moveTo(tx, ty); ctx.lineTo(tx + 5.4 * u, ty); ctx.lineTo(tx + 2.7 * u, ty + 7.5 * u);
+        ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 1.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(36,57,78,.6)"; ctx.lineWidth = 2.6 * u;
+      [-1, 1].forEach(function (sd) {
+        [0, 1].forEach(function (gi) {
+          ctx.beginPath(); ctx.arc(sd * (26 + gi * 4) * u, 0, 8 * u, Math.PI * 0.3, Math.PI * 0.7); ctx.stroke();
+        });
+      });
+      blush(-23 * u, 4 * u, 6.5 * u, 4.4 * u);
+      blush(23 * u, 4 * u, 6.5 * u, 4.4 * u);
+      return true;
+    }
+    if (kind === "ciclope") {
+      ell(0, 44 * u, 37 * u, 21 * u, gradY(23 * u, 65 * u, "#a8733d", "#6b421c"), 3.6 * u, 0);
+      [-1, 1].forEach(function (sd) {
+        ctx.beginPath();
+        ctx.moveTo(sd * 26 * u, -18 * u); ctx.lineTo(sd * 44 * u, -28 * u); ctx.lineTo(sd * 30 * u, 2 * u);
+        ctx.closePath(); ctx.fillStyle = "#57cc74"; ctx.fill();
+        ctx.lineWidth = 3.4 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      });
+      ell(0, -6 * u, 32 * u, 30 * u, gradY(-36 * u, 24 * u, "#8fe388", "#57cc74"), 3.6 * u, 0);
+      shine(-12 * u, -24 * u, 11 * u, 5.5 * u, -0.5, 0.55);
+      ctx.beginPath();   // chifre
+      ctx.moveTo(-7 * u, -33 * u); ctx.quadraticCurveTo(0, -54 * u, 11 * u, -51 * u);
+      ctx.quadraticCurveTo(7 * u, -40 * u, 8 * u, -32 * u); ctx.closePath();
+      ctx.fillStyle = "#f7e3b8"; ctx.fill();
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      // UM olhão bem no meio
+      ell(0, -12 * u, 15 * u, 16 * u, "#ffffff", 3.6 * u, 0);
+      ell(0, -10 * u, 7 * u, 8.4 * u, "#1c2430", 0, 0);
+      shine(-3.4 * u, -16 * u, 3 * u, 3 * u, 0, 0.95);
+      ctx.strokeStyle = "#17632f"; ctx.lineWidth = 5 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-14 * u, -27 * u); ctx.quadraticCurveTo(0, -32 * u, 14 * u, -27 * u); ctx.stroke();
+      blush(-21 * u, 8 * u, 7 * u, 4.6 * u);
+      blush(21 * u, 8 * u, 7 * u, 4.6 * u);
+      ctx.fillStyle = "#7d2e1d";
+      ctx.beginPath(); ctx.arc(0, 8 * u, 13 * u, Math.PI * 0.12, Math.PI * 0.88); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#ffffff";   // presas para cima
+      [-9, 5].forEach(function (tx) {
+        ctx.beginPath();
+        ctx.moveTo(tx * u, 18 * u); ctx.lineTo((tx + 6) * u, 18 * u); ctx.lineTo((tx + 3) * u, 9 * u);
+        ctx.closePath(); ctx.fill();
+      });
+      return true;
+    }
+    if (kind === "reisol") {
+      for (var ri = 0; ri < 12; ri++) {
+        var ra = ri * Math.PI / 6;
+        limb([[Math.cos(ra) * 30 * u, -6 * u + Math.sin(ra) * 29 * u],
+              [Math.cos(ra) * 44 * u, -6 * u + Math.sin(ra) * 43 * u]],
+             7 * u, ri % 2 ? "#ff9f1a" : "#ffd93b");
+      }
+      ell(0, 46 * u, 34 * u, 19 * u, gradY(27 * u, 65 * u, "#ffd93b", "#ff9f1a"), 3.6 * u, 0);
+      ell(0, -6 * u, 31 * u, 29 * u, gradY(-35 * u, 23 * u, "#ffe66d", "#ffb703"), 3.6 * u, 0);
+      shine(-11 * u, -23 * u, 11 * u, 5.5 * u, -0.5, 0.7);
+      ctx.beginPath();   // coroa
+      ctx.moveTo(-17 * u, -28 * u); ctx.lineTo(-17 * u, -44 * u); ctx.lineTo(-8.5 * u, -34 * u);
+      ctx.lineTo(0, -47 * u); ctx.lineTo(8.5 * u, -34 * u); ctx.lineTo(17 * u, -44 * u);
+      ctx.lineTo(17 * u, -28 * u); ctx.closePath();
+      ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(0, -33 * u, 4 * u, 4 * u, "#e63946", 2 * u, 0);
+      [-13, 13].forEach(function (ex) {
+        ell(ex * u, -10 * u, 7.6 * u, 8.6 * u, "#ffffff", 3.2 * u, 0);
+        ell(ex * u, -8 * u, 3.8 * u, 4.6 * u, "#1c2430", 0, 0);
+        shine((ex - 1.7) * u, -12 * u, 1.8 * u, 1.8 * u, 0, 0.95);
+      });
+      blush(-20 * u, 6 * u, 7 * u, 4.6 * u);
+      blush(20 * u, 6 * u, 7 * u, 4.6 * u);
+      ctx.strokeStyle = "#9c5604"; ctx.lineWidth = 4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, 4 * u, 12 * u, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+      return true;
+    }
+    if (kind === "reigelo") {
+      ell(0, 46 * u, 35 * u, 19 * u, gradY(27 * u, 65 * u, "#37c8ff", "#1598c9"), 3.6 * u, 0);
+      ell(0, 34 * u, 24 * u, 9 * u, "#ffffff", 3 * u, 0);
+      ell(0, -2 * u, 31 * u, 33 * u, gradY(-35 * u, 31 * u, "#ffffff", "#d7e9f7"), 3.6 * u, 0);
+      ell(0, -8 * u, 24 * u, 23 * u, gradY(-31 * u, 15 * u, "#eaf7ff", "#bdeaff"), 3 * u, 0);
+      ctx.beginPath();   // barba pontuda
+      ctx.moveTo(-16 * u, 4 * u); ctx.quadraticCurveTo(0, 16 * u, 16 * u, 4 * u);
+      ctx.quadraticCurveTo(12 * u, 26 * u, 5 * u, 20 * u);
+      ctx.quadraticCurveTo(0, 32 * u, -5 * u, 20 * u);
+      ctx.quadraticCurveTo(-12 * u, 26 * u, -16 * u, 4 * u);
+      ctx.closePath(); ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.beginPath();   // coroa de gelo
+      ctx.moveTo(-19 * u, -26 * u); ctx.lineTo(-18 * u, -47 * u); ctx.lineTo(-9 * u, -33 * u);
+      ctx.lineTo(-3 * u, -52 * u); ctx.lineTo(4 * u, -34 * u); ctx.lineTo(11 * u, -49 * u);
+      ctx.lineTo(18 * u, -32 * u); ctx.lineTo(19 * u, -26 * u); ctx.closePath();
+      ctx.fillStyle = gradY(-52 * u, -26 * u, "#eaf7ff", "#8fd8f2"); ctx.fill();
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(0, -31 * u, 4 * u, 5 * u, "#37c8ff", 2 * u, 0);
+      [-12, 12].forEach(function (ex) {
+        ell(ex * u, -13 * u, 7.4 * u, 8.4 * u, "#ffffff", 3.2 * u, 0);
+        ell(ex * u, -11 * u, 3.7 * u, 4.5 * u, "#144a96", 0, 0);
+        shine((ex - 1.7) * u, -15 * u, 1.8 * u, 1.8 * u, 0, 0.95);
+      });
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 5.4 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-19 * u, -22 * u); ctx.lineTo(-5 * u, -21 * u); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(5 * u, -21 * u); ctx.lineTo(19 * u, -22 * u); ctx.stroke();
+      ell(0, -4 * u, 4.4 * u, 3.8 * u, "#bdeaff", 2.2 * u, 0);
+      blush(-19 * u, 2 * u, 6.5 * u, 4.4 * u);
+      blush(19 * u, 2 * u, 6.5 * u, 4.4 * u);
+      return true;
+    }
+    if (kind === "imperador") {
+      ell(0, 46 * u, 36 * u, 20 * u, gradY(26 * u, 66 * u, "#8a3ffc", "#3d1678"), 3.6 * u, 0);
+      [-30, 30].forEach(function (sx) {
+        ell(sx * u, 34 * u, 11 * u, 9 * u, gradY(25 * u, 43 * u, "#ffe66d", "#d99a06"), 3 * u, 0);
+      });
+      ell(0, 40 * u, 6 * u, 7.5 * u, "#e63946", 2.4 * u, 0);
+      [-1, 1].forEach(function (sd) {   // chifres do capacete
+        ctx.beginPath();
+        ctx.moveTo(sd * 24 * u, -22 * u); ctx.lineTo(sd * 42 * u, -36 * u); ctx.lineTo(sd * 30 * u, -6 * u);
+        ctx.closePath(); ctx.fillStyle = "#ffd93b"; ctx.fill();
+        ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      });
+      ell(0, -6 * u, 31 * u, 30 * u, gradY(-36 * u, 24 * u, "#b197fc", "#5f27b8"), 3.6 * u, 0);
+      shine(-11 * u, -24 * u, 11 * u, 5.5 * u, -0.5, 0.6);
+      ctx.beginPath();   // crista dourada
+      ctx.moveTo(-5 * u, -33 * u); ctx.quadraticCurveTo(0, -54 * u, 12 * u, -50 * u);
+      ctx.quadraticCurveTo(7 * u, -40 * u, 9 * u, -32 * u); ctx.closePath();
+      ctx.fillStyle = "#ffd93b"; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(0, -8 * u, 23 * u, 21 * u, gradY(-29 * u, 13 * u, "#d0bfff", "#9775fa"), 3 * u, 0);
+      ell(0, -28 * u, 4.4 * u, 5.6 * u, "#e63946", 2.2 * u, 0);   // gema da testa
+      shine(-1.6 * u, -30.5 * u, 1.7 * u, 2.4 * u, -0.4, 0.85);
+      [-12, 12].forEach(function (ex) {
+        ell(ex * u, -12 * u, 7.4 * u, 8.4 * u, "#2a0a4d", 3 * u, 0);
+        ell(ex * u, -11 * u, 3.2 * u, 4.2 * u, "#ff2e3e", 0, 0);
+        shine((ex - 1.6) * u, -14.5 * u, 1.6 * u, 1.6 * u, 0, 0.9);
+      });
+      ctx.strokeStyle = "#3d1678"; ctx.lineWidth = 4.6 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(-19 * u, -21 * u); ctx.lineTo(-5 * u, -19 * u); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(19 * u, -21 * u); ctx.lineTo(5 * u, -19 * u); ctx.stroke();
+      ctx.lineWidth = 3.6 * u;
+      ctx.beginPath(); ctx.arc(0, 2 * u, 10 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+      blush(-19 * u, 4 * u, 6.5 * u, 4.4 * u);
+      blush(19 * u, 4 * u, 6.5 * u, 4.4 * u);
+      return true;
+    }
+    return false;
+  }
+
+  /* ===== JET SKI: mesmo tamanho, personagem sentado, espuma atrás ===== */
+  function drawJetSki(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, lean, yaw, mo) {
+    var u = w / 100;
+    var sr = clamp(mo.speedRatio || 0, 0, 1);
+    var steer = clamp(mo.steer || 0, -1, 1);
+    ctx.save();
+    ctx.translate(cx, baseY);
+    // sombra na água + esteira de espuma
+    var shK = 1 - Math.min(0.3, hopPx / 110);
+    ell(0, 3 * u, 48 * u * shK, 9 * u * shK, "rgba(4,40,70," + (0.4 * shK) + ")", 0, 0);
+    if (sr > 0.06) {
+      ctx.strokeStyle = "rgba(255,255,255," + (0.35 + sr * 0.45) + ")";
+      ctx.lineCap = "round";
+      for (var wi = 0; wi < 3; wi++) {
+        var ww = (30 + wi * 15) * u, wy = (4 + wi * 6) * u;
+        var wob = Math.sin(mo.phase * 1.6 + wi * 1.8) * 3 * u;
+        ctx.lineWidth = (3.4 - wi * 0.7) * u;
+        ctx.beginPath();
+        ctx.moveTo(-ww, wy + wob);
+        ctx.quadraticCurveTo(0, wy + 7 * u, ww, wy - wob);
+        ctx.stroke();
+      }
+    }
+    var bobY = Math.sin(mo.phase * 1.35) * 2.2 * u * (0.35 + sr);   // balanço nas ondinhas
+    ctx.translate(0, -hopPx + bobY);
+    if (mo.star) {
+      var hue = Math.floor((mo.phase * 42) % 360);
+      ell(0, -46 * u, 58 * u, 50 * u, "hsla(" + hue + ",100%,65%,.30)", 0, 0);
+      for (var si = 0; si < 5; si++) {
+        var sa = mo.phase * 0.55 + si * Math.PI * 2 / 5;
+        starPath(Math.cos(sa) * 54 * u, -46 * u + Math.sin(sa) * 44 * u, 6.5 * u, "#ffe66d", 1.8 * u);
+      }
+    }
+    if (Math.abs(sideAmt) > 0.30) {
+      var dir = sideAmt >= 0 ? 1 : -1;
+      var a = Math.min(1, Math.abs(sideAmt));
+      var open = 0.66 + 0.40 * ((a - 0.30) / 0.70);
+      ctx.scale(dir * open, 1);   // frente do jet ski = +x
+      if (boost) {   // jato de água para trás
+        ctx.beginPath();
+        ctx.moveTo(-50 * u, -12 * u);
+        ctx.quadraticCurveTo(-86 * u, -18 * u, -98 * u, -6 * u);
+        ctx.quadraticCurveTo(-84 * u, 2 * u, -50 * u, -2 * u);
+        ctx.closePath();
+        ctx.fillStyle = boostLevel >= 2 ? "rgba(140,230,255,.9)" : "rgba(255,255,255,.9)";
+        ctx.fill();
+      }
+      // casco de perfil: bico levantado na frente, rabeta atrás
+      ctx.beginPath();
+      ctx.moveTo(-52 * u, -14 * u);
+      ctx.quadraticCurveTo(-54 * u, -30 * u, -38 * u, -34 * u);
+      ctx.lineTo(6 * u, -36 * u);
+      ctx.quadraticCurveTo(42 * u, -38 * u, 58 * u, -28 * u);
+      ctx.quadraticCurveTo(66 * u, -18 * u, 54 * u, -10 * u);
+      ctx.quadraticCurveTo(20 * u, -2 * u, -38 * u, -4 * u);
+      ctx.quadraticCurveTo(-52 * u, -5 * u, -52 * u, -14 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-38 * u, -2 * u, pal.light, pal.body);
+      ctx.fill();
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.beginPath();   // faixa lateral
+      ctx.moveTo(-50 * u, -18 * u);
+      ctx.quadraticCurveTo(0, -24 * u, 58 * u, -20 * u);
+      ctx.lineTo(54 * u, -12 * u);
+      ctx.quadraticCurveTo(0, -16 * u, -48 * u, -11 * u);
+      ctx.closePath(); ctx.fillStyle = pal.dark; ctx.fill();
+      shine(26 * u, -32 * u, 15 * u, 3.4 * u, -0.12, 0.5);
+      ell(-8 * u, -27 * u, 10 * u, 8.5 * u, "#ffffff", 2.6 * u, 0);
+      ell(-8 * u, -27 * u, 5.4 * u, 6.2 * u, pal.dark, 1.6 * u, 0);
+      // banco comprido
+      rrect(-40 * u, -44 * u, 52 * u, 13 * u, 6.5 * u, gradY(-44 * u, -31 * u, "#3a4152", "#23262e"), 3 * u);
+      // personagem de perfil sentado
+      ctx.save();
+      ctx.translate(Math.sin(mo.phase - 0.9) * 1.1 * u * sr, Math.sin(mo.phase - 1.1) * 1.1 * u * sr);
+      drawSideChar(kind, u, mo);
+      ctx.restore();
+      // guidão na frente do personagem
+      limb([[42 * u, -34 * u], [33 * u, -50 * u]], 5 * u, "#3a4152");
+      limb([[27 * u, -54 * u], [38 * u, -50 * u]], 5.5 * u, "#23262e");
+      ell(30 * u, -52 * u, 5.4 * u, 5 * u, "#14161c", 2.2 * u, 0);
+      // respingos na proa
+      if (sr > 0.25) {
+        ctx.fillStyle = "rgba(255,255,255,.9)";
+        for (var spi = 0; spi < 5; spi++) {
+          var spx = (46 + spi * 5) * u, spy = (-8 - ((spi * 37 + Math.floor(mo.phase * 9)) % 14)) * u;
+          ctx.beginPath(); ctx.arc(spx, spy, (2 + spi % 3) * u, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+      return;
+    }
+    // vista de costas
+    var roll = clamp((lean || 0) * 0.06 + (yaw || 0) * 0.10, -0.10, 0.10);
+    ctx.rotate(roll);
+    ctx.transform(1, 0, clamp(-(yaw || 0) * 0.2, -0.1, 0.1), 1, 0, 0);
+    if (boost) {   // jato de água do turbo
+      ctx.beginPath();
+      ctx.moveTo(-11 * u, -6 * u);
+      ctx.quadraticCurveTo(-16 * u, 16 * u, 0, 34 * u);
+      ctx.quadraticCurveTo(16 * u, 16 * u, 11 * u, -6 * u);
+      ctx.closePath();
+      ctx.fillStyle = boostLevel >= 2 ? "rgba(140,230,255,.92)" : "rgba(255,255,255,.92)";
+      ctx.fill();
+    }
+    // casco largo atrás, afinando para a frente (laterais espiando)
+    ctx.beginPath();
+    ctx.moveTo(-42 * u, -6 * u);
+    ctx.quadraticCurveTo(-46 * u, -34 * u, -30 * u, -46 * u);
+    ctx.quadraticCurveTo(-16 * u, -56 * u, 0, -57 * u);
+    ctx.quadraticCurveTo(16 * u, -56 * u, 30 * u, -46 * u);
+    ctx.quadraticCurveTo(46 * u, -34 * u, 42 * u, -6 * u);
+    ctx.quadraticCurveTo(38 * u, 0, 26 * u, 0);
+    ctx.lineTo(-26 * u, 0);
+    ctx.quadraticCurveTo(-38 * u, 0, -42 * u, -6 * u);
+    ctx.closePath();
+    ctx.fillStyle = gradY(-57 * u, 0, pal.light, pal.body);
+    ctx.fill();
+    ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    shine(-18 * u, -44 * u, 13 * u, 4 * u, -0.2, 0.5);
+    // painel traseiro + emblema + saída do jato
+    rrect(-27 * u, -25 * u, 54 * u, 16 * u, 7 * u, gradY(-25 * u, -9 * u, pal.dark, pal.deep), 2.6 * u);
+    ell(0, -17 * u, 10 * u, 8.5 * u, "#ffffff", 2.6 * u, 0);
+    ell(0, -17 * u, 5.4 * u, 6.2 * u, pal.dark, 1.6 * u, 0);
+    [-20, 20].forEach(function (lx) {
+      rrect((lx - 5) * u, -23 * u, 10 * u, 6.5 * u, 3 * u, "#ff2e3e", 2 * u);
+    });
+    rrect(-13 * u, -8 * u, 26 * u, 7 * u, 3.5 * u, "#23262e", 2.4 * u);
+    // banco e boca do cockpit
+    rrect(-17 * u, -70 * u, 34 * u, 14 * u, 7 * u, gradY(-70 * u, -56 * u, "#3a4152", "#23262e"), 3 * u);
+    ell(0, -38 * u, 31 * u, 10 * u, "#14161c", 0, 0);
+    // guidão espiando dos lados do personagem
+    limb([[-14 * u, -52 * u], [-24 * u, -48 * u]], 5 * u, "#23262e");
+    limb([[14 * u, -52 * u], [24 * u, -48 * u]], 5 * u, "#23262e");
+    // personagem sentado, balançando com as ondinhas
+    var swayX = -steer * 3.6 * u + Math.sin(mo.phase - 0.9) * 1.3 * u * sr;
+    ctx.save();
+    ctx.translate(0, -38 * u);
+    ctx.rotate(clamp(steer * 0.05 + (yaw || 0) * 0.05, -0.08, 0.08));
+    ctx.translate(swayX, 47 * u + Math.sin(mo.phase - 1.1) * 1.2 * u * sr);
+    drawCharBack(kind, u);
+    ctx.restore();
+    // borda da frente do banco por cima do quadril
+    ctx.beginPath();
+    ctx.ellipse(0, -35 * u, 31 * u, 11 * u, 0, Math.PI * 0.04, Math.PI * 0.96);
+    ctx.closePath();
+    ctx.fillStyle = gradY(-35 * u, -24 * u, pal.body, pal.dark);
+    ctx.fill();
+    ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    // respingos dos lados do casco
+    if (sr > 0.2) {
+      ctx.fillStyle = "rgba(255,255,255,.9)";
+      for (var spi2 = 0; spi2 < 6; spi2++) {
+        var sd2 = spi2 % 2 ? 1 : -1;
+        var spx2 = sd2 * (40 + (spi2 * 13 + Math.floor(mo.phase * 11)) % 12) * u;
+        var spy2 = (-4 - ((spi2 * 29 + Math.floor(mo.phase * 13)) % 16)) * u;
+        ctx.beginPath(); ctx.arc(spx2, spy2, (2 + spi2 % 3) * u, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
   }
 
   function drawGuardiao(u) {
@@ -1957,7 +3120,7 @@
       rrect(-6 * u, 15 * u, 12 * u, 14 * u, 5.5 * u, "#ff8fab", 3 * u);
       ctx.strokeStyle = "#e56b8c"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round";
       ctx.beginPath(); ctx.moveTo(0, 17 * u); ctx.lineTo(0, 26 * u); ctx.stroke();
-    } else { // macaco
+    } else if (kind === "macaco") {
       var mfur = "#8a5a2b", mface = "#f2c894";
       [-34, 34].forEach(function (ex) {
         ell(ex * u, -8 * u, 12 * u, 12 * u, gradY(-20 * u, 4 * u, "#a8733d", mfur), 3.6 * u, 0);
@@ -1983,33 +3146,240 @@
       ctx.beginPath(); ctx.arc(0, 7 * u, 11 * u, Math.PI * 0.12, Math.PI * 0.88); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#ffffff";
       ctx.beginPath(); ctx.arc(0, 6.4 * u, 8.8 * u, Math.PI * 0.2, Math.PI * 0.8); ctx.closePath(); ctx.fill();
+    } else {
+      drawBossPortrait(kind, u);
     }
     ctx.restore();
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
   }
 
-  function drawDeco(p, kind, seed) {
-    var s = p.scale;
-    if (kind === "tree") {
-      var h = 34 * s;
+  function drawDeco(p, kind, seed, variant) {
+    var s = p.scale, x = p.sx, y = p.sy;
+    function shadow(w) {
       ctx.fillStyle = "rgba(0,0,0,.22)";
-      ctx.beginPath(); ctx.ellipse(p.sx, p.sy, 13 * s, 3.4 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, y, w * s, w * 0.26 * s, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    if (kind === "buoy") {   // boia do canal do jet ski, balançando
+      var bob = Math.sin(raceTime * 3.2 + seed) * 2.4 * s;
+      ctx.fillStyle = "rgba(255,255,255,.55)";
+      ctx.beginPath(); ctx.ellipse(x, y, 15 * s, 4 * s, 0, 0, Math.PI * 2); ctx.fill();
+      var colA = variant ? "#ffd93b" : "#e63946";
+      ctx.beginPath();
+      ctx.moveTo(x - 10 * s, y - 2 * s + bob);
+      ctx.quadraticCurveTo(x - 9 * s, y - 20 * s + bob, x, y - 24 * s + bob);
+      ctx.quadraticCurveTo(x + 9 * s, y - 20 * s + bob, x + 10 * s, y - 2 * s + bob);
+      ctx.closePath();
+      ctx.fillStyle = colA; ctx.fill();
+      ctx.lineWidth = 2.2 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 9.4 * s, y - 13 * s + bob, 18.8 * s, 5.4 * s);
+      ell(x, y - 25 * s + bob, 3.4 * s, 3.4 * s, "#ffffff", 1.8 * s, 0);
+      shine(x - 4 * s, y - 18 * s + bob, 3.4 * s, 2 * s, -0.5, 0.7);
+    } else if (kind === "palm") {
+      shadow(13);
+      ctx.strokeStyle = "#8a5a2b"; ctx.lineWidth = 5 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 3 * s, y - 22 * s, x + 9 * s, y - 38 * s); ctx.stroke();
+      ctx.strokeStyle = "#1e9e4a"; ctx.lineWidth = 4.6 * s;
+      for (var pi = 0; pi < 6; pi++) {
+        var pa = Math.PI * (0.08 + pi * 0.17);
+        ctx.beginPath(); ctx.moveTo(x + 9 * s, y - 38 * s);
+        ctx.quadraticCurveTo(x + 9 * s + Math.cos(pa) * 17 * s, y - 38 * s - Math.sin(pa) * 13 * s - 4 * s,
+                             x + 9 * s + Math.cos(pa) * 25 * s, y - 38 * s - Math.sin(pa) * 8 * s + 7 * s);
+        ctx.stroke();
+      }
+      ell(x + 6 * s, y - 35 * s, 3.6 * s, 3.6 * s, "#6b421c", 1.6 * s, 0);
+      ell(x + 12 * s, y - 34 * s, 3.6 * s, 3.6 * s, "#8a5a2b", 1.6 * s, 0);
+    } else if (kind === "umbrella") {
+      shadow(15);
+      ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 3.4 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 2 * s, y - 30 * s); ctx.stroke();
+      var ucols = ["#e63946", "#37c8ff", "#ffd93b"];
+      for (var ui = 0; ui < 4; ui++) {
+        ctx.beginPath();
+        ctx.moveTo(x + 2 * s, y - 38 * s);
+        ctx.arc(x + 2 * s, y - 30 * s, 22 * s, Math.PI + ui * Math.PI / 4, Math.PI + (ui + 1) * Math.PI / 4);
+        ctx.closePath();
+        ctx.fillStyle = ui % 2 ? "#ffffff" : ucols[(variant || 0) % 3];
+        ctx.fill();
+        ctx.lineWidth = 1.8 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      }
+    } else if (kind === "crystal") {
+      shadow(12);
+      var ccols = ["#37c8ff", "#ff7eb6", "#b197fc"];
+      [[-9, 26, 0], [0, 40, 1], [9, 30, 2]].forEach(function (cr) {
+        ctx.beginPath();
+        ctx.moveTo(x + (cr[0] - 7) * s, y);
+        ctx.lineTo(x + cr[0] * s, y - cr[1] * s);
+        ctx.lineTo(x + (cr[0] + 7) * s, y);
+        ctx.closePath();
+        ctx.fillStyle = ccols[(cr[2] + (variant || 0)) % 3]; ctx.fill();
+        ctx.lineWidth = 2 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+        ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2 * s; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(x + cr[0] * s, y - cr[1] * s);
+        ctx.lineTo(x + (cr[0] - 2.4) * s, y - cr[1] * 0.4 * s); ctx.stroke();
+      });
+    } else if (kind === "cactus") {
+      shadow(11);
+      ctx.fillStyle = "#2fa84e";
+      rr(x - 6 * s, y - 42 * s, 12 * s, 42 * s, 6 * s); ctx.fill();
+      ctx.lineWidth = 2.4 * s; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      rr(x - 17 * s, y - 32 * s, 9 * s, 18 * s, 4.5 * s); ctx.fill(); ctx.stroke();
+      rr(x + 8 * s, y - 37 * s, 9 * s, 21 * s, 4.5 * s); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(23,99,47,.7)"; ctx.lineWidth = 2 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y - 38 * s); ctx.lineTo(x, y - 6 * s); ctx.stroke();
+      ell(x, y - 44 * s, 4.4 * s, 4.4 * s, "#ff7eb6", 1.8 * s, 0);
+      ell(x, y - 44 * s, 1.8 * s, 1.8 * s, "#ffd93b", 0, 0);
+    } else if (kind === "stall") {   // barraca da feira
+      shadow(20);
+      ctx.fillStyle = "#8a5a2b";
+      ctx.fillRect(x - 19 * s, y - 18 * s, 38 * s, 18 * s);
+      ctx.lineWidth = 2.2 * s; ctx.strokeStyle = OUTLINE; ctx.strokeRect(x - 19 * s, y - 18 * s, 38 * s, 18 * s);
+      var scols = ["#e63946", "#35c95f", "#ff9f1a"];
+      for (var si2 = 0; si2 < 5; si2++) {   // frutas na banca
+        ell(x + (-14 + si2 * 7) * s, y - 21 * s, 3.8 * s, 3.8 * s, scols[(si2 + (variant || 0)) % 3], 1.6 * s, 0);
+      }
+      ctx.fillStyle = "#6b421c";
+      ctx.fillRect(x - 21 * s, y - 38 * s, 4 * s, 22 * s);
+      ctx.fillRect(x + 17 * s, y - 38 * s, 4 * s, 22 * s);
+      for (var ti = 0; ti < 4; ti++) {   // toldo listrado
+        ctx.beginPath();
+        ctx.moveTo(x + (-24 + ti * 12) * s, y - 36 * s);
+        ctx.lineTo(x + (-18 + ti * 12) * s, y - 48 * s);
+        ctx.lineTo(x + (-6 + ti * 12) * s, y - 48 * s);
+        ctx.lineTo(x + (-12 + ti * 12) * s, y - 36 * s);
+        ctx.closePath();
+        ctx.fillStyle = ti % 2 ? "#ffffff" : scols[(variant || 0) % 3];
+        ctx.fill();
+        ctx.lineWidth = 1.8 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      }
+    } else if (kind === "flag") {
+      shadow(8);
+      ctx.strokeStyle = "#5b4a2f"; ctx.lineWidth = 3.4 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 44 * s); ctx.stroke();
+      var fcols = ["#e63946", "#ffd93b", "#37c8ff"];
+      ctx.beginPath();
+      ctx.moveTo(x, y - 44 * s);
+      ctx.quadraticCurveTo(x + 13 * s, y - 40 * s, x + 24 * s, y - 36 * s);
+      ctx.quadraticCurveTo(x + 12 * s, y - 32 * s, x, y - 29 * s);
+      ctx.closePath();
+      ctx.fillStyle = fcols[(variant || 0) % 3]; ctx.fill();
+      ctx.lineWidth = 2 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    } else if (kind === "barrel") {
+      shadow(11);
+      rr(x - 11 * s, y - 26 * s, 22 * s, 26 * s, 5 * s);
+      ctx.fillStyle = "#a8733d"; ctx.fill();
+      ctx.lineWidth = 2.4 * s; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ctx.fillStyle = "#6b421c";
+      ctx.fillRect(x - 11 * s, y - 20 * s, 22 * s, 3.6 * s);
+      ctx.fillRect(x - 11 * s, y - 9 * s, 22 * s, 3.6 * s);
+      ell(x, y - 26 * s, 11 * s, 3.6 * s, "#c98d54", 2 * s, 0);
+    } else if (kind === "pine") {
+      shadow(12);
+      ctx.fillStyle = "#6b421c";
+      ctx.fillRect(x - 3 * s, y - 12 * s, 6 * s, 12 * s);
+      [[24, 14], [19, 28], [13, 42]].forEach(function (tier) {
+        ctx.beginPath();
+        ctx.moveTo(x - tier[0] * s, y - tier[1] * s + 12 * s);
+        ctx.lineTo(x, y - tier[1] * s - 14 * s);
+        ctx.lineTo(x + tier[0] * s, y - tier[1] * s + 12 * s);
+        ctx.closePath();
+        ctx.fillStyle = "#17632f"; ctx.fill();
+        ctx.lineWidth = 2 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+        ctx.fillStyle = "rgba(255,255,255,.92)";   // neve nos galhos
+        ctx.beginPath();
+        ctx.moveTo(x - tier[0] * 0.55 * s, y - tier[1] * s - 2 * s);
+        ctx.lineTo(x, y - tier[1] * s - 14 * s);
+        ctx.lineTo(x + tier[0] * 0.55 * s, y - tier[1] * s - 2 * s);
+        ctx.lineTo(x + tier[0] * 0.25 * s, y - tier[1] * s - 6 * s);
+        ctx.lineTo(x, y - tier[1] * s - 2 * s);
+        ctx.lineTo(x - tier[0] * 0.25 * s, y - tier[1] * s - 6 * s);
+        ctx.closePath(); ctx.fill();
+      });
+    } else if (kind === "snowman") {
+      shadow(13);
+      ell(x, y - 11 * s, 14 * s, 12 * s, "#ffffff", 2.6 * s, 0);
+      ell(x, y - 29 * s, 10 * s, 9.5 * s, "#ffffff", 2.6 * s, 0);
+      ell(x - 3.4 * s, y - 31 * s, 1.7 * s, 1.7 * s, "#1c2430", 0, 0);
+      ell(x + 3.4 * s, y - 31 * s, 1.7 * s, 1.7 * s, "#1c2430", 0, 0);
+      ctx.beginPath();
+      ctx.moveTo(x, y - 28 * s); ctx.lineTo(x + 11 * s, y - 26 * s); ctx.lineTo(x, y - 24.5 * s);
+      ctx.closePath(); ctx.fillStyle = "#ff9f1a"; ctx.fill();
+      ctx.strokeStyle = "#e63946"; ctx.lineWidth = 4.6 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(x, y - 21 * s, 8.4 * s, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      ell(x, y - 13 * s, 1.9 * s, 1.9 * s, "#1c2430", 0, 0);
+      ell(x, y - 7 * s, 1.9 * s, 1.9 * s, "#1c2430", 0, 0);
+      ctx.strokeStyle = "#6b421c"; ctx.lineWidth = 3 * s;
+      ctx.beginPath(); ctx.moveTo(x - 12 * s, y - 16 * s); ctx.lineTo(x - 21 * s, y - 24 * s); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 12 * s, y - 16 * s); ctx.lineTo(x + 21 * s, y - 24 * s); ctx.stroke();
+    } else if (kind === "rock") {
+      shadow(14);
+      ctx.beginPath();
+      ctx.moveTo(x - 16 * s, y);
+      ctx.lineTo(x - 11 * s, y - 17 * s); ctx.lineTo(x - 2 * s, y - 24 * s);
+      ctx.lineTo(x + 9 * s, y - 19 * s); ctx.lineTo(x + 16 * s, y);
+      ctx.closePath();
+      ctx.fillStyle = "#8b95a8"; ctx.fill();
+      ctx.lineWidth = 2.6 * s; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2.4 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x - 8 * s, y - 14 * s); ctx.lineTo(x - 2 * s, y - 20 * s); ctx.stroke();
+      ell(x + 13 * s, y - 5 * s, 6 * s, 5 * s, "#6d7686", 2.2 * s, 0);
+    } else if (kind === "reed") {   // junco / taboa da beira da água
+      ctx.strokeStyle = "#1e9e4a"; ctx.lineWidth = 3.2 * s; ctx.lineCap = "round";
+      for (var rdi = -2; rdi <= 2; rdi++) {
+        ctx.beginPath(); ctx.moveTo(x + rdi * 5 * s, y);
+        ctx.quadraticCurveTo(x + rdi * 6.4 * s, y - 18 * s, x + rdi * 8 * s, y - 30 * s);
+        ctx.stroke();
+      }
+      rr(x - 3 * s, y - 38 * s, 6 * s, 13 * s, 3 * s);
+      ctx.fillStyle = "#8a5a2b"; ctx.fill();
+      ctx.lineWidth = 1.8 * s; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ell(x + 13 * s, y - 3 * s, 8 * s, 3.4 * s, "#35c95f", 1.8 * s, 0);   // folha de vitória-régia
+      ell(x + 13 * s, y - 6 * s, 3.4 * s, 3 * s, "#ff7eb6", 1.6 * s, 0);
+    } else if (kind === "alien") {   // planta alienígena brilhante
+      shadow(11);
+      ctx.strokeStyle = "#7be495"; ctx.lineWidth = 4.4 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x - 3 * s, y - 20 * s, x, y - 34 * s); ctx.stroke();
+      var acols = ["#ff7eb6", "#37c8ff", "#b197fc"];
+      ell(x, y - 40 * s, 10 * s, 12 * s, acols[(variant || 0) % 3], 2.6 * s, 0);
+      ell(x, y - 40 * s, 4.6 * s, 6 * s, "rgba(255,255,255,.75)", 0, 0);
+      ell(x - 13 * s, y - 24 * s, 6 * s, 7.4 * s, acols[((variant || 0) + 1) % 3], 2.2 * s, 0);
+      ell(x + 13 * s, y - 28 * s, 6 * s, 7.4 * s, acols[((variant || 0) + 2) % 3], 2.2 * s, 0);
+      ctx.fillStyle = "rgba(255,255,255,.9)";
+      [[-8, -50], [7, -56], [0, -62]].forEach(function (sp2) {
+        ctx.beginPath(); ctx.arc(x + sp2[0] * s, y + sp2[1] * s, 1.9 * s, 0, Math.PI * 2); ctx.fill();
+      });
+    } else if (kind === "lamp") {   // poste de luz (caverna, lua, planeta)
+      shadow(8);
+      ctx.strokeStyle = "#39414f"; ctx.lineWidth = 4 * s; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 40 * s); ctx.stroke();
+      var glow = ctx.createRadialGradient(x, y - 44 * s, 2 * s, x, y - 44 * s, 20 * s);
+      glow.addColorStop(0, "rgba(255,243,176,.85)");
+      glow.addColorStop(1, "rgba(255,243,176,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(x, y - 44 * s, 20 * s, 0, Math.PI * 2); ctx.fill();
+      ell(x, y - 44 * s, 6.4 * s, 6.4 * s, "#fff3b0", 2.4 * s, 0);
+      ell(x, y - 44 * s, 2.8 * s, 2.8 * s, "#ffd93b", 0, 0);
+    } else if (kind === "tree") {
+      var h = 34 * s;
+      shadow(13);
       ctx.fillStyle = "#7a4a21";
-      ctx.fillRect(p.sx - 2.4 * s, p.sy - h * 0.42, 4.8 * s, h * 0.42);
+      ctx.fillRect(x - 2.4 * s, y - h * 0.42, 4.8 * s, h * 0.42);
       ctx.fillStyle = "#1e9e4a";
-      ctx.beginPath(); ctx.arc(p.sx, p.sy - h * 0.72, 15 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y - h * 0.72, 15 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#35c95f";
-      ctx.beginPath(); ctx.arc(p.sx - 6 * s, p.sy - h * 0.86, 10 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - 6 * s, y - h * 0.86, 10 * s, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = "#7be495";
-      ctx.beginPath(); ctx.arc(p.sx - 8 * s, p.sy - h * 0.94, 5 * s, 0, Math.PI * 2); ctx.fill();
-    } else {
+      ctx.beginPath(); ctx.arc(x - 8 * s, y - h * 0.94, 5 * s, 0, Math.PI * 2); ctx.fill();
+    } else {   // pilha de pneus
       for (var i = 0; i < 3; i++) {
-        ctx.fillStyle = i % 2 ? "#f8f9fa" : "#e63946";
-        rr(p.sx - 11 * s, p.sy - (i + 1) * 8.5 * s, 22 * s, 8.5 * s, 3 * s); ctx.fill();
+        ctx.fillStyle = i % 2 ? "#f8f9fa" : currentTrack.theme.edge[0];
+        rr(x - 11 * s, y - (i + 1) * 8.5 * s, 22 * s, 8.5 * s, 3 * s); ctx.fill();
       }
       ctx.fillStyle = "rgba(0,0,0,.25)";
-      ctx.beginPath(); ctx.ellipse(p.sx, p.sy - 25.5 * s, 7 * s, 2.6 * s, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x, y - 25.5 * s, 7 * s, 2.6 * s, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -2193,7 +3563,7 @@
     var sprites = [];
     deco.forEach(function (d) {
       var p = project(d.x, d.y, camX, camY, fx, fy, rx, ry);
-      if (p && p.d > 52 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed });
+      if (p && p.d > 52 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed, variant: d.variant, deco: true });
     });
     rivals.forEach(function (r) {
       var p = project(r.x, r.y, camX, camY, fx, fy, rx, ry);
@@ -2232,11 +3602,12 @@
         ctx.moveTo(scx, scy - ss); ctx.lineTo(scx, scy + ss);
         ctx.stroke();
       }
-      else if (sp.kind === "tree" || sp.kind === "tires") drawDeco(sp.p, sp.kind, sp.seed);
-      else if (sp.kind === "smoke" || sp.kind === "smokeBlue" || sp.kind === "dust" || sp.kind === "puff") {
+      else if (sp.deco) drawDeco(sp.p, sp.kind, sp.seed, sp.variant);
+      else if (sp.kind === "smoke" || sp.kind === "smokeBlue" || sp.kind === "dust" || sp.kind === "puff" || sp.kind === "foam" || sp.kind === "snow") {
         var age = 1 - sp.life / (sp.maxLife || 0.55);
         var alpha = (1 - age) * (sp.kind === "puff" ? 0.34 : 0.55);
         ctx.fillStyle = sp.kind === "smokeBlue" ? "rgba(120,220,255," + alpha + ")"
+          : sp.kind === "foam" || sp.kind === "snow" ? "rgba(255,255,255," + Math.min(0.95, alpha + 0.3) + ")"
           : sp.kind === "smoke" ? "rgba(240,244,255," + alpha + ")"
           : "rgba(205,165,105," + alpha + ")";
         ctx.beginPath();
@@ -2257,7 +3628,7 @@
     });
 
     // jogador: pequeno; a posição na tela vem da câmera (sai do centro na curva)
-    var hopPx = player.hopT > 0 ? Math.sin((0.34 - player.hopT) / 0.34 * Math.PI) * 28 : 0;
+    var hopPx = player.hopT > 0 ? Math.sin((player.hopDur - player.hopT) / player.hopDur * Math.PI) * (currentTrack.theme.horizon === "moon" ? 40 : 28) : 0;
     var pp = project(player.x, player.y, camX, camY, fx, fy, rx, ry);
     var playerW = pp ? clamp(KART_W * FOCAL / pp.d, 70, 118) : KART_W * FOCAL / CAM_BACK;
     var playerX = pp ? clamp(pp.sx + player.steerVis * 8, 150, W - 150) : W / 2;
@@ -2291,6 +3662,11 @@
 
     drawItemSlot();
     if (countdown > 0) {
+      pixelText(currentTrack.name.toUpperCase(), W / 2, 168, 15, "#ffffff", "center");
+      pixelText((currentTrack.vehicle === "jetski" ? "JET SKI" : "KART") + " · " + currentTrack.cap.toUpperCase(),
+                W / 2, 192, 10, "#ffd93b", "center");
+    }
+    if (countdown > 0) {
       var label = countdown > 2 ? "3" : countdown > 1 ? "2" : "1";
       pixelText(label, W / 2, 100, 56, "#ffd93b", "center");
     } else if (goT > 0) {
@@ -2308,7 +3684,7 @@
       ctx.fillStyle = i % 2 ? "#fff" : "#111";
       ctx.fillRect(i * 16, y0 + 6, 16, 6);
     }
-    ctx.fillStyle = "#0d3b2e";
+    ctx.fillStyle = currentTrack.theme.mapBg;
     ctx.fillRect(0, y0 + 12, W, H - y0 - 12);
     ctx.fillStyle = "rgba(255,255,255,.06)";
     for (var gx = 20; gx < W; gx += 34) for (var gy = y0 + 26; gy < H - 8; gy += 34) {
@@ -2333,9 +3709,9 @@
       ctx.lineWidth = width; ctx.strokeStyle = style; ctx.lineJoin = "round"; ctx.lineCap = "round";
       ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
     }
-    mapStroke(ROAD_HALF * 2 * scale + 5, "#e63946");
-    mapStroke(ROAD_HALF * 2 * scale + 2, "#f8f9fa");
-    mapStroke(ROAD_HALF * 2 * scale - 2, "#8d939c");
+    mapStroke(ROAD_HALF * 2 * scale + 5, currentTrack.theme.edge[0]);
+    mapStroke(ROAD_HALF * 2 * scale + 2, currentTrack.theme.edge[1]);
+    mapStroke(ROAD_HALF * 2 * scale - 2, currentTrack.theme.road);
     mapStroke(1.6, "#ffffff", [6, 7]);
     var sp = pointAt(0);
     ctx.fillStyle = "#111";
@@ -2370,7 +3746,7 @@
       drawPortrait(cx + 129, cy + 18, 12.5, entry.meta.id);
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      ctx.font = "800 13.5px system-ui, sans-serif";
+      ctx.font = "800 " + (entry.meta.name.length > 10 ? 11.5 : 13.5) + "px system-ui, sans-serif";
       ctx.fillText(entry.meta.name, cx + 40, cy + 19, 66);
     });
   }
@@ -2544,11 +3920,21 @@
   };
   window.addEventListener("keydown", function (e) {
     if (screen === "select") {
-      if (e.key === "ArrowRight") { e.preventDefault(); selectRacer((selectedIdx + 1) % 6); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); selectRacer((selectedIdx + 5) % 6); }
-      else if (e.key === "ArrowDown") { e.preventDefault(); selectRacer((selectedIdx + 3) % 6); }
-      else if (e.key === "ArrowUp") { e.preventDefault(); selectRacer((selectedIdx + 3) % 6); }
-      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startRace(); }
+      var delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 :
+                  e.key === "ArrowDown" ? 4 : e.key === "ArrowUp" ? -4 : 0;
+      if (e.key === "Tab") {
+        e.preventDefault(); setMenuTab(menuTab === "tracks" ? "racers" : "tracks");
+      } else if (delta !== 0) {
+        e.preventDefault();
+        if (menuTab === "tracks")
+          selectTrack(((selectedTrackIdx + delta) % TRACKS.length + TRACKS.length) % TRACKS.length);
+        else
+          selectRacer(((selectedIdx + delta) % RACERS.length + RACERS.length) % RACERS.length);
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (menuTab === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
+        else startRace();
+      }
       return;
     }
     if ((e.key === "p" || e.key === "P" || e.key === "Escape") && !e.repeat) {
@@ -2570,38 +3956,165 @@
     if (k) { e.preventDefault(); keys[k] = false; }
   });
 
-  /* ---------------- menu, escolha, pausa ---------------- */
-  function syncCards() {
-    var cards = document.getElementById("cards").children;
-    for (var i = 0; i < cards.length; i++)
-      cards[i].classList.toggle("sel", i === selectedIdx);
-    var rl = document.getElementById("recordLine");
-    rl.textContent = bestTotal > 0
-      ? "⭐ Recorde neste aparelho: " + fmtTime(bestTotal) + (bestLap > 0 ? " · melhor volta " + fmtTime(bestLap) : "")
-      : "Sem recorde ainda — corre para marcar o seu!";
+  /* ---------------- menu: pistas, corredores, pausa ---------------- */
+  var menuTab = "tracks";
+  function syncMenu() {
+    document.getElementById("tabTracks").classList.toggle("sel", menuTab === "tracks");
+    document.getElementById("tabRacers").classList.toggle("sel", menuTab === "racers");
+    document.getElementById("trackCards").classList.toggle("hidden", menuTab !== "tracks");
+    document.getElementById("cards").classList.toggle("hidden", menuTab !== "racers");
+    var tc = document.getElementById("trackCards").children;
+    for (var i = 0; i < tc.length; i++) tc[i].classList.toggle("sel", i === selectedTrackIdx);
+    var rc = document.getElementById("cards").children;
+    for (var j = 0; j < rc.length; j++) {
+      rc[j].classList.toggle("sel", RACERS[j].id === playerMeta.id);
+      rc[j].classList.toggle("focus", j === selectedIdx && RACERS[j].id !== playerMeta.id);
+    }
+    var focused = RACERS[selectedIdx];
+    var summary = document.getElementById("menuSummary");
+    if (menuTab === "racers" && focused && !isUnlocked(focused)) {
+      summary.textContent = "🔒 " + focused.name + ": vença ele em " +
+        trackById(focused.unlockTrack).name + " p/ desbloquear!";
+    } else {
+      summary.textContent = (currentTrack.vehicle === "jetski" ? "🚤 " : "🏎 ") + currentTrack.name +
+        " · " + playerMeta.name + " — " + playerMeta.desc +
+        (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
+          ? " · 🔒 vença o " + racerById(currentTrack.boss).name + "!" : "");
+    }
+    document.getElementById("recordLine").textContent =
+      (bestTotal > 0
+        ? "⭐ Recorde em " + currentTrack.name + ": " + fmtTime(bestTotal) +
+          (bestLap > 0 ? " · melhor volta " + fmtTime(bestLap) : "")
+        : "Sem recorde em " + currentTrack.name + " ainda") +
+      " · Chefões desbloqueados: " + unlockedBosses.length + "/5";
+  }
+  function drawTrackThumb(cv, track) {
+    var c = cv.getContext("2d");
+    var pts = splinePoints(track.ctrl, 10);
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    pts.forEach(function (pt) {
+      minX = Math.min(minX, pt[0]); maxX = Math.max(maxX, pt[0]);
+      minY = Math.min(minY, pt[1]); maxY = Math.max(maxY, pt[1]);
+    });
+    var pad = 95;
+    minX -= pad; maxX += pad; minY -= pad; maxY += pad;
+    var sc = Math.min(cv.width / (maxX - minX), cv.height / (maxY - minY));
+    var ox = (cv.width - (maxX - minX) * sc) / 2, oy = (cv.height - (maxY - minY) * sc) / 2;
+    c.fillStyle = track.theme.ground[0];
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.fillStyle = track.theme.ground[1];
+    for (var gx = 0; gx < cv.width / 14; gx++) for (var gy = 0; gy < cv.height / 14; gy++)
+      if ((gx + gy) % 2) c.fillRect(gx * 14, gy * 14, 14, 14);
+    function stroke(width, style) {
+      c.beginPath();
+      pts.forEach(function (pt, i) {
+        var px = ox + (pt[0] - minX) * sc, py = oy + (pt[1] - minY) * sc;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      });
+      c.closePath();
+      c.lineWidth = width; c.strokeStyle = style; c.lineJoin = "round"; c.lineCap = "round";
+      c.stroke();
+    }
+    stroke(15, track.theme.edge[0]);
+    stroke(12, track.theme.edge[1]);
+    stroke(9, track.theme.road);
+    c.beginPath();
+    c.arc(ox + (pts[0][0] - minX) * sc, oy + (pts[0][1] - minY) * sc, 4, 0, Math.PI * 2);
+    c.fillStyle = "#ffffff"; c.fill();
+    c.lineWidth = 2; c.strokeStyle = "#111"; c.stroke();
+  }
+  function buildTrackCards() {
+    var wrap = document.getElementById("trackCards");
+    wrap.innerHTML = "";
+    TRACKS.forEach(function (t, i) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "card trackCard";
+      b.setAttribute("aria-label", "Pista " + t.name + ", " + (t.vehicle === "jetski" ? "corrida de jet ski" : "corrida de kart") + ", " + t.cap);
+      var cv = document.createElement("canvas"); cv.width = 132; cv.height = 84;
+      b.appendChild(cv);
+      var nm = document.createElement("span"); nm.className = "nm";
+      nm.textContent = (i + 1) + ". " + t.name;
+      var ds = document.createElement("span"); ds.className = "ds";
+      ds.textContent = (t.vehicle === "jetski" ? "🚤 Jet ski" : "🏎 Kart") + " · " + t.cap +
+        (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
+      b.appendChild(nm); b.appendChild(ds);
+      b.addEventListener("click", function () { selectTrack(i); });
+      b.addEventListener("dblclick", function () { selectTrack(i); startRace(); });
+      wrap.appendChild(b);
+      drawTrackThumb(cv, t);
+    });
+  }
+  function buildRacerCards() {
+    var wrap = document.getElementById("cards");
+    wrap.innerHTML = "";
+    RACERS.forEach(function (r, i) {
+      var locked = !isUnlocked(r);
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "card" + (locked ? " locked" : "");
+      b.setAttribute("aria-label", locked
+        ? r.name + " bloqueado. Chegue na frente dele na pista " + trackById(r.unlockTrack).name + " para desbloquear"
+        : "Correr com " + r.name + " — " + r.desc);
+      var cv = document.createElement("canvas"); cv.width = 120; cv.height = 120;
+      b.appendChild(cv);
+      if (locked) {
+        var lk = document.createElement("span"); lk.className = "lock"; lk.textContent = "🔒";
+        b.appendChild(lk);
+      }
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
+      var ds = document.createElement("span"); ds.className = "ds";
+      ds.textContent = locked ? "Vença em " + trackById(r.unlockTrack).name : r.desc;
+      b.appendChild(nm); b.appendChild(ds);
+      b.addEventListener("click", function () { selectRacer(i); });
+      b.addEventListener("dblclick", function () { if (isUnlocked(r)) { selectRacer(i); startRace(); } });
+      wrap.appendChild(b);
+      drawPortraitTo(cv, r.id);
+    });
+  }
+  function selectTrack(i) {
+    selectedTrackIdx = i;
+    buildTrack(TRACKS[i]);
+    loadRecords();
+    syncMenu();
+    resetRace();          // grade atrás do menu já na pista escolhida
+    initAudio(); beep(740, 0.1, 0, "square", 0.07);
   }
   function selectRacer(i) {
     selectedIdx = i;
-    playerMeta = RACERS[i];
-    syncCards();
-    resetRace();          // grade atrás do menu já com o escolhido
-    initAudio(); beep(880, 0.1, 0, "square", 0.07);
+    if (isUnlocked(RACERS[i])) {
+      playerMeta = RACERS[i];
+      resetRace();
+      initAudio(); beep(880, 0.1, 0, "square", 0.07);
+    } else {
+      initAudio(); beep(220, 0.16, 0, "square", 0.08);
+    }
+    syncMenu();
+  }
+  function setMenuTab(tab) {
+    menuTab = tab;
+    syncMenu();
+    initAudio(); beep(660, 0.08, 0, "square", 0.06);
   }
   function startRace() {
-    playerMeta = RACERS[selectedIdx];
+    if (!isUnlocked(playerMeta)) playerMeta = RACERS[0];
+    selectedIdx = RACERS.indexOf(playerMeta);
     screen = "race"; paused = false;
     document.getElementById("select").classList.remove("show");
     document.getElementById("finish").classList.remove("show");
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa";
     resetRace();
     initAudio(); jingle();
   }
-  function showSelect() {
+  function showSelect(tab) {
     screen = "select"; paused = false;
+    menuTab = tab || "racers";
     document.getElementById("finish").classList.remove("show");
     document.getElementById("pause").classList.remove("show");
     document.getElementById("select").classList.add("show");
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa";
     selectedIdx = RACERS.indexOf(playerMeta);
-    syncCards();
+    buildTrackCards();    // cadeados dos chefões podem ter mudado
+    buildRacerCards();
+    syncMenu();
     resetRace();
   }
   function togglePause() {
@@ -2611,33 +4124,19 @@
     document.getElementById("pauseBtn").textContent = paused ? "▶ Continuar" : "⏸ Pausa";
     initAudio(); beep(paused ? 440 : 880, 0.12, 0, "square", 0.08);
   }
-  (function buildCards() {
-    var wrap = document.getElementById("cards");
-    RACERS.forEach(function (r, i) {
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "card";
-      b.setAttribute("aria-label", "Correr com " + r.name + " — " + r.desc);
-      var cv = document.createElement("canvas"); cv.width = 120; cv.height = 120;
-      b.appendChild(cv);
-      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
-      var ds = document.createElement("span"); ds.className = "ds"; ds.textContent = r.desc;
-      b.appendChild(nm); b.appendChild(ds);
-      b.addEventListener("click", function () { selectRacer(i); });
-      b.addEventListener("dblclick", function () { selectRacer(i); startRace(); });
-      wrap.appendChild(b);
-      drawPortraitTo(cv, r.id);
-    });
-    syncCards();
-  })();
   document.getElementById("startBtn").addEventListener("click", startRace);
-  document.getElementById("changeBtn").addEventListener("click", showSelect);
+  document.getElementById("tabTracks").addEventListener("click", function () { setMenuTab("tracks"); });
+  document.getElementById("tabRacers").addEventListener("click", function () { setMenuTab("racers"); });
+  document.getElementById("changeBtn").addEventListener("click", function () { showSelect("racers"); });
+  document.getElementById("changeTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseRestartBtn").addEventListener("click", function () {
     paused = false; document.getElementById("pause").classList.remove("show");
     document.getElementById("pauseBtn").textContent = "⏸ Pausa"; resetRace();
   });
-  document.getElementById("pauseChangeBtn").addEventListener("click", showSelect);
+  document.getElementById("pauseChangeBtn").addEventListener("click", function () { showSelect("racers"); });
+  document.getElementById("pauseTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
 
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
   document.getElementById("restartBtn").addEventListener("click", function () {
@@ -2650,6 +4149,9 @@
   });
   document.getElementById("againBtn").addEventListener("click", startRace);
 
+  buildTrackCards();
+  buildRacerCards();
+  syncMenu();
   resetRace();
   requestAnimationFrame(frame);
 })();
