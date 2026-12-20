@@ -88,9 +88,23 @@
     border-radius: 999px; padding: 5px 18px; min-height: 36px;
   }
   .tab.sel { background: #ffd93b; color: #40260a; border-color: #fff3b0; }
+  .racePick {
+    flex: 1; min-height: 0; width: 100%; max-width: 880px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .racePick.hidden { display: none; }
+  .pickSection {
+    flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px;
+    border-radius: 14px; padding: 2px 4px;
+  }
+  .pickSection.focusSection { outline: 3px solid rgba(255,217,59,.85); background: rgba(8,10,24,.22); }
+  .pickSection h3 {
+    margin: 0; font-size: clamp(12px, 2.4vw, 17px); font-weight: 900; color: #fff;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.45); line-height: 1.15;
+  }
   .cards {
-    flex: 1; min-height: 0; width: 100%; max-width: 660px;
-    display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 6px;
+    flex: 1; min-height: 0; width: 100%; max-width: 880px;
+    display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(2, 1fr); gap: 6px;
   }
   .cards.hidden { display: none; }
   .card {
@@ -100,8 +114,8 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
     min-height: 0; overflow: hidden;
   }
-  .card canvas { width: 36%; max-width: 62px; min-width: 26px; height: auto; }
-  .card.trackCard canvas { width: 84%; max-width: 118px; min-width: 52px; border-radius: 7px; }
+  .card canvas { width: 42%; max-width: 56px; min-width: 24px; height: auto; }
+  .card.trackCard canvas { width: 70%; max-width: 98px; min-width: 40px; border-radius: 7px; }
   .card .nm { font-weight: 900; font-size: clamp(10px, 2.1vw, 15px); line-height: 1.08; }
   .card.trackCard .nm { font-size: clamp(9.5px, 1.9vw, 13.5px); }
   .card .ds { font-size: clamp(8.5px, 1.6vw, 11.5px); color: #c9d4ff; line-height: 1.1; }
@@ -120,20 +134,24 @@
   .cupTracks { font-size: clamp(10.5px, 1.9vw, 13.5px); color: #dfe5ff; line-height: 1.5; font-weight: 700; }
   .cupBest { font-size: clamp(10.5px, 1.9vw, 13.5px); color: #ffd93b; font-weight: 800; line-height: 1.3; }
   @media (max-width: 640px) {
-    .select { gap: 2px; padding: 5px 6px; }
-    .select h2 { font-size: 14px; margin: 0; }
-    .select .sub { font-size: 10.5px; }
-    #menuSummary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .select { gap: 2px; padding: 4px 6px; }
+    .select h2 { display: none; }
+    .select .sub { font-size: 10px; }
+    #menuSub { display: none; }
+    .racePick { gap: 2px; }
+    .pickSection { padding: 1px 2px; gap: 1px; }
+    .pickSection h3 { font-size: 10.5px; }
+    #menuSummary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-size: 9.5px; }
     #recordLine { display: none; }
-    .tab { min-height: 30px; padding: 2px 14px; font-size: 13px; }
-    .cards { gap: 4px; }
+    .tab { min-height: 26px; padding: 2px 12px; font-size: 12px; }
+    .cards { gap: 3px; }
     .card { border-width: 2px; border-radius: 9px; padding: 2px 1px; }
-    .card canvas { width: 38%; min-width: 26px; }
-    .card.trackCard canvas { width: 38%; min-width: 30px; }
-    .card .nm { font-size: 10px; }
-    .card.trackCard .nm { font-size: 9.5px; line-height: 1.05; }
+    .card canvas { width: 32%; min-width: 18px; }
+    .card.trackCard canvas { width: 40%; min-width: 24px; }
+    .card .nm { font-size: 8.8px; line-height: 1.05; letter-spacing: -.2px; }
+    .card.trackCard .nm { font-size: 8.5px; line-height: 1.05; }
     .card .ds { display: none; }
-    .startBtn { min-height: 36px; padding: 4px 34px; font-size: 15px; }
+    .startBtn { min-height: 32px; padding: 3px 34px; font-size: 14px; }
     .card.cupCard { padding: 5px 3px; gap: 2px; }
     .cupIcon { font-size: 23px; }
     .cupTracks { font-size: 9.5px; line-height: 1.4; }
@@ -191,7 +209,7 @@
 <body>
   <div class="stage">
     <div class="frame">
-      <canvas id="game" width="640" height="480" aria-label="Corrida Maluca do Guardião: 12 pistas de kart, jet ski e trenó, 3 copas com pontos, 11 corredores jogáveis"></canvas>
+      <canvas id="game" width="640" height="480" aria-label="Corrida Maluca do Guardião: 12 pistas de kart, jet ski, trenó e espaçonave, 3 copas com pontos, 11 corredores jogáveis"></canvas>
       <div class="finish" id="finish">
         <h2 id="finishTitle">FIM!</h2>
         <div class="podium" id="podium"></div>
@@ -208,24 +226,32 @@
         <h2>🏁 Corrida Maluca</h2>
         <p class="sub" id="menuSub">12 pistas · 4 corredores na pista · 3 voltas</p>
         <div class="tabs">
-          <button class="tab sel" id="tabTracks" type="button">🗺 Pistas</button>
-          <button class="tab" id="tabRacers" type="button">🏎 Corredores</button>
+          <button class="tab sel" id="tabRace" type="button">🏁 Pista + Corredor</button>
           <button class="tab" id="tabCups" type="button">🏆 Copas</button>
         </div>
         <p class="sub" id="menuSummary"></p>
         <p class="sub" id="recordLine"></p>
-        <div class="cards" id="trackCards"></div>
-        <div class="cards hidden" id="cards"></div>
+        <div class="racePick" id="racePick">
+          <section class="pickSection focusSection" id="trackSection">
+            <h3>🗺 Escolha a pista</h3>
+            <div class="cards" id="trackCards"></div>
+          </section>
+          <section class="pickSection" id="racerSection">
+            <h3>🏎 Escolha o corredor</h3>
+            <div class="cards" id="cards"></div>
+          </section>
+        </div>
         <div class="cards cupCards hidden" id="cupCards"></div>
         <button class="startBtn" id="startBtn" type="button">🏁 CORRER!</button>
       </div>
       <div class="finish" id="pause">
         <h2>⏸ PAUSADO</h2>
+        <p>Pode trocar de pista ou de corredor agora, sem terminar a corrida.</p>
         <div class="finishBtns">
           <button id="resumeBtn" type="button">Continuar</button>
-          <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
-          <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
+          <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
+          <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
         </div>
       </div>
     </div>
@@ -377,6 +403,10 @@
   function isSledTrack(t) {   // neve/gelo: o kart vira trenó de lâminas
     t = t || currentTrack;
     return t.theme.horizon === "snow" || t.theme.horizon === "ice";
+  }
+  function isSpaceTrack(t) {   // Lua/Planeta Final: vira espaçonave flutuando
+    t = t || currentTrack;
+    return t.theme.horizon === "moon" || t.theme.horizon === "alien";
   }
   function cupStandings() {
     if (!cup) return [];
@@ -911,29 +941,22 @@
     player.speed = player.vx * fx + player.vy * fy;
     player.wheelAng += player.speed * dt / 9;
     player.bobPhase += dt * (5 + Math.abs(player.speed) * 0.15);
-    if (keys.gas && player.speed > 8 && Math.random() < dt * 15) {
+    if (keys.gas && player.speed > 8 && !isSpaceTrack() && currentTrack.vehicle !== "jetski" && Math.random() < dt * 15) {
       var exSide = Math.random() < 0.5 ? -1 : 1;
       particles.push({ x: player.x - fx * 9 + rx * 6 * exSide, y: player.y - fy * 9 + ry * 6 * exSide,
         vx: -fx * 30 + rx * exSide * 5, vy: -fy * 30 + ry * exSide * 5,
-        life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : isSledTrack() ? "snow" : "puff" });
-    }
-    if (isSledTrack() && player.speed > 36 && Math.random() < dt * 30) {
-      var bladeSide = Math.random() < 0.5 ? -1 : 1;   // neve voando das 2 lâminas
-      particles.push({ x: player.x - fx * 8 + rx * 7 * bladeSide, y: player.y - fy * 8 + ry * 7 * bladeSide,
-        vx: -fx * 40 + rx * bladeSide * 22, vy: -fy * 40 + ry * bladeSide * 22,
-        life: 0.6, maxLife: 0.6, kind: "snow" });
+        life: 0.5, maxLife: 0.5, kind: "puff" });
     }
     var slideTarget = spd > 15 ? clamp(normAng(Math.atan2(player.vy, player.vx) - player.ang), -0.6, 0.6) : 0;
     player.slideVis += (slideTarget - player.slideVis) * Math.min(1, dt * 8);
 
-    if (player.offRoad && spd > 22) {
+    if (player.offRoad && spd > 22 && currentTrack.vehicle !== "jetski") {
       for (var di = 0; di < 2; di++) {
         var dside = di === 0 ? -1 : 1;
         particles.push({ x: player.x - fx * 7 + rx * 6 * dside, y: player.y - fy * 7 + ry * 6 * dside,
           vx: -fx * 26 + rx * dside * 12 + (Math.random() - 0.5) * 16,
           vy: -fy * 26 + ry * dside * 12 + (Math.random() - 0.5) * 16,
-          life: 0.75, maxLife: 0.75, kind: currentTrack.vehicle === "jetski" ? "foam" :
-            (currentTrack.theme.horizon === "snow" || currentTrack.theme.horizon === "ice") ? "snow" : "dust" });
+          life: 0.75, maxLife: 0.75, kind: "dust" });
       }
     }
 
@@ -1007,16 +1030,10 @@
       }
       r.bob += dt * (5 + r.speed * 0.15);
       r.wheelAng += r.speed * dt / 9;
-      if (r.speed > 42 && Math.random() < dt * 6) {
+      if (r.speed > 42 && !isSpaceTrack() && currentTrack.vehicle !== "jetski" && Math.random() < dt * 6) {
         particles.push({ x: r.x - Math.cos(r.ang) * 9, y: r.y - Math.sin(r.ang) * 9,
           vx: -Math.cos(r.ang) * 26, vy: -Math.sin(r.ang) * 26,
-          life: 0.5, maxLife: 0.5, kind: currentTrack.vehicle === "jetski" ? "foam" : isSledTrack() ? "snow" : "puff" });
-      }
-      if (isSledTrack() && r.speed > 50 && Math.random() < dt * 12) {
-        particles.push({ x: r.x - Math.cos(r.ang) * 8, y: r.y - Math.sin(r.ang) * 8,
-          vx: -Math.cos(r.ang) * 38 + (Math.random() - 0.5) * 30,
-          vy: -Math.sin(r.ang) * 38 + (Math.random() - 0.5) * 30,
-          life: 0.6, maxLife: 0.6, kind: "snow" });
+          life: 0.5, maxLife: 0.5, kind: "puff" });
       }
 
       var p = pointAt(r.s);
@@ -1024,10 +1041,10 @@
       r.y = p.y + (Math.cos(p.ang)) * r.lat;
       r.ang = p.ang;
 
-      if (Math.abs(r.latVel) > 38 && r.speed > 74 && Math.random() < 0.5) {
+      if (Math.abs(r.latVel) > 38 && r.speed > 74 && currentTrack.vehicle !== "jetski" && Math.random() < 0.5) {
         particles.push({ x: r.x - Math.cos(r.ang) * 8, y: r.y - Math.sin(r.ang) * 8,
           vx: -Math.cos(r.ang) * 18, vy: -Math.sin(r.ang) * 18,
-          life: 0.45, maxLife: 0.45, kind: "smoke" });
+          life: 0.45, maxLife: 0.45, kind: isSpaceTrack() ? "smokeBlue" : "smoke" });
       }
       // encostou no jogador: empurrão com troca de velocidade
       var dx = player.x - r.x, dy = player.y - r.y, dd = Math.hypot(dx, dy);
@@ -1052,6 +1069,7 @@
   }
 
   function spawnSmoke() {
+    if (currentTrack.vehicle === "jetski") return;   // jet ski sem fumaça saindo
     if (Math.random() < 0.88) {
       var fx = Math.cos(player.ang), fy = Math.sin(player.ang);
       var rx = -fy, ry = fx;
@@ -1061,9 +1079,7 @@
         y: player.y - fy * 8 + ry * 7 * side,
         vx: -fx * 24 + rx * side * 11, vy: -fy * 24 + ry * side * 11,
         life: 0.55, maxLife: 0.55,
-        kind: currentTrack.vehicle === "jetski" ? "foam" :
-              (currentTrack.theme.horizon === "snow" || currentTrack.theme.horizon === "ice") ? "snow" :
-              player.driftTime > 1.25 ? "smokeBlue" : "smoke"
+        kind: isSpaceTrack() || player.driftTime > 1.25 ? "smokeBlue" : "smoke"
       });
     }
   }
@@ -1732,6 +1748,10 @@
       drawJetSki(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, lean, yaw, mo);
       return;
     }
+    if (isSpaceTrack()) {
+      drawSpaceship(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, lean, yaw, mo);
+      return;
+    }
     var sled = isSledTrack();   // neve/gelo: trenó deslizando nas lâminas
     if (Math.abs(sideAmt) > 0.30) {
       drawKartSide(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, mo);
@@ -1775,20 +1795,7 @@
         rrect((bx - 3.6) * u, -21 * u, 7.2 * u, 22 * u, 3 * u,
               gradY(-21 * u, 1 * u, "#f4f7fb", "#7d8aa0"), 2.6 * u);            // lâmina de aço
         rrect((bx - 1.3) * u, -19 * u, 2.4 * u, 18 * u, 1.2 * u, "rgba(255,255,255,.9)", 0);
-        ell(bx * u, 0.5 * u, 11.5 * u, 3.8 * u, "rgba(255,255,255,.92)", 0, 0);  // neve na base
-        ell((bx + (bx < 0 ? -8 : 8)) * u, 1.8 * u, 7.5 * u, 2.8 * u, "rgba(255,255,255,.7)", 0, 0);
       });
-      if (sr > 0.25) {   // neve voando para trás das lâminas
-        ctx.fillStyle = "rgba(255,255,255," + (0.35 + 0.5 * sr) + ")";
-        for (var sni = 0; sni < 12; sni++) {
-          var snSide = sni % 2 ? 1 : -1;
-          var snT = ((sni * 37 + mo.phase * 55) % 100) / 100;
-          ctx.beginPath();
-          ctx.arc(snSide * (38 + snT * 20) * u, (1 + snT * 9 - Math.sin(snT * Math.PI) * 7) * u,
-                  (1.6 + snT * 2.6) * u, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
       // estrado de madeira do trenó, sob a carroceria
       rrect(-45 * u, -14 * u, 90 * u, 7.5 * u, 3.5 * u, gradY(-14 * u, -6.5 * u, "#c98d54", "#7a4a21"), 2.6 * u);
       ctx.strokeStyle = "rgba(74,42,16,.65)"; ctx.lineWidth = 1.8 * u; ctx.lineCap = "round";
@@ -2131,16 +2138,6 @@
         limb([[st[0] * u, -4 * u], [st[1] * u, -15 * u]], 5 * u, "#39414f");
       });
       runner(0, -1.5, 1);
-      if (sr > 0.25) {   // neve voando atrás do trenó
-        ctx.fillStyle = "rgba(255,255,255," + (0.35 + 0.5 * sr) + ")";
-        for (var sni2 = 0; sni2 < 12; sni2++) {
-          var snT2 = ((sni2 * 41 + mo.phase * 60) % 100) / 100;
-          ctx.beginPath();
-          ctx.arc((-54 - snT2 * 30) * u, (-1 - Math.sin(snT2 * Math.PI) * 13 + snT2 * 4) * u,
-                  (1.8 + snT2 * 3) * u, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
     } else {
       // rodas do lado de cá por cima da carroceria, girando bem visível
       sideWheel(-36 * u, -17 * u, 18 * u, u, mo.wheel);
@@ -2981,6 +2978,169 @@
         ctx.beginPath(); ctx.arc(spx2, spy2, (2 + spi2 % 3) * u, 0, Math.PI * 2); ctx.fill();
       }
     }
+    ctx.restore();
+  }
+
+  /* ===== ESPAÇONAVE (Lua e Planeta Final): disco flutuando com chama do
+     motor e o personagem dentro da cúpula de vidro. Sem efeito branco. ===== */
+  function drawSpaceship(cx, baseY, w, kind, pal, sideAmt, hopPx, boost, boostLevel, lean, yaw, mo) {
+    var u = w / 100;
+    var sr = clamp(mo.speedRatio || 0, 0, 1);
+    var steer = clamp(mo.steer || 0, -1, 1);
+    var LIGHTS = ["#ffd93b", "#ff2e3e", "#37c8ff", "#7be495"];
+    function engineFlame(x, y, len, wid, horizontal) {
+      var flick = 0.85 + Math.random() * 0.4;
+      var layers = boostLevel >= 2
+        ? [["#1e7fe0", 1], ["#37c8ff", 0.7], ["#bdeaff", 0.42]]
+        : [["#e85d04", 1], ["#ff9f1a", 0.7], ["#ffe66d", 0.42]];
+      layers.forEach(function (L) {
+        var sc = L[1], ln = len * flick * sc, wd = wid * sc;
+        ctx.beginPath();
+        if (horizontal) {   // chama para trás
+          ctx.moveTo(x, y - wd);
+          ctx.quadraticCurveTo(x - ln * 0.55, y - wd * 0.55, x - ln, y);
+          ctx.quadraticCurveTo(x - ln * 0.55, y + wd * 0.55, x, y + wd);
+          ctx.quadraticCurveTo(x - ln * 0.18, y, x, y - wd);
+        } else {            // chama para baixo, saindo dos motores
+          ctx.moveTo(x - wd, y);
+          ctx.quadraticCurveTo(x - wd * 0.55, y + ln * 0.55, x, y + ln);
+          ctx.quadraticCurveTo(x + wd * 0.55, y + ln * 0.55, x + wd, y);
+          ctx.quadraticCurveTo(x, y + ln * 0.18, x - wd, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = L[0]; ctx.fill();
+      });
+    }
+    function dome(cxd, baseYd, rx, ry) {
+      ctx.beginPath();   // vidro da cúpula por cima do personagem
+      ctx.ellipse(cxd, baseYd, rx, ry, 0, Math.PI, 0);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(125,211,252,.30)"; ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.beginPath();   // brilho do vidro
+      ctx.ellipse(cxd, baseYd, rx * 0.82, ry * 0.86, 0, Math.PI * 1.12, Math.PI * 1.42);
+      ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 4 * u; ctx.lineCap = "round"; ctx.stroke();
+      rrect(cxd - rx - 2 * u, baseYd - 4.5 * u, (rx + 2 * u) * 2, 9 * u, 4.5 * u,
+            gradY(baseYd - 4.5 * u, baseYd + 4.5 * u, pal.dark, pal.deep), 2.6 * u);   // aro da cúpula
+      limb([[cxd, baseYd - ry + 2 * u], [cxd, baseYd - ry - 10 * u]], 3.4 * u, "#39414f");   // anteninha
+      ell(cxd, baseYd - ry - 13 * u, 4.4 * u, 4.4 * u,
+          Math.sin(mo.phase * 3) > 0 ? "#ff2e3e" : "#ffb3ab", 2 * u, 0);   // luzinha piscando
+    }
+    function rimLights(y, x0, x1, n) {
+      for (var i = 0; i < n; i++) {
+        var lx = x0 + (x1 - x0) * i / (n - 1);
+        ctx.globalAlpha = 0.55 + 0.45 * Math.sin(mo.phase * 4 + i * 1.7);
+        ell(lx * u, y * u, 3.1 * u, 3.1 * u, LIGHTS[i % 4], 1.5 * u, 0);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.save();
+    ctx.translate(cx, baseY);
+    var shK = 1 - Math.min(0.3, hopPx / 110);
+    ell(0, 5 * u, 44 * u * shK, 8 * u * shK, "rgba(0,0,12," + (0.34 * shK) + ")", 0, 0);   // sombra solta: flutuando
+    var hover = 15 * u + Math.sin(mo.phase * 1.5) * 2.6 * u;   // flutua e balança devagarinho
+    ctx.translate(0, -hopPx - hover);
+    if (mo.star) {
+      var hue = Math.floor((mo.phase * 42) % 360);
+      ell(0, -56 * u, 60 * u, 52 * u, "hsla(" + hue + ",100%,65%,.30)", 0, 0);
+      for (var si = 0; si < 5; si++) {
+        var sa = mo.phase * 0.55 + si * Math.PI * 2 / 5;
+        starPath(Math.cos(sa) * 56 * u, -56 * u + Math.sin(sa) * 46 * u, 6.5 * u, "#ffe66d", 1.8 * u);
+      }
+    }
+    if (Math.abs(sideAmt) > 0.30) {   // vista de lado na curva, frente = +x
+      var dir = sideAmt >= 0 ? 1 : -1;
+      var a = Math.min(1, Math.abs(sideAmt));
+      var open = 0.66 + 0.40 * ((a - 0.30) / 0.70);
+      ctx.scale(dir * open, 1);
+      if (sr > 0.04 || boost)   // chama do motor para trás
+        engineFlame(-56 * u, -22 * u, (boost ? 48 : 16 + 22 * sr) * u, 8.5 * u, true);
+      ctx.globalAlpha = 0.5;   // asinha do lado de lá
+      ctx.beginPath();
+      ctx.moveTo(-4 * u, -30 * u); ctx.lineTo(-36 * u, -11 * u); ctx.lineTo(2 * u, -13 * u);
+      ctx.closePath(); ctx.fillStyle = pal.deep; ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();   // casco comprido do disco, bico na frente
+      ctx.moveTo(-56 * u, -25 * u);
+      ctx.quadraticCurveTo(-34 * u, -43 * u, 8 * u, -43 * u);
+      ctx.quadraticCurveTo(46 * u, -42 * u, 63 * u, -27 * u);
+      ctx.quadraticCurveTo(48 * u, -12 * u, 2 * u, -10 * u);
+      ctx.quadraticCurveTo(-42 * u, -10 * u, -56 * u, -25 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-43 * u, -10 * u, pal.light, pal.body);
+      ctx.fill();
+      ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      shine(28 * u, -36 * u, 15 * u, 3.6 * u, -0.12, 0.5);
+      rrect(-60 * u, -29 * u, 12 * u, 13 * u, 4 * u, gradY(-29 * u, -16 * u, "#f4f7fb", "#8b95a8"), 2.4 * u);   // bocal do motor
+      ell(-57 * u, -22.5 * u, 3 * u, 4.6 * u, "#23262e", 0, 0);
+      ell(58 * u, -25 * u, 5 * u, 4.4 * u, "#fff6bf", 2.4 * u, 0);   // farol no bico
+      ell(-2 * u, -40 * u, 28 * u, 8 * u, "#14161c", 0, 0);   // boca da cabine
+      ctx.save();   // personagem de perfil dentro da cúpula
+      ctx.translate(-2 * u + Math.sin(mo.phase - 0.9) * 1.1 * u * sr,
+                    Math.sin(mo.phase - 1.1) * 1.1 * u * sr);
+      ctx.scale(0.76, 0.76);
+      drawSideChar(kind, u, mo);
+      ctx.restore();
+      dome(-2 * u, -40 * u, 40 * u, 52 * u);
+      ctx.beginPath();   // convés da frente por cima das pernas: ele está dentro
+      ctx.ellipse(-2 * u, -34 * u, 44 * u, 16 * u, 0, Math.PI * 0.05, Math.PI * 0.95);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-34 * u, -18 * u, pal.body, pal.dark);
+      ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      rimLights(-16, -36, 40, 6);
+      ctx.restore();
+      return;
+    }
+    // vista de costas
+    var roll = clamp((lean || 0) * 0.06 + (yaw || 0) * 0.10, -0.10, 0.10);
+    ctx.rotate(roll);
+    ctx.transform(1, 0, clamp(-(yaw || 0) * 0.2, -0.1, 0.1), 1, 0, 0);
+    if (sr > 0.04 || boost) {   // chama dos 2 motores para baixo
+      engineFlame(-20 * u, -9 * u, (boost ? 36 : 13 + 17 * sr) * u, 7.5 * u, false);
+      engineFlame(20 * u, -9 * u, (boost ? 36 : 13 + 17 * sr) * u, 7.5 * u, false);
+    }
+    [-1, 1].forEach(function (sd) {   // asinhas dos lados
+      ctx.beginPath();
+      ctx.moveTo(sd * 34 * u, -34 * u);
+      ctx.lineTo(sd * 63 * u, -20 * u);
+      ctx.lineTo(sd * 38 * u, -15 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-34 * u, -15 * u, pal.body, pal.dark);
+      ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(sd * 59 * u, -21 * u, 3.4 * u, 3.4 * u, sd < 0 ? "#ff2e3e" : "#37c8ff", 1.6 * u, 0);
+    });
+    ctx.beginPath();   // disco do casco
+    ctx.moveTo(-54 * u, -27 * u);
+    ctx.quadraticCurveTo(0, -46 * u, 54 * u, -27 * u);
+    ctx.quadraticCurveTo(0, -5 * u, -54 * u, -27 * u);
+    ctx.closePath();
+    ctx.fillStyle = gradY(-40 * u, -12 * u, pal.light, pal.body);
+    ctx.fill();
+    ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    shine(-24 * u, -33 * u, 13 * u, 3.6 * u, -0.18, 0.5);
+    [-20, 20].forEach(function (ex) {   // bocais dos motores embaixo do disco
+      rrect((ex - 7) * u, -16 * u, 14 * u, 10 * u, 4 * u, gradY(-16 * u, -6 * u, "#f4f7fb", "#8b95a8"), 2.6 * u);
+      ell(ex * u, -8.5 * u, 4.2 * u, 3.2 * u, "#23262e", 0, 0);
+    });
+    ell(0, -42 * u, 30 * u, 9 * u, "#14161c", 0, 0);   // boca da cabine
+    var swayX = -steer * 3.4 * u + Math.sin(mo.phase - 0.9) * 1.1 * u * sr;
+    ctx.save();   // personagem sentado dentro da cúpula
+    ctx.translate(0, -42 * u);
+    ctx.rotate(clamp(steer * 0.045 + (yaw || 0) * 0.05, -0.07, 0.07));
+    ctx.translate(swayX, 42 * u + Math.sin(mo.phase - 1.1) * 1.1 * u * sr);
+    ctx.scale(0.76, 0.76);
+    drawCharBack(kind, u);
+    ctx.restore();
+    dome(0, -42 * u, 37 * u, 54 * u);
+    ctx.beginPath();   // convés da frente por cima do quadril: ele está dentro
+    ctx.ellipse(0, -38 * u, 40 * u, 13 * u, 0, Math.PI * 0.05, Math.PI * 0.95);
+    ctx.closePath();
+    ctx.fillStyle = gradY(-38 * u, -25 * u, pal.body, pal.dark);
+    ctx.fill();
+    ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+    rimLights(-23, -36, 36, 7);
     ctx.restore();
   }
 
@@ -3845,11 +4005,11 @@
         ctx.stroke();
       }
       else if (sp.deco) drawDeco(sp.p, sp.kind, sp.seed, sp.variant);
-      else if (sp.kind === "smoke" || sp.kind === "smokeBlue" || sp.kind === "dust" || sp.kind === "puff" || sp.kind === "foam" || sp.kind === "snow") {
+      else if (sp.kind === "smoke" || sp.kind === "smokeBlue" || sp.kind === "dust" || sp.kind === "puff" || sp.kind === "foam") {
         var age = 1 - sp.life / (sp.maxLife || 0.55);
         var alpha = (1 - age) * (sp.kind === "puff" ? 0.34 : 0.55);
         ctx.fillStyle = sp.kind === "smokeBlue" ? "rgba(120,220,255," + alpha + ")"
-          : sp.kind === "foam" || sp.kind === "snow" ? "rgba(255,255,255," + Math.min(0.95, alpha + 0.3) + ")"
+          : sp.kind === "foam" ? "rgba(255,255,255," + Math.min(0.95, alpha + 0.3) + ")"
           : sp.kind === "smoke" ? "rgba(240,244,255," + alpha + ")"
           : "rgba(205,165,105," + alpha + ")";
         ctx.beginPath();
@@ -3907,7 +4067,7 @@
     drawItemSlot();
     if (countdown > 0) {
       pixelText(currentTrack.name.toUpperCase(), W / 2, 168, 15, "#ffffff", "center");
-      pixelText((currentTrack.vehicle === "jetski" ? "JET SKI" : isSledTrack() ? "TRENÓ" : "KART") +
+      pixelText((currentTrack.vehicle === "jetski" ? "JET SKI" : isSledTrack() ? "TRENÓ" : isSpaceTrack() ? "ESPAÇONAVE" : "KART") +
                 (cup ? " · " + CUPS[cup.idx].name.toUpperCase() + " " + (cup.race + 1) + "/4" : "") +
                 " · " + currentTrack.cap.toUpperCase() +
                 " · " + (rivals.length + 1) + " CORREDORES",
@@ -4178,22 +4338,24 @@
   window.addEventListener("keydown", function (e) {
     if (screen === "select") {
       var delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 :
-                  e.key === "ArrowDown" ? 4 : e.key === "ArrowUp" ? -4 : 0;
-      if (e.key === "Tab") {
+                  e.key === "ArrowDown" ? 6 : e.key === "ArrowUp" ? -6 : 0;
+      if (e.key === "Tab") {   // Tab alterna pista -> corredor -> copas
         e.preventDefault();
-        setMenuTab(menuTab === "tracks" ? "racers" : menuTab === "racers" ? "cups" : "tracks");
+        if (menuTab === "cups") setMenuTab("tracks");
+        else if (focusSection === "tracks") setMenuTab("racers");
+        else setMenuTab("cups");
       } else if (delta !== 0) {
         e.preventDefault();
-        if (menuTab === "tracks")
+        if (menuTab === "cups")
+          selectCup(clamp(selectedCupIdx + (delta === 6 ? 1 : delta === -6 ? -1 : delta), 0, CUPS.length - 1));
+        else if (focusSection === "tracks")
           selectTrack(((selectedTrackIdx + delta) % TRACKS.length + TRACKS.length) % TRACKS.length);
-        else if (menuTab === "cups")
-          selectCup(clamp(selectedCupIdx + (delta === 4 ? 1 : delta === -4 ? -1 : delta), 0, CUPS.length - 1));
         else
           selectRacer(((selectedIdx + delta) % RACERS.length + RACERS.length) % RACERS.length);
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         if (menuTab === "cups") startCup(selectedCupIdx);
-        else if (menuTab === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
+        else if (focusSection === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
         else startRace();
       }
       return;
@@ -4222,20 +4384,21 @@
   });
 
   /* ---------------- menu: pistas, corredores, pausa ---------------- */
-  var menuTab = "tracks";
+  var menuTab = "race";          // "race" = pista + corredor juntos; "cups" = copas
+  var focusSection = "tracks";   // seção destacada do menu junto (teclado/pausa)
   function syncMenu() {
     document.getElementById("menuSub").textContent = menuTab === "cups"
       ? "3 copas · 4 pistas cada · pontos por posição · troféu no fim"
-      : "12 pistas · " + totalRacers + " corredores na pista · 3 voltas";
+      : "Escolha a pista e o corredor · " + totalRacers + " corredores na pista · 3 voltas";
     document.getElementById("startBtn").textContent = menuTab === "cups"
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
       : "🏁 CORRER! (" + totalRacers + " corredores)";
-    document.getElementById("tabTracks").classList.toggle("sel", menuTab === "tracks");
-    document.getElementById("tabRacers").classList.toggle("sel", menuTab === "racers");
+    document.getElementById("tabRace").classList.toggle("sel", menuTab === "race");
     document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups");
-    document.getElementById("trackCards").classList.toggle("hidden", menuTab !== "tracks");
-    document.getElementById("cards").classList.toggle("hidden", menuTab !== "racers");
+    document.getElementById("racePick").classList.toggle("hidden", menuTab !== "race");
     document.getElementById("cupCards").classList.toggle("hidden", menuTab !== "cups");
+    document.getElementById("trackSection").classList.toggle("focusSection", focusSection === "tracks");
+    document.getElementById("racerSection").classList.toggle("focusSection", focusSection === "racers");
     var cc = document.getElementById("cupCards").children;
     for (var ci = 0; ci < cc.length; ci++) cc[ci].classList.toggle("sel", ci === selectedCupIdx);
     var tc = document.getElementById("trackCards").children;
@@ -4250,11 +4413,11 @@
     if (menuTab === "cups") {
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · 4 pistas · pontos por posição";
-    } else if (menuTab === "racers" && focused && !isUnlocked(focused)) {
+    } else if (focusSection === "racers" && focused && !isUnlocked(focused)) {
       summary.textContent = "🔒 " + focused.name + ": vença ele em " +
         trackById(focused.unlockTrack).name + " p/ desbloquear!";
     } else {
-      summary.textContent = (currentTrack.vehicle === "jetski" ? "🚤 " : isSledTrack() ? "🛷 " : "🏎 ") + currentTrack.name +
+      summary.textContent = (currentTrack.vehicle === "jetski" ? "🚤 " : isSledTrack() ? "🛷 " : isSpaceTrack() ? "🚀 " : "🏎 ") + currentTrack.name +
         " · " + playerMeta.name + " — " + playerMeta.desc +
         (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
           ? " · 🔒 vença o " + racerById(currentTrack.boss).name + "!" : "");
@@ -4312,13 +4475,13 @@
     TRACKS.forEach(function (t, i) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "card trackCard";
-      b.setAttribute("aria-label", "Pista " + t.name + ", " + (t.vehicle === "jetski" ? "corrida de jet ski" : "corrida de kart") + ", " + t.cap);
+      b.setAttribute("aria-label", "Pista " + t.name + ", " + (t.vehicle === "jetski" ? "corrida de jet ski" : isSledTrack(t) ? "corrida de trenó" : isSpaceTrack(t) ? "corrida de espaçonave" : "corrida de kart") + ", " + t.cap);
       var cv = document.createElement("canvas"); cv.width = 132; cv.height = 84;
       b.appendChild(cv);
       var nm = document.createElement("span"); nm.className = "nm";
       nm.textContent = (i + 1) + ". " + t.name;
       var ds = document.createElement("span"); ds.className = "ds";
-      ds.textContent = (t.vehicle === "jetski" ? "🚤 Jet ski" : isSledTrack(t) ? "🛷 Trenó" : "🏎 Kart") + " · " + t.cap +
+      ds.textContent = (t.vehicle === "jetski" ? "🚤 Jet ski" : isSledTrack(t) ? "🛷 Trenó" : isSpaceTrack(t) ? "🚀 Espaçonave" : "🏎 Kart") + " · " + t.cap +
         (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
       b.appendChild(nm); b.appendChild(ds);
       b.addEventListener("click", function () { selectTrack(i); });
@@ -4370,7 +4533,7 @@
         neve: "Neve", lago: "Lago Gelado", lua: "Lua", planeta: "Planeta Final" };
       tl.innerHTML = c.tracks.map(function (id, j) {
         var t = trackById(id);
-        return (j + 1) + ". " + (t.vehicle === "jetski" ? "🚤 " : isSledTrack(t) ? "🛷 " : "🏎 ") +
+        return (j + 1) + ". " + (t.vehicle === "jetski" ? "🚤 " : isSledTrack(t) ? "🛷 " : isSpaceTrack(t) ? "🚀 " : "🏎 ") +
           (SHORT[id] || t.name);
       }).join("<br>");
       var best = cupBest[c.id];
@@ -4416,6 +4579,7 @@
     beginRace();
   }
   function selectTrack(i) {
+    focusSection = "tracks";
     selectedTrackIdx = i;
     buildTrack(TRACKS[i]);
     loadRecords();
@@ -4424,6 +4588,7 @@
     initAudio(); beep(740, 0.1, 0, "square", 0.07);
   }
   function selectRacer(i) {
+    focusSection = "racers";
     selectedIdx = i;
     if (isUnlocked(RACERS[i])) {
       playerMeta = RACERS[i];
@@ -4435,8 +4600,8 @@
     syncMenu();
   }
   function setMenuTab(tab) {
-    menuTab = tab;
-    if (tab === "cups") previewCup();
+    if (tab === "cups") { menuTab = "cups"; previewCup(); }
+    else { menuTab = "race"; focusSection = tab === "racers" ? "racers" : "tracks"; }
     syncMenu();
     initAudio(); beep(660, 0.08, 0, "square", 0.06);
   }
@@ -4457,7 +4622,8 @@
   function startRace() { cup = null; beginRace(); }   // corrida avulsa
   function showSelect(tab) {
     screen = "select"; paused = false; cup = null;
-    menuTab = tab || "racers";
+    menuTab = tab === "cups" ? "cups" : "race";
+    focusSection = tab === "racers" ? "racers" : "tracks";
     document.getElementById("finish").classList.remove("show");
     document.getElementById("pause").classList.remove("show");
     document.getElementById("select").classList.add("show");
@@ -4480,8 +4646,7 @@
   document.getElementById("startBtn").addEventListener("click", function () {
     if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
   });
-  document.getElementById("tabTracks").addEventListener("click", function () { setMenuTab("tracks"); });
-  document.getElementById("tabRacers").addEventListener("click", function () { setMenuTab("racers"); });
+  document.getElementById("tabRace").addEventListener("click", function () { setMenuTab(focusSection); });
   document.getElementById("tabCups").addEventListener("click", function () { setMenuTab("cups"); });
   document.getElementById("changeBtn").addEventListener("click", function () { showSelect("racers"); });
   document.getElementById("changeTrackBtn").addEventListener("click", function () {
