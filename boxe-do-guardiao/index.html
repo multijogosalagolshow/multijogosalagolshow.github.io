@@ -462,7 +462,7 @@ function makeFighter(kind, x, side, boost){
     def: r.def, regen: r.regen, aggro: r.aggro, vel: r.vel, forc: r.forc,
     glove: side === "E" ? "#1d7fd1" : "#e63946",
     gloveDark: side === "E" ? "#0f5b9e" : "#a51f2d",
-    punch: null, punchCd: 0, hurtT: 0, block: false, blockT: 0,
+    punch: null, punchCd: 0, hurtT: 0, headLiftT: 0, block: false, blockT: 0,
     dodgeT: 0, dodgeCd: 0, ko: false, koT: 0, winner: false,
     bob: Math.random()*6, hits: 0, aiT: 0, aiMove: 0, exhaustedMsgT: 0
   };
@@ -502,15 +502,17 @@ function setStatus(main, small){
 var PUNCHES = {
   jab:   { dur:.34, hitAt:.13, cost:6,  dmg:[5,7],   range:212, label:"POW!" },
   cross: { dur:.40, hitAt:.16, cost:8,  dmg:[7,10],  range:218, label:"PAF!" },
-  hook:  { dur:.54, hitAt:.26, cost:16, dmg:[13,17], range:200, label:"BAM!" }
+  /* gancho bem diferente do soco: tempo de agachar/girar, depois a luva
+     sobe em arco de baixo para cima e acerta no queixo (hitAt no auge) */
+  hook:  { dur:.66, hitAt:.36, cost:16, dmg:[13,17], range:200, label:"GANCHO!" }
 };
 function popup(x, y, text, color, size){
   popups.push({ x:x, y:y, text:text, color:color || "#fff", size:size || 34, t:0, life:.85 });
 }
-function burst(x, y, n, colors, speed){
+function burst(x, y, n, colors, speed, vyBias){
   for(var i=0;i<n;i++){
     var a = Math.random()*Math.PI*2, v = (0.35+Math.random()*0.85)*(speed||190);
-    particles.push({ x:x, y:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v-90, t:0,
+    particles.push({ x:x, y:y, vx:Math.cos(a)*v, vy:Math.sin(a)*v-90+(vyBias||0), t:0,
       life:.45+Math.random()*.45, r:3+Math.random()*5,
       color:colors[i%colors.length], star:Math.random()<.45, rot:Math.random()*6 });
   }
@@ -529,7 +531,9 @@ function tryPunch(f, foe, type){
   f.block = false;
   f.punch = { type:type, t:0, dur:spec.dur, hitAt:spec.hitAt, didHit:false };
   f.punchCd = (spec.dur + .12) / (0.82 + f.speed * .2);
-  sWhoosh();
+  if(type === "hook"){ /* som de subida: grave que cresce junto com o arco */
+    noiseBurst(.3, .16, 1400); tone(160, .34, "sine", .12, 520);
+  } else sWhoosh();
 }
 function tryDodge(f){
   if(state !== "fight" || f.ko || f.dodgeT > 0 || f.dodgeCd > 0 || f.punch) return;
@@ -542,7 +546,7 @@ function resolveHit(att, def, type){
   var spec = PUNCHES[type];
   var dist = Math.abs(def.x - att.x);
   var gloveX = att.x + att.facing * Math.min(dist - 34, 128);
-  var gloveY = GROUND - (type === "hook" ? 186 : 156);
+  var gloveY = GROUND - (type === "hook" ? 172 : 156); /* gancho acerta no queixo */
   if(dist > spec.range){
     popup(gloveX, gloveY - 42, "ERROU!", "#1d7fd1", 26);
     return;
@@ -556,16 +560,22 @@ function resolveHit(att, def, type){
   if(def.block){
     dmg = Math.max(1, dmg * .14);
     def.st = Math.max(0, def.st - 9);
-    def.x += att.facing * 13;
+    def.x += att.facing * (type === "hook" ? 22 : 13);
+    if(type === "hook") def.headLiftT = Math.max(def.headLiftT, .3);
     popup(gloveX, gloveY - 48, "DEFENDEU!", "#bfe6ff", 26);
-    burst(gloveX, gloveY, 6, ["#bfe6ff","#ffffff"], 130);
+    burst(gloveX, gloveY, type === "hook" ? 12 : 6, ["#bfe6ff","#ffffff"],
+          type === "hook" ? 210 : 130, type === "hook" ? -170 : 0);
     sBlock();
   } else {
-    def.hurtT = type === "hook" ? .42 : .28;
-    def.x += att.facing * (type === "hook" ? 30 : 16);
-    shake = Math.max(shake, type === "hook" ? 9 : 5);
-    popup(gloveX, gloveY - 54, spec.label, type === "hook" ? "#ffd166" : "#ffffff", type === "hook" ? 46 : 36);
-    burst(gloveX, gloveY, type === "hook" ? 16 : 10, ["#ffd93c","#ffffff","#7fd4ff"], type === "hook" ? 260 : 190);
+    def.hurtT = type === "hook" ? .52 : .28;
+    /* gancho no queixo: a cabeça do oponente levanta e joga para trás */
+    if(type === "hook") def.headLiftT = .55;
+    def.x += att.facing * (type === "hook" ? 38 : 16);
+    shake = Math.max(shake, type === "hook" ? 13 : 5);
+    popup(gloveX, gloveY - 62, spec.label, type === "hook" ? "#ffd166" : "#ffffff", type === "hook" ? 54 : 36);
+    burst(gloveX, gloveY, type === "hook" ? 28 : 10, ["#ffd93c","#ffffff","#7fd4ff","#ff8fab"],
+          type === "hook" ? 350 : 190, type === "hook" ? -230 : 0);
+    if(type === "hook") burst(gloveX, gloveY - 26, 12, ["#ffd93c","#ffffff"], 240, -300);
     sHit(type === "hook");
     if(def.hp - dmg > 0 && def.hp - dmg < 26) popup(def.x, GROUND - 292, "TÁ TONTO!", "#ffb3c1", 27);
   }
@@ -634,7 +644,7 @@ function decision(){
 function resetPositions(){
   P.x = 310; E.x = 650;
   [P,E].forEach(function(f){
-    f.punch = null; f.hurtT = 0; f.block = false; f.dodgeT = 0; f.vx = 0;
+    f.punch = null; f.hurtT = 0; f.headLiftT = 0; f.block = false; f.dodgeT = 0; f.vx = 0;
   });
 }
 function startFight(){
@@ -722,6 +732,7 @@ function updateFighter(f, foe, dt){
   f.bob += dt * (state === "fight" ? 7.5 : 4.5);
   if(f.punchCd > 0) f.punchCd -= dt;
   if(f.hurtT > 0) f.hurtT -= dt;
+  if(f.headLiftT > 0) f.headLiftT -= dt;
   if(f.dodgeT > 0) f.dodgeT -= dt;
   if(f.dodgeCd > 0) f.dodgeCd -= dt;
   if(f.exhaustedMsgT > 0) f.exhaustedMsgT -= dt;
@@ -1167,6 +1178,58 @@ function drawRopes(front){
 }
 
 /* ---------------- Fighter drawing ---------------- */
+function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+function lerp(a, b, t){ return a + (b - a) * t; }
+function easeOut(t){ t = clamp01(t); return 1 - (1 - t) * (1 - t); }
+function easeInOut(t){ t = clamp01(t); return t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2; }
+/* quanto a cabeça está levantada pelo gancho no queixo (0 a 1) */
+function headLiftAmt(f){
+  if(!f.headLiftT || f.headLiftT <= 0) return 0;
+  var prog = clamp01(1 - f.headLiftT / .55);
+  return Math.sin(Math.pow(prog, .55) * Math.PI);
+}
+/* Pose do corpo. O gancho tem 3 tempos bem marcados, diferentes do soco
+   reto: 1) agacha e gira o corpo para trás (sy/sx encolhem, lean volta);
+   2) explode para cima esticando o corpo (sy/sx passam de 1, sobe);
+   3) volta à guarda. Quem apanha o gancho levanta a cabeça e o corpo. */
+function fighterPose(f){
+  var pose = { lean:0, sx:1, sy:1, y:0 };
+  if(f.punch){
+    var p = clamp01(f.punch.t / f.punch.dur);
+    if(f.punch.type === "hook"){
+      if(p < .42){                       /* agacha + gira, carregando */
+        var w = easeOut(p / .42);
+        pose.lean = lerp(0, -.21, w);
+        pose.sy = lerp(1, .79, w);
+        pose.sx = lerp(1, .83, w);
+      } else if(p < .56){                /* explode para cima */
+        var s = easeOut((p - .42) / .14);
+        pose.lean = lerp(-.21, .25, s);
+        pose.sy = lerp(.79, 1.08, s);
+        pose.sx = lerp(.83, 1.07, s);
+        pose.y = lerp(0, -9, s);
+      } else {                           /* volta à guarda */
+        var r = easeInOut((p - .56) / .44);
+        pose.lean = lerp(.25, 0, r);
+        pose.sy = lerp(1.08, 1, r);
+        pose.sx = lerp(1.07, 1, r);
+        pose.y = lerp(-9, 0, r);
+      }
+    } else {
+      pose.lean = Math.sin(p * Math.PI) * .15;
+    }
+  }
+  if(f.hurtT > 0) pose.lean = -.18;
+  var lift = headLiftAmt(f);
+  if(lift > 0){
+    pose.lean = -.36 * lift;
+    pose.y -= 13 * lift;
+    pose.sy *= 1 + .05 * lift;
+  }
+  if(f.dodgeT > 0) pose.lean = -.3;
+  if(f.block) pose.lean = .06;
+  return pose;
+}
 function glovePos(f, which){
   /* which: 'front' (left for hero) or 'rear' (right) — local coords, facing +x */
   var bobY = Math.sin(f.bob) * 4;
@@ -1178,14 +1241,38 @@ function glovePos(f, which){
     return which === "front" ? {x:58,y:-164} : {x:64,y:-124};
   }
   if(f.punch){
-    var p = f.punch.t / f.punch.dur;
-    var ext = Math.sin(Math.min(1,p) * Math.PI);
+    var p = clamp01(f.punch.t / f.punch.dur);
+    var ext = Math.sin(p * Math.PI);
+    if(f.punch.type === "hook"){
+      /* luva do gancho: desce até a cintura agachando, depois sobe em
+         arco (curva de Bézier baixa na frente, subindo até o queixo) */
+      if(which === "rear"){
+        if(p < .42){
+          var w = easeOut(p / .42);
+          return { x:lerp(-66, -30, w), y:lerp(-118, -56, w) };
+        }
+        if(p < .56){
+          var s = easeOut((p - .42) / .14), u = 1 - s;
+          return {
+            x: u*u*-30 + 2*u*s*104 + s*s*126,
+            y: u*u*-56 + 2*u*s*-48 + s*s*-152
+          };
+        }
+        var r = easeInOut((p - .56) / .44);
+        return { x:lerp(126, -66, r), y:lerp(-152, -118, r) - Math.sin(r*Math.PI)*16 };
+      }
+      /* luva da frente recolhe no queixo e puxa para trás no giro */
+      if(p < .42){ var w2 = easeOut(p / .42);
+        return { x:lerp(70, 46, w2), y:lerp(-148, -158, w2) }; }
+      if(p < .56){ var s2 = easeOut((p - .42) / .14);
+        return { x:lerp(46, 24, s2), y:lerp(-158, -138, s2) }; }
+      var r2 = easeInOut((p - .56) / .44);
+      return { x:lerp(24, 70, r2), y:lerp(-138, -148 + bobY, r2) };
+    }
     if(f.punch.type === "jab" && which === "front")
       return { x:70 + ext*74, y:-154 + bobY*.3 };
     if(f.punch.type === "cross" && which === "rear")
       return { x:-66 + ext*210, y:-118 - ext*36 };
-    if(f.punch.type === "hook" && which === "rear")
-      return { x:-66 + ext*196, y:-112 - ext*72 };
     if(f.punch.type === "jab" && which === "rear") return { x:-60, y:-114 };
     if(f.punch.type !== "jab" && which === "front") return { x:58, y:-144 };
   }
@@ -1209,17 +1296,13 @@ function drawHero(f){
      grande, contorno grosso marrom, cores chapadas, pele #d98a4e, regata
      branca de gola azul-marinho com estampa tropical, bermuda azul,
      chinelo azul, pochete preta e óculos retangulares pretos. */
-  var lean = 0;
-  if(f.punch) lean = Math.sin(Math.min(1,f.punch.t/f.punch.dur)*Math.PI) * .15;
-  if(f.hurtT > 0) lean = -.18;
-  if(f.dodgeT > 0) lean = -.3;
-  if(f.block) lean = .06;
+  var pose = fighterPose(f), lean = pose.lean;
   ctx.save();
   /* pés colados na lona: a inclinação do corpo é compensada para baixo,
      então nenhum chinelo sai do chão em soco, defesa, esquiva ou dano */
   var groundDy = f.ko ? 6 : Math.abs(Math.sin(lean)) * 36;
-  ctx.translate(f.x, GROUND + groundDy);
-  ctx.scale(f.facing, 1);
+  ctx.translate(f.x, GROUND + groundDy + pose.y);
+  ctx.scale(f.facing * pose.sx, pose.sy);
   if(f.ko) ctx.rotate(-Math.min(1, f.koT*2.2) * 1.42);
   else ctx.rotate(lean);
   if(f.block) ctx.translate(0, 2);
@@ -1280,7 +1363,8 @@ function drawHero(f){
   /* braço de trás, mais escuro, luva vermelha bem visível */
   var rg = glovePos(f,"rear"), fg = glovePos(f,"front");
   var rElX = -54, rElY = -100;
-  if(f.punch && f.punch.type !== "jab"){ rElX = (rg.x-16)/2; rElY = (-148+rg.y)/2 + 22; }
+  if(f.punch && f.punch.type === "hook"){ rElX = rg.x*.55 - 32; rElY = Math.max(-96, rg.y + 62); }
+  else if(f.punch && f.punch.type !== "jab"){ rElX = (rg.x-16)/2; rElY = (-148+rg.y)/2 + 22; }
   if(f.block){ rElX = 28; rElY = -100; }
   if(f.winner && state === "over"){ rElX = -40; rElY = -194; }
   ocircle(-28,-148,16,SKIN_D,5);
@@ -1288,7 +1372,8 @@ function drawHero(f){
   limb(rElX,rElY,rg.x,rg.y,19,SKIN_D);
   drawGlove(rg.x, rg.y, f.glove, f.gloveDark);
   /* cabeça grande, careca com brilho, sem barba */
-  var hx = 2, hy = -194;
+  var hLift = headLiftAmt(f);
+  var hx = 2 - 15*hLift, hy = -194 - 21*hLift;
   if(f.hurtT > 0) hx += Math.sin(elapsed*70)*2.5;
   ocircle(hx-38,hy+6,10,SKIN,4.5);
   ocircle(hx+40,hy+6,10,SKIN,4.5);
@@ -1367,16 +1452,12 @@ function drawHero(f){
 }
 function drawCrab(f){
   var bobY = Math.abs(Math.sin(f.bob+1.4)) * -5;
-  var lean = 0;
-  if(f.punch) lean = Math.sin(Math.min(1,f.punch.t/f.punch.dur)*Math.PI) * .15;
-  if(f.hurtT > 0) lean = -.19;
-  if(f.dodgeT > 0) lean = -.32;
-  if(f.block) lean = .06;
+  var pose = fighterPose(f), lean = pose.lean;
   ctx.save();
   /* patas coladas na lona: compensa a inclinação para baixo */
   var groundDy = f.ko ? 5 : Math.abs(Math.sin(lean)) * 40;
-  ctx.translate(f.x, GROUND + groundDy);
-  ctx.scale(f.facing, 1);
+  ctx.translate(f.x, GROUND + groundDy + pose.y);
+  ctx.scale(f.facing * pose.sx, pose.sy);
   if(f.ko) ctx.rotate(-Math.min(1, f.koT*2.2) * 1.42);
   else ctx.rotate(lean);
   if(f.block) ctx.translate(0, 2);
@@ -1394,7 +1475,8 @@ function drawCrab(f){
   /* rear arm + glove (glove peeks out past the shell, both blue gloves visible) */
   var rg = glovePos(f,"rear"), fg = glovePos(f,"front");
   var rElX = -74, rElY = -92;
-  if(f.punch && f.punch.type !== "jab"){ rElX = (rg.x-40)/2; rElY = (rg.y-122)/2-30; }
+  if(f.punch && f.punch.type === "hook"){ rElX = rg.x*.55 - 40; rElY = Math.max(-92, rg.y + 58); }
+  else if(f.punch && f.punch.type !== "jab"){ rElX = (rg.x-40)/2; rElY = (rg.y-122)/2-30; }
   if(f.block){ rElX = 30; rElY = -86; }
   if(f.winner && state === "over"){ rElX = -42; rElY = -192; }
   limb(-42,-130,rElX,rElY,17,"#e85d3d");
@@ -1429,19 +1511,20 @@ function drawCrab(f){
   poly([[-58,-160],[-84,-148],[-66,-138]],"#1d7fd1",3.6);
   poly([[-58,-146],[-80,-128],[-60,-126]],"#3aa0e8",3.6);
   ocircle(-56,-152,8,"#0f5b9e",3.6);
-  /* eye stalks */
+  /* eye stalks (sobem quando o gancho acerta o queixo) */
   var dizzy = f.ko || f.hp < 28;
+  var hLift = headLiftAmt(f), eyeDy = -26*hLift, eyeDx = -10*hLift;
   [-17,19].forEach(function(ex){
-    limb(ex,-166,ex+4,-202,11,"#e85d3d");
-    ocircle(ex+5,-209,16,"#ffffff",4.4);
+    limb(ex,-166,ex+4+eyeDx,-202+eyeDy,11,"#e85d3d");
+    ocircle(ex+5+eyeDx,-209+eyeDy,16,"#ffffff",4.4);
     if(dizzy && !f.winner){
-      softLine(ex-1,-215,ex+11,-203,3.8,INK);
-      softLine(ex+11,-215,ex-1,-203,3.8,INK);
+      softLine(ex-1+eyeDx,-215+eyeDy,ex+11+eyeDx,-203+eyeDy,3.8,INK);
+      softLine(ex+11+eyeDx,-215+eyeDy,ex-1+eyeDx,-203+eyeDy,3.8,INK);
     } else {
-      circle(ex+9,-209,7,INK);
-      circle(ex+11.5,-212,2.4,"#ffffff");
+      circle(ex+9+eyeDx,-209+eyeDy,7,INK);
+      circle(ex+11.5+eyeDx,-212+eyeDy,2.4,"#ffffff");
       if(f.hurtT > 0){
-        ctx.beginPath(); ctx.arc(ex+5,-209,16,Math.PI*1.05,Math.PI*1.95);
+        ctx.beginPath(); ctx.arc(ex+5+eyeDx,-209+eyeDy,16,Math.PI*1.05,Math.PI*1.95);
         ctx.strokeStyle="#e85d3d"; ctx.lineWidth=7; ctx.stroke();
       }
     }
@@ -1449,7 +1532,7 @@ function drawCrab(f){
   /* mouth, tooth, cheeks, freckles */
   ctx.beginPath();
   if(f.ko){ ctx.arc(17,-102,8.5,0,Math.PI*2); }
-  else if(f.hurtT > 0){ ctx.arc(17,-98,9.5,Math.PI*1.05,Math.PI*1.95); }
+  else if(f.hurtT > 0){ ctx.arc(17+eyeDx,-98+eyeDy*.7,9.5,Math.PI*1.05,Math.PI*1.95); }
   else if(f.winner && state==="over"){ ctx.arc(13,-112,15,.1*Math.PI,.9*Math.PI); }
   else { ctx.arc(15,-110,14,.15*Math.PI,.8*Math.PI); }
   ctx.strokeStyle="#7a2d18"; ctx.lineWidth=5; ctx.lineCap="round"; ctx.stroke();
@@ -1490,15 +1573,11 @@ var LOOKS = {
 };
 function drawGeneric(f){
   var c = LOOKS[f.kind] || LOOKS["macaco"];
-  var lean = 0;
-  if(f.punch) lean = Math.sin(Math.min(1,f.punch.t/f.punch.dur)*Math.PI) * .15;
-  if(f.hurtT > 0) lean = -.18;
-  if(f.dodgeT > 0) lean = -.3;
-  if(f.block) lean = .06;
+  var pose = fighterPose(f), lean = pose.lean;
   ctx.save();
   var groundDy = f.ko ? 6 : Math.abs(Math.sin(lean)) * 36;
-  ctx.translate(f.x, GROUND + groundDy);
-  ctx.scale(f.facing, 1);
+  ctx.translate(f.x, GROUND + groundDy + pose.y);
+  ctx.scale(f.facing * pose.sx, pose.sy);
   if(f.ko) ctx.rotate(-Math.min(1, f.koT*2.2) * 1.42);
   else ctx.rotate(lean);
   if(f.block) ctx.translate(0, 2);
@@ -1573,7 +1652,8 @@ function drawGeneric(f){
   /* braço de trás */
   var rg = glovePos(f,"rear"), fg = glovePos(f,"front");
   var rElX = -54, rElY = -100;
-  if(f.punch && f.punch.type !== "jab"){ rElX = (rg.x-16)/2; rElY = (-148+rg.y)/2 + 22; }
+  if(f.punch && f.punch.type === "hook"){ rElX = rg.x*.55 - 32; rElY = Math.max(-96, rg.y + 62); }
+  else if(f.punch && f.punch.type !== "jab"){ rElX = (rg.x-16)/2; rElY = (-148+rg.y)/2 + 22; }
   if(f.block){ rElX = 28; rElY = -100; }
   if(f.winner && state === "over"){ rElX = -40; rElY = -194; }
   ocircle(-28,-148,16,c.dark,5);
@@ -1636,7 +1716,8 @@ function drawGeneric(f){
   drawGlove(rg.x, rg.y, f.glove, f.gloveDark);
 
   /* cabeça */
-  var hx = 2, hy = -196;
+  var hLift = headLiftAmt(f);
+  var hx = 2 - 15*hLift, hy = -196 - 21*hLift;
   if(f.hurtT > 0) hx += Math.sin(elapsed*70)*2.5;
 
   if(f.kind === "rei-sol"){
@@ -1813,6 +1894,35 @@ function drawKoStars(f){
 }
 function drawSpeedLines(f){
   if(!f.punch || state !== "fight") return;
+  if(f.punch.type === "hook"){
+    /* rastro em arco acompanhando a luva de baixo para cima */
+    var p = clamp01(f.punch.t / f.punch.dur);
+    if(p < .4 || p > .78) return;
+    var pose = fighterPose(f);
+    var s = easeOut(clamp01((p - .42) / .14));
+    function arcPt(t){
+      var u = 1 - t;
+      return {
+        x: f.x + f.facing * pose.sx * (u*u*-30 + 2*u*t*104 + t*t*126),
+        y: GROUND + pose.y + pose.sy * (u*u*-56 + 2*u*t*-48 + t*t*-152)
+      };
+    }
+    ctx.save();
+    ctx.lineCap = "round";
+    for(var i=0;i<3;i++){
+      var t0 = Math.max(0, s - .34 + i*.07), t1 = s;
+      if(t1 - t0 < .03) continue;
+      var a = arcPt(t0), b = arcPt((t0+t1)/2), c = arcPt(t1);
+      ctx.globalAlpha = .16 + i*.16;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(b.x, b.y, c.x, c.y);
+      ctx.strokeStyle = i === 2 ? "#ffd93c" : "#ffffff";
+      ctx.lineWidth = 7 + i*6;
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   var which = f.punch.type === "jab" ? "front" : "rear";
   var g = glovePos(f, which);
   var ext = Math.sin(Math.min(1, f.punch.t / f.punch.dur) * Math.PI);
