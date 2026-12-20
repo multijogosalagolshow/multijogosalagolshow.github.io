@@ -279,7 +279,7 @@ function buildLevel(){
       shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
       nextAtk:(kind==="crab"?(ei%4===0?"claw":"sand"):(ei%4===1?"swoop":"goo")),
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
-      atkT:0.7+(ei%3)*0.35,clawDir:-1,clawReach:0,clawOpen:0,hitDone:false});
+      atkT:(kind==="crab"?0.05:0.7+(ei%3)*0.35),clawDir:-1,clawReach:0,clawOpen:0,hitDone:false});
     ex+=(540+rand()*230)*4/3;ei++;
   }
   /* tartarugas da areia que rolam, bem separadas dos outros */
@@ -296,7 +296,9 @@ function buildLevel(){
     return (a.kind==="turtle"?0:1)-(b.kind==="turtle"?0:1)||a.x-b.x});
   var kept=[];
   sorted.forEach(function(e){
-    var clash=kept.some(function(k){return Math.abs(k.x-e.x)<427});
+    /* caranguejo nunca sai da fase: o primeiro (x=1040) sumia por
+       causa da tartaruga perto e o jogador nem via o ataque dele */
+    var clash=e.kind!=="crab"&&kept.some(function(k){return Math.abs(k.x-e.x)<427});
     if(!clash)kept.push(e);
   });
   enemies=kept.sort(function(a,b){return a.x-b.x});
@@ -797,43 +799,51 @@ function update(dt){
          E ele so morre com sandalhada ou coco (poder): pular em
          cima tira coracao do heroi, soco quica na casca dura. */
       var ccx=e.x+31,cdx=(hero.x+26)-ccx,cadx=Math.abs(cdx);
-      var nearC=winTimer<0&&cadx<640&&hero.y+hero.h>GY-320;
+      var nearC=winTimer<0&&cadx<Math.max(600,W*0.68)&&hero.y+hero.h>GY-340;
       if(e.state==="clawWarn"||e.state==="sandWarn"){
         e.dir=cdx<0?-1:1;e.clawDir=e.dir;e.warn=0.5;
         e.targetX=hero.x+26;e.targetY=hero.y+42;
         e.y=GY-53;
         if(e.state==="clawWarn")e.clawOpen=1;
-        else if(Math.random()<0.8)dust(ccx+e.dir*40,GY,1);
+        else{dust(ccx+e.dir*44,GY,2);if(Math.random()<0.5)burst(ccx,GY-10,["#f2cf7e","#fff3c4"],2,170,520)}
         e.stateT-=dt;
         if(e.stateT<=0){
           e.warn=0;
           if(e.state==="clawWarn"){
-            e.state="claw";e.stateT=0.78;e.hitDone=false;sfx.clawSnap();
-            /* a garra cresce muito, mas tem alcance: fugiu para
-               longe no aviso, ela nao pega */
-            e.targetX=clamp(e.targetX,ccx-370,ccx+370);
-            e.targetY=Math.max(e.targetY,GY-270);
+            e.state="claw";e.stateT=0.98;e.hitDone=false;sfx.clawSnap();
+            /* GARRA GIGANTE: estica bem longe (560) atras do heroi;
+               so escapa quem fugiu para muito longe no aviso */
+            e.targetX=clamp(e.targetX,ccx-560,ccx+560);
+            e.targetY=Math.max(e.targetY,GY-310);
           }else{
-            e.state="walk";e.atkT=1.25+Math.random()*0.5;e.nextAtk="claw";
+            e.state="walk";e.atkT=0.5+Math.random()*0.3;e.nextAtk="claw";
             e.baseX=e.x-Math.sin(e.t*1.45)*93;
-            sfx.sandJet();dust(ccx,GY,12);
-            var sT=clamp(cadx/430,0.62,1.05),sGrav=900;
-            eshots.push({kind:"sand",x:ccx+e.dir*30,y:GY-46,
-              vx:(e.targetX-(ccx+e.dir*30))/sT,
-              vy:((GY-12)-(GY-46)-0.5*sGrav*sT*sT)/sT,
-              life:2.2,grav:sGrav,targetX:e.targetX,delay:0,spin:Math.random()*6});
+            sfx.sandJet();dust(ccx,GY,26);
+            burst(ccx,GY-16,["#f2cf7e","#e0aa4e","#fff3c4"],22,260,620);
+            /* JATO DE AREIA GRANDE: tres bolas enormes em arco,
+               uma atras da outra, cobrindo onde o heroi esta */
+            var sGrav=900;
+            for(var sb2=0;sb2<3;sb2++){
+              var sTgt=e.targetX+(sb2-1)*118;
+              var sT=clamp(Math.abs(sTgt-ccx)/430,0.62,1.1)+sb2*0.1;
+              eshots.push({kind:"sand",x:ccx+e.dir*34,y:GY-52,size:1.75,
+                vx:(sTgt-(ccx+e.dir*34))/sT,
+                vy:((GY-14)-(GY-52)-0.5*sGrav*sT*sT)/sT,
+                life:2.4,grav:sGrav,targetX:sTgt,delay:sb2*0.14,spin:Math.random()*6});
+            }
           }
         }
       }else if(e.state==="claw"){
         e.y=GY-53;e.stateT-=dt;
-        var cp=1-Math.max(0,e.stateT)/0.78;
-        /* cresce rapido, segura abrindo/fechando, depois encolhe */
-        e.clawReach=cp<0.34?cp/0.34:(cp<0.72?1:1-(cp-0.72)/0.28);
-        e.clawOpen=cp<0.34?1:Math.abs(Math.sin((cp-0.34)*22));
-        if(!e.hitDone&&e.clawReach>0.8){
+        var cp=1-Math.max(0,e.stateT)/0.98;
+        /* cresce rapido, segura ABRINDO E FECHANDO varias vezes
+           para pegar, depois encolhe */
+        e.clawReach=cp<0.26?cp/0.26:(cp<0.8?1:1-(cp-0.8)/0.2);
+        e.clawOpen=cp<0.26?1:Math.abs(Math.sin((cp-0.26)*30));
+        if(!e.hitDone&&e.clawReach>0.72){
           var tipX=ccx+e.clawDir*46+(e.targetX-(ccx+e.clawDir*46))*e.clawReach;
           var tipY=(GY-34)+(e.targetY-(GY-34))*e.clawReach;
-          if(Math.abs(tipX-(hero.x+26))<58&&Math.abs(tipY-(hero.y+42))<66){
+          if(Math.abs(tipX-(hero.x+26))<84&&Math.abs(tipY-(hero.y+42))<92){
             e.hitDone=true;sfx.clawSnap();
             floater(hero.x+26,hero.y-24,"a garra te pegou!","#ffb3ab");
             hurt(ccx,false);if(state!=="playing")return;
@@ -841,7 +851,7 @@ function update(dt){
         }
         if(e.stateT<=0){
           e.state="walk";e.clawReach=0;e.clawOpen=0;
-          e.atkT=1.15+Math.random()*0.5;e.nextAtk="sand";
+          e.atkT=0.5+Math.random()*0.3;e.nextAtk="sand";
           e.baseX=e.x-Math.sin(e.t*1.45)*93;
         }
       }else{
@@ -849,13 +859,14 @@ function update(dt){
         e.x=e.baseX+Math.sin(e.t*1.45)*93;
         e.y=GY-53-Math.abs(Math.sin(e.t*5))*5;
         e.dir=nearC?(cdx<0?-1:1):(e.x>prevX?1:-1);
+        if(!nearC)e.atkT=Math.min(e.atkT,0.05); /* aproximou, ataca ja */
         if(nearC){
           e.atkT-=dt;
           if(e.atkT<=0){
-            /* garra so alcanca de perto; de longe, jato de areia */
-            var atk=(e.nextAtk==="claw"&&cadx>350)?"sand":e.nextAtk;
+            /* garra gigante alcanca longe; alem disso, jato de areia */
+            var atk=(e.nextAtk==="claw"&&cadx>560)?"sand":e.nextAtk;
             e.state=atk==="claw"?"clawWarn":"sandWarn";
-            e.stateT=0.55;e.warn=0.5;e.clawDir=e.dir;
+            e.stateT=atk==="claw"?0.45:0.5;e.warn=0.5;e.clawDir=e.dir;
             e.targetX=hero.x+26;e.targetY=hero.y+42;
             if(atk==="claw")sfx.clawWarn();else sfx.turtleWarn();
             if(!crabHint){crabHint=true;
@@ -1019,14 +1030,16 @@ function update(dt){
   for(i=eshots.length-1;i>=0;i--){s=eshots[i];
     if(s.delay>0){s.delay-=dt;continue}
     s.life-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=s.grav*dt;s.spin+=dt*6;
+    if(s.kind==="sand"&&Math.random()<0.85)dust(s.x,s.y+16,1);
     if(s.y>=GY-12){
-      if(s.kind==="sand"){burst(s.x,GY-8,["#f2cf7e","#e0aa4e","#fff3c4"],16,190,520);dust(s.x,GY,8)}
+      if(s.kind==="sand"){burst(s.x,GY-8,["#f2cf7e","#e0aa4e","#fff3c4"],30,280,620);dust(s.x,GY,16)}
       else burst(s.x,GY-8,["#ffffff","#e8f4ff"],12,150,460);
       sfx.splat();
       eshots.splice(i,1);continue;
     }
     if(s.life<=0){eshots.splice(i,1);continue}
-    if(overlap(hero,{x:s.x-20,y:s.y-20,w:40,h:40})){
+    var sh2=s.kind==="sand"?32:20;
+    if(overlap(hero,{x:s.x-sh2,y:s.y-sh2,w:sh2*2,h:sh2*2})){
       eshots.splice(i,1);
       floater(hero.x+26,hero.y-24,s.kind==="sand"?"jato de areia!":"gosma branca!","#ffffff");
       hurt(s.x,false);if(state!=="playing")return;
@@ -1489,7 +1502,7 @@ function drawShellShape(x,y,s,rot){
 /* ---------- personagens ---------- */
 function drawCrab(e){
   var x=e.x-cam+31,y=e.y+53;
-  if(x<-110||x>W+110)return;
+  if(x<-720||x>W+720)return; /* garra gigante alcanca a tela de longe */
   if(e.squash>0){
     /* achatado com estrelinhas, desvanecendo até sumir de vez */
     ctx.save();ctx.globalAlpha=clamp(e.squash/0.4,0,1);
@@ -1504,7 +1517,8 @@ function drawCrab(e){
     return;
   }
   softShadow(x,GY+7,52,e.fly>0?0.24*clamp(e.fly/0.5,0,1):0.24);
-  ctx.save();ctx.translate(x,y+(e.state==="sandWarn"?Math.abs(Math.sin(elapsed*16))*5:0));
+  ctx.save();ctx.translate(x,y+(e.state==="sandWarn"?Math.abs(Math.sin(elapsed*16))*7:0));
+  if(e.state==="clawWarn"||e.state==="claw"||e.state==="sandWarn")ctx.scale(1.14,1.14); /* empina para atacar */
   ctx.rotate(e.fly>0?elapsed*9*e.dir:Math.sin(e.phase)*0.025);
   if(e.fly>0)ctx.globalAlpha=clamp(e.fly/0.5,0,1);
   var scuttle=Math.sin(e.phase)*7,snap=Math.sin(e.phase*0.72)>0?1:0;
@@ -1520,14 +1534,35 @@ function drawCrab(e){
   function claw(side,open){
     var isAtk=atkClaw&&side===(e.clawDir||-1);
     var px=side*46,py=-34-open*7,sc=1;
+    if(e.state==="sandWarn"&&e.fly<=0){sc=1.75;px=side*60;py=-56-open*16}
     if(isAtk){
-      sc=1+reach*1.15+(e.state==="clawWarn"?0.25:0);
+      /* GARRA GIGANTE: ja nasce 2x no aviso e cresce ate 3,3x
+         esticando atras do heroi, abrindo e fechando */
+      sc=e.state==="clawWarn"?2.05:1.7+reach*1.6;
       var tx=(e.targetX||0)-(e.x+31),ty=(e.targetY||GY-42)-(e.y+53);
-      var shakeW=e.state==="clawWarn"?Math.sin(elapsed*40)*3:0;
+      var shakeW=e.state==="clawWarn"?Math.sin(elapsed*42)*4:0;
       px=px+(tx-px)*reach+shakeW;
-      py=(e.state==="clawWarn"?-58-open*8:py)+(ty-py)*reach;
-      /* braco esticado ate a garra gigante */
-      strokePath([[side*24,-22],[px,py]],11+reach*7,"#d92b3a");
+      py=(e.state==="clawWarn"?-86-open*10:py)+(ty-py)*reach;
+      /* braco grosso esticado ate a garra gigante */
+      strokePath([[side*24,-22],[px,py]],20+reach*16,"#8f1622");
+      strokePath([[side*24,-22],[px,py]],13+reach*11,"#d92b3a");
+      ctx.save();ctx.translate(px,py);ctx.scale(side*sc,sc);
+      /* boca escura entre as pincas, abrindo e fechando */
+      fillEll(16,0,24,7+open*17,"#6d0d1a");
+      var oa=0.1+open*0.78;
+      for(var pin=0;pin<2;pin++){
+        ctx.save();ctx.rotate(pin===0?-oa:oa);if(pin===1)ctx.scale(1,-1);
+        ctx.fillStyle=rgrad(-8,-16,3,44,[[0,"#ffa08e"],[0.5,"#f43f4e"],[1,"#b81f2e"]]);
+        ctx.beginPath();ctx.moveTo(-20,8);
+        ctx.quadraticCurveTo(-28,-22,4,-31);
+        ctx.quadraticCurveTo(42,-38,70,-9);
+        ctx.quadraticCurveTo(40,-1,8,5);
+        ctx.quadraticCurveTo(-10,10,-20,8);ctx.closePath();ctx.fill();outline(5/sc);
+        fillEll(-2,-20,13,5,"rgba(255,255,255,0.65)");
+        ctx.restore();
+      }
+      ctx.restore();
+      return;
     }
     ctx.save();ctx.translate(px,py);ctx.scale(sc,sc);
     ctx.rotate(side*(0.25+open*0.45));
@@ -2863,10 +2898,10 @@ function drawProjectiles(){
     x=s.targetX-cam;if(x<-80||x>W+80)continue;
     var prog=clamp(1-(GY-s.y)/560,0.15,1);
     ctx.save();ctx.globalAlpha=0.3+prog*0.3;
-    fillEll(x,GY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":"#5c3418");ctx.restore();
+    fillEll(x,GY+8,(20+prog*22)*(s.kind==="sand"?1.9:1),(6+prog*4)*(s.kind==="sand"?1.6:1),s.kind==="sand"?"#b97a1e":"#5c3418");ctx.restore();
     if(s.kind==="sand"){
       ctx.save();ctx.globalAlpha=0.8;ctx.strokeStyle="#e0aa4e";ctx.lineWidth=3.4;
-      ell(x,GY+8,20+prog*22,6+prog*4);ctx.stroke();ctx.restore();
+      ell(x,GY+8,(20+prog*22)*1.9,(6+prog*4)*1.6);ctx.stroke();ctx.restore();
     }
   }
   for(i=0;i<eshots.length;i++){s=eshots[i];if(s.delay>0)continue;
@@ -2874,13 +2909,14 @@ function drawProjectiles(){
     if(s.kind==="sand"){
       /* jato de areia em arco: bolo de areia com graos voando */
       ctx.save();ctx.translate(x,s.y);ctx.rotate(Math.sin(s.spin)*0.3);
-      ctx.fillStyle=rgrad(-6,-8,3,30,[[0,"#ffe9a8"],[0.55,"#f2cf7e"],[1,"#d99a35"]]);
-      ell(0,0,24,19);ctx.fill();outline(3.4);
-      fillEll(-16,8,11,8,"#e8b95c");fillEll(15,9,12,8,"#e8b95c");
-      fillEll(-7,-9,6,4,"rgba(255,255,255,0.75)");
-      for(var g2=0;g2<7;g2++){
+      var ssz=s.size||1;ctx.scale(ssz,ssz);
+      ctx.fillStyle=rgrad(-6,-8,3,34,[[0,"#ffe9a8"],[0.55,"#f2cf7e"],[1,"#d99a35"]]);
+      ell(0,0,27,22);ctx.fill();outline(3.6);
+      fillEll(-18,10,13,9,"#e8b95c");fillEll(17,11,14,9,"#e8b95c");
+      fillEll(-8,-11,8,5,"rgba(255,255,255,0.8)");
+      for(var g2=0;g2<10;g2++){
         var ga=s.spin*2+g2*0.9;
-        fillEll(Math.cos(ga)*30,Math.sin(ga)*20,3.4,3.4,g2%2?"#f2cf7e":"#d99a35");
+        fillEll(Math.cos(ga)*38,Math.sin(ga)*27,4.4,4.4,g2%2?"#f2cf7e":"#d99a35");
       }
       ctx.restore();
       continue;
@@ -2905,14 +2941,25 @@ function drawProjectiles(){
 function drawWarnMarks(){
   for(var i=0;i<enemies.length;i++){var e=enemies[i];
     if(!e.alive||e.warn<=0||(e.kind!=="gull"&&e.kind!=="crab"))continue;
-    var x=e.x-cam+37;if(x<-80||x>W+80)continue;
+    var x=e.x-cam+37;if(x<-720||x>W+720)continue;
     if(e.kind==="crab"&&(e.state==="clawWarn"||e.state==="sandWarn")){
       var wp3=0.6+Math.sin(elapsed*14)*0.4;
       var warnCol=e.state==="sandWarn"?"#e0aa4e":"#f43f4e";
-      ctx.save();ctx.globalAlpha=0.28+wp3*0.3;
-      fillEll(e.targetX-cam,GY+8,e.state==="sandWarn"?46:58,10,warnCol);ctx.restore();
-      ctx.save();ctx.globalAlpha=0.85;ctx.strokeStyle=warnCol;ctx.lineWidth=3.6;
-      ell(e.targetX-cam,GY+8,e.state==="sandWarn"?46:58,10);ctx.stroke();ctx.restore();
+      var wrx=e.state==="sandWarn"?92:104;
+      ctx.save();ctx.globalAlpha=0.3+wp3*0.35;
+      fillEll(e.targetX-cam,GY+8,wrx,15,warnCol);ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=warnCol;ctx.lineWidth=5;
+      ell(e.targetX-cam,GY+8,wrx,15);ctx.stroke();
+      ell(e.targetX-cam,GY+8,wrx*(0.55+wp3*0.2),9);ctx.stroke();ctx.restore();
+      /* rotulo bem grande do ataque, impossivel nao ver */
+      var wlabel=e.state==="sandWarn"?"JATO DE AREIA!":"GARRA GIGANTE!";
+      ctx.font="700 36px Fredoka, sans-serif";
+      var wlw=ctx.measureText(wlabel).width+34;
+      ctx.save();ctx.translate(clamp(x,wlw/2+6,W-wlw/2-6),e.y-168+Math.sin(elapsed*12)*4);
+      ctx.fillStyle=warnCol;rr(-wlw/2,-27,wlw,54,27);ctx.fill();
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.stroke();
+      ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText(wlabel,0,2);ctx.restore();ctx.textAlign="left";
     }
     if(e.state==="warn"&&e.nextAtk==="swoop"){
       var wp2=0.6+Math.sin(elapsed*14)*0.4;
@@ -2921,10 +2968,10 @@ function drawWarnMarks(){
       ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#f43f4e";ctx.lineWidth=3.6;
       ell(e.targetX-cam,GY+8,62,10);ctx.stroke();ctx.restore();
     }
-    ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
+    ctx.fillStyle="#f43f4e";ctx.font="700 "+(e.kind==="crab"?62:40)+"px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.lineWidth=7;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    var bangY=(e.kind==="crab"?e.y-58:e.y-34)+Math.sin(elapsed*12)*4;
+    ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
+    var bangY=(e.kind==="crab"?e.y-104:e.y-34)+Math.sin(elapsed*12)*4;
     ctx.strokeText("!",x,bangY);
     ctx.fillText("!",x,bangY);
     ctx.textAlign="left";
