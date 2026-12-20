@@ -204,7 +204,7 @@ var grounds,platforms,blocks,pickups,enemies,particles,floaters,shots,eshots;
 var hero,cam,state,elapsed,shellCount,starCount,collectTotal,collectGot,hearts,maxHearts;
 var cocoAmmo,specialSuit,suitAnnounced,boss,bossActive,winTimer,arenaPowerTimer;
 var score,heartBonus,allCoins,enemiesTotal;
-var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,lastGooAt;
+var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,swoopHint,lastGooAt;
 
 function buildLevel(){
   /* Fase 1 do Guardião da Praia em HD (Calçadão dos Guarda-sóis),
@@ -273,7 +273,8 @@ function buildLevel(){
     var ey=kind==="gull"?GY-(190+rand()*60)*4/3:GY-53;
     enemies.push({kind:kind,x:ex,y:ey,w:61,h:53,
       baseX:ex,baseY:ey,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
-      shootT:1.05+rand()*1.05,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0});
+      shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
+      nextAtk:(ei%4===1?"swoop":"goo"),fromX:0,fromY:0,toX:0,toY:0,targetX:0,tilt:0});
     ex+=(540+rand()*230)*4/3;ei++;
   }
   /* tartarugas da areia que rolam, bem separadas dos outros */
@@ -311,7 +312,7 @@ function resetGame(){
   score=0;heartBonus=false;allCoins=false;enemiesTotal=enemies.length;
   boss=null;bossActive=false;winTimer=-1;arenaPowerTimer=5;
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
-  toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;lastGooAt=-9;
+  toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;swoopHint=false;lastGooAt=-9;
   document.getElementById("overlay").classList.remove("show");
   toast("Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Quebre as caixas ? na cabeçada!",3.4);
 }
@@ -462,8 +463,8 @@ function damageBoss(){
      tonta se recuperando lá em cima, sem receber dano; só volta
      a atacar depois de se recuperar */
   if(boss.hp>0){
-    boss.recover=1.9;boss.invuln=1.95;boss.warn=0;
-    boss.mode="recover";boss.modeT=1.9;
+    boss.recover=1.25;boss.invuln=1.3;boss.warn=0;
+    boss.mode="recover";boss.modeT=1.25;
     boss.toX=(hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290;
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
@@ -479,7 +480,7 @@ function spawnBoss(){
   /* ave é ave: a Gaivota Rainha entra voando ALTO no céu */
   boss={x:WORLD_W-573,y:124,w:180,h:167,hp:6,maxHp:6,t:0,warn:0,
     invuln:0,flash:0,recover:0,baseX:WORLD_W-453,dir:-1,
-    mode:"hover",modeT:0.55,nextAtk:"swoop",swoopTargetX:0,
+    mode:"hover",modeT:0.18,nextAtk:"swoop",swoopTargetX:0,
     fromX:0,fromY:0,toX:0,hintedSwoop:false,hintedGoo:false};
   bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.gull();
   toast("Gaivota Rainha voando alto! Acerte com o coco (C) para cima e fuja do rasante!",3.2);
@@ -494,35 +495,38 @@ function updateTurtle(e,dt){
     if(e.x<e.baseX-120){e.x=e.baseX-120;e.dir=1}
     if(e.x>e.baseX+120){e.x=e.baseX+120;e.dir=-1}
     if(e.cool<=0&&adx<Math.min(593,W*0.72)&&Math.abs((hero.y+42)-(e.y+30))<167&&winTimer<0){
-      e.state="warn";e.stateT=0.62;e.warn=0.62;
+      e.state="warn";e.stateT=0.5;e.warn=0.5;
       e.dir=dx<0?-1:1;e.rollDir=e.dir;sfx.turtleWarn();
       dust(cx,GY,6);
       if(!turtleHint){turtleHint=true;
-        toast("Ela vai rolar! Sandália, coco e soco ricocheteiam no casco. Só o pisão derrota: pule em cima dela parada ou tonta!",3.4)}
+        toast("Ela recolheu e vai rolar! Rolando, o pisão só quica no casco: só derrota com ela parada ou tonta!",3.4)}
     }
   }else if(e.state==="warn"){
     e.stateT-=dt;e.warn=Math.max(0,e.stateT);
-    if(e.stateT<=0){e.state="roll";e.stateT=1.15;e.warn=0;sfx.turtleRoll();dust(cx,GY,10)}
+    if(e.stateT<=0){e.state="roll";e.stateT=1.05;e.warn=0;sfx.turtleRoll();dust(cx,GY,10)}
   }else if(e.state==="roll"){
-    e.x+=e.rollDir*496*dt;e.spin+=e.rollDir*496*dt/33;
+    /* rola como roda no chao: gira no centro do casco recolhido
+       (raio 32), na direcao do heroi, sem sair do cenario */
+    e.x+=e.rollDir*540*dt;e.spin+=e.rollDir*540*dt/32;
     if(Math.random()<0.85)dust(cx-e.rollDir*30,GY,1);
     e.stateT-=dt;
     if(e.stateT<=0||e.x<93||e.x>WORLD_W-1493){
       e.x=clamp(e.x,93,WORLD_W-1493);
-      e.state="dizzy";e.stateT=1.15;burst(e.x+42,GY-6,["#ffe9a8","#ffffff"],10,140,460);
+      e.state="dizzy";e.stateT=0.95;burst(e.x+42,GY-6,["#ffe9a8","#ffffff"],10,140,460);
     }
   }else if(e.state==="dizzy"){
     e.stateT-=dt;
-    if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.dir=e.rollDir;e.cool=0.85}
+    if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.dir=e.rollDir;e.cool=0.55}
   }else if(e.state==="flipped"){
     e.stateT-=dt;
     if(e.stateT<=0&&e.alive){e.alive=false;shellCount+=2;
       floater(cx,e.y-14,"+2 conchas","#ff8fb8");sfx.shell(shellCount);checkSuit()}
   }
-  e.y=GY-e.h;
+  e.h=(e.state==="roll"?64:59);e.y=GY-e.h;
   if(e.alive&&e.state!=="flipped"&&overlap(hero,e)){
-    if(hero.vy>240&&hero.y+hero.h-e.y<53){turtleHit(e,true);hero.vy=input.jump?-900:-620;hero.jumping=true}
-    else if(e.state==="roll"&&hero.vy>50&&hero.y+hero.h-e.y<59){hero.vy=input.jump?-900:-620;hero.jumping=true}
+    /* pisao so derrota com ela parada/tonta; rolando, so quica */
+    if(e.state==="roll"&&hero.vy>50&&hero.y+hero.h-e.y<59){hero.vy=input.jump?-900:-620;hero.jumping=true}
+    else if(hero.vy>240&&hero.y+hero.h-e.y<53){turtleHit(e,true);hero.vy=input.jump?-900:-620;hero.jumping=true}
     else if(e.state==="roll")hurt(cx,true);
     else if(hero.x+26<cx)hero.x=e.x-hero.w-1;else hero.x=e.x+e.w+1;
   }
@@ -772,23 +776,65 @@ function update(dt){
     if(e.kind==="turtle"){updateTurtle(e,dt);if(state!=="playing")return;continue}
     var prevX=e.x;
     if(e.kind==="crab"){e.x=e.baseX+Math.sin(e.t*1.45)*93;
-      e.y=GY-53-Math.abs(Math.sin(e.t*5))*5}
-    else{e.x=e.baseX+Math.sin(e.t*1.15)*147;
-      e.y=e.baseY+Math.sin(e.t*2.4)*29}
-    e.dir=e.x>prevX?1:-1;
-    /* gaivota joga gosma branca com aviso */
-    if(e.kind==="gull"&&winTimer<0&&Math.abs(e.x-hero.x)<Math.min(867,W*0.72)){
-      e.shootT-=dt;
-      if(e.shootT<0.55)e.warn=0.55;else e.warn=0;
-      if(e.shootT<=0&&elapsed-lastGooAt<0.78)e.shootT=0.78-(elapsed-lastGooAt);
-      if(e.shootT<=0){
-        lastGooAt=elapsed;e.warn=0;e.shootT=2.3+Math.random()*0.9;sfx.splat();
-        eshots.push({x:e.x+31,y:e.y+53,vx:clamp(((hero.x+26)-(e.x+31))/0.92,-440,440),
-          vy:40,life:2.6,grav:853,targetX:hero.x+26,delay:0,spin:Math.random()*6});
-        if(!gooHint){gooHint=true;toast("Gosma branca caindo! Saia da sombra no chão!",2.4)}
+      e.y=GY-53-Math.abs(Math.sin(e.t*5))*5;e.dir=e.x>prevX?1:-1}
+    else{
+      /* pombo/gaivota pequena ataca RAPIDO, alternando rasante e
+         gosma, com intervalos curtos — mas sempre com aviso justo:
+         grito, "!" e sombra vermelha no chao antes do golpe */
+      var hoverX2=e.baseX+Math.sin(e.t*1.15)*147;
+      var hoverY2=e.baseY+Math.sin(e.t*2.4)*29;
+      var nearG=winTimer<0&&Math.abs(e.x-hero.x)<Math.min(920,W*0.8);
+      e.tilt=0;
+      if(e.state==="warn"){
+        e.warn=0.5;e.tilt=0.14;e.dir=hero.x+26>e.x+31?1:-1;
+        e.x+=(hoverX2-e.x)*Math.min(1,dt*3);
+        e.y+=(hoverY2-10-e.y)*Math.min(1,dt*3);
+        e.stateT-=dt;
+        if(e.stateT<=0){
+          e.warn=0;
+          if(e.nextAtk==="swoop"){
+            e.state="swoop";e.stateT=0.58;e.fromX=e.x;e.fromY=e.y;
+            var sd2=e.targetX>e.x+31?1:-1;e.dir=sd2;
+            e.toX=e.targetX+sd2*260-31;e.toY=GY-78;sfx.gull();
+          }else{
+            e.state="walk";e.shootT=0.55+Math.random()*0.35;e.nextAtk="swoop";
+            lastGooAt=elapsed;sfx.splat();
+            eshots.push({x:e.x+31,y:e.y+53,vx:clamp(((hero.x+26)-(e.x+31))/0.92,-440,440),
+              vy:40,life:2.6,grav:853,targetX:hero.x+26,delay:0,spin:Math.random()*6});
+            if(!gooHint){gooHint=true;toast("Gosma branca caindo! Saia da sombra no chão!",2.4)}
+          }
+        }
+      }else if(e.state==="swoop"){
+        var pp=1-Math.max(0,e.stateT)/0.58;
+        var ease2=pp*pp*(3-2*pp);
+        e.x=e.fromX+(e.toX-e.fromX)*ease2;
+        var dive2=Math.sin(Math.min(1,pp*1.15)*Math.PI*0.5);
+        if(pp>0.85)dive2*=1-(pp-0.85)*1.6;
+        e.y=e.fromY+(e.toY-e.fromY)*dive2;
+        e.tilt=0.5;e.phase=elapsed*22;
+        if(e.y>GY-190&&Math.random()<0.6)dust(e.x+31,GY,1);
+        e.stateT-=dt;
+        if(e.stateT<=0){e.state="climb";e.stateT=0.5}
+      }else if(e.state==="climb"){
+        e.tilt=-0.3;e.phase=elapsed*20;
+        e.x+=(hoverX2-e.x)*Math.min(1,dt*4.4);
+        e.y+=(hoverY2-e.y)*Math.min(1,dt*4.4);
+        e.stateT-=dt;
+        if(e.stateT<=0){e.state="walk";e.shootT=0.5+Math.random()*0.35;e.nextAtk="goo"}
+      }else{
+        e.x=hoverX2;e.y=hoverY2;e.warn=0;
+        e.dir=nearG?(hero.x+26>e.x+31?1:-1):(e.x>prevX?1:-1);
+        if(nearG){
+          e.shootT-=dt;
+          if(e.shootT<=0){
+            if(e.nextAtk==="goo"&&elapsed-lastGooAt<0.4)e.shootT=0.4-(elapsed-lastGooAt);
+            else{e.state="warn";e.stateT=0.45;e.warn=0.5;e.targetX=hero.x+26;sfx.gull();
+              if(e.nextAtk==="swoop"&&!swoopHint){swoopHint=true;
+                toast("Pombo em rasante! Saia da sombra vermelha!",2.4)}}
+          }
+        }
       }
-      e.dir=hero.x>e.x?1:-1;
-    }else e.warn=0;
+    }
     if(overlap(hero,e)){
       if(hero.vy>147&&hero.y+hero.h-e.y<48){
         defeatEnemy(e,false);hero.vy=input.jump?-900:-620;hero.jumping=true;
@@ -813,16 +859,16 @@ function update(dt){
     if(boss.mode==="recover"){
       /* canto alto longe do herói: voa rápido para lá e fica tonta
          se recuperando, sem atacar; recuperou, volta logo ao ataque */
-      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.2);
-      boss.y+=(92+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*4.2);
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*5);
+      boss.y+=(92+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*5);
       boss.warn=0;
-      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.4}
+      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.08}
     }else if(boss.mode==="hover"){
-      boss.x+=(hoverX-boss.x)*Math.min(1,dt*3.2);
-      boss.y+=(hoverY-boss.y)*Math.min(1,dt*3.2);
+      boss.x+=(hoverX-boss.x)*Math.min(1,dt*4.2);
+      boss.y+=(hoverY-boss.y)*Math.min(1,dt*4.2);
       boss.warn=0;
       if(boss.modeT<=0){
-        boss.mode="warn";boss.modeT=0.62;boss.warn=0.9;
+        boss.mode="warn";boss.modeT=0.45;boss.warn=0.9;
         boss.swoopTargetX=clamp(hero.x+26,WORLD_W-1240,WORLD_W-170);
         sfx.gull();
         if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
@@ -837,26 +883,26 @@ function update(dt){
       if(boss.modeT<=0){
         boss.warn=0;
         if(boss.nextAtk==="swoop"){
-          boss.mode="swoop";boss.modeT=0.85;
+          boss.mode="swoop";boss.modeT=0.62;
           boss.fromX=boss.x;boss.fromY=boss.y;
           var sdir=boss.swoopTargetX>boss.x+boss.w/2?1:-1;
           boss.toX=clamp(boss.swoopTargetX+sdir*300-boss.w/2,WORLD_W-1330,WORLD_W-270);
           boss.nextAtk="goo";sfx.gull();
         }else{
-          boss.mode="hover";boss.modeT=0.7;boss.nextAtk="swoop";
+          boss.mode="hover";boss.modeT=0.15;boss.nextAtk="swoop";
           sfx.splat();
           var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.82;
           for(var gp=0;gp<3;gp++){
             var gTarget=clamp(hero.x+26+(gp-1)*207+(Math.random()*80-40),WORLD_W-1267,WORLD_W-120);
-            var Tg=Math.sqrt(2*Math.max(60,GY-12-by2)/853)+gp*0.1;
+            var Tg=Math.sqrt(2*Math.max(60,GY-12-by2)/853)+gp*0.07;
             eshots.push({x:bx,y:by2,vx:(gTarget-bx)/Tg,vy:35,
-              life:2.9,grav:853,delay:gp*0.34,targetX:gTarget,spin:Math.random()*6});
+              life:2.9,grav:853,delay:gp*0.22,targetX:gTarget,spin:Math.random()*6});
           }
           burst(bx,by2,["#ffffff","#d7e6f2"],12,150,420);
         }
       }
     }else if(boss.mode==="swoop"){
-      var p=1-Math.max(0,boss.modeT)/0.85;
+      var p=1-Math.max(0,boss.modeT)/0.62;
       var ease=p*p*(3-2*p);
       boss.x=boss.fromX+(boss.toX-boss.fromX)*ease;
       /* desce até raspar o chão no rasante e já começa a subir */
@@ -864,12 +910,12 @@ function update(dt){
       if(p>0.85)dive*=1-(p-0.85)*1.6;
       boss.y=boss.fromY+(GY-46-boss.h-boss.fromY)*dive;
       if(boss.y>GY-260&&Math.random()<0.6)dust(boss.x+boss.w/2,GY,1);
-      if(boss.modeT<=0){boss.mode="climb";boss.modeT=0.8}
+      if(boss.modeT<=0){boss.mode="climb";boss.modeT=0.45}
     }else{
       /* climb: volta voando para o céu */
-      boss.x+=(hoverX-boss.x)*Math.min(1,dt*2.6);
-      boss.y+=(hoverY-boss.y)*Math.min(1,dt*2.9);
-      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.45}
+      boss.x+=(hoverX-boss.x)*Math.min(1,dt*3.6);
+      boss.y+=(hoverY-boss.y)*Math.min(1,dt*3.8);
+      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.12}
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
     if(boss.mode!=="recover"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
@@ -1444,7 +1490,7 @@ function drawGull(e){
   }
   ctx.save();ctx.globalAlpha=0.13*(e.fly>0?clamp(e.fly/0.5,0,1):1);fillEll(x,GY+8,44,8,"#8a5a16");ctx.restore();
   ctx.save();ctx.translate(x,y);ctx.scale(e.dir,1);
-  ctx.rotate(e.fly>0?elapsed*10:Math.sin(e.t*2.5)*0.07);
+  ctx.rotate(e.fly>0?elapsed*10:(e.tilt?e.tilt:Math.sin(e.t*2.5)*0.07));
   if(e.fly>0)ctx.globalAlpha=clamp(e.fly/0.5,0,1);
   var flap=Math.sin(e.phase);
   function wing(back){
@@ -2500,18 +2546,47 @@ function drawTurtle(e){
     ctx.restore();
     return;
   }
+  var rolling=e.state==="roll",warning=e.state==="warn",dizzy=e.state==="dizzy";
+  if(rolling){
+    /* recolhida no casco: bola redondinha rolando no chao, girando
+       em torno do proprio centro (cabeca e patinhas para dentro),
+       com as placas do casco girando junto — rola direito */
+    softShadow(x,GY+8,44,0.24);
+    ctx.save();ctx.translate(x,GY-32);
+    ctx.save();ctx.rotate(e.spin);
+    ctx.fillStyle=rgrad(-12,-14,4,44,[[0,"#8fe36a"],[0.55,"#3fae4a"],[1,"#1e7a38"]]);
+    circ(0,0,32);ctx.fill();
+    ctx.save();circ(0,0,32);ctx.clip();
+    var rplates=[[0,-16,13],[15,4,12],[-15,6,12],[4,17,11],[-6,-2,10]];
+    for(var rp=0;rp<rplates.length;rp++){
+      ctx.fillStyle=rp%2?"#57c75e":"#7ed957";
+      ell(rplates[rp][0],rplates[rp][1],rplates[rp][2],rplates[rp][2]*0.8);ctx.fill();
+      ctx.strokeStyle="rgba(20,90,40,0.65)";ctx.lineWidth=3;
+      ell(rplates[rp][0],rplates[rp][1],rplates[rp][2],rplates[rp][2]*0.8);ctx.stroke();
+    }
+    ctx.strokeStyle="rgba(20,90,40,0.5)";ctx.lineWidth=3.4;
+    circ(0,0,21);ctx.stroke();
+    ctx.restore();
+    circ(0,0,32);outline(4.4);
+    ctx.restore();
+    /* brilho fixo por cima, sem girar */
+    fillEll(-12,-18,11,6,"rgba(255,255,255,0.65)");
+    ctx.restore();
+    return;
+  }
   softShadow(x,GY+8,58,0.24);
   ctx.save();ctx.translate(x,y);
-  var rolling=e.state==="roll",warning=e.state==="warn",dizzy=e.state==="dizzy";
+  /* aviso: recolhe cabeca e patinhas para dentro do casco */
+  var tuck=warning?clamp(1-e.stateT/0.5,0,1):0;
   if(warning)ctx.translate(Math.sin(elapsed*46)*2.4,0);
-  if(rolling)ctx.rotate(e.spin*0.35);
-  var dir=rolling?e.rollDir:e.dir;
-  /* patinhas */
-  var step=rolling?0:Math.sin(e.phase*1.6)*6;
+  ctx.scale(1-0.07*tuck,1-0.05*tuck);
+  var dir=e.dir;
+  /* patinhas (somem para dentro ao recolher) */
+  var step=Math.sin(e.phase*1.6)*6*(1-tuck);
   [[-34,step],[-12,-step],[16,-step],[36,step]].forEach(function(lg){
-    ctx.fillStyle="#5cb83e";ell(lg[0]+lg[1]*0.5,-8,13,9);ctx.fill();outline(3.2);
+    ctx.fillStyle="#5cb83e";ell(lg[0]*(1-0.25*tuck)+lg[1]*0.5,-8-4*tuck,13*(1-0.55*tuck),9*(1-0.55*tuck));ctx.fill();outline(3.2);
     ctx.fillStyle="#fff7d6";
-    for(var t=0;t<3;t++)fillEll(lg[0]+lg[1]*0.5-7+t*7,-2,3,2.6,"#fff7d6");
+    for(var t=0;t<3;t++)fillEll((lg[0]*(1-0.25*tuck)+lg[1]*0.5-7+t*7),-2-4*tuck,3*(1-0.55*tuck),2.6*(1-0.55*tuck),"#fff7d6");
   });
   /* casco bonito em camadas */
   ctx.fillStyle=rgrad(-16,-58,6,72,[[0,"#8fe36a"],[0.5,"#3fae4a"],[1,"#1e7a38"]]);
@@ -2533,10 +2608,10 @@ function drawTurtle(e){
     fillEll(plates[pi][0]-5,plates[pi][1]-5,6,3.6,"rgba(255,255,255,0.55)");
   }
   /* cabeça */
-  if(!rolling){
-    var hx=dir*58,hy=warning?-34:-28;
+  {
+    var hx=dir*(58-27*tuck),hy=(warning?-34:-28)+7*tuck,hr=19-6*tuck;
     ctx.fillStyle=rgrad(hx-6,hy-8,3,26,[[0,"#a8ec8a"],[1,"#57b83e"]]);
-    circ(hx,hy,19);ctx.fill();outline(4);
+    circ(hx,hy,hr);ctx.fill();outline(4);
     fillEll(hx+dir*7,hy-5,4.6,5.6,INK);fillEll(hx+dir*8.5,hy-7.5,1.7,1.7,"#fff");
     if(warning)strokePath([[hx+dir*1,hy-15],[hx+dir*13,hy-10]],4.4,INK);
     ctx.strokeStyle=INK;ctx.lineWidth=3.2;ctx.lineCap="round";
@@ -2652,6 +2727,13 @@ function drawWarnMarks(){
   for(var i=0;i<enemies.length;i++){var e=enemies[i];
     if(!e.alive||e.warn<=0||e.kind!=="gull")continue;
     var x=e.x-cam+37;if(x<-80||x>W+80)continue;
+    if(e.state==="warn"&&e.nextAtk==="swoop"){
+      var wp2=0.6+Math.sin(elapsed*14)*0.4;
+      ctx.save();ctx.globalAlpha=0.3+wp2*0.3;
+      fillEll(e.targetX-cam,GY+8,62,10,"#f43f4e");ctx.restore();
+      ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#f43f4e";ctx.lineWidth=3.6;
+      ell(e.targetX-cam,GY+8,62,10);ctx.stroke();ctx.restore();
+    }
     ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=7;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
