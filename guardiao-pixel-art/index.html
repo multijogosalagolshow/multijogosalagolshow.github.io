@@ -171,57 +171,62 @@ var cocoAmmo,specialSuit,suitAnnounced,boss,bossActive,winTimer,arenaPowerTimer;
 var score,heartBonus,allCoins,enemiesTotal;
 var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,lastGooAt;
 
-function freeGroundX(width,nearX,ignore){
-  /* igual ao original: procura trecho livre sobre o chão, sem
-     plataforma nem outro bloco, a partir de nearX */
-  for(var off=0;off<=920*4/3;off+=35*4/3){
-    var cands=off===0?[nearX]:[nearX+off,nearX-off];
-    for(var ci=0;ci<cands.length;ci++){
-      var x=cands[ci];
-      if(x<200||x+width>WORLD_W-1440)continue;
-      var ok=true;
-      platforms.forEach(function(pl){if(x-32/3<pl.x+pl.w&&x+width+32/3>pl.x)ok=false});
-      blocks.forEach(function(b){if(b!==ignore&&x-32/3<b.x+b.w&&x+width+32/3>b.x)ok=false});
-      if(ok)return x;
-    }
-  }
-  return -1;
-}
 function buildLevel(){
-  /* EXATAMENTE a Fase 1 do Guardião da Praia original
-     (Calçadão dos Guarda-sóis): mesma semente, mesmo gerador e
-     mesmas contas do startLevel(0), só escaladas x4/3 para a
-     tela HD 1280x720 (mundo 9450 -> 12600, herói 64 -> 85).
-     Plataformas, blocos ?/pedra, 28 conchas, 2 estrelas,
-     11 inimigos, tartarugas, poça, checkpoint e arena caem
-     nos mesmos lugares do jogo original. */
+  /* Fase 1 do Guardião da Praia em HD (Calçadão dos Guarda-sóis),
+     com o traçado geral do original: quiosque no começo, poça,
+     checkpoint e coração no meio, arena da Gaivota Rainha no fim,
+     28 conchas e 2 estrelas.
+     Ajuste pedido pelo Alair: NÃO precisa de muitas plataformas —
+     são só 7, baixas e bem espaçadas. O grande diferencial da fase
+     são as caixas bonitas ?/pedra para quebrar na cabeçada, em
+     conjuntos sobre o chão livre. Caixa sobre plataforma só bem
+     alta: o fundo dela fica 200 acima da plataforma (a cabeça do
+     herói em cima da plataforma fica 115 abaixo do fundo da caixa),
+     então ele passa por baixo sem bater e alcança pulando de cima
+     da plataforma. Nenhuma caixa fica baixa sobre plataforma. */
   var rand=rng(1234);
   grounds=[{x:-80,y:GY,w:WORLD_W+160,h:H-GY+80}];
   platforms=[];pickups=[];blocks=[];enemies=[];
-  var px=693,step=0;
-  while(px<WORLD_W-1307){
-    var py=GY-(100+rand()*92)*4/3,pw=(150+rand()*110)*4/3;
-    platforms.push({x:px,y:py,w:pw,type:step%3===2?"stone":"wood"});
-    if(step%3===1)for(var i=0;i<3;i++)
-      pickups.push({x:px+pw/2+(i-1)*69,y:py-56-Math.sin(i/2*Math.PI)*27,kind:(step%9===7&&i===1)?"star":"shell",taken:false,phase:rand()*6,vy:0});
-    if(step%6===3)for(var j=0;j<3;j++)
-      pickups.push({x:px+59+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,kind:"shell",taken:false,phase:j+step,vy:0});
-    px+=(330+rand()*130)*4/3;step++;
+  function plat(x,above,w,type,star){
+    var pl={x:x,y:GY-above,w:w,type:type};
+    platforms.push(pl);
+    for(var i=0;i<3;i++)
+      pickups.push({x:x+w/2+(i-1)*69,y:pl.y-56-Math.sin(i/2*Math.PI)*27,
+        kind:(star&&i===1)?"star":"shell",taken:false,phase:rand()*6,vy:0});
+    return pl;
   }
-  /* blocos ? dourados e de pedra nos vãos entre plataformas,
-     altos sobre o chão livre: passa por baixo e alcança pulando */
-  for(var gbi=0;gbi<platforms.length-1;gbi++){
-    if(gbi%2!==0)continue;
-    var gpl=platforms[gbi],gnx=platforms[gbi+1];
-    var gapL=gpl.x+gpl.w,gapW=gnx.x-gapL;
-    if(gapW>=176){
-      var gqx=gapL+(gapW-116*4/3)/2;
-      blocks.push({x:gqx,y:GY-248,w:72,h:72,used:false,bump:0,kind:"question"});
-      blocks.push({x:gqx+62*4/3,y:GY-248,w:72,h:72,used:false,bump:0,kind:"stone"});
-    }else if(gapW>=70*4/3){
-      blocks.push({x:gapL+(gapW-72)/2,y:GY-248,w:72,h:72,used:false,bump:0,kind:"question"});
-    }
+  function boxSet(x,y,kinds){
+    for(var i=0;i<kinds.length;i++)
+      blocks.push({x:x+i*82,y:y,w:72,h:72,used:false,bump:0,kind:kinds[i]});
   }
+  function shellArc(x){
+    for(var j=0;j<3;j++)
+      pickups.push({x:x+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,kind:"shell",
+        taken:false,phase:j+x,vy:0});
+  }
+  /* as 7 plataformas: baixas, espaçadas, uma sobre a poça */
+  plat(1500,160,300,"wood",false);
+  var pPuddle=plat(2520,170,340,"wood",false);
+  plat(4050,155,300,"stone",false);
+  var pHigh=plat(5250,175,320,"stone",false);
+  plat(7250,160,300,"wood",true);
+  plat(8450,170,320,"stone",false);
+  plat(9650,155,300,"wood",true);
+  /* conjuntos de caixas sobre o chão livre, longe de plataforma:
+     trio ?-pedra-? e par ?-pedra, na altura da cabeçada */
+  boxSet(980,GY-248,["question","stone","question"]);
+  boxSet(3600,GY-248,["question","stone","question"]);
+  boxSet(4700,GY-248,["question","stone"]);
+  boxSet(6600,GY-248,["question","stone","question"]);
+  boxSet(7900,GY-248,["question","stone"]);
+  boxSet(9050,GY-248,["question","stone","question"]);
+  boxSet(10350,GY-248,["question","stone"]);
+  /* os únicos conjuntos sobre plataforma, bem altos (fundo 200
+     acima dela): cabeçada pulando de cima da plataforma */
+  boxSet(pPuddle.x+93,pPuddle.y-272,["question","stone"]);
+  boxSet(pHigh.x+83,pHigh.y-272,["question","stone"]);
+  /* arcos de conchas no chão, nos trechos livres */
+  shellArc(1980);shellArc(3200);shellArc(5750);
   /* caranguejos e gaivotas alternados, nos lugares do original */
   var ex=1040,ei=0;
   while(ex<WORLD_W-1760){
@@ -232,20 +237,6 @@ function buildLevel(){
       shootT:1.05+rand()*1.05,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0});
     ex+=(540+rand()*230)*4/3;ei++;
   }
-  /* conjuntos de blocos sobre o chão em trecho livre (o primeiro
-     é o trio ?-pedra-?), posicionados pelo freeGroundX original */
-  [920,3000,5100,7200].forEach(function(bx0,bi){
-    var bx=bx0*4/3,bw=(bi===0?178:116)*4/3,fx=freeGroundX(bw,bx,null);
-    if(fx<0)return;
-    blocks.push({x:fx,y:GY-248,w:72,h:72,used:false,bump:0,kind:"question"});
-    blocks.push({x:fx+62*4/3,y:GY-248,w:72,h:72,used:false,bump:0,kind:"stone"});
-    if(bi===0)blocks.push({x:fx+124*4/3,y:GY-248,w:72,h:72,used:false,bump:0,kind:"question"});
-  });
-  /* arena da Gaivota Rainha limpa: sem plataforma, bloco nem
-     coletável flutuando na entrada da luta */
-  platforms=platforms.filter(function(pl){return pl.x<WORLD_W-1400});
-  blocks=blocks.filter(function(b){return !(b.x>WORLD_W-1400&&b.y<GY-160)});
-  pickups=pickups.filter(function(pk){return !(pk.x>WORLD_W-1400&&pk.y<GY-160)});
   /* tartarugas da areia que rolam, bem separadas dos outros */
   [1373,3067,4800,6533,8267,10000].forEach(function(tx){
     enemies.push({kind:"turtle",x:tx,y:GY-59,w:83,h:59,baseX:tx,baseY:GY-59,dir:-1,
@@ -264,19 +255,6 @@ function buildLevel(){
     if(!clash)kept.push(e);
   });
   enemies=kept.sort(function(a,b){return a.x-b.x});
-  /* plataforma fica livre: bloco sobre plataforma muda para um
-     trecho livre sobre o chão, ou sai da fase */
-  blocks=blocks.filter(function(b){
-    var onPlat=platforms.some(function(pl){
-      if(!(b.x<pl.x+pl.w&&b.x+b.w>pl.x))return false;
-      var clear=pl.y-(b.y+b.h);
-      return clear>-128&&clear<190*4/3;
-    });
-    if(!onPlat)return true;
-    var fx2=freeGroundX(72,b.x,b);
-    if(fx2<0)return false;
-    b.x=fx2;b.y=GY-248;return true;
-  });
   /* as 28 conchinhas da fase: pegar TODAS dá +1 coração */
   collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
   particles=[];floaters=[];shots=[];eshots=[];
@@ -296,7 +274,7 @@ function resetGame(){
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
   toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;lastGooAt=-9;
   document.getElementById("overlay").classList.remove("show");
-  toast("Fase 1 • 🏖️ Calçadão dos Guarda-sóis • 👑 Gaivota Rainha",3.4);
+  toast("Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Quebre as caixas ? na cabeçada!",3.4);
 }
 function respawnAt(x,cocoMin){
   hero=newHero(x);hero.invincible=2;
@@ -445,7 +423,8 @@ function damageBoss(){
   boss.hp--;boss.flash=0.3;shake=Math.max(shake,0.22);sfx.bossHit();
   /* tomou o golpe: fica tonta se recuperando e não apanha de novo
      até se recuperar e voltar a atacar (igual ao original) */
-  boss.recover=1.7;boss.invuln=1.7;boss.atkT=clamp(boss.atkT,2.0,2.2);
+  boss.recover=1.7;boss.invuln=1.7;boss.warn=0;
+  boss.mode="climb";boss.modeT=1.3;
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
   if(boss.hp<=0){
@@ -456,10 +435,13 @@ function damageBoss(){
   }
 }
 function spawnBoss(){
-  boss={x:WORLD_W-453,y:GY-213,w:180,h:167,hp:6,maxHp:6,t:0,atkT:1.55,warn:0,
-    invuln:0,flash:0,recover:0,baseX:WORLD_W-453,dir:-1,hinted:false};
+  /* ave é ave: a Gaivota Rainha entra voando ALTO no céu */
+  boss={x:WORLD_W-573,y:124,w:180,h:167,hp:6,maxHp:6,t:0,warn:0,
+    invuln:0,flash:0,recover:0,baseX:WORLD_W-453,dir:-1,
+    mode:"hover",modeT:1.5,nextAtk:"swoop",swoopTargetX:0,
+    fromX:0,fromY:0,toX:0,hintedSwoop:false,hintedGoo:false};
   bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.gull();
-  toast("Gaivota Rainha! Desvie da gosma branca e acerte com o coco (C)!",3);
+  toast("Gaivota Rainha voando alto! Acerte com o coco (C) para cima e fuja do rasante!",3.2);
 }
 
 /* ---------- atualização ---------- */
@@ -522,7 +504,7 @@ function update(dt){
   if(winTimer>=0){
     winTimer-=dt;
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
-    if(boss){boss.y+=260*dt;boss.x+=90*dt}
+    if(boss){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(winTimer<0){
       state="won";
       showOverlay("Fase 1 completa!",
@@ -600,7 +582,8 @@ function update(dt){
     else{
       hero.sandalCd=4;hero.sandalT=0.34;sfx.sandal();
       shots.push({kind:"sandal",x:hero.x+26+hero.facing*42,y:hero.y+hero.h-24,
-        vx:hero.facing*747,vy:0,life:2.2,age:0,returning:false,hitDone:false,spin:0});
+        vx:hero.facing*(boss&&bossActive?620:747),vy:(boss&&bossActive?-520:0),
+        life:2.2,age:0,returning:false,hitDone:false,spin:0});
     }
   }
   /* poder da fase: coco */
@@ -608,8 +591,16 @@ function update(dt){
     if(specialSuit||cocoAmmo>0){
       if(!specialSuit)cocoAmmo--;
       hero.powerCd=0.38;sfx.coco();
+      var shotVx=hero.facing*800,shotVy=-70;
+      if(boss&&bossActive){
+        /* coco jogado para cima, mirando a ave voando no céu */
+        var bdx=(boss.x+boss.w/2)-(hero.x+26),bdy=(boss.y+boss.h/2)-(hero.y+30);
+        var bT=clamp(Math.abs(bdx)/560,0.45,1.1);
+        shotVx=clamp(bdx/bT,-920,920);
+        shotVy=clamp((bdy-310*bT*bT)/bT,-920,160);
+      }
       shots.push({kind:"coco",x:hero.x+26+hero.facing*40,y:hero.y+30,
-        vx:hero.facing*800,vy:-70,life:1.7,age:0,spin:0});
+        vx:shotVx,vy:shotVy,life:1.7,age:0,spin:0});
       burst(hero.x+26+hero.facing*40,hero.y+30,["#d6a05a","#ffffff"],7,120,420);
     }else{toast("Acabou o coco! Quebre um bloco dourado ?",2);sfx.hurt()}
   }
@@ -758,30 +749,72 @@ function update(dt){
     }
   }
 
-  /* chefão: Gaivota Rainha */
+  /* chefão: Gaivota Rainha — ave voa ALTO no céu, avisa,
+     desce em rasante sobre o herói e volta a subir.
+     Alterna o rasante com gosma branca jogada lá de cima. */
   if(boss&&bossActive&&winTimer<0){
     boss.t+=dt;
     if(boss.flash>0)boss.flash-=dt;
     if(boss.invuln>0)boss.invuln-=dt;
     if(boss.recover>0)boss.recover-=dt;
-    boss.x=boss.baseX-120+Math.sin(boss.t*1.15)*160;
-    boss.y=GY-213-Math.abs(Math.sin(boss.t*2.4))*59;
-    boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
-    boss.atkT-=dt;
-    boss.warn=boss.atkT<0.65?0.9:0;
-    if(boss.atkT<=0){
-      boss.atkT=2.35;boss.warn=0;sfx.splat();sfx.gull();
-      var bx=boss.x+boss.w/2;
-      for(var gp=0;gp<3;gp++){
-        var gTarget=clamp(hero.x+26+(gp-1)*207+(Math.random()*80-40),WORLD_W-1267,WORLD_W-120);
-        var Tg=1.05+gp*0.12;
-        eshots.push({x:bx,y:boss.y+boss.h*0.78,vx:(gTarget-bx)/Tg,vy:35,
-          life:2.9,grav:853,delay:gp*0.34,targetX:gTarget,spin:Math.random()*6});
+    var hoverX=boss.baseX-120+Math.sin(boss.t*1.15)*170;
+    var hoverY=138+Math.sin(boss.t*2.4)*26;
+    boss.modeT-=dt;
+    if(boss.mode==="hover"){
+      boss.x+=(hoverX-boss.x)*Math.min(1,dt*3.2);
+      boss.y+=(hoverY-boss.y)*Math.min(1,dt*3.2);
+      boss.warn=0;
+      if(boss.modeT<=0){
+        boss.mode="warn";boss.modeT=0.72;boss.warn=0.9;
+        boss.swoopTargetX=clamp(hero.x+26,WORLD_W-1240,WORLD_W-170);
+        sfx.gull();
+        if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
+          toast("Ela avisou: vai descer em rasante! Saia da sombra vermelha!",2.6)}
+        if(boss.nextAtk==="goo"&&!boss.hintedGoo){boss.hintedGoo=true;
+          toast("Gosma branca caindo lá do céu! Saia das sombras!",2.6)}
       }
-      burst(bx,boss.y+boss.h*0.8,["#ffffff","#d7e6f2"],12,150,420);
-      if(!boss.hinted){boss.hinted=true;
-        toast("Gosma branca caindo! Saia das sombras e acerte com o coco!",2.6)}
+    }else if(boss.mode==="warn"){
+      /* segura alto, mirando: aviso antes do golpe */
+      boss.y+=(hoverY-14-boss.y)*Math.min(1,dt*4);
+      boss.warn=0.9;
+      if(boss.modeT<=0){
+        boss.warn=0;
+        if(boss.nextAtk==="swoop"){
+          boss.mode="swoop";boss.modeT=0.95;
+          boss.fromX=boss.x;boss.fromY=boss.y;
+          var sdir=boss.swoopTargetX>boss.x+boss.w/2?1:-1;
+          boss.toX=clamp(boss.swoopTargetX+sdir*300-boss.w/2,WORLD_W-1330,WORLD_W-270);
+          boss.nextAtk="goo";sfx.gull();
+        }else{
+          boss.mode="hover";boss.modeT=1.75;boss.nextAtk="swoop";
+          sfx.splat();
+          var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.82;
+          for(var gp=0;gp<3;gp++){
+            var gTarget=clamp(hero.x+26+(gp-1)*207+(Math.random()*80-40),WORLD_W-1267,WORLD_W-120);
+            var Tg=Math.sqrt(2*Math.max(60,GY-12-by2)/853)+gp*0.1;
+            eshots.push({x:bx,y:by2,vx:(gTarget-bx)/Tg,vy:35,
+              life:2.9,grav:853,delay:gp*0.34,targetX:gTarget,spin:Math.random()*6});
+          }
+          burst(bx,by2,["#ffffff","#d7e6f2"],12,150,420);
+        }
+      }
+    }else if(boss.mode==="swoop"){
+      var p=1-Math.max(0,boss.modeT)/0.95;
+      var ease=p*p*(3-2*p);
+      boss.x=boss.fromX+(boss.toX-boss.fromX)*ease;
+      /* desce até raspar o chão no rasante e já começa a subir */
+      var dive=Math.sin(Math.min(1,p*1.18)*Math.PI*0.5);
+      if(p>0.85)dive*=1-(p-0.85)*1.6;
+      boss.y=boss.fromY+(GY-46-boss.h-boss.fromY)*dive;
+      if(boss.y>GY-260&&Math.random()<0.6)dust(boss.x+boss.w/2,GY,1);
+      if(boss.modeT<=0){boss.mode="climb";boss.modeT=1.15}
+    }else{
+      /* climb: volta voando para o céu */
+      boss.x+=(hoverX-boss.x)*Math.min(1,dt*2.6);
+      boss.y+=(hoverY-boss.y)*Math.min(1,dt*2.9);
+      if(boss.modeT<=0){boss.mode="hover";boss.modeT=1.55}
     }
+    boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
     if(overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
     arenaPowerTimer-=dt;
     if(arenaPowerTimer<=0){arenaPowerTimer=9;
@@ -1181,31 +1214,63 @@ function drawPlatformsAndBlocks(){
     if(bx<-90||bx>W+90)continue;
     var bounce=b.bump>0?-Math.sin((0.24-b.bump)/0.24*Math.PI)*18:0,by=b.y+bounce;
     softShadow(bx+36,Math.min(GY+6,by+118),46,0.15);
+    /* caixas bonitas do jogo antigo: ? dourada com rebites nos
+       cantos e brilho, pedra clara com rachadura em X e parafusos */
+    function rivets(color){
+      [[15,15],[57,15],[15,57],[57,57]].forEach(function(rv){
+        ctx.fillStyle=color;circ(bx+rv[0],by+rv[1],6);ctx.fill();outline(2.6);
+        fillEll(bx+rv[0]-2,by+rv[1]-2,2.2,2.2,"rgba(255,255,255,0.85)");
+      });
+    }
+    function bevel(light,dark){
+      ctx.strokeStyle=light;ctx.lineWidth=5;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(bx+10,by+66);ctx.lineTo(bx+10,by+12);
+      ctx.quadraticCurveTo(bx+10,by+6,bx+17,by+6);ctx.lineTo(bx+62,by+6);ctx.stroke();
+      ctx.strokeStyle=dark;
+      ctx.beginPath();ctx.moveTo(bx+62,by+10);ctx.lineTo(bx+62,by+60);
+      ctx.quadraticCurveTo(bx+62,by+66,bx+55,by+66);ctx.lineTo(bx+12,by+66);ctx.stroke();
+    }
     if(!b.used&&b.kind!=="stone"){
-      var pulse=0.5+Math.sin(elapsed*4.4)*0.5;
+      var pulse=0.5+Math.sin(elapsed*4.4+b.x)*0.5;
       ctx.save();ctx.globalAlpha=0.24+pulse*0.22;fillEll(bx+36,by+36,58+pulse*9,58+pulse*9,"#ffd32a");ctx.restore();
-      ctx.fillStyle=vgrad(by,by+72,[[0,"#ffc46b"],[0.5,"#ff9f1a"],[1,"#e07f00"]]);
+      ctx.fillStyle=vgrad(by,by+72,[[0,"#ffd06b"],[0.45,"#ff9f1a"],[1,"#e07f00"]]);
       rr(bx,by,72,72,14);ctx.fill();outline(4.5);
-      ctx.fillStyle="rgba(255,255,255,0.55)";rr(bx+8,by+7,56,14,7);ctx.fill();
-      ctx.strokeStyle="rgba(138,75,0,0.65)";ctx.lineWidth=3.4;rr(bx+9,by+9,54,54,10);ctx.stroke();
-      [[16,16],[56,16],[16,56],[56,56]].forEach(function(rv){fillEll(bx+rv[0],by+rv[1],4.4,4.4,"#8a4b00")});
-      ctx.font="700 47px Fredoka, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.fillStyle="rgba(138,75,0,0.85)";ctx.fillText("?",bx+36,by+41);
-      ctx.fillStyle="#ffffff";ctx.fillText("?",bx+36,by+37);
+      bevel("rgba(255,240,190,0.9)","rgba(150,80,0,0.55)");
+      ctx.fillStyle=vgrad(by+9,by+63,[[0,"rgba(255,214,120,0.95)"],[1,"rgba(255,150,20,0.9)"]]);
+      rr(bx+10,by+10,52,52,10);ctx.fill();
+      ctx.strokeStyle="rgba(138,75,0,0.7)";ctx.lineWidth=3.4;rr(bx+10,by+10,52,52,10);ctx.stroke();
+      ctx.fillStyle="rgba(255,255,255,0.55)";rr(bx+14,by+13,44,13,6);ctx.fill();
+      ctx.font="700 46px Fredoka, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillStyle="rgba(138,75,0,0.9)";ctx.fillText("?",bx+36,by+42);
+      ctx.fillStyle="#ffffff";ctx.fillText("?",bx+36,by+38);
+      rivets("#ffb52e");
+      /* faísca brilhando no canto, igual à caixa do jogo antigo */
+      var sp=0.65+Math.sin(elapsed*5.2+b.x*0.7)*0.35;
+      ctx.save();ctx.translate(bx+66,by+5);ctx.scale(sp,sp);ctx.globalAlpha=0.55+sp*0.45;
+      ctx.fillStyle="#fff6c9";
+      ctx.beginPath();ctx.moveTo(0,-13);ctx.quadraticCurveTo(2.5,-2.5,13,0);
+      ctx.quadraticCurveTo(2.5,2.5,0,13);ctx.quadraticCurveTo(-2.5,2.5,-13,0);
+      ctx.quadraticCurveTo(-2.5,-2.5,0,-13);ctx.fill();ctx.restore();
     }else if(b.kind==="stone"){
-      ctx.fillStyle=vgrad(by,by+72,[[0,"#cbd5e1"],[0.5,"#94a3b8"],[1,"#64748b"]]);
+      ctx.fillStyle=vgrad(by,by+72,[[0,"#eef4fb"],[0.5,"#b9c9dc"],[1,"#7e97b4"]]);
       rr(bx,by,72,72,12);ctx.fill();outline(4.5);
-      ctx.fillStyle="rgba(255,255,255,0.5)";rr(bx+8,by+7,56,13,6);ctx.fill();
-      ctx.strokeStyle="rgba(51,65,85,0.65)";ctx.lineWidth=3.2;rr(bx+9,by+9,54,54,9);ctx.stroke();
-      strokePath([[bx+18,by+14],[bx+30,by+32],[bx+24,by+48]],3,"rgba(51,65,85,0.7)");
-      strokePath([[bx+52,by+20],[bx+42,by+38],[bx+50,by+56]],3,"rgba(51,65,85,0.7)");
-      [[16,16],[56,16],[16,56],[56,56]].forEach(function(rv){fillEll(bx+rv[0],by+rv[1],4.4,4.4,"#475569")});
+      bevel("rgba(255,255,255,0.95)","rgba(70,97,127,0.55)");
+      ctx.fillStyle=vgrad(by+9,by+63,[[0,"rgba(255,255,255,0.75)"],[1,"rgba(160,185,210,0.65)"]]);
+      rr(bx+10,by+10,52,52,9);ctx.fill();
+      ctx.strokeStyle="rgba(51,65,85,0.6)";ctx.lineWidth=3.2;rr(bx+10,by+10,52,52,9);ctx.stroke();
+      /* rachadura grande em X, como a caixa de pedra do antigo */
+      strokePath([[bx+17,by+15],[bx+29,by+29],[bx+36,by+36],[bx+44,by+44],[bx+55,by+57]],4.6,"rgba(51,65,85,0.8)");
+      strokePath([[bx+55,by+15],[bx+43,by+29],[bx+36,by+36],[bx+28,by+44],[bx+17,by+57]],4.6,"rgba(51,65,85,0.8)");
+      strokePath([[bx+36,by+36],[bx+33,by+50]],3,"rgba(51,65,85,0.55)");
+      rivets("#d7e6f2");
     }else{
       ctx.fillStyle=vgrad(by,by+72,[[0,"#c08a52"],[1,"#8a5a30"]]);
       rr(bx,by,72,72,14);ctx.fill();outline(4.5);
-      strokePath([[bx+11,by+11],[bx+61,by+61]],5,"rgba(90,50,20,0.55)");
-      strokePath([[bx+61,by+11],[bx+11,by+61]],5,"rgba(90,50,20,0.55)");
+      bevel("rgba(255,220,170,0.7)","rgba(90,50,20,0.5)");
+      strokePath([[bx+13,by+13],[bx+59,by+59]],5,"rgba(90,50,20,0.55)");
+      strokePath([[bx+59,by+13],[bx+13,by+59]],5,"rgba(90,50,20,0.55)");
       fillEll(bx+36,by+36,6.5,6.5,"#5c3418");
+      rivets("#a8743c");
     }
   }
 }
@@ -2233,14 +2298,27 @@ function drawBoss(){
   if(!boss)return;
   var cx=boss.x-cam+boss.w/2,cy=boss.y+boss.h/2;
   if(cx<-260||cx>W+260)return;
-  ctx.save();ctx.globalAlpha=0.16;fillEll(cx,GY+9,86,11,"#8a5a16");ctx.restore();
+  var hgt=clamp((GY-(boss.y+boss.h))/430,0,1);
+  ctx.save();ctx.globalAlpha=0.18-0.09*hgt;fillEll(cx,GY+9,88-40*hgt,11-4*hgt,"#8a5a16");ctx.restore();
+  if(boss.mode==="warn"&&boss.nextAtk==="swoop"){
+    var wp=0.6+Math.sin(elapsed*14)*0.4;
+    ctx.save();ctx.globalAlpha=0.3+wp*0.3;
+    fillEll(boss.swoopTargetX-cam,GY+8,92,12,"#f43f4e");ctx.restore();
+    ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#f43f4e";ctx.lineWidth=4;
+    ell(boss.swoopTargetX-cam,GY+8,92,12);ctx.stroke();ctx.restore();
+  }
   var dizzy=boss.recover>0;
   ctx.save();
   ctx.translate(cx,cy);
   if(boss.flash>0&&Math.floor(elapsed*18)%2===0)ctx.globalAlpha=0.55;
+  /* inclinação do voo: mergulha no rasante, empina na subida */
+  ctx.rotate(boss.mode==="swoop"?boss.dir*0.32:
+    boss.mode==="climb"?-boss.dir*0.22:
+    boss.mode==="warn"?boss.dir*0.1:Math.sin(elapsed*2.4)*0.04);
   ctx.scale(1.85,1.85);
   ctx.translate(-37,-24);
-  drawGull({kind:"gull",x:cam,y:0,w:74,h:44,dir:boss.dir,phase:elapsed*12,fly:0});
+  drawGull({kind:"gull",x:cam,y:0,w:74,h:44,dir:boss.dir,
+    phase:elapsed*(boss.mode==="swoop"||boss.mode==="climb"?17:12),fly:0});
   ctx.restore();
   /* coroa da Gaivota Rainha */
   ctx.save();
