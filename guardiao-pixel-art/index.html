@@ -458,10 +458,14 @@ function breakBlock(b){
 function damageBoss(){
   if(!boss||boss.invuln>0||winTimer>=0)return;
   boss.hp--;boss.flash=0.3;shake=Math.max(shake,0.22);sfx.bossHit();
-  /* tomou o golpe: fica tonta se recuperando e não apanha de novo
-     até se recuperar e voltar a atacar (igual ao original) */
-  boss.recover=1.7;boss.invuln=1.7;boss.warn=0;
-  boss.mode="climb";boss.modeT=1.3;
+  /* tomou o golpe: voa para o canto alto longe do herói e fica
+     tonta se recuperando lá em cima, sem receber dano; só volta
+     a atacar depois de se recuperar */
+  if(boss.hp>0){
+    boss.recover=1.9;boss.invuln=1.95;boss.warn=0;
+    boss.mode="recover";boss.modeT=1.9;
+    boss.toX=(hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290;
+  }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
   if(boss.hp<=0){
@@ -475,7 +479,7 @@ function spawnBoss(){
   /* ave é ave: a Gaivota Rainha entra voando ALTO no céu */
   boss={x:WORLD_W-573,y:124,w:180,h:167,hp:6,maxHp:6,t:0,warn:0,
     invuln:0,flash:0,recover:0,baseX:WORLD_W-453,dir:-1,
-    mode:"hover",modeT:1.5,nextAtk:"swoop",swoopTargetX:0,
+    mode:"hover",modeT:0.55,nextAtk:"swoop",swoopTargetX:0,
     fromX:0,fromY:0,toX:0,hintedSwoop:false,hintedGoo:false};
   bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.gull();
   toast("Gaivota Rainha voando alto! Acerte com o coco (C) para cima e fuja do rasante!",3.2);
@@ -751,7 +755,7 @@ function update(dt){
         break;
       }
     }
-    if(!consumed&&boss&&bossActive&&overlap(box,boss)){
+    if(!consumed&&boss&&bossActive&&boss.invuln<=0&&overlap(box,boss)){
       damageBoss();
       if(s.kind==="sandal"){s.returning=true;sfx.sandalHit()}else consumed=true;
     }
@@ -792,9 +796,12 @@ function update(dt){
     }
   }
 
-  /* chefão: Gaivota Rainha — ave voa ALTO no céu, avisa,
-     desce em rasante sobre o herói e volta a subir.
-     Alterna o rasante com gosma branca jogada lá de cima. */
+  /* chefão: Gaivota Rainha — ave voa ALTO no céu e ataca sem
+     demora, em intervalos curtos, mas sempre com aviso justo
+     (grito, "!" e sombra vermelha) antes do golpe. Alterna o
+     rasante com gosma branca jogada lá de cima. Apanhou, voa
+     para o canto alto se recuperar tonta e sem receber dano,
+     e depois volta a atacar. */
   if(boss&&bossActive&&winTimer<0){
     boss.t+=dt;
     if(boss.flash>0)boss.flash-=dt;
@@ -803,12 +810,19 @@ function update(dt){
     var hoverX=boss.baseX-120+Math.sin(boss.t*1.15)*170;
     var hoverY=138+Math.sin(boss.t*2.4)*26;
     boss.modeT-=dt;
-    if(boss.mode==="hover"){
+    if(boss.mode==="recover"){
+      /* canto alto longe do herói: voa rápido para lá e fica tonta
+         se recuperando, sem atacar; recuperou, volta logo ao ataque */
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.2);
+      boss.y+=(92+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*4.2);
+      boss.warn=0;
+      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.4}
+    }else if(boss.mode==="hover"){
       boss.x+=(hoverX-boss.x)*Math.min(1,dt*3.2);
       boss.y+=(hoverY-boss.y)*Math.min(1,dt*3.2);
       boss.warn=0;
       if(boss.modeT<=0){
-        boss.mode="warn";boss.modeT=0.72;boss.warn=0.9;
+        boss.mode="warn";boss.modeT=0.62;boss.warn=0.9;
         boss.swoopTargetX=clamp(hero.x+26,WORLD_W-1240,WORLD_W-170);
         sfx.gull();
         if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
@@ -823,13 +837,13 @@ function update(dt){
       if(boss.modeT<=0){
         boss.warn=0;
         if(boss.nextAtk==="swoop"){
-          boss.mode="swoop";boss.modeT=0.95;
+          boss.mode="swoop";boss.modeT=0.85;
           boss.fromX=boss.x;boss.fromY=boss.y;
           var sdir=boss.swoopTargetX>boss.x+boss.w/2?1:-1;
           boss.toX=clamp(boss.swoopTargetX+sdir*300-boss.w/2,WORLD_W-1330,WORLD_W-270);
           boss.nextAtk="goo";sfx.gull();
         }else{
-          boss.mode="hover";boss.modeT=1.75;boss.nextAtk="swoop";
+          boss.mode="hover";boss.modeT=0.7;boss.nextAtk="swoop";
           sfx.splat();
           var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.82;
           for(var gp=0;gp<3;gp++){
@@ -842,7 +856,7 @@ function update(dt){
         }
       }
     }else if(boss.mode==="swoop"){
-      var p=1-Math.max(0,boss.modeT)/0.95;
+      var p=1-Math.max(0,boss.modeT)/0.85;
       var ease=p*p*(3-2*p);
       boss.x=boss.fromX+(boss.toX-boss.fromX)*ease;
       /* desce até raspar o chão no rasante e já começa a subir */
@@ -850,15 +864,15 @@ function update(dt){
       if(p>0.85)dive*=1-(p-0.85)*1.6;
       boss.y=boss.fromY+(GY-46-boss.h-boss.fromY)*dive;
       if(boss.y>GY-260&&Math.random()<0.6)dust(boss.x+boss.w/2,GY,1);
-      if(boss.modeT<=0){boss.mode="climb";boss.modeT=1.15}
+      if(boss.modeT<=0){boss.mode="climb";boss.modeT=0.8}
     }else{
       /* climb: volta voando para o céu */
       boss.x+=(hoverX-boss.x)*Math.min(1,dt*2.6);
       boss.y+=(hoverY-boss.y)*Math.min(1,dt*2.9);
-      if(boss.modeT<=0){boss.mode="hover";boss.modeT=1.55}
+      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.45}
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
-    if(overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    if(boss.mode!=="recover"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
     arenaPowerTimer-=dt;
     if(arenaPowerTimer<=0){arenaPowerTimer=9;
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-93,kind:"power",taken:false,phase:0,vy:0})}
