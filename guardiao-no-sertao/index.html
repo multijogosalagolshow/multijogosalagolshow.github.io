@@ -230,6 +230,38 @@
     #storyPlay { margin-top: 10px; min-height: 52px; padding: 8px 32px; }
   }
 
+  /* ---------- Apresentação do chefão (frente a frente + conversa) ---------- */
+  #bossCard {
+    position: absolute; inset: 0; z-index: 19; display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between; pointer-events: none;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 14px
+             calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: linear-gradient(180deg, rgba(43,20,4,.34), transparent 26%, transparent 58%, rgba(43,20,4,.42));
+  }
+  #bossTitle {
+    font-family: "Baloo 2", sans-serif; font-weight: 800; color: #fff; text-align: center;
+    font-size: clamp(26px, 6vw, 40px); line-height: 1.05;
+    text-shadow: 0 3px 0 #9a4a12, 0 6px 0 rgba(122,58,10,.55), 0 10px 26px rgba(60,30,0,.5);
+  }
+  #bossPanel {
+    pointer-events: auto; width: min(680px, 100%);
+    background: linear-gradient(180deg, rgba(255,247,230,.97), rgba(255,227,179,.97));
+    border: 4px solid #9a4a12; border-radius: 24px; color: #5b2d08;
+    box-shadow: 0 16px 44px rgba(40,18,0,.5); padding: 12px 18px 14px; text-align: left;
+  }
+  #bossLines { display: flex; flex-direction: column; gap: 3px; }
+  .boss-line { font-weight: 800; font-size: clamp(15px, 3.6vw, 19px); line-height: 1.28; }
+  .boss-line .who { font-family: "Baloo 2", sans-serif; }
+  .boss-line.hero .who { color: #0b5e8a; }
+  .boss-line.boss .who { color: #b3232f; }
+  #bossFight { display: block; margin: 12px auto 0; min-width: min(280px, 84%); }
+  @media (max-height: 500px) {
+    #bossTitle { font-size: 26px; }
+    #bossPanel { padding: 8px 14px 10px; border-radius: 18px; }
+    .boss-line { font-size: 14.5px; line-height: 1.22; }
+    #bossFight { margin-top: 8px; min-height: 50px; padding: 7px 32px; font-size: 24px; }
+  }
+
   /* ---------- Overlay panels (win / defeat / final) ---------- */
   #overlay {
     position: absolute; inset: 0; z-index: 18; display: flex; align-items: center; justify-content: center;
@@ -322,6 +354,14 @@
       <p id="storyText"></p>
       <div id="storyBoss"></div>
       <button class="big-btn green" id="storyPlay" type="button">▶ JOGAR</button>
+    </div>
+  </div>
+
+  <div id="bossCard" class="hidden" role="dialog" aria-modal="true" aria-labelledby="bossTitle" aria-describedby="bossLines">
+    <div id="bossTitle">👑 Chefão</div>
+    <div id="bossPanel">
+      <div id="bossLines"></div>
+      <button class="big-btn" id="bossFight" type="button">⚔ LUTAR</button>
     </div>
   </div>
 
@@ -507,13 +547,14 @@ const PLAT_KIND = ['cacto','cobra','galinhaMilho','caranguejo','espiga','pedraVi
 
 
 /* ---------------- Estado do jogo ---------------- */
-let mode = 'menu';            // menu | story | playing | outfit | celebrate | win | dead | final
+let mode = 'menu';            // menu | story | bossIntro | playing | outfit | celebrate | win | dead | final
 let levelIdx = 0;
 let camX = 0, time = 0, shake = 0;
 let solids = [], blocks = [], coins = [], stars = [], pickups = [], enemies = [];
 let pits = [], particles = [], floaters = [], shots = [], enemyShots = [], beams = [];
 let sandalShots = [];   /* sandálias voadoras girando (poder da sandália) */
 let checkpointOn = false, bossStarted = false, boss = null, celebrateT = 0;
+let bossIntroShown = false;   // apresentação do chefão: 1x por entrada na fase
 let blocksBroken = 0, solidsCache = null, solidsCacheKey = '';
 let levelCoinTotal = 0, levelCoinsCollected = 0;
 let allCoinsBonus = false, extraHeartBonus = false, coinBonusWarned = false;
@@ -708,7 +749,7 @@ function buildLevel(idx) {
   solids = []; blocks = []; coins = []; stars = []; pickups = []; enemies = [];
   pits = []; particles = []; floaters = []; shots = []; enemyShots = []; beams = [];
   sandalShots = [];
-  checkpointOn = false; bossStarted = false; boss = null; shake = 0; bagreRaft = null;
+  checkpointOn = false; bossStarted = false; boss = null; bossIntroShown = false; shake = 0; bagreRaft = null;
   blocksBroken = 0; solidsCache = null; solidsCacheKey = '';
   levelCoinTotal = 0; levelCoinsCollected = 0;
   allCoinsBonus = false; extraHeartBonus = false; coinBonusWarned = false;
@@ -1005,6 +1046,7 @@ function updateHUD() {
 function showMenu() {
   mode = 'menu'; bossStarted = false; boss = null;
   $('storyCard').classList.add('hidden');
+  $('bossCard').classList.add('hidden');
   $('menu').classList.remove('hidden');
   $('hud').classList.add('hidden');
   $('controls').classList.add('hidden');
@@ -1035,6 +1077,7 @@ function startLevel(i) {
   keys.left = keys.right = keys.jump = false;
   $('menu').classList.add('hidden');
   $('overlay').classList.add('hidden');
+  $('bossCard').classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('controls').classList.add('hidden');
   $('bossBar').classList.add('hidden');
@@ -1246,12 +1289,19 @@ $('restartBtn').addEventListener('click', () => { ensureAudio(); startLevel(leve
 $('menuBtn').addEventListener('click', () => { ensureAudio(); showMenu(); });
 /* tocar/clicar em qualquer lugar do cartão (ou no JOGAR) começa a fase */
 $('storyCard').addEventListener('click', dismissStory);
+/* apresentação do chefão: só o botão LUTAR (ou Enter/Espaço) libera a luta */
+$('bossFight').addEventListener('click', dismissBossIntro);
 
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (mode === 'story') {
     if (k === 'enter' || k === ' ') { e.preventDefault(); dismissStory(); }
+    else if (k === 'escape') showMenu();
+    return;
+  }
+  if (mode === 'bossIntro') {
+    if (k === 'enter' || k === ' ') { e.preventDefault(); dismissBossIntro(); }
     else if (k === 'escape') showMenu();
     return;
   }
@@ -2291,6 +2341,22 @@ const BOSS_HINT = {
   coruja:'🦉 Responde as perguntas do sertão!', sapo:'🐸 Língua e bolha!',
   sanfoneiro:'🎵 Acerte as notas no ritmo!', sol:'☀️ Raios, fogos no chão e calor!',
 };
+/* Conversinha rápida antes da luta: falas curtas alternadas
+   [Guardião, chefão, Guardião, ...], uma própria para cada chefão */
+const BOSS_TALK = [
+  ['Bode Rei, a caatinga é de todo mundo!', 'Méé! Daqui você não passa, Guardião!', 'Então vem, que eu não tenho medo de chifre!'],
+  ['Desce daí, Calango Rei!', 'Na pedra quente eu sou o mais rápido!', 'Quero ver fugir da minha pedra!'],
+  ['Galo Rei, a feira quer paz!', 'Có-có! O terreiro é meu!', 'Então cisca pra lá, que eu vou passar!'],
+  ['Bagre Rei, sai do açude!', 'Glub! A água é a minha casa!', 'Então vou te pescar daqui mesmo!'],
+  ['Espantalho, devolve a festa junina!', 'Ache a bolinha nos copinhos, se for capaz!', 'Olho vivo, Guardião! Pode embaralhar!'],
+  ['Tatu-Bola, sai desse buraco!', 'Aqui embaixo ninguém me pega!', 'Então vou pular bem na sua cabeça!'],
+  ['Boi Bravo, calma nessa vaquejada!', 'Muuu! Sai da frente, Guardião!', 'Com meu laço eu te acalmo!'],
+  ['Cangaceiro Rei, larga essa espingarda!', 'Primeiro acerte os alvos, cabra valente!', 'Garrafas e latinhas? Pode deixar!'],
+  ['Coruja Sabida, deixa eu passar!', 'Só quem acerta minhas perguntas do sertão!', 'Pode perguntar: eu conheço minha terra!'],
+  ['Sapo Rei, a chuva é para todos!', 'Coax! A lama é minha, Guardião!', 'Então pula, que eu pulo junto!'],
+  ['Sanfoneiro, toca um forró para a paz!', 'Só passa quem acerta as notas no ritmo!', 'Então toca, que eu danço e acerto!'],
+  ['Rei do Sol, você esquentou demais!', 'O sertão inteiro vai torrar, Guardião!', 'Com minha nuvem de chuva, eu te apago!', 'Vem então: é a luta final!'],
+];
 /* buracos do Tatu-Bola Rei na arena da Fase 6 (centros) */
 const TATU_HOLES = [8630, 8890, 9130];
 
@@ -2345,10 +2411,48 @@ function spawnBoss(isRematch) {
     groundFires = [];
   }
   bossStarted = true;
-  $('bossBar').classList.remove('hidden');
   bossSfx('enter');
-  toast('👑 ' + c.boss + '! ' + (BOSS_HINT[c.kind] || ''), 2600);
+  if (!isRematch && !bossIntroShown) {
+    /* apresentação do chefão: cena frente a frente + conversinha,
+       jogo pausado e herói invulnerável até tocar em LUTAR.
+       Na revanche (renascer no chefão) não repete. */
+    bossIntroShown = true;
+    mode = 'bossIntro';
+    keys.left = keys.right = keys.jump = false;
+    player.jumpBuf = 0; player.vx = 0;
+    enemyShots = []; beams = [];
+    $('bossBar').classList.add('hidden');
+    $('controls').classList.add('hidden');
+    $('bossTitle').textContent = '👑 ' + c.boss;
+    $('bossPanel').style.borderColor = c.btn[1];
+    $('bossFight').style.background =
+      'linear-gradient(180deg,' + c.btn[0] + ',' + c.btn[1] + ')';
+    $('bossLines').innerHTML = (BOSS_TALK[levelIdx] || []).map((line, i) => {
+      const hero = i % 2 === 0;
+      return '<div class="boss-line ' + (hero ? 'hero' : 'boss') + '">' +
+        '<span class="who">' + (hero ? 'Guardião' : c.boss) + ':</span> “' + line + '”</div>';
+    }).join('');
+    $('bossCard').classList.remove('hidden');
+    $('bossFight').focus({ preventScroll: true });
+  } else {
+    $('bossBar').classList.remove('hidden');
+    toast('👑 ' + c.boss + '! ' + (BOSS_HINT[c.kind] || ''), 2600);
+  }
   updateHUD();
+}
+function dismissBossIntro() {
+  if (mode !== 'bossIntro') return;
+  ensureAudio();
+  mode = 'playing';
+  keys.left = keys.right = keys.jump = false;
+  player.jumpBuf = 0;
+  player.invuln = Math.max(player.invuln, 1.5);   // respiro justo ao começar
+  $('bossCard').classList.add('hidden');
+  $('controls').classList.remove('hidden');
+  $('bossBar').classList.remove('hidden');
+  $('bossFight').blur();
+  toast('👑 ' + cfg().boss + '! ' + (BOSS_HINT[cfg().kind] || ''), 2600);
+  updateHUD(); resize();
 }
 function bossBox() {
   const b = boss;
@@ -3535,7 +3639,7 @@ function bossStartWarn(b) {
 }
 function updateBoss(dt) {
   if (!bossStarted && mode === 'playing' && player.x > BOSS_TRIGGER_X) spawnBoss(false);
-  if (!boss) return;
+  if (!boss || mode === 'bossIntro') return;   // apresentação: chefão parado
   const b = boss;
   b.flash = Math.max(0, b.flash - dt);
   b.clangT = Math.max(0, b.clangT - dt);
@@ -7092,7 +7196,7 @@ function draw() {
   drawGround(c);
   drawCalangoMountain();
   drawTatuHoles();
-  if (mode !== 'menu') {
+  if (mode !== 'menu' && mode !== 'bossIntro') {
     solids.forEach(s => { if (s.plat) drawPlatform(s, c); });
     drawCheckpointAndGate(c);
     drawBlocks();
@@ -7109,7 +7213,7 @@ function draw() {
     drawMandacaru(30, GROUND_Y + 4, 0.92);
     drawXiquexique(VIEW_W - 26, GROUND_Y + 4, 0.95);
     coinLineDraw();
-  } else if (mode !== 'outfit') {
+  } else if (mode !== 'outfit' && mode !== 'bossIntro') {
     drawPlayer();
   }
   drawBagreWaterFront();
@@ -7117,6 +7221,41 @@ function draw() {
   drawParticles();
   drawWeatherFront(c);
   if (mode === 'outfit') drawOutfitShow();
+  if (mode === 'bossIntro') drawBossIntroScene();
+  ctx.restore();
+}
+
+/* Apresentação do chefão: foto parada com o herói e o chefão grandes,
+   frente a frente sobre o cenário da arena, enquanto a conversinha
+   aparece no painel. O jogo fica pausado até o botão LUTAR. */
+function drawBossIntroScene() {
+  const c = cfg();
+  const short = $('stage').clientHeight < 500;   // celular deitado: cena mais alta
+  const feetY = short ? 316 : 356;
+  ctx.save();
+  ctx.fillStyle = 'rgba(43,20,4,.30)';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  /* clarão de palco atrás dos dois */
+  const spr = glowSprite('bossIntro', [[0, 'rgba(255,240,200,.55)'], [1, 'rgba(255,240,200,0)']]);
+  ctx.drawImage(spr, VIEW_W / 2 - 430, 6, 860, 430);
+  ell(300, feetY + 10, 92, 13, 'rgba(70,38,14,.42)');
+  ell(660, feetY + 10, 118, 14, 'rgba(70,38,14,.42)');
+  /* herói grande, olhando para o chefão */
+  ctx.save();
+  ctx.translate(300, feetY); ctx.scale(short ? 1.32 : 1.55, short ? 1.32 : 1.55);
+  drawHero(0, 0, { dir: 1, special: specialOutfit, phase: 0 });
+  ctx.restore();
+  /* chefão grande, olhando para o herói */
+  const size = BOSS_SIZE[c.kind];
+  const bh = short ? 196 : 228, bw = Math.min(312, size[0] * bh / size[1]);
+  drawCreature(c.kind, 660, feetY, bw, bh, -1, { boss: true, state: 'idle', ph: 0 });
+  /* selo VS no meio */
+  circ(480, feetY - 118, 37, '#e63946', 4.4);
+  circ(480, feetY - 118, 30, '#ffb703');
+  ctx.fillStyle = '#7a2c08';
+  ctx.font = '800 30px "Baloo 2", sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('VS', 480, feetY - 116);
   ctx.restore();
 }
 
@@ -7347,7 +7486,7 @@ showMenu();
 resize();
 requestAnimationFrame(frame);
 /* ganchos de conferência */
-window.GS = { startLevel, showMenu, dismissStory, STORIES, player, LEVELS, keys, pressPunch, pressSandal, pressPower, SANDAL_COOLDOWN, pressJump, hitEnemy,
+window.GS = { startLevel, showMenu, dismissStory, dismissBossIntro, spawnBoss, STORIES, BOSS_TALK, player, LEVELS, keys, pressPunch, pressSandal, pressPower, SANDAL_COOLDOWN, pressJump, hitEnemy,
               get perf() { return { renderScale, lowQ, frameEMA, particleCap, cw: cv.width, ch: cv.height }; },
               get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
               get blocks() { return blocks; }, get enemies() { return enemies; },
