@@ -588,9 +588,11 @@ function updateMusic() {
 }
 
 /* ---------------- Construção da fase ---------------- */
-function addPlat(x, y, w, h) {
-  if (pits.some(p => x < p.x + p.w && x + w > p.x)) return;  // buraco é para pular: nada de plataforma tampando o vão
-  solids.push({ x, y, w, h: h || 34, plat: true });
+function addPlat(x, y, w, h, free) {
+  if (pits.some(p => x < p.x + p.w && x + w > p.x)) return null;  // buraco é para pular: nada de plataforma tampando o vão
+  const s = { x, y, w, h: h || 34, plat: true, noEnemy: !!free };
+  solids.push(s);
+  return s;
 }
 function coinLine(x, y, n, dx) { for (let i = 0; i < n; i++) coins.push({ x: x + i * (dx || 48), y, taken: false, ph: i * .6 }); }
 function coinArc(x, y, n, spread) {
@@ -675,32 +677,62 @@ function buildLevel(idx) {
     }
   });
 
-  /* Trechos da fase: plataformas, blocos e coletáveis.
-     Topo das plataformas alinhado, sem caixa em cima de plataforma de subida. */
-  const segX = [760, 1420, 2620, 3220, 4280, 5020, 6220, 6620, 7560];
-  segX.forEach((x, i) => {
-    const pat = (i + idx) % 4;
-    if (pat === 0) {
-      addPlat(x, 332, 180); addPlat(x + 250, 268, 150);
-      coinLine(x + 26, 282, 3); coinLine(x + 276, 222, 3);
-      stars.push({ x: x + 330, y: 196, taken: false, ph: i });
-    } else if (pat === 1) {
-      addPlat(x, 332, 180); coinLine(x + 26, 282, 3);
-      addPlat(x + 240, 268, 150); coinLine(x + 266, 222, 3);
-    } else if (pat === 2) {
-      addPlat(x, 332, 180); addPlat(x + 240, 268, 150); addPlat(x + 450, 204, 150);
-      coinArc(x - 10, 292, 5, 300);
-      stars.push({ x: x + 526, y: 158, taken: false, ph: i * 2 });
-    } else {
-      addPlat(x + 40, 332, 180); coinLine(x + 66, 282, 3);
-      addPlat(x + 290, 268, 150); coinLine(x + 316, 222, 3);
-    }
+  /* Posições REAIS dos inimigos da fase, calculadas antes das
+     plataformas: os voadores nascem nos slots do roster que sobrevivem
+     aos buracos/checkpoint (ex.: 980 nas Fases 4, 9, 11 e 12; 5150 nas
+     Fases 4 e 8) mais o voador próprio da fase em 2850/6350 quando
+     ainda não há 3 voadores. É essa lista que o spawn usa lá embaixo,
+     então a plataforma de cada voador fica colada nele de verdade. */
+  const enemySlots = [];
+  let ri = 0;
+  [980, 1750, 2480, 3350, 4150, 5150, 6000, 6800, 7520].forEach(x => {
+    if (pits.some(p => x > p.x - 260 && x < p.x + p.w + 200)) return;
+    if (Math.abs(x - CHECKPOINT_X) < 420) return;
+    const rk = c.roster[ri % c.roster.length];
+    enemySlots.push({ x, kind: rk === 'bagre' ? 'sapo' : rk });  // bagre só na água
+    ri++;
   });
-  /* Serra: degraus de pedra subindo */
+  const flyerXs = enemySlots.filter(s => KIND[s.kind].beh === 'fly').map(s => s.x);
+  const extraFlyerXs = [];
+  [2850, 6350].forEach(x => {
+    const taken = enemySlots.map(s => s.x).concat(extraFlyerXs,
+      c.water ? pits.map(p => p.x + p.w / 2 - 31) : []);  // bagres do açude contam no afastamento
+    if (flyerXs.length + extraFlyerXs.length < 3 && taken.every(ex => Math.abs(ex - x) > 380))
+      extraFlyerXs.push(x);
+  });
+  flyerXs.push(...extraFlyerXs);
+  flyerXs.sort((a, b) => a - b);
+
+  /* Plataformas reduzidas, só as estratégicas (pedido do Alair):
+     UMA imediatamente antes de CADA voador (termina 60px antes dele,
+     na altura dele, livre de bichinho: sobe num pulo e acerta o
+     pássaro de cima), duas de bichinho atirador longe dos voadores e,
+     na Serra, uma subida de degraus. O resto da fase é chão limpo;
+     moedas/estrelas das plataformas removidas foram para essas e para
+     o chão, alcançáveis. Travessia (pedras do açude), arenas e caixas
+     ? altas continuam como estavam (blockRowX desvia das plataformas). */
+  const flyerPlats = flyerXs.map(x => addPlat(x - 230, 300, 170, 34, true)).filter(Boolean);
+  flyerPlats.forEach((s, i) => {
+    coinLine(s.x + 24, 250, 3);
+    stars.push({ x: s.x + s.w / 2, y: 224, taken: false, ph: i });
+  });
+  if (flyerPlats.length < 4)  // mantém as 5 estrelas da fase
+    stars.push({ x: 3800, y: GROUND_Y - 120, taken: false, ph: 3 });
+  const perchPlats = [];
+  [1280, 4200, 5450, 7300].forEach(x => {
+    if (perchPlats.length >= 2) return;
+    if (c.serra && x === 4200) return;  // ali fica a subida da Serra
+    if (flyerPlats.some(s => x - 120 < s.x + s.w && x + 300 > s.x)) return;  // longe do voador
+    const s = addPlat(x, 332, 180);
+    if (s) { perchPlats.push(s); coinLine(x + 26, 282, 3); }
+  });
+  /* moedas no chão, nos trechos que ficaram sem plataforma */
+  [1500, 3400, 5200, 6700].forEach(x => coinLine(x, GROUND_Y - 60, 3));
+  /* Serra: uma subida só de degraus de pedra (travessia da serra),
+     longe dos voadores de 2850/3350/6350 */
   if (c.serra) {
-    for (let i = 0; i < 5; i++) addPlat(2980 + i * 210, 368 - i * 58, 180, 34);
-    for (let i = 0; i < 5; i++) addPlat(5980 + i * 210, 368 - i * 58, 180, 34);
-    coinArc(3000, 306, 6, 900); coinArc(6000, 306, 6, 900);
+    for (let i = 0; i < 3; i++) addPlat(4200 + i * 210, 368 - i * 58, 180, 34, true);
+    coinArc(4230, 330, 5, 540);
   }
   /* Blocos dourados com interrogação + blocos de pedra (estilo Colinas),
      altos: acima da cabeça do herói, para pular e dar a cabeçada */
@@ -767,40 +799,22 @@ function buildLevel(idx) {
   pickups.push({ x: 7960, y: GROUND_Y - 52, kind: 'power', taken: false, ph: 0 });
   pickups.push({ x: 4700, y: GROUND_Y - 52, kind: 'heart', taken: false, ph: 1 });
 
-  /* Inimigos bem separados: um desafio de cada vez */
-  const slots = [980, 1750, 2480, 3350, 4150, 5150, 6000, 6800, 7520];
-  let ri = 0;
-  slots.forEach(x => {
-    if (pits.some(p => x > p.x - 260 && x < p.x + p.w + 200)) return;
-    if (Math.abs(x - CHECKPOINT_X) < 420) return;
-    const rk = c.roster[ri % c.roster.length]; addEnemy(rk === 'bagre' ? 'sapo' : rk, x); ri++;  // bagre só na água
-  });
+  /* Inimigos bem separados: um desafio de cada vez, nas posições
+     reais já calculadas para as plataformas dos voadores */
+  enemySlots.forEach(s => addEnemy(s.kind, s.x));
   /* Bagre só na água do açude */
   if (c.water) pits.forEach(p => addEnemy('bagre', p.x + p.w / 2 - 31));
   /* Voador próprio da fase, circulando com aviso antes do rasante */
-  [2850, 6350].forEach(x => {
-    const flyCount = enemies.filter(e => KIND[e.kind].beh === 'fly').length;
-    if (flyCount < 3 && enemies.every(e => Math.abs(e.x - x) > 380)) addEnemy(c.fly, x);
-  });
+  extraFlyerXs.forEach(x => addEnemy(c.fly, x));
   /* Plataforma é lugar de bichinho pequeno que joga poder com aviso;
-     animal de 4 patas fica sempre no chão */
+     animal de 4 patas fica sempre no chão. Só nas duas plataformas de
+     bichinho: as dos voadores ficam livres para o herói subir. */
   const platKinds = idx === 10 ? ['sanfoninha', 'dancarino'] : [PLAT_KIND[idx]];
-  const platCands = solids.filter(s => s.plat && s.w >= 150 && s.y <= 332)
-    .sort((a, b) => a.x - b.x);
-  const usedPlat = new Set();
-  [1500, 2900, 4700, 6500].forEach((tx, ti) => {
-    let best = null, bestD = 1e9;
-    platCands.forEach(s => {
-      if (usedPlat.has(s)) return;
-      const cx = s.x + s.w / 2, dd = Math.abs(cx - tx);
-      if (dd < bestD) { bestD = dd; best = s; }
-    });
-    if (!best || bestD > 620) return;
-    const ex = best.x + best.w / 2 - 36;
+  perchPlats.forEach((s, ti) => {
+    const ex = s.x + s.w / 2 - 36;
     if (enemies.some(e => !e.plat && KIND[e.kind].beh !== 'fly' && Math.abs(e.x - ex) < 300)) return;
-    if (blocks.some(b => ex < b.x + b.w && ex + 72 > b.x && best.y - 110 < b.y + b.h && best.y > b.y)) return;
-    usedPlat.add(best);
-    addEnemy(platKinds[ti % platKinds.length], ex, best);
+    if (blocks.some(b => ex < b.x + b.w && ex + 72 > b.x && s.y - 110 < b.y + b.h && s.y > b.y)) return;
+    addEnemy(platKinds[ti % platKinds.length], ex, s);
   });
 
   /* Total das moedas espalhadas pela fase: pegar todas libera o 4º coração */

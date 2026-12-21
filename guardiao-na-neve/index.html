@@ -659,8 +659,8 @@ function addEnemy(kind, x, plat) {
    margem contínua para andar sobre a água. As plataformas principais
    (docas de madeira e placas de gelo, topo em GROUND_Y) se ligam por vãos
    de água de 120 — 170 nos três vãos do castor que nada —, todos puláveis
-   com folga no pulo normal. Plataformas altas são caminho de bônus, com
-   flocos e cristais, alcançáveis pulando da plataforma principal.
+   com folga no pulo normal. Plataformas altas só as estratégicas:
+   antes da garça e as das foquinhas atiradoras.
    Inimigos revistos, um desafio de cada vez (centros a 700+ um do outro):
    castor só dentro da água dos vãos, foquinha pequena jogando jato de água
    com aviso de cima da plataforma alta, foca pulando só na plataforma
@@ -669,11 +669,10 @@ const RIO_MAIN = [   // [x, largura] das plataformas principais, topo em GROUND_
   [-200, 840], [760, 620], [1500, 620], [2240, 420], [2830, 420], [3370, 620],
   [4110, 620], [4900, 420], [5440, 620], [6180, 620], [6920, 420], [7510, 920],
 ];
-const RIO_ELEV = [   // [x, y, largura] das plataformas altas de bônus
-  [860, 332, 180], [1100, 268, 150], [1680, 332, 180], [2340, 332, 180],
-  [3470, 332, 180], [3710, 268, 150], [4210, 332, 180], [5000, 332, 180],
-  [5740, 332, 180], [6280, 332, 180], [6520, 268, 150], [7180, 332, 140],
-  [7560, 332, 180],
+const RIO_ELEV = [   // [x, y, largura] só as altas estratégicas: antes da garça
+  [860, 332, 180],   // (1022) para atingir o voador da plataforma, e as das
+  [1680, 332, 180],  // foquinhas atiradoras (1738 e 5778). As principais
+  [5740, 332, 180],  // sobre a água ficam TODAS: é a travessia do rio.
 ];
 const RIO_BAGRE_GAPS = [2660, 4730, 7340];   // vãos de 170 com castor na água
 function buildRioGelado() {
@@ -695,15 +694,19 @@ function buildRioGelado() {
     coinLine(e[0] + 26, e[1] - 50, 3);
     return s;
   });
+  /* flocos das plataformas altas removidas descem para a plataforma
+     principal, no caminho do herói: nenhum coletável se perde */
+  [1100, 2340, 3470, 3710, 4210, 5000, 6280, 6520, 7180, 7560].forEach(x =>
+    coinLine(x + 26, GROUND_Y - 60, 3));
   /* flocos em arco sobre cada vão, marcando o caminho do pulo */
   pits.forEach(p => coinArc(p.x - 30, GROUND_Y - 66, 5, p.w + 60));
   coinLine(420, GROUND_Y - 60, 4);            // largada
   coinLine(7700, GROUND_Y - 60, 5);           // respiro antes do chefão
   /* cristais nas plataformas altas e no respiro */
-  stars.push({ x: 1175, y: 222, taken: false, ph: 1 });
-  stars.push({ x: 2430, y: 286, taken: false, ph: 2 });
-  stars.push({ x: 3785, y: 222, taken: false, ph: 3 });
-  stars.push({ x: 6595, y: 222, taken: false, ph: 4 });
+  stars.push({ x: 950, y: 250, taken: false, ph: 1 });            // na plataforma antes da garça
+  stars.push({ x: 2430, y: GROUND_Y - 120, taken: false, ph: 2 }); // no pulo da plataforma principal
+  stars.push({ x: 3785, y: GROUND_Y - 120, taken: false, ph: 3 });
+  stars.push({ x: 6595, y: GROUND_Y - 120, taken: false, ph: 4 });
   stars.push({ x: 8060, y: GROUND_Y - 120, taken: false, ph: 5 });
   /* coração na plataforma do checkpoint, poder no respiro do chefão */
   pickups.push({ x: 4400, y: GROUND_Y - 52, kind: 'heart', taken: false, ph: 1 });
@@ -722,9 +725,9 @@ function buildRioGelado() {
 
   /* Inimigos: um desafio de cada vez, cada um no seu lugar */
   addEnemy('garca', 1022);                                   // voando sobre a 2ª plataforma
-  addEnemy('caranguejo', 1738, elevPlats[2]);                // foquinha na plataforma alta: jato com aviso
+  addEnemy('caranguejo', 1738, elevPlats[1]);                // foquinha na plataforma alta: jato com aviso
   addEnemy('sapo', 3642, mainPlats[5]);                      // foca pulando só na plataforma firme
-  addEnemy('caranguejo', 5778, elevPlats[8]);                // foquinha na plataforma alta
+  addEnemy('caranguejo', 5778, elevPlats[2]);                // foquinha na plataforma alta
   addEnemy('sapo', 6520, mainPlats[9]);                      // foca na plataforma firme
   RIO_BAGRE_GAPS.forEach(gx => {                            // castor só dentro da água do vão
     const e = addEnemy('bagre', gx + 85 - 38);
@@ -784,27 +787,57 @@ function buildLevel(idx) {
     if (p.x < ARENA_X) coinArc(p.x - 30, GROUND_Y - 66, 5, p.w + 60);  // moedas no arco do pulo
   });
 
-  /* Trechos da fase: plataformas, blocos e coletáveis.
-     Topo das plataformas alinhado, sem caixa em cima de plataforma de subida. */
-  const segX = [760, 1420, 2620, 3220, 4280, 5020, 6220, 6620, 7560];
-  segX.forEach((x, i) => {
-    const pat = (i + idx) % 4;
-    if (pat === 0) {
-      addPlat(x, 332, 180); addPlat(x + 250, 268, 150);
-      coinLine(x + 26, 282, 3); coinLine(x + 276, 222, 3);
-      stars.push({ x: x + 330, y: 196, taken: false, ph: i });
-    } else if (pat === 1) {
-      addPlat(x, 332, 180); coinLine(x + 26, 282, 3);
-      addPlat(x + 240, 268, 150); coinLine(x + 266, 222, 3);
-    } else if (pat === 2) {
-      addPlat(x, 332, 180); addPlat(x + 240, 268, 150); addPlat(x + 450, 204, 150);
-      coinArc(x - 10, 292, 5, 300);
-      stars.push({ x: x + 526, y: 158, taken: false, ph: i * 2 });
-    } else {
-      addPlat(x + 40, 332, 180); coinLine(x + 66, 282, 3);
-      addPlat(x + 290, 268, 150); coinLine(x + 316, 222, 3);
-    }
+  /* Plano de inimigos da fase, montado ANTES das plataformas: os voadores
+     mudam de lugar conforme o elenco de cada fase (ex.: na Caverna o
+     morcego está em 980, 2850 e 5150; na Aurora, em 980, 1750, 5150 e
+     7520), então a plataforma estratégica nasce da posição REAL de cada
+     voador desta fase — nunca de uma lista fixa igual para todas. */
+  const enemyPlan = [];
+  let ri = 0;
+  [980, 1750, 2480, 3350, 4150, 5150, 6000, 6800, 7520].forEach(x => {
+    if (pits.some(p => x > p.x - 260 && x < p.x + p.w + 200)) return;
+    if (Math.abs(x - CHECKPOINT_X) < 420) return;
+    const rk = c.roster[ri % c.roster.length]; ri++;
+    enemyPlan.push({ kind: rk === 'bagre' ? 'sapo' : rk, x });   // bagre só na água
   });
+  /* Voador próprio da fase, circulando com aviso antes do rasante */
+  [2850, 6350].forEach(x => {
+    const flyCount = enemyPlan.filter(e => KIND[e.kind].beh === 'fly').length;
+    if (flyCount < 3 && enemyPlan.every(e => Math.abs(e.x - x) > 380))
+      enemyPlan.push({ kind: c.fly, x });
+  });
+
+  /* Plataformas SÓ estratégicas (pedido do diretor): uma IMEDIATAMENTE
+     antes de CADA voador da fase (termina 120 antes dele, para atingir o
+     voador de cima da plataforma) e uma para cada bichinho atirador de
+     plataforma. Nada de plataforma solta sem voador/atirador: o resto é
+     chão, com os flocos no caminho do herói e os cristais alcançáveis no
+     pulo. As caixas de cabeçada ficam sem plataforma embaixo (blockRowX
+     já desvia delas), então a cabeçada é do chão, como sempre. Buracos
+     continuam sendo pulados do chão e as plataformas das arenas dos
+     chefões ficam. */
+  const flyerPlatXs = enemyPlan
+    .filter(e => KIND[e.kind].beh === 'fly')
+    .map(e => e.x - 300)                          // 180 de largura: acaba 120 antes do voador
+    .sort((a, b) => a - b);
+  const shooterPlatXs = [1360, 4400].filter(x =>
+    !flyerPlatXs.some(fx => x < fx + 180 && x + 180 > fx));   // se encosta na do voador, é a mesma plataforma
+  flyerPlatXs.concat(shooterPlatXs).sort((a, b) => a - b).forEach(x => {
+    addPlat(x, 332, 180); coinLine(x + 26, 282, 3);
+  });
+  /* cristais em cima de plataformas de voador que existem NESTA fase:
+     a mais perto do meio do caminho e a mais perto do trecho final */
+  const starPlatNear = (want, used) => flyerPlatXs
+    .filter(x => x !== used)
+    .sort((a, b) => Math.abs(a + 90 - want) - Math.abs(b + 90 - want))[0];
+  const starPlat1 = starPlatNear(2650, null);
+  const starPlat2 = starPlatNear(6150, starPlat1);
+  stars.push({ x: starPlat1 + 126, y: 250, taken: false, ph: 1 });
+  stars.push({ x: starPlat2 + 126, y: 250, taken: false, ph: 2 });
+  stars.push({ x: 1850, y: GROUND_Y - 120, taken: false, ph: 3 });  // no pulo, do chão
+  stars.push({ x: 5150, y: GROUND_Y - 120, taken: false, ph: 4 });
+  [1900, 3220, 4280, 5020, 6620].forEach(x =>     // flocos no chão, no caminho
+    coinLine(x, GROUND_Y - 60, 4));
   /* Serra: degraus de pedra subindo */
   if (c.serra) {
     for (let i = 0; i < 5; i++) addPlat(2980 + i * 210, 368 - i * 58, 180, 34);
@@ -862,26 +895,16 @@ function buildLevel(idx) {
   pickups.push({ x: 7960, y: GROUND_Y - 52, kind: 'power', taken: false, ph: 0 });
   pickups.push({ x: 4700, y: GROUND_Y - 52, kind: 'heart', taken: false, ph: 1 });
 
-  /* Inimigos bem separados: um desafio de cada vez */
-  const slots = [980, 1750, 2480, 3350, 4150, 5150, 6000, 6800, 7520];
-  let ri = 0;
-  slots.forEach(x => {
-    if (pits.some(p => x > p.x - 260 && x < p.x + p.w + 200)) return;
-    if (Math.abs(x - CHECKPOINT_X) < 420) return;
-    const rk = c.roster[ri % c.roster.length]; addEnemy(rk === 'bagre' ? 'sapo' : rk, x); ri++;  // bagre só na água
-  });
-  /* Voador próprio da fase, circulando com aviso antes do rasante */
-  [2850, 6350].forEach(x => {
-    const flyCount = enemies.filter(e => KIND[e.kind].beh === 'fly').length;
-    if (flyCount < 3 && enemies.every(e => Math.abs(e.x - x) > 380)) addEnemy(c.fly, x);
-  });
+  /* Inimigos bem separados: um desafio de cada vez, nas posições do
+     plano montado acima (as mesmas que posicionaram as plataformas) */
+  enemyPlan.forEach(e => addEnemy(e.kind, e.x));
   /* Plataforma é lugar de bichinho pequeno que joga poder com aviso;
      animal de 4 patas fica sempre no chão */
   const platKinds = idx === 7 ? ['sanfoninha', 'dancarino'] : [PLAT_KIND[idx]];
   const platCands = solids.filter(s => s.plat && s.w >= 150 && s.y <= 332)
     .sort((a, b) => a.x - b.x);
   const usedPlat = new Set();
-  [1500, 2900, 4700, 6500].forEach((tx, ti) => {
+  [1450, 4490].forEach((tx, ti) => {   // centros das 2 plataformas dos atiradores
     let best = null, bestD = 1e9;
     platCands.forEach(s => {
       if (usedPlat.has(s)) return;
