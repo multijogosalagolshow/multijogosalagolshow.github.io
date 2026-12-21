@@ -171,7 +171,7 @@ var STORIES={
   2:{title:"🌊 Fase 2 — Forte de São Marcelo",
      text:"A maré subiu em volta do Forte de São Marcelo e o Peixe Pula-Pula está mandando nas pedras. Pule com cuidado, pegue as 5 ⭐ e mostre quem é o Guardião!"},
   3:{title:"🍦 Fase 3 — Baía de Todos os Santos",
-     text:"O calor apertou na Baía de Todos os Santos, do Elevador Lacerda ao Mercado Modelo, e o Picolé Gigante derreteu de raiva! Pegue as 5 ⭐ e refresque Salvador, herói."}
+     text:"O calor apertou na Baía de Todos os Santos, do Elevador Lacerda ao Mercado Modelo, e o Vendedor de Picolé tomou a praça jogando picolé em todo mundo! Pegue as 5 ⭐ e refresque Salvador, herói."}
 };
 function showStory(){
   var s=STORIES[level]||STORIES[1];
@@ -508,7 +508,8 @@ function buildLevel3(){
      parte), atravessa a rua/calçada no calor forte e chega à
      praça de mosaico português do Mercado Modelo amarelo, onde
      aí sim aparece o mar com barcos e o Forte de São Marcelo
-     longe. Chefão: Picolé Gigante derretendo no calor. 5 estrelas:
+     longe. Chefão: Vendedor de Picolé humano com carrinho e
+     caixa térmica, jogando vários picolés coloridos. 5 estrelas:
      pegou todas, roupa especial. Plataformas poucas e
      estratégicas (uma antes de cada pombo), caixas bonitas
      ?/pedra sobre o chão e só um conjunto bem alto sobre
@@ -681,7 +682,7 @@ document.getElementById("againBtn").addEventListener("click",function(){
   if(state==="won"&&level===1)startLevel(2);
   else if(state==="won"&&level===2)startLevel(3);
   else if(state==="won"){resetGame(3);showMenu()}
-  else if(diedAtBoss&&level===3){respawnAt(WORLD_W-1173,6);toast("Revanche no Picolé Gigante! Saia das sombras dos picolés e acerte com o coco!",2.8)}
+  else if(diedAtBoss&&level===3){respawnAt(WORLD_W-1173,6);toast("Revanche no Vendedor de Picolé! Saia das sombras dos picolés e acerte com o coco!",2.8)}
   else if(diedAtBoss&&level===2){respawnAt(WORLD_W-1330,6,GY-30);toast("Revanche no Peixe Pula-Pula! Acerte com o coco quando ele pular!",2.8)}
   else if(diedAtBoss){respawnAt(WORLD_W-1173,6);toast("Revanche na Gaivota Bicuda! Acerte com o coco!",2.6)}
   else if(checkpointOn&&level===2){respawnAt(checkpointX,4,GY-35);toast("De volta ao checkpoint, herói!",2.2)}
@@ -717,7 +718,7 @@ function hurt(fromX,gentle){
     state="lost";sfx.lose();
     diedAtBoss=bossActive;
     showOverlay("O Guardião 2 em HD — Quase, herói!",
-      diedAtBoss?(level===3?"O Picolé Gigante levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
+      diedAtBoss?(level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
       (checkpointOn?"Quase, herói! Você já passou do checkpoint: respira, toma uma água de coco e volta para o meio da fase, com "+maxHearts+" corações!":
       "Quase, herói! Respira, toma uma água de coco e tenta a fase de novo, com "+maxHearts+" corações. Você consegue!"),
       diedAtBoss?"Revanche no chefão!":(checkpointOn?"Voltar ao checkpoint":"Tentar de novo"));
@@ -821,7 +822,7 @@ function damageBoss(){
     if(level===2){boss.mode="dive";boss.modeT=0.55;boss.warn=0;
       boss.toX=(hero.x+26<WORLD_W-750)?WORLD_W-330:WORLD_W-1330;
       burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],16,200,500)}
-    if(level===3){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da praça, derretendo */
+    if(level===3){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da praça, segurando o carrinho */
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
@@ -834,19 +835,22 @@ function damageBoss(){
 }
 function spawnBoss(){
   if(level===3){
-    /* Picolé Gigante na praça do Mercado Modelo: derretendo no
-       calor forte, pula de um lado para o outro, AVISA com "!"
-       e sombras no chão e joga picolés em arco. Apanhou, fica
-       tonto no canto se recuperando e depois volta a atacar.
-       O life dele cai golpe a golpe, até do super. */
-    boss={x:WORLD_W-750,y:GY-215,w:150,h:215,hp:8,maxHp:8,t:0,warn:0,
-      invuln:0,flash:0,recover:0,counter:false,baseX:WORLD_W-675,dir:-1,
-      mode:"hop",modeT:0.7,nextAtk:"throw",swoopTargetX:0,targets:[],
-      fromX:0,fromY:0,toX:WORLD_W-750,toY:GY-215,hopP:0,
+    /* Vendedor de Picolé na praça do Mercado Modelo: humano com
+       carrinho, caixa térmica e guarda-sol. Chega com conversa
+       rapidinha de apresentação, depois AVISA com "!", sombras
+       coloridas no chão e a trajetória pontilhada, e joga vários
+       picolés coloridos em arco — esse é o poder dele. Apanhou,
+       fica tonto rapidinho no canto longe do herói, recupera
+       invulnerável e já revida jogando picolés, sem ficar preso
+       no canto apanhando. Life golpe a golpe, até do super. */
+    boss={x:WORLD_W-760,y:GY-238,w:170,h:238,hp:8,maxHp:8,t:0,warn:0,
+      invuln:10,flash:0,recover:0,counter:true,baseX:WORLD_W-675,dir:-1,
+      mode:"intro",modeT:3.4,nextAtk:"throw",swoopTargetX:0,targets:[],
+      targetColors:[],volley:0,walkPhase:0,moveDir:0,
+      fromX:0,fromY:0,toX:WORLD_W-760,toY:GY-238,hopP:0,
       hintedSwoop:false,hintedGoo:false};
     bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.power();
-    burst(WORLD_W-675,GY-120,["#ff6b9d","#ffd32a","#ffffff"],26,240,520);
-    toast("Picolé Gigante derretendo no calor! Saia das sombras e acerte com o coco (C)!",3.4);
+    burst(WORLD_W-675,GY-170,["#ff4757","#00c2a8","#ffd32a","#a855f7","#ffffff"],28,250,520);
     return;
   }
   if(level===2){
@@ -946,11 +950,12 @@ function update(dt){
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
     if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
-    if(boss&&level===3){boss.y=Math.min(boss.y+300*dt,GY-60)} /* derrete de vez na praça */
+    if(boss&&level===3){boss.y=GY-boss.h; /* rendeu-se: picolés coloridos pulando do carrinho */
+      if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,GY-150,["#ff4757","#00c2a8","#ffd32a","#a855f7","#ff9f1a"],8,190,520)}
     if(winTimer<0){
       state="won";
       if(level===3)showOverlay("O Guardião 2 em HD — Fase 3: Baía de Todos os Santos completa!",
-        "Você venceu o Picolé Gigante na Baía de Todos os Santos, na praça do Mercado Modelo! 🍦🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+        "Você venceu o Vendedor de Picolé na Baía de Todos os Santos! Ele abriu o carrinho e distribuiu picolé para todo mundo na praça do Mercado Modelo! 🍦🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Voltar ao menu");
       else if(level===2)showOverlay("O Guardião 2 em HD — Fase 2: Forte de São Marcelo completa!",
         "Você venceu o Peixe Pula-Pula no Forte de São Marcelo! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
@@ -1578,69 +1583,80 @@ function update(dt){
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:(level===2?GY-215:GY-93),kind:"power",taken:false,phase:0,vy:0})}
   }
 
-  /* chefão da Fase 3: Picolé Gigante derretendo na praça do
-     Mercado Modelo. Pula atrás do herói, AVISA com "!" e as
-     sombras no chão e joga 3 picolés em arco nas sombras
-     (alvo travado no aviso). Apanhou, fica tonto no canto
-     longe do herói se recuperando, sem receber dano, e
-     depois volta a atacar. Life golpe a golpe. */
+  /* chefão da Fase 3: Vendedor de Picolé empurrando o carrinho
+     na praça do Mercado Modelo. Conversa de apresentação, anda
+     mantendo distância, AVISA com "!", sombras coloridas e
+     trajetória pontilhada e joga 3 picolés coloridos em arco,
+     separados e um depois do outro, com respiro depois. Apanhou,
+     fica tonto rapidinho no canto longe do herói, recupera
+     invulnerável e já revida com o aviso e os picolés; só volta
+     a receber dano depois que o revide termina. Life golpe a
+     golpe, até do super. */
   if(level===3&&boss&&bossActive&&winTimer<0){
     boss.t+=dt;
     if(boss.flash>0)boss.flash-=dt;
     if(boss.invuln>0)boss.invuln-=dt;
     if(boss.recover>0)boss.recover-=dt;
-    boss.modeT-=dt;
-    /* derretendo no calor: gotinhas rosa caindo o tempo todo */
-    if(Math.random()<0.5)
-      burst(boss.x+20+Math.random()*(boss.w-40),boss.y+boss.h-58,
-        ["#ff6b9d","#ffb3c8"],1,36,520);
-    if(boss.mode==="recover"){
-      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
+    boss.modeT-=dt;boss.moveDir=0;
+    var PICOLORS=["#ff4757","#00c2a8","#ffd32a","#a855f7","#ff9f1a","#1e90ff"];
+    function picoleWarn3(){
+      /* alvos travados no aviso, bem separados (235 um do outro)
+         e o conjunto inteiro dentro da arena, sem espremer */
+      var c3=clamp(hero.x+26,WORLD_W-1005,WORLD_W-340);
+      boss.targets=[c3-235,c3,c3+235];
+      boss.targetColors=[0,1,2].map(function(k3){
+        return PICOLORS[(boss.volley*3+k3)%PICOLORS.length]});
+      boss.mode="warn";boss.modeT=0.85;boss.warn=0.9;boss.y=GY-boss.h;
+      sfx.turtleWarn();
+      if(!boss.hintedGoo){boss.hintedGoo=true;
+        toast("Ele avisou: picolés coloridos nas sombras! Saia de baixo delas!",2.8)}
+    }
+    if(boss.mode==="intro"){
+      /* apresentação com conversa rapidinha; qualquer botão de
+         ação pula direto para o aviso do primeiro arremesso */
       boss.y=GY-boss.h;boss.warn=0;
-      if(boss.modeT<=0){
-        /* recuperou do golpe: já avisa com as sombras e revida */
-        boss.mode="warn";boss.modeT=0.65;boss.warn=0.9;boss.y=GY-boss.h;
-        boss.targets=[-195,0,195].map(function(off){
-          return clamp(hero.x+26+off,WORLD_W-1260,WORLD_W-110)});
-        sfx.turtleWarn();
-        if(!boss.hintedGoo){boss.hintedGoo=true;
-          toast("Ele avisou: picolés em arco nas sombras! Saia de baixo delas!",2.8)}
-      }
-    }else if(boss.mode==="hop"){
-      boss.hopP=Math.min(1,boss.hopP+dt/0.55);
-      boss.y=GY-boss.h-Math.sin(boss.hopP*Math.PI)*48;
-      var bdx3=(hero.x+26)-(boss.x+boss.w/2);
-      if(Math.abs(bdx3)>250)boss.x+=Math.sign(bdx3)*118*dt;
-      boss.x=clamp(boss.x,WORLD_W-1290,WORLD_W-250);
-      if(boss.modeT<=0){
-        boss.mode="warn";boss.modeT=0.65;boss.warn=0.9;boss.y=GY-boss.h;
-        boss.targets=[-195,0,195].map(function(off){
-          return clamp(hero.x+26+off,WORLD_W-1260,WORLD_W-110)});
-        sfx.turtleWarn();
-        if(!boss.hintedGoo){boss.hintedGoo=true;
-          toast("Ele avisou: picolés em arco nas sombras! Saia de baixo delas!",2.8)}
-      }
+      if(input.punchPressed||input.sandalPressed||input.powerPressed||boss.modeT<=0)picoleWarn3();
+    }else if(boss.mode==="recover"){
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
+      boss.moveDir=boss.toX>boss.x?1:-1;
+      boss.walkPhase+=dt*9;
+      boss.y=GY-boss.h;boss.warn=0;
+      if(boss.modeT<=0)picoleWarn3(); /* recuperou: já revida */
+    }else if(boss.mode==="walk"){
+      /* empurra o carrinho mantendo distância: nem cola no herói
+         nem fica preso no canto — perto demais, ele recua */
+      var bdx3=(hero.x+26)-(boss.x+boss.w/2),adx3=Math.abs(bdx3);
+      if(adx3>450)boss.moveDir=Math.sign(bdx3);
+      else if(adx3<300)boss.moveDir=-Math.sign(bdx3||1);
+      boss.x+=boss.moveDir*112*dt;
+      boss.x=clamp(boss.x,WORLD_W-1270,WORLD_W-280);
+      if(boss.moveDir!==0)boss.walkPhase+=dt*10;
+      boss.y=GY-boss.h;
+      if(boss.modeT<=0)picoleWarn3();
     }else if(boss.mode==="warn"){
       boss.warn=0.9;boss.y=GY-boss.h;
       if(boss.modeT<=0){
-        /* picolés lançados: ataque feito, volta a receber dano */
+        /* picolés lançados um depois do outro, com respiro entre
+           eles; ataque feito, volta a receber dano e anda um
+           tempo respirando antes do próximo arremesso */
         boss.counter=false;boss.invuln=0;
-        boss.warn=0;boss.mode="hop";boss.modeT=0.95;boss.hopP=0;
+        boss.warn=0;boss.mode="walk";boss.modeT=1.35;
         sfx.splat();
-        var pFromX=boss.x+boss.w/2,pFromY=boss.y+52,pGrav=900;
+        var pFromX=boss.x+boss.w/2+boss.dir*64,pFromY=GY-212,pGrav=900;
         boss.targets.forEach(function(tx3,idx3){
-          var pT=clamp(Math.abs(tx3-pFromX)/430,0.7,1.05);
+          var pT=clamp(Math.abs(tx3-pFromX)/430,0.75,1.1);
           eshots.push({kind:"picole",x:pFromX,y:pFromY,
             vx:(tx3-pFromX)/pT,
             vy:((GY-14)-pFromY-0.5*pGrav*pT*pT)/pT,
-            life:2.6,grav:pGrav,delay:idx3*0.18,targetX:tx3,groundY:GY,
-            spin:Math.random()*6});
+            life:2.8,grav:pGrav,delay:idx3*0.3,targetX:tx3,groundY:GY,
+            color:boss.targetColors[idx3],spin:Math.random()*6});
         });
-        burst(pFromX,pFromY,["#ff6b9d","#ffffff"],12,170,460);
+        boss.volley++;
+        burst(pFromX,pFromY,["#ff4757","#00c2a8","#ffd32a","#ffffff"],12,170,460);
       }
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
-    if(boss.mode!=="recover"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    if(boss.mode!=="recover"&&boss.mode!=="intro"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
     arenaPowerTimer-=dt;
     if(arenaPowerTimer<=0){arenaPowerTimer=9;
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-93,kind:"power",taken:false,phase:0,vy:0})}
@@ -1656,7 +1672,7 @@ function update(dt){
       if(s.kind==="sand"){burst(s.x,landGY-8,["#f2cf7e","#e0aa4e","#fff3c4"],14,200,500);dust(s.x,landGY,6)}
       else if(s.kind==="mud"){burst(s.x,landGY-8,["#8a6a4a","#c9a87a","#6d4c2f"],14,200,500);dust(s.x,landGY,6)}
       else if(s.kind==="water"){burst(s.x,landGY-8,["#bdf1ff","#ffffff"],14,190,500)}
-      else if(s.kind==="picole"){burst(s.x,landGY-8,["#ff6b9d","#ffb3c8","#ffffff"],16,200,500);dust(s.x,landGY,4)}
+      else if(s.kind==="picole"){burst(s.x,landGY-8,[s.color||"#ff6b9d","#ffffff","#ffd32a"],16,200,500);dust(s.x,landGY,4)}
       else burst(s.x,landGY-8,["#ffffff","#e8f4ff"],12,150,460);
       sfx.splat();
       eshots.splice(i,1);continue;
@@ -2853,7 +2869,7 @@ function drawLamp3(x){
 function drawDecor3(){
   /* carrinhos de picolé, barraquinhas, árvores e postes da
      calçada do elevador até a praça do Mercado Modelo;
-     arena do Picolé Gigante limpa para lutar */
+     arena do Vendedor de Picolé limpa para lutar */
   var spots=[
     ["cart",430,"PICOLÉ"],["tree",1250,0.92],["stall",2680,"COCO GELADO","#00a896"],
     ["tree",4780,1.02],["cart",6020,"PICOLÉ"],["stall",7020,"AÇAÍ","#7b2d8b"],
@@ -2871,121 +2887,249 @@ function drawDecor3(){
 }
 function drawPicoleShape3(x,y,sc,rot,color){
   ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);ctx.scale(sc,sc);
-  ctx.fillStyle=vgrad(-30,18,[[0,"#ffb3c8"],[0.5,color||"#ff6b9d"],[1,"#e7548c"]]);
+  ctx.fillStyle=color||"#ff6b9d";
   rr(-17,-32,34,52,16);ctx.fill();outline(3.4);
-  ctx.fillStyle="rgba(255,255,255,0.65)";rr(-11,-27,9,34,5);ctx.fill();
+  ctx.save();rr(-17,-32,34,52,16);ctx.clip();
+  ctx.fillStyle="rgba(255,255,255,0.55)";rr(-11,-27,9,34,5);ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,0.16)";rr(6,-32,11,52,5);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,0.75)";
+  circ(-4,-14,3);ctx.fill();circ(6,2,2.6);ctx.fill();circ(-7,10,2.4);ctx.fill();
+  ctx.restore();
   ctx.fillStyle="#e8c39a";rr(-4,18,8,22,4);ctx.fill();outline(2.6);
   ctx.restore();
 }
-function drawBossPicole(){
+function drawSpeechBubble3(cx,topY,lines,tailX){
+  /* balãozinho da conversa de apresentação do chefão */
+  ctx.font="700 24px Fredoka, sans-serif";
+  var bw=0,i;
+  for(i=0;i<lines.length;i++)bw=Math.max(bw,ctx.measureText(lines[i]).width);
+  bw+=44;var bh=lines.length*31+24;
+  var bx=clamp(cx-bw/2,14,W-bw-14),by=Math.max(96,topY-bh);
+  ctx.save();
+  ctx.fillStyle="rgba(255,255,255,0.97)";rr(bx,by,bw,bh,18);ctx.fill();outline(4);
+  ctx.beginPath();
+  ctx.moveTo(clamp(tailX,bx+30,bx+bw-30)-13,by+bh-3);
+  ctx.lineTo(clamp(tailX,bx+30,bx+bw-30)+13,by+bh-3);
+  ctx.lineTo(clamp(tailX,bx+24,bx+bw-24),by+bh+24);
+  ctx.closePath();ctx.fillStyle="rgba(255,255,255,0.97)";ctx.fill();
+  ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.lineJoin="round";
+  ctx.beginPath();
+  ctx.moveTo(clamp(tailX,bx+30,bx+bw-30)-13,by+bh-2);
+  ctx.lineTo(clamp(tailX,bx+24,bx+bw-24),by+bh+24);
+  ctx.lineTo(clamp(tailX,bx+30,bx+bw-30)+13,by+bh-2);
+  ctx.stroke();
+  ctx.fillStyle="#083763";ctx.textAlign="center";ctx.textBaseline="middle";
+  for(i=0;i<lines.length;i++)ctx.fillText(lines[i],bx+bw/2,by+27+i*31);
+  ctx.restore();ctx.textAlign="left";
+}
+function drawBossVendedorPicole(){
   if(!boss)return;
-  var deathA=state==="won"?0:(winTimer>=0?clamp((winTimer-0.85)/0.75,0,1):1);
-  if(deathA<=0)return;
+  if(state==="won")return;
   var cx=boss.x-cam+boss.w/2;
-  if(cx<-300||cx>W+300)return;
+  if(cx<-340||cx>W+340)return;
   var dizzy=boss.recover>0||winTimer>=0;
-  /* poça derretida na praça, maior conforme o life cai */
-  var melt=1-boss.hp/boss.maxHp;
-  ctx.save();ctx.globalAlpha=0.55*deathA;
-  fillEll(cx,GY+10,86+melt*66,13+melt*6,"#ff8fb8");
-  fillEll(cx-52,GY+13,34,8,"#ffb3c8");fillEll(cx+58,GY+14,28,7,"#ffb3c8");
-  ctx.restore();
-  /* sombras dos picolés do aviso, no chão da praça */
-  if(boss.mode==="warn"&&boss.targets){
+  var surrender=winTimer>=0;
+  var warnMode=boss.mode==="warn";
+  var introMode=boss.mode==="intro";
+  var walkPh=boss.walkPhase||0;
+  var moving=(boss.mode==="walk"||boss.mode==="recover")&&boss.moveDir!==0;
+  var bob=moving?Math.abs(Math.sin(walkPh))*5:Math.sin(elapsed*2.6)*2;
+  /* sombra dele e do carrinho na praça */
+  softShadow(cx+8,GY+10,128,0.26);
+  /* aviso: sombras coloridas no chão + trajetória pontilhada
+     de cada picolé, da mão dele até a sombra */
+  if(warnMode&&boss.targets){
     var wp=0.6+Math.sin(elapsed*14)*0.4;
-    boss.targets.forEach(function(tx3){
+    var handX=cx+boss.dir*64,handY=GY-212;
+    boss.targets.forEach(function(tx3,idx3){
+      var col=(boss.targetColors&&boss.targetColors[idx3])||"#ff4757";
+      var sx3=tx3-cam;
+      var pT=clamp(Math.abs(tx3-(boss.x+boss.w/2+boss.dir*64))/430,0.75,1.1);
+      var vx3=(sx3-handX)/pT,vy3=((GY-14)-handY-0.5*900*pT*pT)/pT;
+      ctx.save();ctx.globalAlpha=0.75;ctx.fillStyle=col;
+      for(var d3=1;d3<=9;d3++){
+        var tt=pT*d3/10;
+        circ(handX+vx3*tt,handY+vy3*tt+450*tt*tt,4.6);ctx.fill();
+      }
+      ctx.restore();
       ctx.save();ctx.globalAlpha=0.3+wp*0.32;
-      fillEll(tx3-cam,GY+8,54,13,"#e7548c");ctx.restore();
-      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle="#e7548c";ctx.lineWidth=4.6;
-      ell(tx3-cam,GY+8,54,13);ctx.stroke();
-      ell(tx3-cam,GY+8,54*(0.55+wp*0.2),8);ctx.stroke();ctx.restore();
+      fillEll(sx3,GY+8,54,13,col);ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=col;ctx.lineWidth=4.6;
+      ell(sx3,GY+8,54,13);ctx.stroke();
+      ell(sx3,GY+8,54*(0.55+wp*0.2),8);ctx.stroke();ctx.restore();
     });
   }
   ctx.save();
-  ctx.globalAlpha=deathA*((boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1);
-  ctx.translate(cx,boss.y);
-  var squashY=winTimer>=0?0.45+0.55*deathA:1+Math.sin(elapsed*6)*0.015;
-  ctx.scale(boss.dir,squashY);
-  /* bracinhos: no aviso, levanta os picolés para jogar */
-  var armUp=boss.mode==="warn"?-1:0.35;
-  strokePath([[-58,84],[-102,84+armUp*62]],17,"#e7548c");
-  strokePath([[58,84],[102,84+armUp*62]],17,"#e7548c");
-  fillEll(-104,82+armUp*64,15,15,"#ffb3c8");circ(-104,82+armUp*64,15);outline(3.4);
-  fillEll(104,82+armUp*64,15,15,"#ffb3c8");circ(104,82+armUp*64,15);outline(3.4);
-  if(boss.mode==="warn"){
-    drawPicoleShape3(-112,44,0.92,-0.35,"#ff4757");
-    drawPicoleShape3(112,44,0.92,0.35,"#00c2a8");
-    drawPicoleShape3(0,-6,0.8,0,"#ffd32a");
+  ctx.globalAlpha=(boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1;
+  ctx.translate(cx,GY);
+  ctx.scale(boss.dir,1);
+  if(dizzy&&!surrender)ctx.rotate(Math.sin(elapsed*9)*0.045);
+  /* guarda-sol colorido do carrinho, atrás dele */
+  strokePath([[46,-116],[58,-272]],9,"#7c4520");
+  var umbCols=["#ff4757","#ffd32a","#00c2a8","#ff6b9d"];
+  for(var u=0;u<8;u++){
+    ctx.fillStyle=umbCols[u%4];
+    ctx.beginPath();ctx.moveTo(58,-248);
+    ctx.ellipse(58,-248,162,64,0,Math.PI+u*Math.PI/8,Math.PI+(u+1)*Math.PI/8);
+    ctx.closePath();ctx.fill();outline(2.8);
   }
-  /* corpo de picolé de morango derretendo */
-  ctx.fillStyle=vgrad(0,168,[[0,"#ffb3c8"],[0.42,"#ff6b9d"],[1,"#e7548c"]]);
-  rr(-70,0,140,166,52);ctx.fill();outline(5);
-  ctx.save();rr(-70,0,140,166,52);ctx.clip();
-  ctx.fillStyle="rgba(255,255,255,0.5)";rr(-52,14,26,118,13);ctx.fill();
-  ctx.fillStyle="rgba(194,58,114,0.45)";
-  [-30,2,34].forEach(function(off){rr(off,8,13,150,7);ctx.fill()});
-  /* gotas escorrendo */
-  for(var i=0;i<5;i++){
-    var dripX=-52+i*26,dripL=26+((elapsed*46+i*37)%54)+melt*26;
-    ctx.fillStyle="#ff8fb8";
-    rr(dripX,120,15,dripL,8);ctx.fill();
-    fillEll(dripX+7.5,122+dripL,9,11,"#ff8fb8");
-  }
-  ctx.restore();
-  /* palito e sapatinhos */
-  ctx.fillStyle=vgrad(158,216,[[0,"#f0d0a0"],[1,"#c99a5e"]]);
-  rr(-15,156,30,58,9);ctx.fill();outline(4);
+  for(u=0;u<8;u++)fillEll(58-142+u*40.5,-244,21,10,umbCols[u%4]);
+  fillEll(58,-314,9,9,"#ffd32a");circ(58,-314,9);outline(3);
+  /* pernas andando atrás do carrinho, de bermuda e sandália */
+  var legSwing=moving?Math.sin(walkPh)*26:8;
+  strokePath([[-88,-96-bob],[-88+legSwing,-48],[-86+legSwing*1.25,-12]],21,"#8d5524");
+  strokePath([[-60,-96-bob],[-60-legSwing,-48],[-58-legSwing*1.25,-12]],21,"#7a4820");
   ctx.fillStyle="#1463b8";
-  ell(-42,210,30,13);ctx.fill();outline(3.6);
-  ell(42,210,30,13);ctx.fill();outline(3.6);
-  ctx.fillStyle="#ffffff";rr(-66,198,48,9,5);ctx.fill();rr(18,198,48,9,5);ctx.fill();
-  /* rosto bravo suando no calor */
+  ell(-82+legSwing*1.25,-9,24,9);ctx.fill();outline(3.4);
+  ell(-54-legSwing*1.25,-9,24,9);ctx.fill();outline(3.4);
+  /* bermuda */
+  ctx.fillStyle=vgrad(-128-bob,-78-bob,[[0,"#1e90ff"],[1,"#1463b8"]]);
+  rr(-112,-130-bob,72,56,14);ctx.fill();outline(4);
+  ctx.fillStyle="#ffd32a";rr(-112,-130-bob,72,13,6);ctx.fill();
+  /* tronco: camisa listrada e avental de vendedor */
+  ctx.fillStyle=vgrad(-196-bob,-116-bob,[[0,"#ffffff"],[1,"#d9f1ff"]]);
+  rr(-118,-198-bob,84,88,24);ctx.fill();outline(4.4);
+  ctx.save();rr(-118,-198-bob,84,88,24);ctx.clip();
+  ctx.fillStyle="#00a896";
+  [-188,-164,-140].forEach(function(sy3){ctx.fillRect(-118,sy3-bob,84,13)});
+  ctx.restore();
+  ctx.fillStyle="#fff7e8";rr(-100,-172-bob,58,66,12);ctx.fill();outline(3.6);
+  ctx.fillStyle="#ff6b9d";rr(-88,-132-bob,34,24,7);ctx.fill();outline(3);
+  drawPicoleShape3(-71,-120-bob,0.42,0.12,"#ff4757");
+  /* braço de trás segurando o carrinho */
+  strokePath([[-110,-182-bob],[-122,-138-bob],[-70,-112]],19,"#8d5524");
+  fillEll(-68,-110,13,13,"#a9713d");circ(-68,-110,13);outline(3.4);
+  /* cabeça: boné, bigode e cara de quem grita o picolé */
+  var headX=-76,headY=-226-bob;
+  fillEll(headX-34,headY+6,11,14,"#8d5524");circ(headX-34,headY+6,11);outline(3.2);
+  ctx.fillStyle=rgrad(headX-12,headY-16,6,48,[[0,"#c98a54"],[0.6,"#a9713d"],[1,"#8d5524"]]);
+  circ(headX,headY,37);ctx.fill();outline(4.4);
+  /* boné vermelho com a aba para a frente */
+  ctx.fillStyle=vgrad(headY-44,headY-12,[[0,"#ff6b6b"],[1,"#d92b3a"]]);
+  ctx.beginPath();ctx.arc(headX,headY-8,38,Math.PI*1.02,Math.PI*1.98);
+  ctx.quadraticCurveTo(headX,headY-26,headX-38,headY-8);ctx.closePath();ctx.fill();outline(4);
+  ctx.fillStyle="#d92b3a";
+  ell(headX+44,headY-16,30,10);ctx.fill();outline(3.6);
+  fillEll(headX,headY-44,9,8,"#ffd32a");circ(headX,headY-44,9);outline(3);
+  /* rosto */
   if(dizzy){
-    strokePath([[-38,52],[-18,72]],6,INK);strokePath([[-18,52],[-38,72]],6,INK);
-    strokePath([[18,52],[38,72]],6,INK);strokePath([[38,52],[18,72]],6,INK);
-    ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.lineCap="round";
-    ctx.beginPath();ctx.arc(0,104,15,Math.PI*1.1,Math.PI*1.9);ctx.stroke();
+    strokePath([[headX+2,headY-6],[headX+20,headY+10]],6,INK);
+    strokePath([[headX+20,headY-6],[headX+2,headY+10]],6,INK);
+    fillEll(headX+14,headY+26,9,11,"#5c3418");ell(headX+14,headY+26,9,11);outline(3.2);
   }else{
-    fillEll(-28,62,14,16,"#ffffff");fillEll(28,62,14,16,"#ffffff");
-    circ(-28,62,14);outline(3.4);circ(28,62,14);outline(3.4);
-    var look=clamp((hero.x+26-(boss.x+boss.w/2))/90,-4,4)*boss.dir;
-    fillEll(-28+look,65,6,7,INK);fillEll(28+look,65,6,7,INK);
-    fillEll(-30+look,61,2.2,2.2,"#fff");fillEll(26+look,61,2.2,2.2,"#fff");
-    strokePath([[-44,40],[-14,52]],7,INK);
-    strokePath([[44,40],[14,52]],7,INK);
-    ctx.strokeStyle=INK;ctx.lineWidth=5.4;ctx.lineCap="round";
-    ctx.beginPath();ctx.arc(0,112,17,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
-    ctx.fillStyle="#ffffff";
-    ctx.beginPath();ctx.moveTo(-12,102);ctx.lineTo(-4,102);ctx.lineTo(-8,114);ctx.closePath();ctx.fill();
-    ctx.beginPath();ctx.moveTo(4,102);ctx.lineTo(12,102);ctx.lineTo(8,114);ctx.closePath();ctx.fill();
+    fillEll(headX+12,headY+1,11,13,"#ffffff");circ(headX+12,headY+1,11);outline(3.2);
+    fillEll(headX+16,headY+3,5,6,INK);fillEll(headX+14,headY-1,2,2,"#fff");
+    strokePath([[headX-2,headY-16],[headX+24,headY-8]],7,INK);
+    if(warnMode||introMode){
+      /* boca aberta gritando o arremesso */
+      fillEll(headX+16,headY+27,12,14,"#7c2d12");ell(headX+16,headY+27,12,14);outline(3.4);
+      ctx.fillStyle="#ffffff";rr(headX+6,headY+15,20,8,4);ctx.fill();
+      fillEll(headX+16,headY+35,8,6,"#ff8fa3");
+    }else{
+      ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(headX+14,headY+30,12,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+    }
   }
-  fillEll(-50,92,12,8,"rgba(255,71,87,0.65)");
-  fillEll(50,92,12,8,"rgba(255,71,87,0.65)");
-  /* gotas de suor voando */
-  for(i=0;i<3;i++){
-    var sa=elapsed*3.4+i*2.1;
+  /* bigodão */
+  ctx.fillStyle="#3d2b1a";
+  ell(headX+8,headY+17,17,7);ctx.fill();
+  ell(headX+24,headY+17,15,7);ctx.fill();
+  fillEll(headX+30,headY+13,8,6,"rgba(255,120,110,0.65)");
+  /* gotas de suor no calor da Baía */
+  for(var sw=0;sw<3;sw++){
+    var swa=elapsed*3.6+sw*2.1;
     ctx.save();ctx.globalAlpha=0.85;
-    fillEll(Math.cos(sa)*88,34+Math.sin(sa)*22,6,9,"#8fe3fb");
+    fillEll(headX+Math.cos(swa)*50,headY-24+Math.sin(swa)*16,5.5,8.5,"#8fe3fb");
     ctx.restore();
   }
+  /* carrinho: caixa térmica aberta, cheia de picolés coloridos */
+  var cartX=-62,cartY=-126,cartW=184,cartH=98;
+  /* tampa aberta atrás */
+  ctx.save();ctx.translate(cartX+16,cartY+4);ctx.rotate(-0.5);
+  ctx.fillStyle=vgrad(-16,16,[[0,"#ffffff"],[1,"#bfe3f5"]]);
+  rr(-8,-16,cartW-30,30,12);ctx.fill();outline(3.8);
   ctx.restore();
+  /* picolés espetados saindo da caixa */
+  var inCols=["#ff4757","#ffd32a","#00c2a8","#a855f7","#ff9f1a"];
+  for(var ip=0;ip<5;ip++)
+    drawPicoleShape3(cartX+34+ip*34,cartY-16-(ip%2)*8,0.72,(ip-2)*0.13,inCols[ip]);
+  /* caixa térmica */
+  ctx.fillStyle=vgrad(cartY,cartY+cartH,[[0,"#ffffff"],[0.5,"#d9f1ff"],[1,"#8fcbe8"]]);
+  rr(cartX,cartY,cartW,cartH,16);ctx.fill();outline(4.6);
+  ctx.fillStyle="#f43f4e";rr(cartX,cartY,cartW,36,16);ctx.fill();outline(3.8);
+  ctx.save();ctx.translate(cartX+cartW/2,cartY+19);ctx.scale(boss.dir,1);
+  ctx.fillStyle="#ffffff";ctx.font="700 29px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("PICOLÉ",0,0);ctx.restore();ctx.textAlign="left";
+  /* picolés desenhados na caixa */
+  [-58,-20,20,58].forEach(function(off,idx){
+    drawPicoleShape3(cartX+cartW/2+off,cartY+66,0.62,(idx-1.5)*0.14,umbCols[idx%4]);
+  });
+  /* alça do carrinho até a mão dele */
+  strokePath([[cartX+6,cartY+22],[-70,-110]],9,"#7c4520");
+  /* rodas girando quando ele empurra o carrinho */
+  [[cartX+34,-24],[cartX+cartW-34,-24]].forEach(function(wpos){
+    fillEll(wpos[0],wpos[1],24,24,"#2b2b33");circ(wpos[0],wpos[1],24);outline(3.8);
+    fillEll(wpos[0],wpos[1],9,9,"#d7e6f2");
+    ctx.strokeStyle="#d7e6f2";ctx.lineWidth=4;ctx.lineCap="round";
+    for(var sp2=0;sp2<3;sp2++){
+      var spa=walkPh*1.4+sp2*2.1;
+      ctx.beginPath();ctx.moveTo(wpos[0],wpos[1]);
+      ctx.lineTo(wpos[0]+Math.cos(spa)*19,wpos[1]+Math.sin(spa)*19);ctx.stroke();
+    }
+  });
+  /* braço da frente: no aviso levanta os picolés para jogar;
+     andando, empurra o carrinho; tonto, segura a cabeça;
+     rendido, levanta a bandeirinha branca */
+  var shX=-44,shY=-184-bob,handLX,handLY;
+  if(warnMode){handLX=64;handLY=-212}
+  else if(surrender){handLX=58;handLY=-252}
+  else if(dizzy){handLX=headX+30;handLY=headY-34}
+  else if(introMode){handLX=52;handLY=-196+Math.sin(elapsed*7)*8}
+  else{handLX=cartX+58;handLY=cartY+12}
+  strokePath([[shX,shY],[(shX+handLX)/2+10,(shY+handLY)/2+22],[handLX,handLY]],20,"#a9713d");
+  ctx.fillStyle="#00a896";circ(shX,shY,13);ctx.fill();outline(3.4);
+  fillEll(handLX,handLY,14,14,"#c98a54");circ(handLX,handLY,14);outline(3.4);
+  if(warnMode&&boss.targetColors){
+    /* leque de picolés coloridos na mão, nas cores das sombras */
+    boss.targetColors.forEach(function(col,idx){
+      drawPicoleShape3(handLX+(idx-1)*17,handLY-34,0.95,(idx-1)*0.42,col);
+    });
+  }else if(surrender){
+    strokePath([[handLX,handLY],[handLX+6,handLY-52]],6,"#7c4520");
+    ctx.fillStyle="#ffffff";
+    ctx.beginPath();ctx.moveTo(handLX+6,handLY-52);
+    ctx.quadraticCurveTo(handLX+34,handLY-58+Math.sin(elapsed*8)*4,handLX+58,handLY-46);
+    ctx.quadraticCurveTo(handLX+32,handLY-36,handLX+6,handLY-30);
+    ctx.closePath();ctx.fill();outline(3.4);
+  }else if(introMode){
+    drawPicoleShape3(handLX+8,handLY-30,0.95,0.3,"#ff4757");
+  }
+  ctx.restore();
+  /* conversa de apresentação: ele grita, o Guardião responde */
+  if(introMode){
+    if(boss.modeT>1.7)
+      drawSpeechBubble3(cx+boss.dir*40,GY-292,
+        ["OLHA O PICOLÉ!","Quem não compra, leva picolé!"],cx+boss.dir*40);
+    else
+      drawSpeechBubble3(hero.x-cam+26,hero.y-26,
+        ["Calma, moço!","Só vim refrescar a Baía!"],hero.x-cam+26);
+  }
   if(boss.warn>0){
     ctx.fillStyle="#f43f4e";ctx.font="700 52px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    var byy=boss.y-92+Math.sin(elapsed*12)*4;
-    ctx.strokeText("!",cx,byy);ctx.fillText("!",cx,byy);ctx.textAlign="left";
+    var byy=GY-330+Math.sin(elapsed*12)*4;
+    ctx.strokeText("!",cx+boss.dir*64,byy);ctx.fillText("!",cx+boss.dir*64,byy);
+    ctx.textAlign="left";
   }
   if(dizzy){
-    ctx.save();ctx.globalAlpha=deathA;
     for(var s2=0;s2<3;s2++){
       var a2=elapsed*4.4+s2*2.1;
-      drawStarShape(cx+Math.cos(a2)*58,boss.y-58+Math.sin(a2)*11,12,a2);
+      drawStarShape(cx-76*boss.dir+Math.cos(a2)*52,GY-282-bob+Math.sin(a2)*11,12,a2);
     }
-    ctx.restore();
   }
 }
-
 function drawBackground(){
   if(level===3){drawBackground3();return}
   ctx.fillStyle=vgrad(0,478,[[0,"#0b7fe0"],[0.34,"#2fb3f2"],[0.66,"#8fe3fb"],[0.9,"#d8f7ff"],[1,"#fff0c2"]]);
@@ -4593,7 +4737,7 @@ function drawHUD(hudW,compact,part){
     var bw=Math.min(460,W-44),bx=W/2-bw/2;
     pill(bx,86,bw,64);
     ctx.fillStyle="#083763";ctx.font="700 25px Fredoka, sans-serif";ctx.textAlign="center";
-    ctx.fillText((level===3?"Picolé Gigante  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
+    ctx.fillText((level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
     ctx.fillStyle="rgba(8,55,99,0.22)";rr(bx+26,120,bw-52,16,8);ctx.fill();
     var frac=clamp(boss.hp/boss.maxHp,0,1);
     if(frac>0){ctx.fillStyle=vgrad(120,136,[[0,"#ff8a7a"],[1,"#d92b3a"]]);
@@ -5004,7 +5148,7 @@ function drawBossFish(){
 }
 
 function drawBoss(){
-  if(level===3){drawBossPicole();return}
+  if(level===3){drawBossVendedorPicole();return}
   if(level===2){drawBossFish();return}
   if(!boss)return;
   /* derrotada, a Gaivota Bicuda também some de vez: cai achatando
@@ -5060,10 +5204,10 @@ function drawProjectiles(){
     var sGY=s.groundY||GY;
     var prog=clamp(1-(sGY-s.y)/560,0.15,1);
     ctx.save();ctx.globalAlpha=0.3+prog*0.3;
-    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?"#e7548c":"#5c3418");ctx.restore();
+    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):"#5c3418");ctx.restore();
     if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"){
       ctx.save();ctx.globalAlpha=0.85;
-      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?"#ff6b9d":"#19a8e0";ctx.lineWidth=3.4;
+      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?(s.color||"#ff6b9d"):"#19a8e0";ctx.lineWidth=3.4;
       ell(x,sGY+8,20+prog*22,6+prog*4);ctx.stroke();ctx.restore();
     }
   }
@@ -5071,7 +5215,7 @@ function drawProjectiles(){
     x=s.x-cam;if(x<-80||x>W+80)continue;
     if(s.kind==="picole"){
       /* picolé girando em arco até a sombra do aviso */
-      drawPicoleShape3(x,s.y,1.05,s.spin,["#ff4757","#00c2a8","#ffd32a"][Math.abs(Math.round(s.targetX))%3]);
+      drawPicoleShape3(x,s.y,1.05,s.spin,s.color||"#ff4757");
       continue;
     }
     if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"){
