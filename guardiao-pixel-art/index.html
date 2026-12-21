@@ -1099,7 +1099,7 @@ function damageBoss(){
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
   if(boss.hp<=0){
-    winTimer=1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
+    winTimer=level===5?3.6:1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
     burst(boss.x+boss.w/2,boss.y+50,["#ff4757","#ff9f1a","#22c55e","#0ea5e9","#a855f7"],44,320,560);
     floater(boss.x+boss.w/2,boss.y-40,"+5 conchas  +"+(500+hearts*100)+" pontos","#ffd32a");
     bossActive=false;
@@ -1308,7 +1308,8 @@ function update(dt){
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
     if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
-    if(boss&&level===5){boss.y=GY-boss.h;boss.cartActive=false; /* rendeu-se: bandeirinha branca e o ônibus parte */
+    if(boss&&level===5){boss.y=GY-boss.h;boss.cartActive=false; /* rendeu-se com a bandeirinha branca: o Guardião chega perto, divide um lanche com o Seu Zé e só depois pega o ônibus */
+      boss.dir=hero.x+26<boss.x+boss.w/2?-1:1;
       if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,GY-150,["#2ee6a8","#ffd32a","#ffffff","#4fc3f7"],8,190,520)}
     if(boss&&level===4){boss.y=BGY4-boss.h;vatapaPools=[]; /* rendeu-se com bandeirinha branca no largo */
       if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,BGY4-150,["#ff9f1a","#ffd32a","#ffffff","#00c2a8"],8,190,520)}
@@ -1317,7 +1318,7 @@ function update(dt){
     if(winTimer<0){
       state="won";
       if(level===5)showOverlay("O Guardião 2 em HD — Fase 5: Estação da Lapa completa!",
-        "Você venceu o Seu Zé da Lapa! Ele se rendeu com a bandeirinha branca, o Guardião agradeceu, ajudou a arrumar o cantinho dele e pegou o ônibus na estação! 🚌🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+        "Você venceu o Seu Zé da Lapa! Ele se rendeu com a bandeirinha branca e o Guardião, em vez de brigar, sentou com ele e dividiu um lanche 🥪 — metade para cada um, com suquinho e conversa boa. Depois ajudou a arrumar o cantinho dele e pegou o ônibus na estação! 🚌🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Voltar ao menu");
       else if(level===4)showOverlay("O Guardião 2 em HD — Fase 4: Pelourinho completa!",
         "Você venceu a Baiana do Acarajé no Pelourinho! Ela se rendeu com a bandeirinha branca e serviu acarajé quentinho para todo mundo no largo! 🍤🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
@@ -1336,7 +1337,16 @@ function update(dt){
 
   var dir=(input.right?1:0)-(input.left?1:0);
   if(state==="ready"&&(dir!==0||input.jumpPressed||input.punchPressed))state="playing";
-  if(winTimer>=0)dir=0;
+  if(winTimer>=0){
+    dir=0;
+    if(level===5&&boss){
+      /* final do lanche dividido: o Guardião anda até perto do
+         Seu Zé, para do lado dele e os dois dividem o lanche */
+      var lancheX=hero.x+26<boss.x+boss.w/2?boss.x-168:boss.x+boss.w+118;
+      if(Math.abs(hero.x-lancheX)>16)dir=hero.x<lancheX?1:-1;
+      else hero.facing=boss.x+boss.w/2>hero.x+26?1:-1;
+    }
+  }
 
   /* poça de água do mar: dentro dela o herói anda lento */
   var wasPuddle=hero.inPuddle;
@@ -1731,8 +1741,10 @@ function update(dt){
     if(e.kind==="rat"||e.kind==="mosquito"||e.kind==="cockroach"||e.kind==="pigeon"||e.kind==="trashbag"){
       /* inimigos urbanos da Fase 5, regras próprias em qualquer
          fase futura: rato fareja e investe, muriçoca ziguezagueia
-         e pica, barata voa em arco assustando, pombo cinza cisca
-         e voa curto soltando cocô, lata/saco rola pelo chão.
+         e pica, barata voa em arco assustando, pombo CINZA da
+         cidade cisca, avisa, sobe e dá RASANTE na direção do
+         herói (o pombo BRANCO da Fase 1 continua sem rasante,
+         só cocô — regra do Alair), lata/saco rola pelo chão.
          Todos avisam antes, com respiro entre um ataque e outro,
          e morrem no pisão/soco/sandalhada/apito (super mata no
          pisão, como todos). */
@@ -1821,35 +1833,59 @@ function update(dt){
               if(!roachHint){roachHint=true;toast("Barata voadora! Ela avisa e voa em arco assustando: abaixe o ritmo e acerte com apito (C)!",3.2)}}}
         }
       }else if(e.kind==="pigeon"){
+        /* pombo CINZA da Avenida Sete/Lapa: o golpe dele é o
+           RASANTE. Avisa justo ("!", sombra vermelha travada no
+           herói, placa RASANTE! e som), sobe batendo asa e recua
+           para pegar distância, depois desce em rasante na
+           direção do herói, passa baixinho por ele e sobe de
+           volta do outro lado. Sem cocô: rasante é o golpe.
+           (Pombo branco da Fase 1 segue sem rasante, só cocô.) */
         if(e.state==="warn"){
-          e.warn=0.5;e.y=uGY-e.h;e.dir=e.targetX>ucx?1:-1;
+          e.warn=0.5;e.dir=e.targetX>ucx?1:-1;
+          /* sobe e recua para o ponto de partida do rasante */
+          var perchX=clamp(e.targetX-e.dir*340-e.w/2,60,WORLD_W-180);
+          e.x+=(perchX-e.x)*Math.min(1,dt*4.2);
+          e.y+=((uGY-238)-e.y)*Math.min(1,dt*4.2);
+          e.tilt=-0.18*e.dir;
           e.stateT-=dt;
-          if(e.stateT<=0){e.state="dive";e.stateT=0.9;e.warn=0;e.gooDone=false;
+          if(e.stateT<=0){e.state="dive";e.stateT=0.92;e.warn=0;
             e.fromX=e.x;e.fromY=e.y;
-            e.toX=clamp(e.x+(udx<0?-320:320),80,WORLD_W-160);
-            sfx.gull()}
+            e.toX=clamp(e.targetX+e.dir*340-e.w/2,60,WORLD_W-180);
+            e.toY=uGY-238;
+            sfx.sandal();sfx.gull()}
         }else if(e.state==="dive"){
-          var pp=1-Math.max(0,e.stateT)/0.9;
+          var pp=1-Math.max(0,e.stateT)/0.92;
           e.x=e.fromX+(e.toX-e.fromX)*pp;
-          e.y=e.fromY-Math.sin(pp*Math.PI)*185;
+          /* desce até a altura do herói no meio do caminho
+             (onde a sombra do aviso estava), passa e sobe */
+          var lowY=(level===5?groundY5(e.targetX):uGY)-94;
+          var dip=Math.cos(pp*Math.PI);
+          e.y=lowY+(e.fromY-lowY)*dip*dip;
           e.dir=e.toX>e.fromX?1:-1;
-          if(pp>0.42&&!e.gooDone){
-            e.gooDone=true;sfx.splat();
-            eshots.push({x:e.x+e.w/2,y:e.y+e.h,vx:clamp((e.targetX-(e.x+e.w/2))/0.82,-440,440),
-              vy:40,life:2.6,grav:853,targetX:e.targetX,delay:0,spin:Math.random()*6,
-              groundY:level===5?groundY5(e.targetX):GY});
-          }
+          e.tilt=Math.cos(pp*Math.PI)*0.52*e.dir;
+          if(Math.random()<0.75)
+            particles.push({x:e.x+e.w/2-e.dir*44,y:e.y+e.h/2+(Math.random()-0.5)*34,
+              vx:-e.dir*190,vy:0,life:0.3,maxLife:0.3,size:3.2,
+              color:"#d7e6f2",gravity:0,star:false,rot:0});
           e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.y=uGY-e.h;e.atkT=2.5}
+          if(e.stateT<=0){e.state="return";e.stateT=0.75;e.tilt=0;
+            e.fromX=e.x;e.fromY=e.y}
+        }else if(e.state==="return"){
+          /* volta planando para o cantinho dele na calçada */
+          e.x+=(e.baseX-e.x)*Math.min(1,dt*2.8);
+          e.y+=((uGY-e.h)-e.y)*Math.min(1,dt*2.8);
+          e.dir=e.baseX>e.x?1:-1;e.tilt=0.12*e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.y=uGY-e.h;e.tilt=0;e.atkT=2.6}
         }else{
-          e.state="walk";e.warn=0;
+          e.state="walk";e.warn=0;e.tilt=0;
           e.x=e.baseX+Math.sin(e.t*1.35)*74;
           e.y=uGY-e.h+(Math.sin(e.t*6)>0.55?5:0); /* ciscando */
           e.dir=uNear?(udx<0?-1:1):(e.x>prevX?1:-1);
           if(uNear){e.atkT-=dt;
-            if(e.atkT<=0){e.state="warn";e.stateT=0.5;e.warn=0.5;
-              e.targetX=hero.x+26;sfx.turtleWarn();
-              if(!pigeonHint){pigeonHint=true;toast("Pombo cinza da cidade: ele avisa, voa curto e solta cocô! Saia da sombra!",3.2)}}}
+            if(e.atkT<=0){e.state="warn";e.stateT=0.65;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.gull();sfx.turtleWarn();
+              if(!pigeonHint){pigeonHint=true;toast("Pombo cinza da cidade vai dar RASANTE! Saia da sombra vermelha ou acerte ele no voo!",3.4)}}}
         }
       }else{ /* trashbag: lata ou saco de lixo rolando */
         if(e.state==="warn"){
@@ -4915,9 +4951,9 @@ function drawEstacao5(){
     ctx.fillStyle="#0d9e8a";rr(tx-34,topY,68,44,13);ctx.fill();outline(3.8);
     fillEll(tx,topY-8,13,13,"#ffd32a");circ(tx,topY-8,13);outline(3.2);
   }
-  /* ônibus partindo na vitória */
-  if(winTimer>=0){
-    var dep=(1.9-Math.max(0,winTimer))*300;
+  /* ônibus partindo na vitória, depois do lanche dividido */
+  if(winTimer>=0&&winTimer<1.25){
+    var dep=(1.25-Math.max(0,winTimer))*430;
     drawBus5(14900-cam+dep,GY+4,1.02,1,"#0d9e8a","LAPA • PARTIU!");
   }
 }
@@ -5361,7 +5397,7 @@ function drawBossZe5(){
   ell(headX+42,headY-20,26,9);ctx.fill();outline(3.4);
   fillEll(headX,headY-56,8,8,"#ffd32a");
   /* rosto */
-  if(dizzy){
+  if(dizzy&&!surrender){
     strokePath([[headX+4,headY-8],[headX+22,headY+8]],6,INK);
     strokePath([[headX+22,headY-8],[headX+4,headY+8]],6,INK);
   }else{
@@ -5410,12 +5446,74 @@ function drawBossZe5(){
     ctx.strokeText("!",cx+boss.dir*64,byy);ctx.fillText("!",cx+boss.dir*64,byy);
     ctx.textAlign="left";
   }
-  if(dizzy){
+  if(dizzy&&!surrender){
     for(var s2=0;s2<3;s2++){
       var a2=elapsed*4.4+s2*2.1;
       drawStarShape(cx+6*boss.dir+Math.cos(a2)*52,GY-300-bob+Math.sin(a2)*11,12,a2);
     }
   }
+}
+function drawLanche5(){
+  /* final da Fase 5: bandeirinha branca levantada, o Guardião
+     senta com o Seu Zé e divide um lanche — toalhinha xadrez
+     entre os dois, duas metades de sanduíche, suquinhos e
+     coraçõezinhos subindo. Respeito e alegria, sem deboche. */
+  if(level!==5||winTimer<0||!boss||state==="won")return;
+  var hx=hero.x-cam+26,zx=boss.x-cam+boss.w/2;
+  var mx=(hx+zx)/2;
+  if(mx<-220||mx>W+220)return;
+  softShadow(mx,GY+10,92,0.22);
+  ctx.save();ctx.translate(mx,GY);
+  /* toalhinha xadrez no chão da plataforma */
+  ctx.fillStyle="#ffffff";rr(-82,-16,164,25,9);ctx.fill();outline(3.4);
+  ctx.save();rr(-82,-16,164,25,9);ctx.clip();
+  ctx.fillStyle="rgba(244,63,78,0.72)";
+  for(var ti=-3;ti<4;ti++)ctx.fillRect(ti*24-6,-16,12,25);
+  ctx.fillStyle="rgba(244,63,78,0.42)";ctx.fillRect(-82,-6,164,8);
+  ctx.restore();rr(-82,-16,164,25,9);outline(3.4);
+  /* as duas metades do sanduíche, uma para cada um */
+  [-36,36].forEach(function(off,idx){
+    ctx.save();ctx.translate(off,-24);ctx.rotate(idx?0.13:-0.13);
+    ctx.fillStyle="#f2c879";rr(-31,-4,62,15,7);ctx.fill();outline(3.2);
+    ctx.fillStyle="#3fae5a";ell(0,-6,33,8);ctx.fill();outline(2.8);
+    ctx.fillStyle="#f43f4e";ell(-9,-12,17,7);ctx.fill();outline(2.8);
+    ctx.fillStyle="#ffd32a";
+    ctx.beginPath();ctx.moveTo(-26,-13);ctx.lineTo(26,-13);
+    ctx.lineTo(6,-2);ctx.closePath();ctx.fill();outline(2.8);
+    ctx.fillStyle=vgrad(-46,-14,[[0,"#ffe3a8"],[1,"#e8a84b"]]);
+    ctx.beginPath();ctx.moveTo(-31,-13);
+    ctx.quadraticCurveTo(-30,-42,0,-44);
+    ctx.quadraticCurveTo(30,-42,31,-13);ctx.closePath();ctx.fill();outline(3.4);
+    fillEll(-12,-34,5,3,"#fff3c4");fillEll(4,-38,5,3,"#fff3c4");
+    fillEll(16,-30,5,3,"#fff3c4");
+    ctx.restore();
+  });
+  /* dois suquinhos de caixinha com canudinho */
+  [[-74,"#ff9f1a"],[62,"#4fc3f7"]].forEach(function(sp){
+    ctx.save();ctx.translate(sp[0],-16);
+    ctx.fillStyle=sp[1];rr(-11,-30,22,32,5);ctx.fill();outline(3);
+    ctx.fillStyle="#ffffff";rr(-11,-20,22,10,4);ctx.fill();
+    strokePath([[3,-30],[11,-46]],4.4,"#f43f4e");
+    ctx.restore();
+  });
+  ctx.restore();
+  /* coraçõezinhos subindo dos dois */
+  for(var hi=0;hi<3;hi++){
+    var hp=((elapsed*0.55+hi/3)%1);
+    ctx.save();ctx.globalAlpha=1-hp*0.85;
+    heartShape(mx+(hi-1)*52+Math.sin(elapsed*3+hi*2.1)*9,
+      GY-118-hp*74,0.85-hp*0.25,true);
+    ctx.restore();
+  }
+  /* plaquinha do momento */
+  var label="🥪 Lanche dividido com o Seu Zé!";
+  ctx.font="700 27px Fredoka, sans-serif";
+  var lw=ctx.measureText(label).width+36;
+  ctx.save();ctx.translate(clamp(mx,lw/2+6,W-lw/2-6),GY-238+Math.sin(elapsed*3.2)*4);
+  ctx.fillStyle="#ffffff";rr(-lw/2,-26,lw,52,26);ctx.fill();
+  ctx.strokeStyle="#0d9e8a";ctx.lineWidth=4.6;ctx.stroke();
+  ctx.fillStyle="#083763";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(label,0,2);ctx.restore();ctx.textAlign="left";
 }
 /* inimigos urbanos desenhados */
 function drawUrban5(e){
@@ -5563,10 +5661,19 @@ function drawUrban5(e){
     ctx.quadraticCurveTo(58,-54,84,-60+Math.cos(e.t*8)*7);ctx.stroke();
     ctx.restore();
   }else if(e.kind==="pigeon"){
-    var flying=e.state==="dive";
+    var flying=e.state==="dive"||e.state==="return"||
+      (e.state==="warn"&&e.y<gY-e.h-40);
     ctx.save();ctx.globalAlpha=0.16*alpha;fillEll(x,gY+8,40,8,"#22384c");ctx.restore();
     ctx.save();ctx.translate(x,flying?cy:gY-4);ctx.scale(e.dir,1);
-    ctx.rotate(e.fly>0?elapsed*10:0);
+    ctx.rotate(e.fly>0?elapsed*10:(flying?(e.tilt||0):0));
+    if(e.state==="dive"){
+      /* linhas de velocidade do rasante */
+      ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=4.4;ctx.lineCap="round";
+      [-26,-6,16].forEach(function(off,li){
+        ctx.beginPath();ctx.moveTo(-72-li*16,off-14);
+        ctx.lineTo(-128-li*22,off-14);ctx.stroke();
+      });
+    }
     var peck=!flying&&e.state==="walk"&&Math.sin(e.t*6)>0.55;
     /* rabo em leque */
     ctx.fillStyle="#7d94ac";
@@ -5583,9 +5690,9 @@ function drawUrban5(e){
     ctx.fillStyle=rgrad(-6,-42,5,52,[[0,"#d7e6f2"],[0.55,"#9fb2c8"],[1,"#6d849c"]]);
     ell(0,-26,40,26);ctx.fill();outline(4.2);
     ctx.fillStyle="#eef4fb";ell(10,-16,24,15);ctx.fill();
-    /* asa: batendo no voo curto, fechada ciscando */
+    /* asa: batendo forte no rasante, fechada ciscando */
     ctx.save();ctx.translate(-4,-34);
-    ctx.rotate(flying?-0.5-Math.sin(elapsed*22)*0.65:0.18);
+    ctx.rotate(flying?-0.5-Math.sin(elapsed*(e.state==="dive"?30:22))*0.65:0.18);
     ctx.fillStyle=vgrad(-34,10,[[0,"#b9cddd"],[1,"#7d94ac"]]);
     ctx.beginPath();ctx.moveTo(0,0);
     ctx.quadraticCurveTo(-34,-30,-62,-26);
@@ -7898,6 +8005,16 @@ function drawWarnMarks(){
       ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=uCol;ctx.lineWidth=4.6;
       ell(e.targetX-cam,uGY5+8,50,12);ctx.stroke();
       ell(e.targetX-cam,uGY5+8,50*(0.55+wp5*0.2),8);ctx.stroke();ctx.restore();
+      if(e.kind==="pigeon"){
+        /* placa do rasante, igual às placas dos outros avisos */
+        ctx.font="700 30px Fredoka, sans-serif";
+        var rlabel="RASANTE!",rlw=ctx.measureText(rlabel).width+34;
+        ctx.save();ctx.translate(clamp(x,rlw/2+6,W-rlw/2-6),e.y-96+Math.sin(elapsed*12)*4);
+        ctx.fillStyle="#f43f4e";rr(-rlw/2,-27,rlw,54,27);ctx.fill();
+        ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.stroke();
+        ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.fillText(rlabel,0,2);ctx.restore();ctx.textAlign="left";
+      }
     }
     if(e.kind!=="fish"){ /* o "!" do peixe cinza já vai no drawFish */
       ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
@@ -7967,6 +8084,7 @@ function draw(){
   }
   drawBoss();
   drawHero();
+  drawLanche5();
   if(level===4&&hero.berimbauT>0){
     /* herói tocando o berimbau: arco na frente, cabaça e
        notinhas douradas saindo na direção que ele olha */
