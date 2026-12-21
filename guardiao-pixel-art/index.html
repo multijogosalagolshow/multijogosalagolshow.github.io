@@ -205,7 +205,7 @@ var grounds,platforms,blocks,pickups,enemies,particles,floaters,shots,eshots;
 var hero,cam,state,elapsed,shellCount,starCount,starTotal,starsGot,suitFx,collectTotal,collectGot,hearts,maxHearts;
 var cocoAmmo,specialSuit,suitAnnounced,boss,bossActive,winTimer,arenaPowerTimer;
 var score,heartBonus,allCoins,enemiesTotal;
-var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,swoopHint,crabHint,lastGooAt;
+var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,crabHint,lastGooAt;
 
 function buildLevel(){
   /* Fase 1 do Guardião da Praia em HD (Calçadão dos Guarda-sóis),
@@ -287,7 +287,7 @@ function buildLevel(){
     enemies.push({kind:kind,x:ex,y:ey,w:61,h:53,
       baseX:ex,baseY:ey,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
       shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
-      nextAtk:(kind==="crab"?"sand":(ei%4===1?"swoop":"goo")),
+      nextAtk:(kind==="crab"?"sand":"goo"), /* pombo branco pequeno: só cocô, sem rasante */
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
       atkT:(kind==="crab"?0.8+(ei%3)*0.25:0.7+(ei%3)*0.35),hitDone:false});
     ex+=(540+rand()*230)*4/3;ei++;
@@ -301,7 +301,7 @@ function buildLevel(){
     enemies.push({kind:kind,x:fx,y:fy,w:61,h:53,
       baseX:fx,baseY:fy,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
       shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
-      nextAtk:(kind==="crab"?"sand":"swoop"),
+      nextAtk:(kind==="crab"?"sand":"goo"), /* pombo branco pequeno: só cocô, sem rasante */
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
       atkT:(kind==="crab"?1.0:0.9),hitDone:false});
   });
@@ -345,7 +345,7 @@ function resetGame(){
   score=0;heartBonus=false;allCoins=false;enemiesTotal=enemies.length;
   boss=null;bossActive=false;winTimer=-1;arenaPowerTimer=5;
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
-  toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;swoopHint=false;crabHint=false;lastGooAt=-9;
+  toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;crabHint=false;lastGooAt=-9;
   document.getElementById("overlay").classList.remove("show");
   toast("Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Pegue as 5 ⭐ e ganhe a roupa especial!",3.4);
 }
@@ -895,59 +895,40 @@ function update(dt){
       }
     }
     else{
-      /* pombo/gaivota pequena ataca RAPIDO, alternando rasante e
-         gosma, com intervalos curtos — mas sempre com aviso justo:
-         grito, "!" e sombra vermelha no chao antes do golpe */
+      /* pombo branco pequeno da Fase 1: SEM rasante, só cocô
+         (gosma branca), e rápido — intervalos curtos entre um
+         cocô e outro. O rasante fica para outro pássaro, de outra
+         cor, em outra fase. Sempre com aviso justo antes de
+         soltar: grito, "!" e a sombra no chão marcando onde o
+         cocô vai cair (alvo travado no começo do aviso, a sombra
+         não persegue: dá para sair de baixo dela). */
       var hoverX2=e.baseX+Math.sin(e.t*1.15)*147;
       var hoverY2=e.baseY+Math.sin(e.t*2.4)*29;
       var nearG=winTimer<0&&Math.abs(e.x-hero.x)<Math.min(920,W*0.8);
       e.tilt=0;
       if(e.state==="warn"){
-        e.warn=0.5;e.tilt=0.14;e.dir=hero.x+26>e.x+31?1:-1;
+        e.warn=0.5;e.tilt=0.14;e.dir=e.targetX>e.x+31?1:-1;
         e.x+=(hoverX2-e.x)*Math.min(1,dt*3);
         e.y+=(hoverY2-10-e.y)*Math.min(1,dt*3);
         e.stateT-=dt;
         if(e.stateT<=0){
-          e.warn=0;
-          if(e.nextAtk==="swoop"){
-            e.state="swoop";e.stateT=0.58;e.fromX=e.x;e.fromY=e.y;
-            var sd2=e.targetX>e.x+31?1:-1;e.dir=sd2;
-            e.toX=e.targetX+sd2*260-31;e.toY=GY-78;sfx.gull();
-          }else{
-            e.state="walk";e.shootT=0.55+Math.random()*0.35;e.nextAtk="swoop";
-            lastGooAt=elapsed;sfx.splat();
-            eshots.push({x:e.x+31,y:e.y+53,vx:clamp(((hero.x+26)-(e.x+31))/0.92,-440,440),
-              vy:40,life:2.6,grav:853,targetX:hero.x+26,delay:0,spin:Math.random()*6});
-            if(!gooHint){gooHint=true;toast("Gosma branca caindo! Saia da sombra no chão!",2.4)}
-          }
+          e.warn=0;e.state="walk";
+          e.shootT=0.55+Math.random()*0.35; /* logo solta outro: rápido */
+          lastGooAt=elapsed;sfx.splat();
+          /* cocô cai na sombra do aviso, não persegue o herói */
+          eshots.push({x:e.x+31,y:e.y+53,vx:clamp((e.targetX-(e.x+31))/0.82,-440,440),
+            vy:40,life:2.6,grav:853,targetX:e.targetX,delay:0,spin:Math.random()*6});
+          if(!gooHint){gooHint=true;toast("Pombo branco só solta cocô! Saia da sombra no chão!",2.6)}
         }
-      }else if(e.state==="swoop"){
-        var pp=1-Math.max(0,e.stateT)/0.58;
-        var ease2=pp*pp*(3-2*pp);
-        e.x=e.fromX+(e.toX-e.fromX)*ease2;
-        var dive2=Math.sin(Math.min(1,pp*1.15)*Math.PI*0.5);
-        if(pp>0.85)dive2*=1-(pp-0.85)*1.6;
-        e.y=e.fromY+(e.toY-e.fromY)*dive2;
-        e.tilt=0.5;e.phase=elapsed*22;
-        if(e.y>GY-190&&Math.random()<0.6)dust(e.x+31,GY,1);
-        e.stateT-=dt;
-        if(e.stateT<=0){e.state="climb";e.stateT=0.5}
-      }else if(e.state==="climb"){
-        e.tilt=-0.3;e.phase=elapsed*20;
-        e.x+=(hoverX2-e.x)*Math.min(1,dt*4.4);
-        e.y+=(hoverY2-e.y)*Math.min(1,dt*4.4);
-        e.stateT-=dt;
-        if(e.stateT<=0){e.state="walk";e.shootT=0.5+Math.random()*0.35;e.nextAtk="goo"}
       }else{
+        e.state="walk";
         e.x=hoverX2;e.y=hoverY2;e.warn=0;
         e.dir=nearG?(hero.x+26>e.x+31?1:-1):(e.x>prevX?1:-1);
         if(nearG){
           e.shootT-=dt;
           if(e.shootT<=0){
-            if(e.nextAtk==="goo"&&elapsed-lastGooAt<0.4)e.shootT=0.4-(elapsed-lastGooAt);
-            else{e.state="warn";e.stateT=0.45;e.warn=0.5;e.targetX=hero.x+26;sfx.gull();
-              if(e.nextAtk==="swoop"&&!swoopHint){swoopHint=true;
-                toast("Pombo em rasante! Saia da sombra vermelha!",2.4)}}
+            if(elapsed-lastGooAt<0.4)e.shootT=0.4-(elapsed-lastGooAt);
+            else{e.state="warn";e.stateT=0.45;e.warn=0.5;e.targetX=hero.x+26;sfx.gull()}
           }
         }
       }
@@ -2941,12 +2922,17 @@ function drawWarnMarks(){
       ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.fillText(wlabel,0,2);ctx.restore();ctx.textAlign="left";
     }
-    if(e.state==="warn"&&e.nextAtk==="swoop"){
+    if(e.kind==="gull"&&e.state==="warn"){
+      /* sombra de aviso do cocô do pombo branco: marca no chão,
+         pulsando, exatamente onde a gosma branca vai cair */
       var wp2=0.6+Math.sin(elapsed*14)*0.4;
-      ctx.save();ctx.globalAlpha=0.3+wp2*0.3;
-      fillEll(e.targetX-cam,GY+8,62,10,"#f43f4e");ctx.restore();
-      ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#f43f4e";ctx.lineWidth=3.6;
-      ell(e.targetX-cam,GY+8,62,10);ctx.stroke();ctx.restore();
+      ctx.save();ctx.globalAlpha=0.32+wp2*0.3;
+      fillEll(e.targetX-cam,GY+8,46,11,"#f43f4e");ctx.restore();
+      ctx.save();ctx.globalAlpha=0.9;ctx.strokeStyle="#f43f4e";ctx.lineWidth=4;
+      ell(e.targetX-cam,GY+8,46,11);ctx.stroke();
+      ell(e.targetX-cam,GY+8,46*(0.55+wp2*0.2),7);ctx.stroke();ctx.restore();
+      ctx.save();ctx.globalAlpha=0.85;
+      fillEll(e.targetX-cam,GY+8,13,4.5,"#ffffff");ctx.restore();
     }
     ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
