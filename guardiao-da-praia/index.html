@@ -363,7 +363,7 @@ function startLevel(idx){
   if(type==='peixinho'&&lvl.mode==='subida')ey=GROUND_Y-70;
   /* macaco da Fase 5 sentado no coqueiro, nunca flutuando */
   if(type==='macaquinho')ey=GROUND_Y-275;
-  var en={x:ex,y:ey,w:46,h:40,type:type,hp:type==='pedra'?99:1,baseX:ex,baseY:ey,t:rand()*6,shootT:1.05+rand()*1.05,warn:0,alive:true,gray:(idx===1&&type==='caranguejo'),rot:0,leap:rand()*3,face:-1,onPalm:type==='macaquinho'};
+  var en={x:ex,y:ey,w:46,h:40,type:type,hp:type==='pedra'?99:((idx===1&&type==='caranguejo')?2:1),baseX:ex,baseY:ey,t:rand()*6,shootT:1.05+rand()*1.05,warn:0,alive:true,gray:(idx===1&&type==='caranguejo'),rot:0,leap:rand()*3,face:-1,onPalm:type==='macaquinho'};
   if(type==='carvaozinho')en.shootT=.85+rand()*.5;
   if(type==='macaquinho'){
     /* sentado na verga do mastro do navio pirata, agarrado nas cordas */
@@ -406,7 +406,7 @@ function startLevel(idx){
      enemies.push({x:bx2,y:pl.y-40,w:46,h:40,type:'caranguejo',hp:1,baseX:bx2,baseY:pl.y-40,t:k*1.7,shootT:1.6+k*.35,warn:0,alive:true,gray:false,pink:true,rot:0,leap:0,face:-1,onPlatform:pl,patrol:30});
    });
    [1080,2400,3800,5200,6600,7900].forEach(function(cx2,k){
-     enemies.push({x:cx2,y:GROUND_Y-40,w:46,h:40,type:'caranguejo',hp:1,baseX:cx2,baseY:GROUND_Y-40,t:k*2.1,shootT:1.7+k*.8,warn:0,alive:true,gray:true,pink:false,rot:0,leap:0,face:-1});
+     enemies.push({x:cx2,y:GROUND_Y-40,w:46,h:40,type:'caranguejo',hp:2,baseX:cx2,baseY:GROUND_Y-40,t:k*2.1,shootT:1.7+k*.8,warn:0,alive:true,gray:true,pink:false,rot:0,leap:0,face:-1});
    });
  }
  if(idx===3){
@@ -429,8 +429,9 @@ function startLevel(idx){
  }
  if(idx===1){
    /* Fase 2 é mar embaixo: atravessa pulando de pedra em pedra, o
-      caminho inteiro até o Peixe Rei, vãos justos de ~95px e uma
-      pedra grande de arena no fim, com respiro antes do chefão */
+      caminho inteiro até o Peixe Rei, vãos justos de ~95px, respiro
+      antes do chefão e arena de 3 pedras no mar com ondas: o Peixe
+      Rei mora nos 2 vãos de água entre elas e pula de um para outro */
    var stoneSpecs=[[30,300,428]],stx=430,sti=0;
    var stW=[170,120,230,150,110,260,140,110,240,150,200,120,260,140];
    var stY=[402,438,398,432,392,426,398,440,404,434,396,442,410,428];
@@ -441,13 +442,17 @@ function startLevel(idx){
    }
    var lastStone=stoneSpecs[stoneSpecs.length-1];
    var arenaX=lastStone[0]+lastStone[1]+98;
-   stoneSpecs.push([arenaX,WORLD_W-80-arenaX,428]); /* arena ampla do Peixe Rei */
+   /* arena do Peixe Rei: 3 pedras no mar, 2 vãos de água entre elas */
+   stoneSpecs.push([arenaX,300,428,1]);
+   stoneSpecs.push([arenaX+410,260,410,1]);
+   stoneSpecs.push([arenaX+780,WORLD_W-80-(arenaX+780),428,1]);
    platforms=stoneSpecs.map(function(sp){
-     return {x:sp[0],y:sp[2],w:sp[1],h:20,stone:true};});
+     return {x:sp[0],y:sp[2],w:sp[1],h:20,stone:true,arena:sp[3]===1};});
    player.x=140;player.y=428-64;player.safeX=170;player.safeY=428-64;
    /* poucas conchas guiando: arco curto sobre vãos alternados */
    pickups=[];blocks=[];
    for(var gi=0;gi<stoneSpecs.length-1;gi++){
+     if(gi>=stoneSpecs.length-4)continue; /* arena limpa: sem concha no vão do chefão */
      var a=stoneSpecs[gi],b=stoneSpecs[gi+1];
      var gapX=(a[0]+a[1]+b[0])/2,gapTop=Math.min(a[2],b[2]);
      if(gi%3===0)for(var gj=0;gj<3;gj++)
@@ -462,7 +467,7 @@ function startLevel(idx){
      if(sp[1]>=230&&d<midDist){midDist=d;midStone=spi;}
    });
    stoneSpecs.forEach(function(sp,spi){
-     if(spi===0||spi===stoneSpecs.length-1||sp[1]<230||spi%4!==2&&spi!==midStone)return;
+     if(spi===0||spi>=stoneSpecs.length-3||sp[1]<230||spi%4!==2&&spi!==midStone)return;
      var bcx4=sp[0]+sp[1]/2,by4=sp[2]-172;
      if(spi===midStone){
        blocks.push({x:bcx4-89,y:by4,w:54,h:54,broken:false,bump:0,kind:'question'});
@@ -470,21 +475,22 @@ function startLevel(idx){
        blocks.push({x:bcx4+35,y:by4,w:54,h:54,broken:false,bump:0,kind:'question'});
      }else blocks.push({x:bcx4-27,y:by4,w:54,h:54,broken:false,bump:0,kind:'question'});
    });
-   /* peixes na água em vãos espaçados; caranguejos cinza só em
-      algumas pedras grandes, um desafio de cada vez */
+   /* mais peixes na água: um vão sim, um não, sempre com um vão
+      livre de respiro entre eles e o vão antes da arena livre;
+      caranguejos cinza só em algumas pedras grandes, um de cada vez */
    enemies=[];
    for(var fi=0;fi<stoneSpecs.length-1;fi++){
-     if(fi%3!==1)continue;
+     if(fi%2!==1||fi>=stoneSpecs.length-4)continue;
      var fa=stoneSpecs[fi],fb=stoneSpecs[fi+1];
      var fx4=(fa[0]+fa[1]+fb[0])/2;
      enemies.push({x:fx4-23,y:GROUND_Y-72,w:46,h:40,type:'peixinho',hp:1,
-       baseX:fx4-23,baseY:GROUND_Y-72,t:fi*1.9,shootT:1.5+(fi%5)*.4,warn:0,alive:true,
-       rot:0,leap:1.4+(fi%4)*.8,face:-1,swimAmp:24,leapH:52});
+       baseX:fx4-23,baseY:GROUND_Y-72,t:fi*1.9,shootT:2.3+((fi-1)/2%4)*.65,warn:0,alive:true,
+       rot:0,leap:1.4+(fi%4)*.8,face:-1,swimAmp:15,leapH:52});
    }
    stoneSpecs.forEach(function(sp,spi){
-     if(spi<2||spi>=stoneSpecs.length-1||sp[1]<230||spi%5!==3)return;
+     if(spi<2||spi>=stoneSpecs.length-3||sp[1]<230||spi%5!==3)return;
      var pl5=platforms[spi],cx5=sp[0]+sp[1]/2-23;
-     enemies.push({x:cx5,y:sp[2]-40,w:46,h:40,type:'caranguejo',hp:1,
+     enemies.push({x:cx5,y:sp[2]-40,w:46,h:40,type:'caranguejo',hp:2,
        baseX:cx5,baseY:sp[2]-40,t:spi*2.3,shootT:1.3+(spi%4)*.4,warn:0,alive:true,
        gray:true,rot:0,leap:0,face:-1,onPlatform:pl5,patrol:Math.min(56,sp[1]/2-42)});
    });
@@ -715,7 +721,12 @@ function startLevel(idx){
    var sorted=enemies.slice().sort(function(a,b){return prio(a)-prio(b)||a.x-b.x;});
    var kept=[];
    sorted.forEach(function(e){
-     var clash=kept.some(function(k){return Math.abs(k.x-e.x)<320&&(idx===5?Math.abs(k.y-e.y)<70:true);});
+     var clash=kept.some(function(k){
+       /* Fase 2: peixe no vão de água e caranguejo cinza na pedra são
+          desafios em sequência (um na água, outro na pedra, os dois
+          com aviso), não aglomerados — os dois ficam */
+       if(idx===1&&(k.type==='peixinho')!==(e.type==='peixinho'))return false;
+       return Math.abs(k.x-e.x)<320&&(idx===5?Math.abs(k.y-e.y)<70:true);});
      if(!clash)kept.push(e);
    });
    enemies=kept;
@@ -777,6 +788,15 @@ function spawnBoss(){
   boss.w=168;boss.h=150;boss.x=(player.x+19<470)?565:205;boss.y=CASTLE_ARENA_Y-150;
   boss.baseX=boss.x;boss.baseY=boss.y;boss.state='idle';boss.stateT=1.6;
   boss.nextAtk='areia';boss.dir=(player.x+19>=boss.x+boss.w/2)?1:-1;boss.face=boss.dir;boss.rot=0;}
+ if(levelIdx===1&&lvl.bossKind==='peixe'){ /* Peixe Rei da Fase 2: mora
+    nos vãos de água entre as 3 pedras da arena e pula de um para
+    outro, com aviso antes do jato e antes do pulo; arena limpa */
+  enemies.forEach(function(e){e.alive=false;});eshots=[];
+  var ap=platforms.slice(-3);
+  boss.spots=[(ap[0].x+ap[0].w+ap[1].x)/2,(ap[1].x+ap[1].w+ap[2].x)/2];
+  boss.spot=0;boss.x=boss.spots[0]-boss.w/2;boss.y=GROUND_Y-114;
+  boss.baseX=boss.x;boss.baseY=boss.y;boss.state='swim';boss.stateT=1.6;
+  boss.nextAtk='jato';boss.face=-1;boss.dir=-1;boss.rot=0;boss.warn=0;boss.marks=null;}
  if(levelIdx===8&&lvl.bossKind==='peixeboi'){ /* Peixe-boi Gigante da Fase 9:
     grande e fofo, nasce nadando ao redor do barquinho, arena limpa */
   enemies.forEach(function(e){e.alive=false;});eshots=[];shots=[];
@@ -797,7 +817,7 @@ function spawnBoss(){
  bossActive=true;arenaPowerTimer=5;
  document.getElementById('bossPanel').style.display='block';
  document.getElementById('bossName').textContent=lvl.bossKind==='tubarao'?'🦈 '+lvl.boss:(lvl.bossKind==='peixeboi'?'🐋 '+lvl.boss:'👑 '+lvl.boss);
- toast(lvl.bossKind==='eremita'?'👑 Eremita Rei no topo! Desvie das sombras das bolas de areia, pule quando ele rolar e acerte com 🐚 Concha!':(lvl.bossKind==='carvao'?'👑 Rei do Carvão! Apague ele com a pistola de água 💦 e desvie das sombras na areia!':(lvl.bossKind==='peixeboi'?'🐋 Peixe-boi Gigante! Desvie das ondinhas, do jato e do espirro; acerte com o arpão 🔱!':(lvl.bossKind==='tubarao'?'🦈 O Tubarão quer te comer! Desvie da mordida na onda e acerte com ⭐ Estrela!':(lvl.bossKind==='cachorrao'?'👑 Cachorro Grande! Suba nas plataformas para fugir da mordida 🐾':(lvl.bossKind==='macaco'?'👑 Capitão Macaco no convés do navio pirata! Desvie das bombas 💣 e acerte com '+lvl.power+'!':(lvl.bossKind==='picole'?'👑 Picolé Rei! Desvie dos restinhos que caem 🍧 e acerte com '+lvl.power+'!':(lvl.bossKind==='peixe'?'👑 Peixe Rei na água! Desvie dos jatos 💦 e acerte com '+lvl.power+'!':(lvl.bossKind==='aguaviva'?'👑 Água-viva Rainha! Desvie do choque ⚡ e acerte com o arpão 🔱!':'👑 '+lvl.boss+'! Use '+lvl.power+' '+lvl.powerName+'!')))))))),3);
+ toast(lvl.bossKind==='eremita'?'👑 Eremita Rei no topo! Desvie das sombras das bolas de areia, pule quando ele rolar e acerte com 🐚 Concha!':(lvl.bossKind==='carvao'?'👑 Rei do Carvão! Apague ele com a pistola de água 💦 e desvie das sombras na areia!':(lvl.bossKind==='peixeboi'?'🐋 Peixe-boi Gigante! Desvie das ondinhas, do jato e do espirro; acerte com o arpão 🔱!':(lvl.bossKind==='tubarao'?'🦈 O Tubarão quer te comer! Desvie da mordida na onda e acerte com ⭐ Estrela!':(lvl.bossKind==='cachorrao'?'👑 Cachorro Grande! Suba nas plataformas para fugir da mordida 🐾':(lvl.bossKind==='macaco'?'👑 Capitão Macaco no convés do navio pirata! Desvie das bombas 💣 e acerte com '+lvl.power+'!':(lvl.bossKind==='picole'?'👑 Picolé Rei! Desvie dos restinhos que caem 🍧 e acerte com '+lvl.power+'!':(lvl.bossKind==='peixe'?'👑 Peixe Rei pulando entre as pedras! Saia das marcas dos jatos 💦 e acerte com '+lvl.power+'!':(lvl.bossKind==='aguaviva'?'👑 Água-viva Rainha! Desvie do choque ⚡ e acerte com o arpão 🔱!':'👑 '+lvl.boss+'! Use '+lvl.power+' '+lvl.powerName+'!')))))))),3);
  bossSound(lvl,false);shake=6;updateHUD();
 }
 function hurtPlayer(fromX,gentle){
@@ -864,7 +884,7 @@ function respawnAtBoss(){
  state='play';winTimer=-1;diedAtBoss=false;
  shots=[];eshots=[];floaters=[];
  powerAmmo=Math.max(powerAmmo,(levelIdx===8||levelIdx===10)?8:6);
- if(levelIdx===1){player.x=WORLD_W-760;player.y=428-64;player.safeX=WORLD_W-760;player.safeY=428-64;}
+ if(levelIdx===1){player.x=WORLD_W-980;player.y=428-64;player.safeX=WORLD_W-980;player.safeY=428-64;}
  else if(levelIdx===5){player.x=170;player.y=CASTLE_ARENA_Y-64;player.safeX=170;player.safeY=CASTLE_ARENA_Y-64;}
  else if(levelIdx===7){player.x=WORLD_W-880;player.y=225;}
  else if(levelIdx===8){player.x=WORLD_W-880;player.y=GROUND_Y-130;if(f9)f9.stage='peixeboi';}
@@ -1052,6 +1072,11 @@ function damageBoss(amount){
     estrelinhas e não apanha de novo até se recuperar */
    boss.state='dizzy';boss.stateT=1.7;boss.warn=0;boss.rot=0;
    boss.nextAtk=boss.nextAtk==='areia'?'rolar':'areia';sfx('turtleDizzy');}
+ if(boss.kind==='peixe'&&levelIdx===1){ /* tomou o golpe: cancela o
+    aviso e fica tonto no vão; depois recomeça com aviso inteiro
+    (se estava pulando, termina o pulo primeiro) */
+   boss.warn=0;boss.marks=null;
+   if(boss.state!=='leap'){boss.state='swim';boss.stateT=1.25;}}
  if(boss.kind!=='cachorrao'&&boss.kind!=='eremita'&&!(boss.kind==='peixeboi'&&levelIdx===8)&&!(boss.kind==='tubarao'&&levelIdx===10))boss.atkT=clamp(boss.atkT,2.0,2.2);
  burst(boss.x+boss.w/2,boss.y+boss.h/2,'#fde047',14);
  floater(boss.x+boss.w/2,boss.y-14,'💥');updateHUD();
@@ -1092,6 +1117,13 @@ function damageEnemy(e,viaStomp,source){
    floater(e.x+31,e.y-16,'💫');return;
  }
  e.hp--;sfx('hit');burst(e.x+23,e.y+20,'#fff',8);
+ if(e.hp>0){ /* caranguejo cinza em qualquer fase da Praia: o primeiro
+    golpe trinca a casca e deixa ele tonto; o segundo mata e ele some */
+   e.cracked=true;e.dizzyT=1.15;e.warn=0;e.shootT=Math.max(e.shootT||0,1.95);
+   burst(e.x+23,e.y+16,'#9ca3af',14);burst(e.x+23,e.y+16,'#e5e7eb',8);
+   floater(e.x+23,e.y-20,'💫 trincou! Mais 1 golpe!');
+   sfx('stone');sfx('turtleDizzy');shake=Math.max(shake,2.4);return;
+ }
  if(e.hp<=0&&viaStomp){ /* achata tonto com estrelinhas antes de sumir */
    e.squashT=.62;shells+=2;addScore(30);enemyDefeated(e);
    burst(e.x+23,e.y+16,'#fde047',14);floater(e.x+23,e.y-18,'💫 🐚+2');updateHUD();return;}
@@ -1196,7 +1228,7 @@ function update(dt){
  }
  var prevBottom=p.y+p.h;
  p.x+=p.vx*dt;p.y+=p.vy*dt;
- var leftBound=levelIdx===5?(bossActive?118:24):(bossActive?WORLD_W-980:30);
+ var leftBound=levelIdx===5?(bossActive?118:24):(bossActive?(levelIdx===1?WORLD_W-1250:WORLD_W-980):30);
  p.x=clamp(p.x,leftBound,levelIdx===5?(bossActive?788:820):WORLD_W-90);
  if(lvl.mode==='agua')p.y=clamp(p.y,54,GROUND_Y-p.h-8);
  if(levelIdx===8)p.y=clamp(p.y,288,GROUND_Y-p.h-6);
@@ -1474,7 +1506,15 @@ function update(dt){
  });
  /* inimigos */
  enemies.forEach(function(e){
-   if(!e.alive)return;e.t+=dt;
+   if(!e.alive)return;
+   if(e.dizzyT>0){ /* caranguejo cinza trincado: tonto, parado e sem
+      atirar nem machucar; o segundo golpe (pisão, soco, sandália
+      ou poder) mata ele */
+     e.dizzyT-=dt;e.warn=0;
+     if(overlap(p,e)&&p.vy>110&&p.y+p.h-e.y<36){damageEnemy(e,true);stompBounce(e);}
+     return;
+   }
+   e.t+=dt;
    if(e.squashT>0){e.squashT-=dt;if(e.squashT<=0)e.alive=false;return;}
    if(Math.abs(e.x-p.x)>1550||Math.abs(e.y-p.y)>1150)return; /* longe: dorme até o herói chegar perto */
    if(e.type==='tartaruga'){updateTurtle(e,dt);return;}
@@ -1486,12 +1526,16 @@ function update(dt){
    else if(e.type==='macaquinho'){ /* na verga do mastro, rindo e balançando nas cordas */
      e.x=e.baseX+Math.sin(e.t*1.6)*5;e.y=e.baseY+Math.abs(Math.sin(e.t*3))*3;}
    else if(e.type==='peixinho'&&(lvl.mode==='subida'||lvl.decor==='jetski')){
-     /* mora na superfície da água e pula baixinho a partir dela, voltando para ela */
-     var cyc=(e.t+e.leap)%3.6;
+     /* mora na superfície da água e pula baixinho a partir dela, voltando
+        para ela; na Fase 2 o descanso é maior, com splash de aviso
+        antes do pulo, para a travessia ser justa */
+     var cycLen=levelIdx===1?4.2:3.6,cyc=(e.t+e.leap)%cycLen;
      e.x=e.baseX+Math.sin(e.t*.9)*(e.swimAmp||64);
      if(cyc<.9){var ph=cyc/.9;e.y=e.baseY-Math.sin(ph*Math.PI)*(e.leapH||68);e.rot=Math.cos(ph*Math.PI)*-.7;
        if(ph<.14||ph>.86){if(Math.random()<.6)burst(e.x+23,GROUND_Y-46,'#e0f2fe',4);}}
-     else{e.y=e.baseY+Math.sin(e.t*3.2)*4;e.rot=Math.sin(e.t*3.2)*.1;}
+     else{e.y=e.baseY+Math.sin(e.t*3.2)*4;e.rot=Math.sin(e.t*3.2)*.1;
+       if(levelIdx===1&&cyc>cycLen-.65&&Math.random()<.4)
+         burst(e.x+23,GROUND_Y-44,'#e0f2fe',3);}
    }
    else if(e.type==='peixinho'){e.x=e.baseX+Math.sin(e.t*1.3)*60;e.y=e.baseY+Math.sin(e.t*3.2)*22;e.rot=0;}
    else if(e.type==='nuvemzinha'){e.x=e.baseX+Math.sin(e.t*.8)*80;e.y=e.baseY+Math.sin(e.t*2)*14;}
@@ -1524,7 +1568,7 @@ function update(dt){
    var pinkCrab=(e.type==='caranguejo'&&e.pink&&!bossActive); /* caranguejo rosa igual ao HD: garra levantada com bola de areia normal, em arco com sombra de aviso */
    var coalCrab=(e.type==='carvaozinho'&&!bossActive); /* caranguejo preto da Fase 12: garra levantada e carvão quente em arco */
    var canShoot=mudCrab||pinkCrab||coalCrab||['gaivota','pombo','macaquinho','peixinho','nuvemzinha'].indexOf(e.type)>=0;
-   var inRange=pinkCrab?(dist<640&&Math.abs((p.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<545:dist<650));
+   var inRange=pinkCrab?(dist<640&&Math.abs((p.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<(levelIdx===1?460:545):dist<650));
    if(canShoot&&inRange&&winTimer<0){
      e.shootT-=dt;
      if(e.shootT<.55)e.warn=.55;
@@ -1556,7 +1600,7 @@ function update(dt){
            var T=1.18,gL=780;
            eshots.push({x:e.x+23,y:e.y-6,vx:((p.x+19)-(e.x+23))/T,vy:((p.y+26)-(e.y-6))/T-.5*gL*T,icon:'🖤',kind:'lama',life:2.6,grav:gL});
            sfx('mud');
-           if(!mudHint){mudHint=true;toast('🦀 Caranguejo cinza jogando gosma de lama! Desvie 🖤',2.2);}
+           if(!mudHint){mudHint=true;toast('🦀 Caranguejo cinza jogando gosma de lama! Desvie — ele aguenta 2 golpes, o primeiro trinca a casca!',2.6);}
          }
        }else if(coalCrab){
          /* um carvão quente por vez no ar, em arco até o herói,
@@ -1569,7 +1613,7 @@ function update(dt){
            if(!coalHint){coalHint=true;toast('🦀 Caranguejo de carvão jogando carvão quente! Desvie ou apague com 💦',2.4);}
          }
        }else{
-         e.shootT=(e.type==='gaivota'||e.type==='pombo')?2.3+Math.random()*.9:2.65+Math.random()*1.0;
+         e.shootT=(e.type==='gaivota'||e.type==='pombo')?2.3+Math.random()*.9:((e.type==='peixinho'&&levelIdx===1)?3.7+Math.random()*1.1:2.65+Math.random()*1.0);
          var icon=e.type==='peixinho'?'💧':(e.type==='macaquinho'?'🥥':(e.type==='nuvemzinha'?'⚡':'🤍'));
          var dx2=(p.x+19)-(e.x+23);
          if(e.type==='peixinho'){
@@ -1878,12 +1922,93 @@ function update(dt){
      boss.baseX=boss.x;boss.baseY=boss.y;
    }
    else if(k==='peixe'){
-     /* Peixe Rei mora na água: corpo na superfície, pulo baixo a partir dela */
-     boss.x=WORLD_W-610+Math.sin(bt*.85)*105;
-     var bcyc=bt%4.6;
-     if(bcyc<1){var bph=bcyc/1;boss.y=GROUND_Y-114-Math.sin(bph*Math.PI)*60;boss.rot=Math.cos(bph*Math.PI)*-.65;
-       if(Math.random()<.7)burst(boss.x+boss.w/2,GROUND_Y-44,'#e0f2fe',4);}
-     else{boss.y=GROUND_Y-114+Math.sin(bt*2.6)*6;boss.rot=Math.sin(bt*2.6)*.08;}
+     /* Peixe Rei na arena de pedras no mar: nada num vão entre as
+        pedras, avisa e joga jatos nas marcas, avisa e pula em arco
+        por cima da pedra do meio para o outro vão — sempre com
+        aviso e respiro, luta justa */
+     var spots=boss.spots||[WORLD_W-778,WORLD_W-408];
+     var spotX=spots[boss.spot||0];
+     if(boss.recover>0&&boss.state!=='leap'){ /* tonto no vão, se recuperando */
+       boss.warn=0;boss.x=spotX-boss.w/2;
+       boss.y=GROUND_Y-114+Math.sin(bt*3)*5;boss.rot=Math.sin(bt*7)*.09;
+     }else{
+       boss.stateT-=dt;
+       if(boss.state==='warnJet'){ /* aviso: enche a boca, marcas na pedra */
+         boss.warn=.9;boss.face=(p.x+19>=spotX)?1:-1;boss.dir=boss.face;
+         boss.x=spotX-boss.w/2+Math.sin(bt*26)*1.2;
+         boss.y=GROUND_Y-108+Math.sin(bt*9)*3;boss.rot=Math.sin(bt*9)*.05;
+         if(Math.random()<.6)burst(spotX+boss.face*54,GROUND_Y-52,'#e0f2fe',3);
+         if(boss.stateT<=0){
+           sfx('jet');bossSound(lvl,true);
+           burst(spotX+boss.face*56,GROUND_Y-44,'#e0f2fe',14);
+           var mouthX=spotX+boss.face*56,mouthY=GROUND_Y-62;
+           (boss.marks||[]).forEach(function(mk,pj){
+             var Tj2=1.05+pj*.12,gJ2=780;
+             eshots.push({x:mouthX,y:mouthY,vx:(mk.x-mouthX)/Tj2,
+               vy:((mk.y-12)-mouthY)/Tj2-.5*gJ2*Tj2,icon:'💧',kind:'jet',
+               life:2.8,grav:gJ2,delay:pj*.16});
+           });
+           boss.state='swim';boss.stateT=1.15;boss.warn=0;
+           boss.nextAtk='pulo';boss.marks=null;
+         }
+       }else if(boss.state==='warnLeap'){ /* aviso: splash no vão de destino */
+         boss.warn=.9;boss.face=boss.leapDir||1;boss.dir=boss.face;
+         boss.x=spotX-boss.w/2;
+         boss.y=GROUND_Y-110+Math.abs(Math.sin(bt*10))*4;boss.rot=Math.sin(bt*10)*.05;
+         if(Math.random()<.7)burst(spotX,GROUND_Y-42,'#e0f2fe',4);
+         if(Math.random()<.5)burst(spots[1-(boss.spot||0)],GROUND_Y-42,'#bae6fd',3);
+         if(boss.stateT<=0){
+           boss.state='leap';boss.leapT=0;boss.fromX=spotX;
+           boss.toX=spots[1-(boss.spot||0)];
+           sfx('splash');burst(spotX,GROUND_Y-40,'#e0f2fe',18);
+           burst(spotX,GROUND_Y-34,'#7dd3fc',10);
+         }
+       }else if(boss.state==='leap'){ /* arco por cima da pedra do meio */
+         boss.warn=0;boss.leapT=(boss.leapT||0)+dt;
+         var lp=Math.min(1,boss.leapT/1.15);
+         var lx=boss.fromX+(boss.toX-boss.fromX)*lp;
+         boss.face=boss.toX>=boss.fromX?1:-1;boss.dir=boss.face;
+         boss.x=lx-boss.w/2;
+         boss.y=GROUND_Y-114-Math.sin(lp*Math.PI)*145;
+         boss.rot=Math.cos(lp*Math.PI)*-.62;
+         if(Math.random()<.8)particles.push({x:lx-boss.face*52,y:boss.y+boss.h*.72,
+           vx:-boss.face*(30+Math.random()*50),vy:40+Math.random()*60,
+           life:.5,color:'rgba(224,242,254,.9)',r:2.6+Math.random()*3.6});
+         if(lp>=1){
+           boss.spot=1-(boss.spot||0);boss.state='swim';boss.stateT=1.35;
+           boss.rot=0;boss.nextAtk='jato';sfx('splash');
+           shake=Math.max(shake,2.4);
+           burst(boss.toX,GROUND_Y-40,'#e0f2fe',20);
+           burst(boss.toX,GROUND_Y-32,'#7dd3fc',12);
+         }
+       }else{ /* swim: nadando no vão, olhando para o herói */
+         boss.warn=0;boss.face=(p.x+19>=spotX)?1:-1;boss.dir=boss.face;
+         boss.x=spotX-boss.w/2+Math.sin(bt*1.7)*10;
+         boss.y=GROUND_Y-114+Math.sin(bt*2.6)*6;boss.rot=Math.sin(bt*2.6)*.07;
+         if(boss.stateT<=0){
+           boss.needAtk=false;
+           if(boss.nextAtk==='pulo'){
+             boss.state='warnLeap';boss.stateT=.85;boss.warn=.9;
+             boss.leapDir=spots[1-(boss.spot||0)]>spotX?1:-1;
+             boss.face=boss.leapDir;sfx('splash');
+             if(!boss.hintedLeap){boss.hintedLeap=true;
+               toast('🐟 Ele vai pular para o outro vão! Olha o splash onde ele vai cair!',2.4);}
+           }else{
+             boss.state='warnJet';boss.stateT=.9;boss.warn=.9;
+             boss.face=(p.x+19>=spotX)?1:-1;sfx('jet');
+             boss.marks=[-1,0,1].map(function(off){
+               var tx=clamp(p.x+19+off*125,WORLD_W-1010,WORLD_W-100),ty=GROUND_Y-26;
+               platforms.forEach(function(pl){
+                 if(tx>pl.x&&tx<pl.x+pl.w)ty=pl.y;});
+               return {x:tx,y:ty};
+             });
+             if(!boss.hintedJet){boss.hintedJet=true;
+               toast('💦 Saia das marcas na pedra! Os jatos vão cair ali!',2.4);}
+           }
+         }
+       }
+     }
+     boss.baseX=boss.x;boss.baseY=boss.y;
    }
    else if(k==='macaco'){
      /* Capitão Macaco no convés do navio pirata */
@@ -2023,11 +2148,11 @@ function update(dt){
      else boss.y=gyB+Math.sin(bt*2.4)*4;
    }
    else{boss.x=boss.baseX-90+Math.sin(bt*1.15)*120;boss.y=GROUND_Y-160-Math.abs(Math.sin(bt*2.4))*44;}
-   if(k!=='cachorrao'&&k!=='eremita'&&!(k==='peixeboi'&&levelIdx===8)&&!(k==='tubarao'&&levelIdx===10)){
+   if(k!=='cachorrao'&&k!=='eremita'&&k!=='peixe'&&!(k==='peixeboi'&&levelIdx===8)&&!(k==='tubarao'&&levelIdx===10)){
      if(Math.abs(boss.x-prevBossX)>.04)boss.face=boss.x>prevBossX?1:-1;
      if(k==='macaco')boss.face=(p.x+19>=boss.x+boss.w/2)?1:-1;
    }
-   if(k==='eremita'||(k==='peixeboi'&&levelIdx===8)||(k==='tubarao'&&levelIdx===10)){
+   if(k==='eremita'||k==='peixe'||(k==='peixeboi'&&levelIdx===8)||(k==='tubarao'&&levelIdx===10)){
      /* ataques já tratados nas máquinas de estados acima */
    }else if(k==='cachorrao'){
      boss.stateT-=dt;
@@ -2167,10 +2292,14 @@ function update(dt){
      if(k==='peixeboi'&&levelIdx!==8)burst(bx-60,GROUND_Y-10,'#e0f2fe',18);
    }
    }
-   if(overlap(p,boss)&&!(k==='eremita'&&boss.state==='dizzy')&&!(k==='peixeboi'&&levelIdx===8)&&!(k==='tubarao'&&levelIdx===10))hurtPlayer(boss.x+boss.w/2);
+   if(overlap(p,boss)&&!(k==='eremita'&&boss.state==='dizzy')&&!(k==='peixe'&&boss.recover>0)&&!(k==='peixeboi'&&levelIdx===8)&&!(k==='tubarao'&&levelIdx===10))hurtPlayer(boss.x+boss.w/2);
    /* poder extra aparece na arena para nunca travar a luta */
    arenaPowerTimer-=dt;
-   if(arenaPowerTimer<=0){arenaPowerTimer=9;pickups.push(levelIdx===1?{x:WORLD_W-880+Math.random()*150,y:428-46,kind:'power',taken:false,bob:0}:(levelIdx===5?{x:200+Math.random()*520,y:CASTLE_ARENA_Y-70,kind:'power',taken:false,bob:0}:{x:WORLD_W-760+Math.random()*260,y:GROUND_Y-70,kind:'power',taken:false,bob:0}));}
+   if(arenaPowerTimer<=0){arenaPowerTimer=9;
+     if(levelIdx===1){ /* em cima de uma das 3 pedras da arena */
+       var aps=platforms.slice(-3),apick=aps[Math.floor(Math.random()*3)];
+       pickups.push({x:apick.x+apick.w/2,y:apick.y-46,kind:'power',taken:false,bob:0});
+     }else pickups.push(levelIdx===5?{x:200+Math.random()*520,y:CASTLE_ARENA_Y-70,kind:'power',taken:false,bob:0}:{x:WORLD_W-760+Math.random()*260,y:GROUND_Y-70,kind:'power',taken:false,bob:0});}
  }
  if(winTimer>=0){
    winTimer-=dt;
@@ -3038,6 +3167,14 @@ function drawStone(pl){
  ctx.beginPath();ctx.ellipse(cx,GROUND_Y-18,pl.w*.4+Math.cos(time*2.2+seed)*6,8.5,0,0,7);ctx.stroke();
  ell(cx-pl.w*.34,GROUND_Y-26,26,5,'rgba(255,255,255,.9)');
  ell(cx+pl.w*.36,GROUND_Y-24,22,4.5,'rgba(255,255,255,.85)');
+ if(pl.arena){ /* arena do Peixe Rei: ondas maiores batendo nas pedras */
+   ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=4.2;
+   ctx.beginPath();ctx.ellipse(cx,GROUND_Y-22,pl.w*.54+Math.sin(time*3+seed)*6,14,0,Math.PI*.05,Math.PI*.95);ctx.stroke();
+   ell(pl.x+16,GROUND_Y-38+Math.sin(time*4.4+seed)*4,30,6.4,'rgba(255,255,255,.95)');
+   ell(pl.x+pl.w-16,GROUND_Y-36+Math.cos(time*4+seed)*4,27,6,'rgba(255,255,255,.92)');
+   ell(pl.x+34,GROUND_Y-30,18,4.4,'rgba(186,230,253,.9)');
+   ell(pl.x+pl.w-36,GROUND_Y-29,16,4.2,'rgba(186,230,253,.88)');
+ }
  /* corpo e topo da rocha recortados na largura exata da pedra */
  ctx.save();ctx.beginPath();ctx.rect(pl.x,top-12,pl.w,bottom-top+20);ctx.clip();
  var g=ctx.createLinearGradient(0,top,0,bottom);
@@ -4864,7 +5001,8 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
  else{ctx.shadowColor='rgba(0,40,70,.30)';ctx.shadowBlur=PERF.low?0:6;ctx.shadowOffsetY=PERF.low?0:4;}
  var wob=Math.sin(t*6)*2;
  if(kind==='caranguejo'||kind==='carvaozinho'){
-   var gray=variant==='gray',pink=variant==='pink';
+   var gray=variant==='gray'||variant==='grayCracked'||variant==='grayDizzy',pink=variant==='pink';
+   var cracked=variant==='grayCracked'||variant==='grayDizzy',crabDizzy=variant==='grayDizzy';
    var body=kind==='carvaozinho'?'#292524':(gray?'#6b7280':(pink?'#ec4899':'#ef4444'));
    ell(0,8,26,17,body);ell(0,14,18,10,kind==='carvaozinho'?'#44403c':(gray?'#d1d5db':(pink?'#fbcfe8':'#fca5a5')));
    ell(-9,-3,13,7,gray?'rgba(255,255,255,.35)':'rgba(255,255,255,.4)');
@@ -4892,8 +5030,24 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
      ctx.beginPath();ctx.moveTo(i*14,20);
      ctx.lineTo(i*20+legSwing,32-Math.abs(legSwing)*.35);ctx.stroke();
    }
+   if(cracked){ /* casca trincada do primeiro golpe, bem visível */
+     ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=4.4;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(2,1);ctx.lineTo(-3,8);ctx.lineTo(4,16);ctx.lineTo(0,23);
+     ctx.moveTo(2,1);ctx.lineTo(12,-3);ctx.lineTo(19,2);
+     ctx.moveTo(-3,8);ctx.lineTo(-14,5);ctx.lineTo(-21,10);ctx.stroke();
+     ctx.strokeStyle='#1f2937';ctx.lineWidth=2.6;
+     ctx.beginPath();ctx.moveTo(-4,-7);ctx.lineTo(2,1);ctx.lineTo(-3,8);ctx.lineTo(4,16);ctx.lineTo(0,23);
+     ctx.moveTo(2,1);ctx.lineTo(12,-3);ctx.lineTo(19,2);
+     ctx.moveTo(-3,8);ctx.lineTo(-14,5);ctx.lineTo(-21,10);ctx.stroke();
+   }
    ctx.strokeStyle=gray?'#374151':(pink?'#9d174d':'#7f1d1d');ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-8,-6);ctx.lineTo(-10,-18);ctx.moveTo(8,-6);ctx.lineTo(10,-18);ctx.stroke();
-   circ(-10,-20,6,'#fff');circ(10,-20,6,'#fff');circ(-10,-20,3,'#111');circ(10,-20,3,'#111');
+   circ(-10,-20,6,'#fff');circ(10,-20,6,'#fff');
+   if(crabDizzy){ /* olhinhos em X de tonto */
+     ctx.strokeStyle='#111';ctx.lineWidth=2.6;ctx.lineCap='round';
+     ctx.beginPath();
+     ctx.moveTo(-13,-23);ctx.lineTo(-7,-17);ctx.moveTo(-7,-23);ctx.lineTo(-13,-17);
+     ctx.moveTo(7,-23);ctx.lineTo(13,-17);ctx.moveTo(13,-23);ctx.lineTo(7,-17);ctx.stroke();
+   }else{circ(-10,-20,3,'#111');circ(10,-20,3,'#111');}
    if(kind==='carvaozinho')emoji('🔥',0,-34,warn>0?29:22);
  }else if(kind==='gaivota'||kind==='pombo'){
    var flap=Math.sin(t*11)*16,bodyC=kind==='pombo'?'#94a3b8':'#f8fafc';
@@ -6021,6 +6175,18 @@ function render(){
    var sc=e.type==='pedra'?1.25:1.04;
    var cxE=e.x+e.w/2,cyE=e.y+e.h/2,faceE=e.face||-1;
    if(e.type==='peixinho'&&(lvl.mode==='subida'||lvl.decor==='jetski')){
+     if(levelIdx===1&&e.squashT<=0){
+       /* Fase 2: sombra crescendo + splash avisam o pulo; durante o
+          pulo, a sombra dele fica na água */
+       var fcyc=(e.t+e.leap)%4.2;
+       if(fcyc>3.55){var wp=(fcyc-3.55)/.65;
+         ell(cxE,GROUND_Y-31,26+wp*30,7+wp*4,'rgba(8,47,73,'+(.18+wp*.3)+')');
+         ctx.strokeStyle='rgba(255,255,255,'+(.45+wp*.5)+')';ctx.lineWidth=3;ctx.lineCap='round';
+         ctx.beginPath();ctx.ellipse(cxE,GROUND_Y-31,20+wp*42,6+wp*6,0,0,7);ctx.stroke();
+         ell(cxE-18-wp*16,GROUND_Y-38-wp*8,5,3,'rgba(255,255,255,.9)');
+         ell(cxE+18+wp*16,GROUND_Y-38-wp*8,5,3,'rgba(255,255,255,.9)');
+       }else if(e.y<e.baseY-8)ell(cxE,GROUND_Y-31,34,8,'rgba(8,47,73,.28)');
+     }
      /* peixe dentro da água do mar (sem poçinha): só ondinhas ao
         redor dele na superfície, metade submerso */
      ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.lineCap='round';
@@ -6079,10 +6245,10 @@ function render(){
      var sqP=Math.sin(Math.min(1,(0.62-e.squashT)/0.62)*Math.PI);
      ctx.translate(cxE,sqBase);ctx.scale(faceE*(1.32+.18*sqP),.4+.1*(1-sqP));
      ctx.translate(-cxE,-sqBase);
-   }else{ctx.translate(cxE,cyE);ctx.scale(faceE,1);ctx.translate(-cxE,-cyE);}
-   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.gray?'gray':(e.pink?'pink':null));
+   }else{ctx.translate(cxE,cyE);if(e.dizzyT>0)ctx.rotate(Math.sin(time*9)*.07);ctx.scale(faceE,1);ctx.translate(-cxE,-cyE);}
+   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.gray?(e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray')):(e.pink?'pink':null));
    ctx.restore();
-   if(e.squashT>0)for(var sqs=0;sqs<3;sqs++){
+   if(e.squashT>0||e.dizzyT>0)for(var sqs=0;sqs<3;sqs++){
      var sqa=time*5.2+sqs*2.1;
      emoji('⭐',cxE+Math.cos(sqa)*30,e.y-16+Math.sin(sqa)*6,19);
    }
@@ -6100,22 +6266,49 @@ function render(){
      ctx.globalAlpha=.55+.45*Math.abs(Math.sin(time*10));
    }
    if(boss.kind==='peixe'){
-     /* Peixe Rei dentro da água: poça grande, metade submerso */
-     ell(bcx,GROUND_Y-30,158,24,'rgba(7,89,133,.9)');
-     ell(bcx,GROUND_Y-34,126,18,'rgba(14,165,233,.78)');
-     ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=4;
-     ctx.beginPath();ctx.ellipse(bcx,GROUND_Y-30,158,24,0,0,7);ctx.stroke();
-     ctx.strokeStyle='rgba(186,230,253,.85)';ctx.lineWidth=3;
-     ctx.beginPath();ctx.ellipse(bcx,GROUND_Y-30,92+Math.sin(time*5)*10,14,0,0,7);ctx.stroke();
+     /* Peixe Rei entre as pedras da arena: ondas nos dois vãos,
+        sombra dele na água/pedra, marcas dos jatos e do pulo */
+     var bSpots=boss.spots||[WORLD_W-778,WORLD_W-408];
+     bSpots.forEach(function(sx,si){
+       ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=3.6;ctx.lineCap='round';
+       ctx.beginPath();ctx.ellipse(sx,GROUND_Y-30,58+Math.sin(time*3.4+si*2)*7,11,0,Math.PI*.06,Math.PI*.94);ctx.stroke();
+       ctx.strokeStyle='rgba(186,230,253,.8)';ctx.lineWidth=2.8;
+       ctx.beginPath();ctx.ellipse(sx,GROUND_Y-27,40+Math.cos(time*4.1+si*2)*6,8,0,Math.PI*.08,Math.PI*.92);ctx.stroke();
+       ell(sx-46,GROUND_Y-36,17,4,'rgba(255,255,255,.9)');
+       ell(sx+48,GROUND_Y-35,15,3.8,'rgba(255,255,255,.85)');
+     });
+     var shY=GROUND_Y-30;
+     platforms.forEach(function(pl){
+       if(bcx>pl.x&&bcx<pl.x+pl.w)shY=pl.y+8;});
+     ell(bcx,shY,72,11,'rgba(8,47,73,.30)');
+     if(boss.state==='warnLeap'){ /* onde ele vai cair: anéis + splash */
+       var landX=bSpots[1-(boss.spot||0)],lPulse=1+Math.sin(time*12)*.16;
+       ell(landX,GROUND_Y-30,56*lPulse,13*lPulse,'rgba(14,165,233,.42)');
+       ctx.strokeStyle='rgba(255,255,255,.96)';ctx.lineWidth=3.6;
+       ctx.beginPath();ctx.ellipse(landX,GROUND_Y-30,56*lPulse,13*lPulse,0,0,7);ctx.stroke();
+       ctx.strokeStyle='rgba(2,132,199,.96)';ctx.lineWidth=3;
+       ctx.beginPath();ctx.ellipse(landX,GROUND_Y-30,34*lPulse,8.5*lPulse,0,0,7);ctx.stroke();
+       emoji('💦',landX,GROUND_Y-76+Math.sin(time*10)*5,34);
+     }
+     if(boss.state==='warnJet'&&boss.marks)boss.marks.forEach(function(mk){
+       var mPulse=1+Math.sin(time*12)*.15;
+       ell(mk.x,mk.y+5,42*mPulse,10*mPulse,'rgba(14,165,233,.40)');
+       ctx.strokeStyle='rgba(255,255,255,.96)';ctx.lineWidth=3.4;
+       ctx.beginPath();ctx.ellipse(mk.x,mk.y+5,42*mPulse,10*mPulse,0,0,7);ctx.stroke();
+       ctx.strokeStyle='rgba(2,132,199,.96)';ctx.lineWidth=2.8;
+       ctx.beginPath();ctx.ellipse(mk.x,mk.y+5,24*mPulse,6.5*mPulse,0,0,7);ctx.stroke();
+       emoji('💦',mk.x,mk.y-34+Math.sin(time*10)*4,26);
+     });
      ctx.save();ctx.translate(bcx,bcy);ctx.rotate((boss.rot||0)*faceB);ctx.scale(faceB,1);
      ctx.translate(-bcx,-bcy);
      drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,boss.warn);
      ctx.restore();
-     if(boss.y>GROUND_Y-142){
-       ell(bcx,GROUND_Y-24,148,19,'rgba(14,165,233,.52)');
-       ell(bcx-70,GROUND_Y-38,52,7,'rgba(255,255,255,.92)');
-       ell(bcx+76,GROUND_Y-36,44,6,'rgba(255,255,255,.88)');
+     if(boss.y>GROUND_Y-142){ /* onda da frente cobrindo a metade de baixo */
+       ell(bcx,GROUND_Y-24,86,15,'rgba(14,165,233,.52)');
+       ell(bcx-58,GROUND_Y-38,40,6.4,'rgba(255,255,255,.92)');
+       ell(bcx+60,GROUND_Y-36,36,6,'rgba(255,255,255,.88)');
      }
+     if(boss.state==='warnJet')emoji('💦',bcx+faceB*72,boss.y+18+Math.sin(time*11)*4,30);
    }else if(boss.kind==='picole'){
      ctx.save();ctx.translate(bcx,bcy);ctx.rotate((boss.rot||0)*faceB);ctx.scale(faceB,1);
      ctx.translate(-bcx,-bcy);
