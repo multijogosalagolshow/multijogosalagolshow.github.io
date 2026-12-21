@@ -1750,145 +1750,7 @@ function update(dt){
     for(i=0;i<enemies.length;i++){e=enemies[i];
       if(e.alive&&e.squash<=0&&e.fly<=0&&overlap(fist,e)){
         if(e.kind==="turtle")turtleHit(e,false);
-        else if(e.kind==="siri"||e.kind==="estrela"||e.kind==="aguaviva"||e.kind==="garca"){
-      /* inimigos do Rio Vermelho (Festa de Iemanjá), regras
-         próprias em qualquer fase futura: siri AZUL avisa
-         erguendo a pinça e dá o beliscão avançando; estrela-
-         do-mar avisa e ROLA pela areia; água-viva fica no
-         raso (não sai da água), avisa brilhando e solta o
-         CHOQUE em anel; garça voa alto, avisa e dá RASANTE.
-         Todos avisam antes, com respiro, e morrem no pisão/
-         soco/sandalhada/flores (super mata no pisão). */
-      var rGY=GY,rcx=e.x+e.w/2,rdx=(hero.x+26)-rcx,radx=Math.abs(rdx);
-      var rNear=winTimer<0&&radx<Math.min(620,W*0.78)&&Math.abs((hero.y+42)-(e.y+e.h/2))<380;
-      if(e.kind==="siri"){
-        if(e.state==="warn"){
-          e.warn=0.5;e.y=rGY-e.h;e.dir=e.targetX<rcx?-1:1;
-          if(Math.random()<0.5)dust(rcx+e.dir*32,rGY,1);
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="dash";e.stateT=0.5;e.warn=0;sfx.splat();dust(rcx,rGY,8)}
-        }else if(e.state==="dash"){
-          /* beliscão da pinça: avança rápido na direção do aviso */
-          e.x+=e.dir*540*dt;e.y=rGY-e.h-Math.abs(Math.sin(e.t*26))*4;
-          if(Math.random()<0.7)dust(rcx-e.dir*30,rGY,1);
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.4}
-        }else{
-          e.state="walk";e.warn=0;
-          e.x=e.baseX+Math.sin(e.t*1.5)*92;
-          e.y=rGY-e.h-Math.abs(Math.sin(e.t*6))*4;
-          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
-          if(rNear){e.atkT-=dt;
-            if(e.atkT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;
-              e.targetX=hero.x+26;sfx.turtleWarn();
-              if(!siriHint){siriHint=true;toast("Siri azul ergueu a pinça: vai beliscar avançando! Pule ou acerte com sandália (X) / flores (C)!",3.2)}}}
-        }
-      }else if(e.kind==="estrela"){
-        if(e.state==="warn"){
-          e.warn=0.5;e.y=rGY-e.h;e.dir=e.targetX<rcx?-1:1;e.rollDir=e.dir;
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="roll";e.stateT=0.95;e.warn=0;sfx.turtleRoll();dust(rcx,rGY,9)}
-        }else if(e.state==="roll"){
-          /* rola como roda na areia, redondinha o caminho todo */
-          e.x+=e.rollDir*500*dt;e.spin+=e.rollDir*500*dt/31;e.y=rGY-e.h;
-          if(Math.random()<0.8)dust(rcx-e.rollDir*28,rGY,1);
-          e.stateT-=dt;
-          if(e.stateT<=0||e.x<93||e.x>WORLD_W-1493){
-            e.x=clamp(e.x,93,WORLD_W-1493);
-            e.state="dizzy";e.stateT=0.9;
-            burst(rcx,rGY-10,["#ffe9a8","#ffffff"],10,140,460);
-          }
-        }else if(e.state==="dizzy"){
-          e.warn=0;e.y=rGY-e.h;e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.2}
-        }else{
-          e.state="walk";e.warn=0;e.spin*=0.9;
-          e.x=e.baseX+Math.sin(e.t*1.3)*80;
-          e.y=rGY-e.h-Math.abs(Math.sin(e.t*4))*3;
-          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
-          if(rNear){e.atkT-=dt;
-            if(e.atkT<=0){e.state="warn";e.stateT=0.55;e.warn=0.5;
-              e.targetX=hero.x+26;sfx.turtleWarn();
-              if(!estrelaHint){estrelaHint=true;toast("Estrela-do-mar vai ROLAR pela areia! Pule por cima ou acerte ela parada!",3)}}}
-        }
-      }else if(e.kind==="aguaviva"){
-        /* água-viva no raso: flutua na poça de água do mar e
-           NÃO sai dela; avisa brilhando com anel no chão e
-           solta o choque em anel — pular escapa do anel */
-        if(e.state==="warn"){
-          e.warn=0.5;e.x=e.baseX+Math.sin(e.t*2)*10;
-          e.y=rGY-e.h-6+Math.sin(e.t*9)*3;
-          if(Math.random()<0.7)
-            burst(rcx+(Math.random()-0.5)*60,rGY-8,["#bdf1ff","#ffffff","#ffe45e"],1,90,320);
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="pulse";e.stateT=0.55;e.warn=0;
-            e.hitDone=false;sfx.choque();
-            burst(rcx,rGY-24,["#ffe45e","#bdf1ff","#ffffff"],16,210,420)}
-        }else if(e.state==="pulse"){
-          e.warn=0;e.x=e.baseX;e.y=rGY-e.h-10+Math.sin(e.t*12)*3;
-          var ringR=30+(0.55-Math.max(0,e.stateT))/0.55*165;
-          if(!e.hitDone&&winTimer<0&&hero.grounded&&
-             Math.abs((hero.x+26)-rcx)<ringR&&Math.abs((hero.x+26)-rcx)>ringR-95){
-            e.hitDone=true;
-            floater(hero.x+26,hero.y-24,"choque da água-viva!","#ffe45e");
-            hurt(rcx,false);if(state!=="playing")return;
-          }
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.atkT=2.6}
-        }else{
-          e.state="walk";e.warn=0;
-          e.x=e.baseX+Math.sin(e.t*1.1)*36;
-          e.y=rGY-e.h+Math.sin(e.t*2.6)*5;
-          e.dir=rNear?(rdx<0?-1:1):1;
-          if(rNear&&radx<330){e.atkT-=dt;
-            if(e.atkT<=0){e.state="warn";e.stateT=0.7;e.warn=0.5;
-              e.targetX=rcx;sfx.turtleWarn();sfx.choque();
-              if(!aguavivaHint){aguavivaHint=true;toast("Água-viva brilhando no raso: CHOQUE em anel vindo! Pule para escapar do anel!",3.2)}}}
-        }
-      }else{ /* garca: voa alto e dá rasante, igual ao pombo cinza */
-        if(e.state==="warn"){
-          e.warn=0.5;e.dir=e.targetX>rcx?1:-1;
-          var perchX7=clamp(e.targetX-e.dir*350-e.w/2,60,WORLD_W-180);
-          e.x+=(perchX7-e.x)*Math.min(1,dt*4.2);
-          e.y+=((rGY-252)-e.y)*Math.min(1,dt*4.2);
-          e.tilt=-0.16*e.dir;
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="dive";e.stateT=0.92;e.warn=0;
-            e.fromX=e.x;e.fromY=e.y;
-            e.toX=clamp(e.targetX+e.dir*350-e.w/2,60,WORLD_W-180);
-            e.toY=rGY-252;sfx.sandal();sfx.gull()}
-        }else if(e.state==="dive"){
-          var gp=1-Math.max(0,e.stateT)/0.92;
-          e.x=e.fromX+(e.toX-e.fromX)*gp;
-          var lowY7=rGY-96,dip7=Math.cos(gp*Math.PI);
-          e.y=lowY7+(e.fromY-lowY7)*dip7*dip7;
-          e.dir=e.toX>e.fromX?1:-1;
-          e.tilt=Math.cos(gp*Math.PI)*0.5*e.dir;
-          if(Math.random()<0.7)
-            particles.push({x:e.x+e.w/2-e.dir*46,y:e.y+e.h/2+(Math.random()-0.5)*30,
-              vx:-e.dir*180,vy:0,life:0.3,maxLife:0.3,size:3.2,
-              color:"#ffffff",gravity:0,star:false,rot:0});
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="return";e.stateT=0.75;e.tilt=0}
-        }else if(e.state==="return"){
-          e.x+=(e.baseX-e.x)*Math.min(1,dt*2.8);
-          e.y+=(e.baseY-e.y)*Math.min(1,dt*2.8);
-          e.dir=e.baseX>e.x?1:-1;e.tilt=0.1*e.dir;
-          e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.tilt=0;e.atkT=2.6}
-        }else{
-          e.state="walk";e.warn=0;e.tilt=Math.sin(e.t*2)*0.08;
-          e.x=e.baseX+Math.sin(e.t*1.2)*150;
-          e.y=e.baseY+Math.sin(e.t*2.4)*26;
-          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
-          if(rNear){e.atkT-=dt;
-            if(e.atkT<=0){e.state="warn";e.stateT=0.65;e.warn=0.5;
-              e.targetX=hero.x+26;sfx.gull();sfx.turtleWarn();
-              if(!garcaHint){garcaHint=true;toast("Garça vai dar RASANTE! Saia da sombra vermelha ou acerte ela no voo!",3.2)}}}
-        }
-      }
-    }
-    else if(e.kind==="crab"){
+        else if(e.kind==="crab"){
           /* casca dura: soco nao mata, so sandalhada ou coco */
           if(elapsed-e.ricT>0.5){e.ricT=elapsed;sfx.ricochet();
             burst(e.x+31,e.y+14,["#ffd9a8","#ffffff"],10,150,420);
@@ -2431,6 +2293,144 @@ function update(dt){
             if(e.atkT<=0){e.state="warn";e.stateT=0.5;e.warn=0.5;
               e.targetX=hero.x+26;sfx.turtleWarn();
               if(!trashHint){trashHint=true;toast(e.variant==="lata"?"Lata rolando na calçada! Pule por cima ou acerte ela!":"Saco de lixo rolando! Pule por cima ou acerte ele!",3)}}}
+        }
+      }
+    }
+    else if(e.kind==="siri"||e.kind==="estrela"||e.kind==="aguaviva"||e.kind==="garca"){
+      /* inimigos do Rio Vermelho (Festa de Iemanjá), regras
+         próprias em qualquer fase futura: siri AZUL avisa
+         erguendo a pinça e dá o beliscão avançando; estrela-
+         do-mar avisa e ROLA pela areia; água-viva fica no
+         raso (não sai da água), avisa brilhando e solta o
+         CHOQUE em anel; garça voa alto, avisa e dá RASANTE.
+         Todos avisam antes, com respiro, e morrem no pisão/
+         soco/sandalhada/flores (super mata no pisão). */
+      var rGY=GY,rcx=e.x+e.w/2,rdx=(hero.x+26)-rcx,radx=Math.abs(rdx);
+      var rNear=winTimer<0&&radx<Math.min(620,W*0.78)&&Math.abs((hero.y+42)-(e.y+e.h/2))<380;
+      if(e.kind==="siri"){
+        if(e.state==="warn"){
+          e.warn=0.5;e.y=rGY-e.h;e.dir=e.targetX<rcx?-1:1;
+          if(Math.random()<0.5)dust(rcx+e.dir*32,rGY,1);
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="dash";e.stateT=0.5;e.warn=0;sfx.splat();dust(rcx,rGY,8)}
+        }else if(e.state==="dash"){
+          /* beliscão da pinça: avança rápido na direção do aviso */
+          e.x+=e.dir*540*dt;e.y=rGY-e.h-Math.abs(Math.sin(e.t*26))*4;
+          if(Math.random()<0.7)dust(rcx-e.dir*30,rGY,1);
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.4}
+        }else{
+          e.state="walk";e.warn=0;
+          e.x=e.baseX+Math.sin(e.t*1.5)*92;
+          e.y=rGY-e.h-Math.abs(Math.sin(e.t*6))*4;
+          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
+          if(rNear){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.turtleWarn();
+              if(!siriHint){siriHint=true;toast("Siri azul ergueu a pinça: vai beliscar avançando! Pule ou acerte com sandália (X) / flores (C)!",3.2)}}}
+        }
+      }else if(e.kind==="estrela"){
+        if(e.state==="warn"){
+          e.warn=0.5;e.y=rGY-e.h;e.dir=e.targetX<rcx?-1:1;e.rollDir=e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="roll";e.stateT=0.95;e.warn=0;sfx.turtleRoll();dust(rcx,rGY,9)}
+        }else if(e.state==="roll"){
+          /* rola como roda na areia, redondinha o caminho todo */
+          e.x+=e.rollDir*500*dt;e.spin+=e.rollDir*500*dt/31;e.y=rGY-e.h;
+          if(Math.random()<0.8)dust(rcx-e.rollDir*28,rGY,1);
+          e.stateT-=dt;
+          if(e.stateT<=0||e.x<93||e.x>WORLD_W-1493){
+            e.x=clamp(e.x,93,WORLD_W-1493);
+            e.state="dizzy";e.stateT=0.9;
+            burst(rcx,rGY-10,["#ffe9a8","#ffffff"],10,140,460);
+          }
+        }else if(e.state==="dizzy"){
+          e.warn=0;e.y=rGY-e.h;e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.2}
+        }else{
+          e.state="walk";e.warn=0;e.spin*=0.9;
+          e.x=e.baseX+Math.sin(e.t*1.3)*80;
+          e.y=rGY-e.h-Math.abs(Math.sin(e.t*4))*3;
+          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
+          if(rNear){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.55;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.turtleWarn();
+              if(!estrelaHint){estrelaHint=true;toast("Estrela-do-mar vai ROLAR pela areia! Pule por cima ou acerte ela parada!",3)}}}
+        }
+      }else if(e.kind==="aguaviva"){
+        /* água-viva no raso: flutua na poça de água do mar e
+           NÃO sai dela; avisa brilhando com anel no chão e
+           solta o choque em anel — pular escapa do anel */
+        if(e.state==="warn"){
+          e.warn=0.5;e.x=e.baseX+Math.sin(e.t*2)*10;
+          e.y=rGY-e.h-6+Math.sin(e.t*9)*3;
+          if(Math.random()<0.7)
+            burst(rcx+(Math.random()-0.5)*60,rGY-8,["#bdf1ff","#ffffff","#ffe45e"],1,90,320);
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="pulse";e.stateT=0.55;e.warn=0;
+            e.hitDone=false;sfx.choque();
+            burst(rcx,rGY-24,["#ffe45e","#bdf1ff","#ffffff"],16,210,420)}
+        }else if(e.state==="pulse"){
+          e.warn=0;e.x=e.baseX;e.y=rGY-e.h-10+Math.sin(e.t*12)*3;
+          var ringR=30+(0.55-Math.max(0,e.stateT))/0.55*165;
+          if(!e.hitDone&&winTimer<0&&hero.grounded&&
+             Math.abs((hero.x+26)-rcx)<ringR&&Math.abs((hero.x+26)-rcx)>ringR-95){
+            e.hitDone=true;
+            floater(hero.x+26,hero.y-24,"choque da água-viva!","#ffe45e");
+            hurt(rcx,false);if(state!=="playing")return;
+          }
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.atkT=2.6}
+        }else{
+          e.state="walk";e.warn=0;
+          e.x=e.baseX+Math.sin(e.t*1.1)*36;
+          e.y=rGY-e.h+Math.sin(e.t*2.6)*5;
+          e.dir=rNear?(rdx<0?-1:1):1;
+          if(rNear&&radx<330){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.7;e.warn=0.5;
+              e.targetX=rcx;sfx.turtleWarn();sfx.choque();
+              if(!aguavivaHint){aguavivaHint=true;toast("Água-viva brilhando no raso: CHOQUE em anel vindo! Pule para escapar do anel!",3.2)}}}
+        }
+      }else{ /* garca: voa alto e dá rasante, igual ao pombo cinza */
+        if(e.state==="warn"){
+          e.warn=0.5;e.dir=e.targetX>rcx?1:-1;
+          var perchX7=clamp(e.targetX-e.dir*350-e.w/2,60,WORLD_W-180);
+          e.x+=(perchX7-e.x)*Math.min(1,dt*4.2);
+          e.y+=((rGY-252)-e.y)*Math.min(1,dt*4.2);
+          e.tilt=-0.16*e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="dive";e.stateT=0.92;e.warn=0;
+            e.fromX=e.x;e.fromY=e.y;
+            e.toX=clamp(e.targetX+e.dir*350-e.w/2,60,WORLD_W-180);
+            e.toY=rGY-252;sfx.sandal();sfx.gull()}
+        }else if(e.state==="dive"){
+          var gp=1-Math.max(0,e.stateT)/0.92;
+          e.x=e.fromX+(e.toX-e.fromX)*gp;
+          var lowY7=rGY-96,dip7=Math.cos(gp*Math.PI);
+          e.y=lowY7+(e.fromY-lowY7)*dip7*dip7;
+          e.dir=e.toX>e.fromX?1:-1;
+          e.tilt=Math.cos(gp*Math.PI)*0.5*e.dir;
+          if(Math.random()<0.7)
+            particles.push({x:e.x+e.w/2-e.dir*46,y:e.y+e.h/2+(Math.random()-0.5)*30,
+              vx:-e.dir*180,vy:0,life:0.3,maxLife:0.3,size:3.2,
+              color:"#ffffff",gravity:0,star:false,rot:0});
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="return";e.stateT=0.75;e.tilt=0}
+        }else if(e.state==="return"){
+          e.x+=(e.baseX-e.x)*Math.min(1,dt*2.8);
+          e.y+=(e.baseY-e.y)*Math.min(1,dt*2.8);
+          e.dir=e.baseX>e.x?1:-1;e.tilt=0.1*e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.tilt=0;e.atkT=2.6}
+        }else{
+          e.state="walk";e.warn=0;e.tilt=Math.sin(e.t*2)*0.08;
+          e.x=e.baseX+Math.sin(e.t*1.2)*150;
+          e.y=e.baseY+Math.sin(e.t*2.4)*26;
+          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
+          if(rNear){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.65;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.gull();sfx.turtleWarn();
+              if(!garcaHint){garcaHint=true;toast("Garça vai dar RASANTE! Saia da sombra vermelha ou acerte ela no voo!",3.2)}}}
         }
       }
     }
