@@ -256,7 +256,55 @@
   }
   .story-card p { margin: 0 0 18px; color: #334155; font-weight: 800; font-size: clamp(17px, 3vw, 21px); line-height: 1.35; }
   #storyPlayBtn { min-width: min(72vw, 300px); }
+  /* ---------- Apresentação do chefão: frente a frente ---------- */
+  #bossIntroScreen { z-index: 15; cursor: pointer; background: linear-gradient(180deg, rgba(40,10,60,.30), rgba(20,5,40,.45)); }
+  .boss-intro-card {
+    background: rgba(255,255,255,.96); border: 4px solid #f59e0b; border-radius: 28px;
+    padding: 18px 26px 20px; max-width: min(94vw, 560px); width: 100%;
+    box-shadow: 0 24px 60px rgba(30,10,50,.5);
+  }
+  .face-off { display: flex; align-items: center; justify-content: center; gap: clamp(10px, 4vw, 28px); }
+  .face-off .fighter { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+  .face-off .face {
+    width: clamp(72px, 16vw, 104px); height: clamp(72px, 16vw, 104px); border-radius: 50%;
+    display: grid; place-items: center; font-size: clamp(40px, 9vw, 60px); line-height: 1;
+    background: radial-gradient(circle at 35% 30%, #ffffff, #dcfce7 70%); border: 4px solid #22c55e;
+    box-shadow: 0 10px 24px rgba(0,60,30,.3);
+  }
+  .face-off .fighter.boss-side .face {
+    background: radial-gradient(circle at 35% 30%, #ffffff, #fee2e2 70%); border-color: #e11d48;
+    transform: scaleX(-1);
+  }
+  .face-off .fighter-name {
+    font-family: "Baloo 2", sans-serif; font-weight: 800; color: #14532d;
+    font-size: clamp(15px, 3vw, 20px); line-height: 1.1; white-space: nowrap;
+  }
+  .face-off .fighter.boss-side .fighter-name { color: #881337; }
+  .face-off .vs {
+    font-family: "Baloo 2", sans-serif; font-weight: 800; color: #fff;
+    background: linear-gradient(180deg, #f59e0b, #dc2626); border-radius: 999px;
+    padding: 6px 14px; font-size: clamp(18px, 4vw, 26px); box-shadow: 0 5px 0 #991b1b;
+  }
+  .boss-lines { display: flex; flex-direction: column; gap: 7px; margin: 14px 0 16px; }
+  .boss-line {
+    max-width: 88%; text-align: left; font-weight: 800; line-height: 1.3;
+    font-size: clamp(16px, 3vw, 20px); padding: 8px 14px; border-radius: 18px;
+  }
+  .boss-line small { display: block; font-size: .68em; letter-spacing: .03em; text-transform: uppercase; opacity: .75; }
+  .boss-line.hero-line { align-self: flex-start; background: #dcfce7; color: #14532d; border-bottom-left-radius: 4px; }
+  .boss-line.boss-line-side { align-self: flex-end; background: #ffe4e6; color: #881337; border-bottom-right-radius: 4px; }
+  #bossFightBtn {
+    min-width: min(72vw, 300px);
+    background: linear-gradient(180deg, #fb923c, #ea580c 55%, #dc2626);
+    box-shadow: 0 6px 0 #991b1b, 0 14px 28px rgba(120,20,20,.45), inset 0 2px 0 rgba(255,255,255,.5);
+  }
+  #bossFightBtn:active { box-shadow: 0 2px 0 #991b1b, 0 8px 16px rgba(120,20,20,.4); }
   @media (max-height: 500px) {
+    .boss-intro-card { padding: 10px 20px 12px; }
+    .face-off .face { width: 58px; height: 58px; font-size: 34px; }
+    .boss-lines { gap: 5px; margin: 9px 0 11px; }
+    .boss-line { font-size: 15.5px; padding: 5px 12px; }
+    #bossFightBtn { min-height: 50px; padding: 8px 44px; font-size: 24px; }
     .story-card { padding: 12px 24px 14px; }
     .story-card h2 { font-size: 30px; }
     .story-card p { font-size: 16.5px; margin-bottom: 12px; }
@@ -682,6 +730,24 @@
         <h2 id="storyTitle">🌿 Colinas Verdes</h2>
         <p id="storyText"></p>
         <button class="big-btn" id="storyPlayBtn" type="button">▶ JOGAR</button>
+      </div>
+    </section>
+
+    <section class="screen" id="bossIntroScreen" hidden aria-live="polite" aria-label="Apresentação do chefão">
+      <div class="boss-intro-card">
+        <div class="face-off">
+          <div class="fighter">
+            <div class="face" aria-hidden="true">🦸</div>
+            <div class="fighter-name">O Guardião</div>
+          </div>
+          <div class="vs" aria-hidden="true">VS</div>
+          <div class="fighter boss-side">
+            <div class="face" id="bossIntroFace" aria-hidden="true">👑</div>
+            <div class="fighter-name" id="bossIntroName">Chefão</div>
+          </div>
+        </div>
+        <div class="boss-lines" id="bossIntroLines"></div>
+        <button class="big-btn" id="bossFightBtn" type="button">⚔️ LUTAR</button>
       </div>
     </section>
 
@@ -2595,7 +2661,8 @@ var palms = [
 ];
 
 /* ---------------- estado ---------------- */
-var mode = "start"; /* start | story | playing | boss | win */
+var mode = "start"; /* start | story | playing | bossintro | boss | win */
+var bossIntroSeen = false, pendingBossStart = null;
 var currentLevel = 1; /* 1 Colinas | 2 Caverna | 3 Cachoeira | 4 Grande Rio | 5 Lago | 6 Floresta à Noite | 7 Copa das Árvores | 8 Voo sobre a Floresta | 9 Montanha do Castelo | 10 Jardim Labirinto | 11 Masmorras do Castelo | 12 Corredores do Castelo (final) */
 var level, player, particles, floaters, rewards, projectiles, enemyShots, powers;
 var sandalShots = []; /* sandálias voadoras girando (igual à Praia) */
@@ -2907,6 +2974,9 @@ function resetGame(levelNum, keepHeartBonuses) {
   topUpSuitPowers(); /* morreu e voltou: a roupa e o poder ilimitado ficam */
   cameraY = 0;
   cameraX = 0; hurtFreeze = 0; bossLift = 0;
+  /* apresentação do chefão: uma vez por entrada na fase. Renascer
+     (keepHeartBonuses) ou voltar do chefão não repete a conversa. */
+  if (!keepHeartBonuses) { bossIntroSeen = false; pendingBossStart = null; }
   updateHUD();
 }
 timeSec = 0; toastTimer = 0;
@@ -3109,6 +3179,11 @@ window.addEventListener("keydown", function (e) {
     else if (k === "3") chooseBossRound("tesoura");
     return;
   }
+  if (mode === "bossintro") {
+    /* apresentação do chefão: Enter ou Espaço começa a luta */
+    if (k === "Enter" || k === " ") { e.preventDefault(); dismissBossIntro(); }
+    return;
+  }
   if (mode === "story") {
     /* cartão da historinha: Enter ou Espaço começa a fase */
     if (k === "Enter" || k === " ") { e.preventDefault(); dismissStoryCard(); }
@@ -3192,6 +3267,7 @@ document.getElementById("restartBtn").addEventListener("click", function () {
   document.body.classList.add("playing");
   document.getElementById("startScreen").hidden = true;
   document.getElementById("storyScreen").hidden = true;
+  document.getElementById("bossIntroScreen").hidden = true;
   document.getElementById("winScreen").hidden = true;
   document.getElementById("bossScreen").hidden = true;
   toast("Fase recomeçada. Boa exploração, herói!");
@@ -3242,6 +3318,101 @@ function dismissStoryCard() {
 }
 document.getElementById("storyScreen").addEventListener("click", dismissStoryCard);
 
+/* apresentação de cada chefão: herói e chefão frente a frente na
+   arena parada, conversa rapidinha de 3 falinhas alternadas (cada
+   chefão com a sua) e botão LUTAR. Pausa e invulnerável até lutar;
+   não repete ao renascer no chefão. */
+var BOSS_INTROS = [
+  { name: "👑 Caranguejão Rei", face: "🦀", lines: [
+    ["boss", "Alto lá! Quem quer meu baú tem que me vencer!"],
+    ["hero", "No jokenpô, Rei? Pode vir!"],
+    ["boss", "Melhor de três! Prepara a mãozinha!"] ] },
+  { name: "👑 Morcegão Rei", face: "🦇", lines: [
+    ["boss", "Quem acendeu essa luz na minha caverna?!"],
+    ["hero", "Devolve o brilho dos cristais, Morcegão!"],
+    ["boss", "Só se você apagar... o seu fogo!"] ] },
+  { name: "👑 Sapo Rei", face: "🐸", lines: [
+    ["boss", "Croac! O lago da cachoeira é meu!"],
+    ["hero", "A cachoeira precisa cantar de novo!"],
+    ["boss", "Então pula nas pedras comigo, herói!"] ] },
+  { name: "⚡ Enguia Elétrica", face: "⚡", lines: [
+    ["boss", "Bzzz! Ninguém passa pelo meu rio!"],
+    ["hero", "Minha canoa não tem medo de faísca!"],
+    ["boss", "Então aguenta o meu raio!"] ] },
+  { name: "👑 Jacaré Rei", face: "🐊", lines: [
+    ["boss", "Quem mergulhou na minha gruta?"],
+    ["hero", "Vim buscar o tesouro do lago, Rei!"],
+    ["boss", "Só passando pela minha bocarra!"] ] },
+  { name: "👑 Onça Rainha", face: "🐆", lines: [
+    ["boss", "Grrr... senti cheiro de herói na clareira."],
+    ["hero", "A floresta quer dormir em paz, Rainha!"],
+    ["boss", "Então me acha no escuro!"] ] },
+  { name: "🕷️ Aranha Gigante", face: "🕷️", lines: [
+    ["boss", "Caiu na minha teia, herói?"],
+    ["hero", "Ainda não! Vim soltar a copa das árvores!"],
+    ["boss", "Vem cá que eu te embrulho!"] ] },
+  { name: "👑 Águia Rainha", face: "🦅", lines: [
+    ["boss", "Quem voa perto do meu ninho?"],
+    ["hero", "Só quero passar, Rainha do céu!"],
+    ["boss", "Passa se aguentar o meu vento!"] ] },
+  { name: "👑 Formiga Rainha", face: "🐜", lines: [
+    ["boss", "O portão do castelo é meu!"],
+    ["hero", "Subi a montanha inteira, Rainha!"],
+    ["boss", "Minhas formigas vão te empurrar!"] ] },
+  { name: "👑 Abelha Rainha", face: "🐝", lines: [
+    ["boss", "Zzz! Sai do meu jardim, herói!"],
+    ["hero", "As flores querem perfume de novo!"],
+    ["boss", "Então prova meu mel grudento!"] ] },
+  { name: "👑 Vampiro Rei", face: "🧛", lines: [
+    ["boss", "Boa noite... digo, bem-vindo à masmorra!"],
+    ["hero", "Trouxe alho, Vampiro Rei!"],
+    ["boss", "Alho?! Isso é golpe baixo!"] ] },
+  { name: "👑 Ciclope Rei", face: "👁️", lines: [
+    ["boss", "Quem ousa olhar no meu olhão?"],
+    ["hero", "Vim libertar as Colinas Verdes, Rei!"],
+    ["boss", "A coroa é minha! Vem pegar!"] ] }
+];
+function showBossIntro(startFn) {
+  bossIntroSeen = true;
+  pendingBossStart = startFn;
+  var intro = BOSS_INTROS[currentLevel - 1] || BOSS_INTROS[0];
+  document.getElementById("bossIntroFace").textContent = intro.face;
+  document.getElementById("bossIntroName").textContent = intro.name;
+  document.getElementById("bossIntroLines").innerHTML = intro.lines.map(function (line) {
+    var hero = line[0] === "hero";
+    return '<div class="boss-line ' + (hero ? "hero-line" : "boss-line-side") + '"><small>' +
+      (hero ? "O Guardião" : intro.name) + "</small>" + line[1] + "</div>";
+  }).join("");
+  /* cena parada: enquadra herói e chefão frente a frente na arena */
+  if (currentLevel === 9) {
+    cameraX = clamp(720 - viewW / 2, 0, Math.max(0, WORLD_W - viewW));
+    cameraY = -3560;
+  } else if (boss) {
+    cameraX = clamp((player.x + player.w / 2 + boss.x) / 2 - viewW / 2,
+      0, Math.max(0, WORLD_W - viewW));
+  }
+  player.vx = 0; player.vy = 0;
+  player.invincible = Math.max(player.invincible || 0, 2);
+  enemyShots = []; projectiles = []; sandalShots = [];
+  input.left = input.right = input.jumpHeld = input.up = input.down = input.rowHeld = false;
+  jumpQueued = punchQueued = sandalQueued = cocoQueued = false;
+  document.getElementById("bossIntroScreen").hidden = false;
+  mode = "bossintro";
+}
+function dismissBossIntro() {
+  if (mode !== "bossintro") return;
+  ensureAudio();
+  document.getElementById("bossIntroScreen").hidden = true;
+  input.left = input.right = input.jumpHeld = input.up = input.down = input.rowHeld = false;
+  jumpQueued = punchQueued = sandalQueued = cocoQueued = false;
+  player.invincible = Math.max(player.invincible || 0, 2);
+  mode = "playing";
+  var startFn = pendingBossStart;
+  pendingBossStart = null;
+  if (startFn) startFn();
+}
+document.getElementById("bossIntroScreen").addEventListener("click", dismissBossIntro);
+
 function startPlaying(levelNum) {
   ensureAudio();
   resetGame(levelNum >= 1 && levelNum <= 12 ? levelNum : 1);
@@ -3260,6 +3431,7 @@ function showStartScreen() {
   document.getElementById("winScreen").hidden = true;
   document.getElementById("bossScreen").hidden = true;
   document.getElementById("storyScreen").hidden = true;
+  document.getElementById("bossIntroScreen").hidden = true;
   document.getElementById("startScreen").hidden = false;
 }
 
@@ -4614,6 +4786,7 @@ function drawKingChoice() {
   return boss.bag.pop();
 }
 function startBossBattle() {
+  if (!bossIntroSeen) { showBossIntro(startBossBattle); return; }
   mode = "boss";
   document.body.classList.remove("playing");
   input.left = input.right = input.jumpHeld = false;
@@ -4853,6 +5026,7 @@ function updateBatBossBar() {
   }
 }
 function startBatBoss() {
+  if (!bossIntroSeen) { showBossIntro(startBatBoss); return; }
   boss.active = true;
   setBossBarTitle("👑🦇 Morcegão Rei 🔥", "👑🦇 Morcegão Rei — joga 🔥 nele!");
   document.getElementById("batBossBar").classList.remove("frog");
@@ -4972,6 +5146,7 @@ function frogMouthPos() {
   return { x: boss.x, y: boss.y - 102 };
 }
 function startFrogBoss() {
+  if (!bossIntroSeen) { showBossIntro(startFrogBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 8075; boss.y = 398; boss.dir = -1;
@@ -5124,6 +5299,7 @@ function updateFrogBoss(dt) {
    de vagalume acerta. 5 acertos vencem. Encostar tira 1 coração
    com piscadinha; zerar gera revanche acolhedora. */
 function startJaguarBoss() {
+  if (!bossIntroSeen) { showBossIntro(startJaguarBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 7985; boss.y = 252; boss.dir = 1;
@@ -5314,6 +5490,7 @@ function updateJaguarBoss(dt) {
    chão), chama aranhinhas de vez em quando e para de barriga
    exposta — é aí que a lâmina de folha acerta. 5 acertos vencem. */
 function startSpiderBoss() {
+  if (!bossIntroSeen) { showBossIntro(startSpiderBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9150; boss.y = 210; boss.dir = -1;
@@ -5494,6 +5671,7 @@ function updateSpiderBoss(dt) {
    jato do regador acerta. 5 acertos vencem. Encostar tira 1
    coração com piscadinha; zerar gera revanche acolhedora. */
 function startBeeQueenBoss() {
+  if (!bossIntroSeen) { showBossIntro(startBeeQueenBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9150; boss.y = 285; boss.dir = -1;
@@ -5680,6 +5858,7 @@ function updateBeeQueenBoss(dt) {
    acerta. 5 alhos vencem. Tom leve e engraçado, sem terror.
    Encostar tira 1 coração; zerar gera revanche acolhedora. */
 function startVampireBoss() {
+  if (!bossIntroSeen) { showBossIntro(startVampireBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9150; boss.y = 285; boss.dir = -1;
@@ -5868,6 +6047,7 @@ function updateVampireBoss(dt) {
    soldado do lado do herói. Depois para cansado
    esfregando o olho: é aí que a onda de luz acerta. 7 acertos. */
 function startCyclopsBoss() {
+  if (!bossIntroSeen) { showBossIntro(startCyclopsBoss); return; }
   boss.active = true;
   boss.maxHp = 7;
   boss.hp = boss.maxHp;
@@ -6108,6 +6288,7 @@ function eagleVulnerable() {
   return boss.state8 === "perch" && boss.beakOpen > 0.4;
 }
 function startEagleBoss() {
+  if (!bossIntroSeen) { showBossIntro(startEagleBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9450; boss.y = 300; boss.dir = -1;
@@ -6314,6 +6495,7 @@ function antQueenVulnerable() {
   return boss.state9 === "tired";
 }
 function startAntQueenBoss() {
+  if (!bossIntroSeen) { showBossIntro(startAntQueenBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 1060; boss.y = -3244; boss.dir = -1;
@@ -6520,6 +6702,7 @@ function eelArcPoint(t) {
   return { x: x, y: y };
 }
 function startEelBoss() {
+  if (!bossIntroSeen) { showBossIntro(startEelBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 8500; boss.y = 430; boss.dir = -1;
@@ -8238,6 +8421,7 @@ function gatorVulnerable() {
     (boss.state5 === "breathe" || boss.state5 === "recover");
 }
 function startGatorBoss() {
+  if (!bossIntroSeen) { showBossIntro(startGatorBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9500; boss.y = 292; boss.dir = -1;
