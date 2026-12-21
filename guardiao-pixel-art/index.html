@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>O Guardião 2 em HD — Orla da Barra, Forte de São Marcelo e Baía de Todos os Santos</title>
+<title>O Guardião 2 em HD — Orla da Barra, Forte de São Marcelo, Baía de Todos os Santos e Pelourinho</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
@@ -70,6 +70,7 @@
   .level-btn.l1{background:linear-gradient(180deg,#fff3c4,#ffd76a)}
   .level-btn.l2{background:linear-gradient(180deg,#bdf1ff,#4fc3f7)}
   .level-btn.l3{background:linear-gradient(180deg,#ffe3ee,#ffb3c8)}
+  .level-btn.l4{background:linear-gradient(180deg,#ffe9a8,#ff9f68)}
   /* historinha curta no início de cada fase: cartão central,
      jogo pausado atrás; ao fechar some de vez e não cobre o HUD */
   .story{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,35,66,.42);line-height:1.45;padding:16px;z-index:9}
@@ -133,6 +134,13 @@
         <button class="big-btn" id="storyBtn" type="button">▶ JOGAR</button>
       </div>
     </div>
+    <div class="story" id="bossIntro" role="dialog" aria-modal="true" aria-labelledby="bossIntroTitle" aria-describedby="bossIntroText">
+      <div class="story-card">
+        <h2 id="bossIntroTitle">Baiana do Acarajé</h2>
+        <p id="bossIntroText"></p>
+        <button class="big-btn" id="bossIntroBtn" type="button">⚔️ LUTAR</button>
+      </div>
+    </div>
     <div class="menu" id="menu" role="dialog" aria-label="O Guardião 2 em HD — escolha a fase">
       <div class="menu-card">
         <h1>O Guardião 2 em HD</h1>
@@ -140,6 +148,7 @@
         <button class="level-btn l1" id="level1Btn" type="button"><b>Fase 1 — Orla da Barra</b></button>
         <button class="level-btn l2" id="level2Btn" type="button"><b>Fase 2 — Forte de São Marcelo</b></button>
         <button class="level-btn l3" id="level3Btn" type="button"><b>Fase 3 — Baía de Todos os Santos</b></button>
+        <button class="level-btn l4" id="level4Btn" type="button"><b>Fase 4 — Pelourinho</b></button>
       </div>
     </div>
   </div>
@@ -163,7 +172,7 @@ var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
    (Calçadão dos Guarda-sóis), nas proporções dele — tela 960x540 e
    mundo de 9450 viram 1280x720 e 12600 (x4/3), herói de 64 vira 85. */
 var W=1280,H=720,GY=598,WORLD_W=15000,ARENA_X=WORLD_W-1200,CHECK_X=6033;
-var level=1,menuOpen=true,storyOpen=false,lastSafe={x:160,y:GY},fishHint=false,grayFishHint=false,mudHint=false,waterHint=false;
+var level=1,menuOpen=true,storyOpen=false,bossIntroOpen=false,bossIntroSeen=false,vatapaPools=[],slipHint=false,lastSafe={x:160,y:GY},fishHint=false,grayFishHint=false,mudHint=false,waterHint=false;
 /* historinha curta de cada fase: 1-2 frases, sem textão */
 var STORIES={
   1:{title:"🏖️ Fase 1 — Orla da Barra",
@@ -171,7 +180,9 @@ var STORIES={
   2:{title:"🌊 Fase 2 — Forte de São Marcelo",
      text:"A maré subiu em volta do Forte de São Marcelo e o Peixe Pula-Pula está mandando nas pedras. Pule com cuidado, pegue as 5 ⭐ e mostre quem é o Guardião!"},
   3:{title:"🍦 Fase 3 — Baía de Todos os Santos",
-     text:"O calor apertou na Baía de Todos os Santos, do Elevador Lacerda ao Mercado Modelo, e o Vendedor de Picolé tomou a praça jogando picolé em todo mundo! Pegue as 5 ⭐ e refresque Salvador, herói."}
+     text:"O calor apertou na Baía de Todos os Santos, do Elevador Lacerda ao Mercado Modelo, e o Vendedor de Picolé tomou a praça jogando picolé em todo mundo! Pegue as 5 ⭐ e refresque Salvador, herói."},
+  4:{title:"🏘️ Fase 4 — Pelourinho",
+     text:"Suba a ladeira de paralelepípedo rumo ao Pelourinho, entre casarões coloridos, igrejas e barracas de acarajé! Pegue as 5 ⭐ e cuidado: a Baiana do Acarajé está esperando no largo, herói."}
 };
 function showStory(){
   var s=STORIES[level]||STORIES[1];
@@ -186,6 +197,28 @@ function hideStory(){
   storyOpen=false;
   document.getElementById("story").classList.remove("show");
 }
+function showBossIntro(){
+  document.getElementById("bossIntroTitle").textContent="🍤 Baiana do Acarajé";
+  document.getElementById("bossIntroText").innerHTML=
+    "Baiana: “Chegou no Pelourinho, herói? Aqui quem manda é meu acarajé quente!”<br>"+
+    "Guardião: “Calma, baiana! Só vim passear no largo...”<br>"+
+    "Baiana: “Então prove: desvie do acarajé e não escorregue no vatapá!”";
+  bossIntroOpen=true;
+  document.getElementById("bossIntro").classList.add("show");
+  var b=document.getElementById("bossIntroBtn");
+  if(b&&b.focus)b.focus();
+}
+function hideBossIntro(){
+  bossIntroOpen=false;
+  document.getElementById("bossIntro").classList.remove("show");
+}
+function dismissBossIntro(){
+  if(!bossIntroOpen)return;
+  initAudio();hideBossIntro();bossIntroSeen=true;
+  input.left=input.right=input.jump=false;
+  input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
+  if(boss&&level===4&&boss.mode==="intro")bossWarn4();
+}
 function dismissStory(){
   if(!storyOpen)return;
   initAudio();hideStory();
@@ -195,6 +228,16 @@ function dismissStory(){
   toast("Pegue as 5 ⭐, herói!",2.2);
 }
 var WATER_Y=GY+64;
+/* Fase 4 Pelourinho: um trecho de ladeira de paralelepípedo
+   (x 5200 a 6600) sobe 150 até o largo do Pelourinho, que
+   continua no plano elevado (GY-150) até a arena da Baiana */
+var RAMP_X0=5200,RAMP_X1=6600,RAMP_RISE=150,BGY4=GY-RAMP_RISE;
+function groundY4(x){
+  if(x<=RAMP_X0)return GY;
+  if(x>=RAMP_X1)return BGY4;
+  var t=(x-RAMP_X0)/(RAMP_X1-RAMP_X0);
+  return GY-RAMP_RISE*(t*t*(3-2*t));
+}
 /* tela toda igual ao Guardião da Praia: o canvas preenche a
    viewport; deitado, a largura visível W acompanha a proporção
    da tela (sem faixas azuis dos lados); em pé, a faixa do jogo
@@ -257,6 +300,7 @@ var sfx={
   blockBreak:function(){tone(220,70,0.2,"square",0.08);tone(880,1320,0.14,"triangle",0.07,0.05)},
   power:function(){tone(660,660,0.1,"triangle",0.08);tone(880,880,0.1,"triangle",0.08,0.09);tone(1320,1320,0.16,"triangle",0.08,0.18)},
   coco:function(){tone(520,1040,0.18,"triangle",0.1)},
+  berimbau:function(){tone(196,392,0.22,"triangle",0.12);tone(294,587,0.2,"sine",0.08,0.07);tone(392,784,0.24,"triangle",0.07,0.14)},
   sandal:function(){tone(900,1500,0.22,"sine",0.06);tone(1500,900,0.22,"sine",0.05,0.2)},
   sandalHit:function(){tone(150,62,0.13,"square",0.12);tone(1180,760,0.08,"triangle",0.07,0.02)},
   ricochet:function(){tone(1400,900,0.1,"square",0.06)},
@@ -588,14 +632,99 @@ function buildLevel3(){
   particles=[];floaters=[];shots=[];eshots=[];
 }
 
+function buildLevel4(){
+  /* Fase 4 HD — Pelourinho, pelas fotos do Alair: rua de
+     paralelepípedo com casarões coloridos (verde, amarelo, azul,
+     rosa, salmão) de janelas brancas arqueadas e sacadas de
+     ferro, igrejas barrocas de torres, cruzeiro e a Fundação
+     Casa de Jorge Amado azul. No meio, UM trecho de ladeira de
+     pedra sobe rumo ao Pelourinho e depois volta ao plano no
+     largo elevado. Barracas de acarajé (tabuleiro da baiana com
+     guarda-sol, panelas e placa ACARAJÉ) no lugar dos quiosques
+     — nenhum quiosque Coco Gelado nesta fase. Chefã: Baiana do
+     Acarajé jogando acarajé quente em arco e vatapá que vira
+     poça escorregadia. 5 estrelas: pegou todas, roupa especial.
+     Inimigos com os golpes permanentes do HD, bem separados. */
+  WORLD_W=15600;ARENA_X=WORLD_W-1300;CHECK_X=7300;
+  var rand=rng(4040);
+  grounds=[{x:-80,y:GY,w:WORLD_W+160,h:H-GY+80,type:"paralelepipedo"}];
+  platforms=[];blocks=[];pickups=[];enemies=[];vatapaPools=[];
+  function plat4(x,above,w,type,star){
+    var pl={x:x,y:groundY4(x+w/2)-above,w:w,type:type};
+    platforms.push(pl);
+    for(var i=0;i<3;i++)
+      pickups.push({x:x+w/2+(i-1)*69,y:pl.y-56-Math.sin(i/2*Math.PI)*27,
+        kind:(star&&i===1)?"star":"shell",taken:false,phase:rand()*6,vy:0});
+    return pl;
+  }
+  function boxSet4(x,y,kinds){
+    for(var i=0;i<kinds.length;i++)
+      blocks.push({x:x+i*82,y:y,w:72,h:72,used:false,bump:0,kind:kinds[i]});
+  }
+  function shellArc4(x){
+    for(var j=0;j<3;j++)
+      pickups.push({x:x+j*69,y:groundY4(x+j*69)-59-Math.sin(j/2*Math.PI)*19,
+        kind:"shell",taken:false,phase:j+x,vy:0});
+  }
+  function enemy4(kind,x,variant){
+    var base=groundY4(x),isGull=kind==="gull",isTurtle=kind==="turtle";
+    var ey=isGull?base-(215+rand()*40)*4/3:(isTurtle?base-59:base-53);
+    enemies.push({kind:kind,x:x,y:ey,w:isTurtle?83:61,h:isTurtle?59:53,
+      baseX:x,baseY:ey,groundY:base,dir:-1,t:rand()*6,phase:0,alive:true,
+      squash:0,fly:0,vx:0,vy:0,shootT:0.6+rand()*0.4,leap:rand()*3,warn:0,
+      state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
+      hp:variant==="gray"?2:1,variant:variant,dizzy:0,
+      nextAtk:variant==="gray"?"mud":"sand",
+      fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
+      atkT:1.0,hitDone:false});
+  }
+  /* rua baixa, antes da ladeira */
+  plat4(1500,160,300,"wood",true);            /* estrela 1 */
+  plat4(3750,160,300,"wood",false);           /* antes do pombo */
+  boxSet4(900,GY-248,["question","stone","question"]);
+  boxSet4(4650,GY-248,["question","stone"]);
+  shellArc4(2620);shellArc4(3350);
+  enemy4("crab",2250,"pink");
+  enemy4("turtle",3050);
+  enemy4("gull",4350);
+  /* ladeira: conchas acompanhando a subida e a estrela 2 no
+     meio dela, para pegar pulando da pedra */
+  shellArc4(5450);shellArc4(6050);
+  pickups.push({x:5900,y:groundY4(5900)-172,kind:"star",taken:false,phase:2.2,vy:0});
+  /* largo do Pelourinho, no plano elevado */
+  var pStar=plat4(7900,165,320,"stone",false);
+  plat4(10400,170,320,"wood",true);           /* estrela 3 */
+  plat4(13300,165,320,"wood",true);           /* estrela 4 */
+  boxSet4(8600,BGY4-248,["question","stone","question"]);
+  boxSet4(11900,BGY4-248,["question","stone"]);
+  boxSet4(13950,BGY4-248,["question","stone"]);
+  /* único conjunto sobre plataforma, bem alto (fundo 200 acima) */
+  boxSet4(pStar.x+83,pStar.y-272,["question","stone"]);
+  /* estrela 5 sobre as caixas do largo, subindo nelas */
+  pickups.push({x:14032,y:BGY4-365,kind:"star",taken:false,phase:2.6,vy:0});
+  shellArc4(7050);shellArc4(9250);shellArc4(11150);shellArc4(12850);
+  /* coração extra no checkpoint (já no largo) e cocos */
+  pickups.push({x:7480,y:BGY4-157,kind:"heart",taken:false,phase:1,vy:0});
+  [3350,8200,11600].forEach(function(px){
+    pickups.push({x:px,y:groundY4(px)-72,kind:"power",taken:false,phase:px,vy:0});
+  });
+  enemy4("crab",9500,"gray");
+  enemy4("gull",11350);
+  enemy4("turtle",12600);
+  enemies.sort(function(a,b){return a.x-b.x});
+  collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
+  starTotal=pickups.filter(function(pk){return pk.kind==="star"}).length;
+  particles=[];floaters=[];shots=[];eshots=[];
+}
+
 function newHero(x,y){
   return {x:x,y:(y==null?GY:y)-85,w:51,h:85,vx:0,vy:0,facing:1,grounded:true,coyote:0,jumpBuffer:0,
     jumping:false,runPhase:0,punch:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,
-    invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,flyT:3,flying:false,gliding:false};
+    invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,flyT:3,flying:false,gliding:false,slipT:0,slipDir:1,berimbauT:0};
 }
 function resetGame(lv){
   if(lv)level=lv;
-  if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
+  if(level===4)buildLevel4();else if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
   hero=newHero(160,level===2?GY-25:GY);
   lastSafe={x:160,y:level===2?GY-25:GY};
   fishHint=false;grayFishHint=false;mudHint=false;waterHint=false;
@@ -604,6 +733,7 @@ function resetGame(lv){
   score=0;heartBonus=false;allCoins=false;enemiesTotal=enemies.length;
   boss=null;bossActive=false;winTimer=-1;arenaPowerTimer=5;
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
+  bossIntroSeen=false;vatapaPools=[];slipHint=false;hideBossIntro();
   toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;crabHint=false;lastGooAt=-9;
   document.getElementById("overlay").classList.remove("show");
   /* cartão da historinha no início da fase (não no menu inicial
@@ -615,9 +745,9 @@ function respawnAt(x,cocoMin,gy){
   if(gy!=null)lastSafe={x:x,y:gy};
   hearts=maxHearts;
   cocoAmmo=Math.max(cocoAmmo,cocoMin||6);eshots=[];shots=[];
-  boss=null;bossActive=false;winTimer=-1;
+  boss=null;bossActive=false;winTimer=-1;vatapaPools=[];
   cam=clamp(x-380,0,WORLD_W-W);state="playing";
-  hideStory(); /* renascer não repete a historinha */
+  hideStory();hideBossIntro(); /* renascer não repete historinha nem apresentação */
   document.getElementById("overlay").classList.remove("show");
 }
 
@@ -629,6 +759,10 @@ var keyMap={ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right"};
 window.addEventListener("keydown",function(e){
   if(e.code==="ArrowLeft"||e.code==="ArrowRight"||e.code==="ArrowUp"||e.code==="Space")e.preventDefault();
   initAudio();
+  if(bossIntroOpen){
+    if((e.code==="Enter"||e.code==="Space")&&!e.repeat)dismissBossIntro();
+    return;
+  }
   if(storyOpen){
     if((e.code==="Enter"||e.code==="Space")&&!e.repeat)dismissStory();
     return;
@@ -641,6 +775,7 @@ window.addEventListener("keydown",function(e){
   else if(menuOpen&&e.code==="Digit1")startLevel(1);
   else if(menuOpen&&e.code==="Digit2")startLevel(2);
   else if(menuOpen&&e.code==="Digit3")startLevel(3);
+  else if(menuOpen&&e.code==="Digit4")startLevel(4);
   else if(e.code==="KeyR"){hideMenu();resetGame()}
   else if(e.code==="KeyM")toggleSound();
 });
@@ -668,8 +803,9 @@ var soundBtn=document.getElementById("soundBtn");
 function toggleSound(){soundOn=!soundOn;soundBtn.textContent=soundOn?"Som: ligado":"Som: desligado";soundBtn.setAttribute("aria-pressed",soundOn?"true":"false")}
 soundBtn.addEventListener("click",function(){initAudio();toggleSound()});
 document.getElementById("restartBtn").addEventListener("click",function(){initAudio();hideMenu();resetGame()});
-function showMenu(){menuOpen=true;hideStory();document.getElementById("menu").classList.add("show")}
+function showMenu(){menuOpen=true;hideStory();hideBossIntro();document.getElementById("menu").classList.add("show")}
 document.getElementById("storyBtn").addEventListener("click",dismissStory);
+document.getElementById("bossIntroBtn").addEventListener("click",dismissBossIntro);
 document.getElementById("story").addEventListener("click",function(e){if(e.target===this)dismissStory()});
 function hideMenu(){menuOpen=false;document.getElementById("menu").classList.remove("show")}
 function startLevel(lv){initAudio();hideMenu();resetGame(lv)}
@@ -677,14 +813,18 @@ document.getElementById("menuBtn").addEventListener("click",function(){initAudio
 document.getElementById("level1Btn").addEventListener("click",function(){startLevel(1)});
 document.getElementById("level2Btn").addEventListener("click",function(){startLevel(2)});
 document.getElementById("level3Btn").addEventListener("click",function(){startLevel(3)});
+document.getElementById("level4Btn").addEventListener("click",function(){startLevel(4)});
 document.getElementById("againBtn").addEventListener("click",function(){
   initAudio();
   if(state==="won"&&level===1)startLevel(2);
   else if(state==="won"&&level===2)startLevel(3);
-  else if(state==="won"){resetGame(3);showMenu()}
+  else if(state==="won"&&level===3)startLevel(4);
+  else if(state==="won"){resetGame(level);showMenu()}
+  else if(diedAtBoss&&level===4){respawnAt(WORLD_W-1173,6,BGY4);toast("Revanche na Baiana do Acarajé! Saia das sombras e não escorregue no vatapá!",2.8)}
   else if(diedAtBoss&&level===3){respawnAt(WORLD_W-1173,6);toast("Revanche no Vendedor de Picolé! Saia das sombras dos picolés e acerte com o coco!",2.8)}
   else if(diedAtBoss&&level===2){respawnAt(WORLD_W-1330,6,GY-30);toast("Revanche no Peixe Pula-Pula! Acerte com o coco quando ele pular!",2.8)}
   else if(diedAtBoss){respawnAt(WORLD_W-1173,6);toast("Revanche na Gaivota Bicuda! Acerte com o coco!",2.6)}
+  else if(checkpointOn&&level===4){respawnAt(checkpointX,4,BGY4);toast("De volta ao checkpoint, herói!",2.2)}
   else if(checkpointOn&&level===2){respawnAt(checkpointX,4,GY-35);toast("De volta ao checkpoint, herói!",2.2)}
   else if(checkpointOn){respawnAt(checkpointX,4);toast("De volta ao checkpoint, herói!",2.2)}
   else resetGame();
@@ -718,7 +858,7 @@ function hurt(fromX,gentle){
     state="lost";sfx.lose();
     diedAtBoss=bossActive;
     showOverlay("O Guardião 2 em HD — Quase, herói!",
-      diedAtBoss?(level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
+      diedAtBoss?(level===4?"A Baiana do Acarajé levou essa, mas herói da praia não desiste. Você volta direto para o largo do Pelourinho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
       (checkpointOn?"Quase, herói! Você já passou do checkpoint: respira, toma uma água de coco e volta para o meio da fase, com "+maxHearts+" corações!":
       "Quase, herói! Respira, toma uma água de coco e tenta a fase de novo, com "+maxHearts+" corações. Você consegue!"),
       diedAtBoss?"Revanche no chefão!":(checkpointOn?"Voltar ao checkpoint":"Tentar de novo"));
@@ -747,8 +887,8 @@ function grantSuit(reason){
   burst(hero.x+26,hero.y-10,["#ffd32a","#ffffff"],22,190,380);
   floater(hero.x+26,hero.y-38,"ROUPA ESPECIAL!","#ffd32a");
   toast(reason==="stars"?
-    "Você pegou TODAS as 5 estrelas! Roupa especial: coco ilimitado, +1 coração e voo curto segurando o pulo!":
-    "Você derrotou todos! Roupa especial: coco ilimitado, +1 coração e voo curto segurando o pulo!",3.8);
+    "Você pegou TODAS as 5 estrelas! Roupa especial: "+(level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!":
+    "Você derrotou todos! Roupa especial: "+(level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!",3.8);
 }
 function checkSuit(){
   if(specialSuit||bossActive)return;
@@ -823,6 +963,7 @@ function damageBoss(){
       boss.toX=(hero.x+26<WORLD_W-750)?WORLD_W-330:WORLD_W-1330;
       burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],16,200,500)}
     if(level===3){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da praça, segurando o carrinho */
+    if(level===4){boss.y=BGY4-boss.h;boss.warn=0} /* tonta no canto do largo, junto do tabuleiro */
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
@@ -834,6 +975,28 @@ function damageBoss(){
   }
 }
 function spawnBoss(){
+  if(level===4){
+    /* Baiana do Acarajé no largo do Pelourinho: roupa branca,
+       turbante e colares, junto do tabuleiro com panelas.
+       Apresentação frente a frente com conversa rapidinha e
+       botão LUTAR (só na primeira vez; na revanche entra direto).
+       Alterna dois golpes com aviso claro: acarajé quente em
+       arco (pega da panela) e vatapá de concha que forma poça
+       escorregadia no paralelepípedo. Apanhou, fica tonta
+       rapidinho, recupera invulnerável longe e já revida. */
+    boss={x:WORLD_W-760,y:BGY4-238,w:170,h:238,hp:8,maxHp:8,t:0,warn:0,
+      invuln:10,flash:0,recover:0,counter:true,baseX:WORLD_W-675,dir:-1,
+      mode:bossIntroSeen?"walk":"intro",modeT:bossIntroSeen?0.8:999,
+      nextAtk:"acaraje",swoopTargetX:0,targets:[],targetColors:[],
+      volley:0,walkPhase:0,moveDir:0,
+      fromX:0,fromY:0,toX:WORLD_W-760,toY:BGY4-238,hopP:0,
+      hintedSwoop:false,hintedGoo:false};
+    bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.power();
+    burst(WORLD_W-675,BGY4-170,["#ff9f1a","#ffd32a","#ffffff","#00c2a8"],28,250,520);
+    if(!bossIntroSeen)showBossIntro();
+    else toast("Baiana do Acarajé de novo! Saia das sombras e cuidado com a poça de vatapá!",2.8);
+    return;
+  }
   if(level===3){
     /* Vendedor de Picolé na praça do Mercado Modelo: humano com
        carrinho, caixa térmica e guarda-sol. Chega com conversa
@@ -876,9 +1039,27 @@ function spawnBoss(){
   toast("Gaivota Bicuda voando alto! Acerte com o coco (C) para cima e fuja do rasante!",3.2);
 }
 
+function bossWarn4(){
+  /* aviso justo da Baiana: alvos travados e bem separados,
+     sombras no paralelepípedo e trajetória pontilhada; a pose
+     mostra o golpe que vem (acarajé na mão = arco; concha
+     levantada = vatapá que vira poça escorregadia) */
+  var c4=clamp(hero.x+26,WORLD_W-1005,WORLD_W-340);
+  boss.targets=[c4-235,c4,c4+235];
+  var cols=boss.nextAtk==="vatapa"?["#ffd32a","#ffcf3d","#ffe27a"]:
+    ["#ff9f1a","#e07b1a","#ffb52e"];
+  boss.targetColors=[0,1,2].map(function(k4){return cols[k4%3]});
+  boss.mode="warn";boss.modeT=0.9;boss.warn=0.9;boss.y=BGY4-boss.h;
+  sfx.turtleWarn();
+  if(boss.nextAtk==="vatapa"&&!boss.hintedGoo){boss.hintedGoo=true;
+    toast("Ela levantou a concha: vatapá vindo! A poça amarela escorrega — não pise nela!",3.2)}
+  if(boss.nextAtk==="acaraje"&&!boss.hintedSwoop){boss.hintedSwoop=true;
+    toast("Ela pegou acarajé da panela: bolinhos quentes nas sombras! Saia de baixo delas!",3.0)}
+}
+
 /* ---------- atualização ---------- */
 function updateTurtle(e,dt){
-  var cx=e.x+42,dx=(hero.x+26)-cx,adx=Math.abs(dx);
+  var cx=e.x+42,dx=(hero.x+26)-cx,adx=Math.abs(dx),TGY=e.groundY||GY;
   e.cool=Math.max(0,e.cool-dt);
   if(e.state==="walk"){
     e.x+=e.dir*51*dt;
@@ -887,22 +1068,22 @@ function updateTurtle(e,dt){
     if(e.cool<=0&&adx<Math.min(593,W*0.72)&&Math.abs((hero.y+42)-(e.y+30))<167&&winTimer<0){
       e.state="warn";e.stateT=0.5;e.warn=0.5;
       e.dir=dx<0?-1:1;e.rollDir=e.dir;sfx.turtleWarn();
-      dust(cx,GY,6);
+      dust(cx,TGY,6);
       if(!turtleHint){turtleHint=true;
         toast(specialSuit?"Ela recolheu e vai rolar! Super, seu pisão mata ela até rolando!":"Ela recolheu e vai rolar! Rolando, o pisão só quica no casco: só derrota com ela parada ou tonta!",3.4)}
     }
   }else if(e.state==="warn"){
     e.stateT-=dt;e.warn=Math.max(0,e.stateT);
-    if(e.stateT<=0){e.state="roll";e.stateT=1.05;e.warn=0;sfx.turtleRoll();dust(cx,GY,10)}
+    if(e.stateT<=0){e.state="roll";e.stateT=1.05;e.warn=0;sfx.turtleRoll();dust(cx,TGY,10)}
   }else if(e.state==="roll"){
     /* rola como roda no chao: gira no centro do casco recolhido
        (raio 32), na direcao do heroi, sem sair do cenario */
     e.x+=e.rollDir*540*dt;e.spin+=e.rollDir*540*dt/32;
-    if(Math.random()<0.85)dust(cx-e.rollDir*30,GY,1);
+    if(Math.random()<0.85)dust(cx-e.rollDir*30,TGY,1);
     e.stateT-=dt;
     if(e.stateT<=0||e.x<93||e.x>WORLD_W-1493){
       e.x=clamp(e.x,93,WORLD_W-1493);
-      e.state="dizzy";e.stateT=0.95;burst(e.x+42,GY-6,["#ffe9a8","#ffffff"],10,140,460);
+      e.state="dizzy";e.stateT=0.95;burst(e.x+42,TGY-6,["#ffe9a8","#ffffff"],10,140,460);
     }
   }else if(e.state==="dizzy"){
     e.stateT-=dt;
@@ -912,7 +1093,7 @@ function updateTurtle(e,dt){
     if(e.stateT<=0&&e.alive){e.alive=false;shellCount+=2;
       floater(cx,e.y-14,"+2 conchas","#ff8fb8");sfx.shell(shellCount);checkSuit()}
   }
-  e.h=(e.state==="roll"?64:59);e.y=GY-e.h;
+  e.h=(e.state==="roll"?64:59);e.y=TGY-e.h;
   if(e.alive&&e.state!=="flipped"&&overlap(hero,e)){
     /* super mata qualquer inimigo no pisão, até a tartaruga
        rolando; sem a roupa, pisão só derrota com ela parada/
@@ -926,6 +1107,10 @@ function updateTurtle(e,dt){
 }
 
 function update(dt){
+  if(bossIntroOpen){ /* apresentação da Baiana: pausado até LUTAR */
+    input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
+    return;
+  }
   if(storyOpen){ /* historinha aberta: jogo pausado até JOGAR */
     input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
     return;
@@ -950,13 +1135,18 @@ function update(dt){
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
     if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
+    if(boss&&level===4){boss.y=BGY4-boss.h;vatapaPools=[]; /* rendeu-se com bandeirinha branca no largo */
+      if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,BGY4-150,["#ff9f1a","#ffd32a","#ffffff","#00c2a8"],8,190,520)}
     if(boss&&level===3){boss.y=GY-boss.h; /* rendeu-se: picolés coloridos pulando do carrinho */
       if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,GY-150,["#ff4757","#00c2a8","#ffd32a","#a855f7","#ff9f1a"],8,190,520)}
     if(winTimer<0){
       state="won";
-      if(level===3)showOverlay("O Guardião 2 em HD — Fase 3: Baía de Todos os Santos completa!",
-        "Você venceu o Vendedor de Picolé na Baía de Todos os Santos! Ele abriu o carrinho e distribuiu picolé para todo mundo na praça do Mercado Modelo! 🍦🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+      if(level===4)showOverlay("O Guardião 2 em HD — Fase 4: Pelourinho completa!",
+        "Você venceu a Baiana do Acarajé no Pelourinho! Ela se rendeu com a bandeirinha branca e serviu acarajé quentinho para todo mundo no largo! 🍤🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Voltar ao menu");
+      else if(level===3)showOverlay("O Guardião 2 em HD — Fase 3: Baía de Todos os Santos completa!",
+        "Você venceu o Vendedor de Picolé na Baía de Todos os Santos! Ele abriu o carrinho e distribuiu picolé para todo mundo na praça do Mercado Modelo! 🍦🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+        "Fase 4: Pelourinho ▶");
       else if(level===2)showOverlay("O Guardião 2 em HD — Fase 2: Forte de São Marcelo completa!",
         "Você venceu o Peixe Pula-Pula no Forte de São Marcelo! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Fase 3: Baía de Todos os Santos ▶");
@@ -994,7 +1184,14 @@ function update(dt){
       if(Math.random()<0.75)dust(hero.x+26+dir*18,hero.y+hero.h,1);
     }
   }
-  hero.vx+=(dir*MAX-hero.vx)*(1-Math.exp(-dt*(hero.grounded?14:7)));
+  if(hero.slipT>0){
+    /* escorregando na poça de vatapá: desliza sem controle
+       (pular escapa), sem tirar coração */
+    hero.slipT-=dt;
+    hero.vx=hero.slipDir*430;
+    if(hero.grounded&&Math.random()<0.8)
+      burst(hero.x+26,hero.y+hero.h-4,["#ffd32a","#ffe27a"],2,110,380);
+  }else hero.vx+=(dir*MAX-hero.vx)*(1-Math.exp(-dt*(hero.grounded?14:7)));
 
   if(hero.grounded)hero.coyote=0.11;else hero.coyote-=dt;
   if(input.jumpPressed)hero.jumpBuffer=0.13;else hero.jumpBuffer-=dt;
@@ -1021,6 +1218,7 @@ function update(dt){
   hero.punchCd-=dt;hero.powerCd-=dt;hero.sandalCd-=dt;
   if(hero.punch>0)hero.punch-=dt;
   if(hero.sandalT>0)hero.sandalT-=dt;
+  if(hero.berimbauT>0)hero.berimbauT-=dt;
   if(input.punchPressed&&hero.punchCd<=0&&winTimer<0){
     hero.punch=0.22;hero.punchCd=0.36;sfx.punch();
     var fist={x:hero.facing>0?hero.x+hero.w-8:hero.x-70,y:hero.y-40,w:78,h:130};
@@ -1047,11 +1245,20 @@ function update(dt){
         life:2.2,age:0,returning:false,hitDone:false,spin:0});
     }
   }
-  /* poder da fase: coco */
+  /* poder da fase: coco nas Fases 1-3; no Pelourinho, berimbau
+     com onda sonora (nada de coco nessa fase) */
   if(input.powerPressed&&hero.powerCd<=0&&winTimer<0){
     if(specialSuit||cocoAmmo>0){
       if(!specialSuit)cocoAmmo--;
-      hero.powerCd=0.38;sfx.coco();
+      hero.powerCd=0.38;
+      if(level===4){
+        hero.berimbauT=0.5;sfx.berimbau();
+        shots.push({kind:"berimbau",x:hero.x+26+hero.facing*46,y:hero.y+38,
+          vx:hero.facing*650,vy:0,life:0.9,age:0,spin:0,dir:hero.facing,hitSet:[]});
+        floater(hero.x+26+hero.facing*56,hero.y-18,"♪ ♫","#ffd32a");
+        burst(hero.x+26+hero.facing*46,hero.y+38,["#ffd32a","#ffe27a","#ffffff"],10,150,300);
+      }else{
+      sfx.coco();
       var shotVx=hero.facing*800,shotVy=-70;
       if(boss&&bossActive){
         /* coco jogado para cima, mirando a ave voando no céu */
@@ -1063,7 +1270,8 @@ function update(dt){
       shots.push({kind:"coco",x:hero.x+26+hero.facing*40,y:hero.y+30,
         vx:shotVx,vy:shotVy,life:1.7,age:0,spin:0});
       burst(hero.x+26+hero.facing*40,hero.y+30,["#d6a05a","#ffffff"],7,120,420);
-    }else{toast("Acabou o coco! Quebre um bloco dourado ?",2);sfx.hurt()}
+      }
+    }else{toast(level===4?"Acabou a carga do berimbau! Quebre um bloco dourado ?":"Acabou o coco! Quebre um bloco dourado ?",2);sfx.hurt()}
   }
   input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
 
@@ -1088,6 +1296,15 @@ function update(dt){
   if(hero.vy<0)for(i=0;i<blocks.length;i++){var b=blocks[i];
     if(hero.x+hero.w>b.x+3&&hero.x<b.x+b.w-3&&hero.y<b.y+b.h&&hero.y>b.y+b.h-35){
       breakBlock(b);hero.vy=120;}}
+  if(level===4&&hero.vy>=0){
+    /* ladeira de paralelepípedo: o chão sobe num trecho só e
+       depois volta ao plano no largo; o herói sobe andando ou
+       pulando, sem travar, e desce de volta do mesmo jeito */
+    var gy4=groundY4(hero.x+hero.w/2);
+    if(prevBottom<=gy4+190&&hero.y+hero.h>=gy4-4){
+      hero.y=gy4-hero.h;hero.vy=0;hero.grounded=true;
+    }
+  }
   if(hero.grounded&&level===2&&winTimer<0)lastSafe={x:hero.x,y:hero.y+hero.h};
   if(level===2&&hero.y+hero.h>WATER_Y+56&&winTimer<0&&state==="playing"){
     /* caiu na água: perde coração e volta para a última pedra */
@@ -1118,6 +1335,27 @@ function update(dt){
     if(Math.abs(hero.vx)>300&&Math.random()<0.4)dust(hero.x+26-hero.facing*22,hero.y+hero.h,1);
   }
 
+  if(level===4){
+    for(i=vatapaPools.length-1;i>=0;i--){
+      vatapaPools[i].t-=dt;
+      if(vatapaPools[i].t<=0)vatapaPools.splice(i,1);
+    }
+    if(hero.grounded&&hero.slipT<=0&&winTimer<0&&state==="playing"){
+      for(i=0;i<vatapaPools.length;i++){
+        var pool=vatapaPools[i];
+        if(pool.t<3.85&&Math.abs(hero.x+26-pool.x)<pool.w/2&&
+           Math.abs(hero.y+hero.h-pool.groundY)<26){
+          hero.slipT=0.85;
+          hero.slipDir=Math.abs(hero.vx)>40?Math.sign(hero.vx):hero.facing;
+          sfx.splat();floater(hero.x+26,hero.y-26,"escorregou no vatapá!","#ffd32a");
+          burst(hero.x+26,hero.y+hero.h-6,["#ffd32a","#ffe27a","#ffffff"],14,180,460);
+          if(!slipHint){slipHint=true;
+            toast("Poça de vatapá escorrega! Pule para escapar do deslize!",2.8)}
+          break;
+        }
+      }
+    }
+  }
   if(!checkpointOn&&hero.x>CHECK_X){
     checkpointOn=true;checkpointX=CHECK_X;sfx.checkpoint();
     toast("Checkpoint!",1.9);
@@ -1128,7 +1366,8 @@ function update(dt){
   /* coletáveis */
   for(i=0;i<pickups.length;i++){var pk=pickups[i];if(pk.taken)continue;
     if(pk.vy!==0){pk.y+=pk.vy*dt;pk.vy+=933*dt;
-      if(pk.vy>0&&pk.y>GY-80){pk.y=GY-80;pk.vy=0}}
+      var pkFloor=(level===4?groundY4(pk.x):GY)-80;
+      if(pk.vy>0&&pk.y>pkFloor){pk.y=pkFloor;pk.vy=0}}
     if(Math.abs(pk.x-hero.x)>1400)continue;
     if(overlap(hero,{x:pk.x-24,y:pk.y-24,w:48,h:48})){
       pk.taken=true;
@@ -1157,7 +1396,7 @@ function update(dt){
           floater(pk.x,pk.y-24,hearts+"/"+maxHearts+" corações","#ff8fb8");}
         burst(pk.x,pk.y,["#ff6b9d","#ffffff"],16,180,420);
       }else if(pk.kind==="power"){
-        cocoAmmo+=4;sfx.power();floater(pk.x,pk.y-24,"coco +4","#ffd9a8");
+        cocoAmmo+=4;sfx.power();floater(pk.x,pk.y-24,level===4?"berimbau +4 ♪":"coco +4",level===4?"#ffd32a":"#ffd9a8");
         burst(pk.x,pk.y,["#d6a05a","#ffffff"],14,170,420);
       }
     }
@@ -1175,29 +1414,40 @@ function update(dt){
         if(dist<46){shots.splice(i,1);sfx.shell(3);continue}
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;
+    }else if(s.kind==="berimbau"){
+      s.x+=s.vx*dt;
+      if(Math.random()<0.8)
+        particles.push({x:s.x-s.dir*20,y:s.y+(Math.random()-0.5)*56,
+          vx:-s.dir*60,vy:-26-Math.random()*30,life:0.45,maxLife:0.45,
+          size:3.4+Math.random()*3,color:"#ffd32a",gravity:-60,star:true,rot:Math.random()*6});
     }else{
       s.vy+=620*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
-      if(s.y>GY-10){burst(s.x,GY-8,["#d6a05a","#ffffff"],8,130,460);shots.splice(i,1);continue}
+      var shotFloor=level===4?groundY4(s.x):GY;
+      if(s.y>shotFloor-10){burst(s.x,shotFloor-8,["#d6a05a","#ffffff"],8,130,460);shots.splice(i,1);continue}
     }
     if(s.life<=0){shots.splice(i,1);continue}
-    var box={x:s.x-24,y:s.y-24,w:48,h:48},consumed=false;
+    var box=s.kind==="berimbau"?{x:s.x-34,y:s.y-52,w:68,h:104}:{x:s.x-24,y:s.y-24,w:48,h:48},consumed=false;
     for(var j=0;j<enemies.length;j++){e=enemies[j];
       if(!e.alive||e.squash>0||e.fly>0)continue;
+      if(s.kind==="berimbau"&&s.hitSet.indexOf(e)>=0)continue;
       if(e.kind==="turtle"&&e.state==="flipped")continue;
       if(overlap(box,e)){
         if(e.kind==="crab"&&(e.hp||1)>1){
           crackGrayCrab(e);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
+          else if(s.kind==="berimbau")s.hitSet.push(e);
           else consumed=true;
         }else if(e.kind==="turtle"){turtleHit(e,false);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
+          else if(s.kind==="berimbau")s.hitSet.push(e);
           else consumed=true;
         }else{
           defeatEnemy(e,true);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
+          else if(s.kind==="berimbau")s.hitSet.push(e);
           else consumed=true;
         }
-        break;
+        if(s.kind!=="berimbau")break;
       }
     }
     if(!consumed&&boss&&bossActive&&boss.invuln<=0&&overlap(box,boss)){
@@ -1370,7 +1620,8 @@ function update(dt){
           lastGooAt=elapsed;sfx.splat();
           /* cocô cai na sombra do aviso, não persegue o herói */
           eshots.push({x:e.x+31,y:e.y+53,vx:clamp((e.targetX-(e.x+31))/0.82,-440,440),
-            vy:40,life:2.6,grav:853,targetX:e.targetX,delay:0,spin:Math.random()*6});
+            vy:40,life:2.6,grav:853,targetX:e.targetX,delay:0,spin:Math.random()*6,
+            groundY:level===4?groundY4(e.targetX):GY});
           if(!gooHint){gooHint=true;toast("Pombo branco só solta cocô! Saia da sombra no chão!",2.6)}
         }
       }else{
@@ -1662,17 +1913,91 @@ function update(dt){
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-93,kind:"power",taken:false,phase:0,vy:0})}
   }
 
+  /* chefã da Fase 4: Baiana do Acarajé no largo do Pelourinho.
+     Alterna dois golpes, sempre com aviso claro da pose:
+     acarajé quente em arco (pega da panela, sombras laranja) e
+     vatapá de concha (concha levantada, sombras amarelas) que
+     forma poça escorregadia no paralelepípedo. Apanhou, fica
+     tonta rapidinho no canto longe do herói, recupera
+     invulnerável e já revida com o próximo golpe; só volta a
+     receber dano depois que o revide termina. */
+  if(level===4&&boss&&bossActive&&winTimer<0){
+    boss.t+=dt;
+    if(boss.flash>0)boss.flash-=dt;
+    if(boss.invuln>0)boss.invuln-=dt;
+    if(boss.recover>0)boss.recover-=dt;
+    boss.modeT-=dt;boss.moveDir=0;
+    if(boss.mode==="intro"){
+      boss.y=BGY4-boss.h;boss.warn=0; /* conversa no cartão LUTAR */
+    }else if(boss.mode==="recover"){
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
+      boss.moveDir=boss.toX>boss.x?1:-1;
+      boss.walkPhase+=dt*9;
+      boss.y=BGY4-boss.h;boss.warn=0;
+      if(boss.modeT<=0)bossWarn4(); /* recuperou: já revida */
+    }else if(boss.mode==="walk"){
+      var bdx4=(hero.x+26)-(boss.x+boss.w/2),adx4=Math.abs(bdx4);
+      if(adx4>450)boss.moveDir=Math.sign(bdx4);
+      else if(adx4<300)boss.moveDir=-Math.sign(bdx4||1);
+      boss.x+=boss.moveDir*112*dt;
+      boss.x=clamp(boss.x,WORLD_W-1270,WORLD_W-280);
+      if(boss.moveDir!==0)boss.walkPhase+=dt*10;
+      boss.y=BGY4-boss.h;
+      if(boss.modeT<=0)bossWarn4();
+    }else if(boss.mode==="warn"){
+      boss.warn=0.9;boss.y=BGY4-boss.h;
+      if(boss.modeT<=0){
+        /* golpe lançado um depois do outro, com respiro entre
+           eles; ataque feito, volta a receber dano e anda um
+           tempo respirando antes do próximo golpe */
+        boss.counter=false;boss.invuln=0;
+        boss.warn=0;boss.mode="walk";boss.modeT=1.5;
+        sfx.splat();
+        var kind4=boss.nextAtk;
+        boss.nextAtk=kind4==="acaraje"?"vatapa":"acaraje";
+        var pFromX4=boss.x+boss.w/2+boss.dir*64,pFromY4=BGY4-212,pGrav4=900;
+        boss.targets.forEach(function(tx4,idx4){
+          var pT4=clamp(Math.abs(tx4-pFromX4)/430,0.75,1.1);
+          eshots.push({kind:kind4,x:pFromX4,y:pFromY4,
+            vx:(tx4-pFromX4)/pT4,
+            vy:((BGY4-14)-pFromY4-0.5*pGrav4*pT4*pT4)/pT4,
+            life:2.8,grav:pGrav4,delay:idx4*0.32,targetX:tx4,groundY:BGY4,
+            color:boss.targetColors[idx4],spin:Math.random()*6});
+        });
+        boss.volley++;
+        burst(pFromX4,pFromY4,kind4==="vatapa"?
+          ["#ffd32a","#ffe27a","#ffffff"]:["#ff9f1a","#ffb52e","#ffffff"],12,170,460);
+      }
+    }
+    boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
+    if(boss.mode!=="recover"&&boss.mode!=="intro"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    arenaPowerTimer-=dt;
+    if(arenaPowerTimer<=0){arenaPowerTimer=9;
+      pickups.push({x:WORLD_W-1013+Math.random()*347,y:BGY4-93,kind:"power",taken:false,phase:0,vy:0})}
+  }
+
   /* gosma inimiga */
   for(i=eshots.length-1;i>=0;i--){s=eshots[i];
     if(s.delay>0){s.delay-=dt;continue}
     s.life-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=s.grav*dt;s.spin+=dt*6;
     if(s.kind==="sand"&&Math.random()<0.5)dust(s.x,s.y+12,1);
+    if(s.kind==="acaraje"&&Math.random()<0.75)
+      particles.push({x:s.x+(Math.random()-0.5)*14,y:s.y-16,vx:(Math.random()-0.5)*36,
+        vy:-52-Math.random()*36,life:0.5+Math.random()*0.3,maxLife:0.8,
+        size:5+Math.random()*6,color:"#ffffff",gravity:-160,soft:true,rot:0});
     var landGY=s.groundY||GY;
     if(s.y>=landGY-12&&s.vy>0){
       if(s.kind==="sand"){burst(s.x,landGY-8,["#f2cf7e","#e0aa4e","#fff3c4"],14,200,500);dust(s.x,landGY,6)}
       else if(s.kind==="mud"){burst(s.x,landGY-8,["#8a6a4a","#c9a87a","#6d4c2f"],14,200,500);dust(s.x,landGY,6)}
       else if(s.kind==="water"){burst(s.x,landGY-8,["#bdf1ff","#ffffff"],14,190,500)}
       else if(s.kind==="picole"){burst(s.x,landGY-8,[s.color||"#ff6b9d","#ffffff","#ffd32a"],16,200,500);dust(s.x,landGY,4)}
+      else if(s.kind==="acaraje"){burst(s.x,landGY-8,["#ff9f1a","#e07b1a","#ffe9a8"],16,200,500);dust(s.x,landGY,4)}
+      else if(s.kind==="vatapa"){
+        burst(s.x,landGY-8,["#ffd32a","#ffe27a","#ffffff"],16,190,480);
+        /* vatapá derramado vira poça amarela brilhante e
+           escorregadia no paralelepípedo por alguns segundos */
+        vatapaPools.push({x:s.x,groundY:landGY,t:4.2,w:140});
+      }
       else burst(s.x,landGY-8,["#ffffff","#e8f4ff"],12,150,460);
       sfx.splat();
       eshots.splice(i,1);continue;
@@ -1681,7 +2006,7 @@ function update(dt){
     var sh2=20;
     if(overlap(hero,{x:s.x-sh2,y:s.y-sh2,w:sh2*2,h:sh2*2})){
       eshots.splice(i,1);
-      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":"gosma branca!","#ffffff");
+      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":s.kind==="acaraje"?"acarajé quente!":s.kind==="vatapa"?"vatapá quente!":"gosma branca!","#ffffff");
       hurt(s.x,false);if(state!=="playing")return;
     }
   }
@@ -3130,7 +3455,719 @@ function drawBossVendedorPicole(){
     }
   }
 }
+/* ---------- Fase 4 Pelourinho: cenário das fotos do Alair ----------
+   Rua de paralelepípedo, casarões coloridos (verde, amarelo,
+   azul, rosa, salmão) com janelas brancas arqueadas e sacadas
+   de ferro, igrejas barrocas com torres (azul/branca e de
+   pedra), cruzeiro, Fundação Casa de Jorge Amado azul e
+   barracas de acarajé no lugar dos quiosques. Um trecho de
+   ladeira de pedra sobe rumo ao largo do Pelourinho. */
+function drawCasarao4(x,baseY,w,h,idx){
+  var cols=["#1fae5f","#ffc61a","#1463d8","#ff8fb8","#ff8a6b","#17b6a6","#ffd94d","#7ac74f"];
+  var col=cols[idx%cols.length];
+  ctx.fillStyle=vgrad(baseY-h,baseY,[[0,col],[1,"rgba(0,0,0,0.18)"]]);
+  rr(x,baseY-h,w,h,5);ctx.fill();
+  ctx.fillStyle=col;rr(x,baseY-h,w,h,5);ctx.fill();
+  ctx.save();ctx.globalAlpha=0.08;ctx.fillStyle="#5c3418";
+  ctx.fillRect(x,baseY-h,w,h);ctx.restore();
+  ctx.fillStyle=vgrad(baseY-h,baseY,[[0,"rgba(255,255,255,0.28)"],[0.5,"rgba(255,255,255,0)"],[1,"rgba(0,0,0,0.20)"]]);
+  rr(x,baseY-h,w,h,5);ctx.fill();
+  ctx.strokeStyle="rgba(70,45,25,0.5)";ctx.lineWidth=3;
+  rr(x,baseY-h,w,h,5);ctx.stroke();
+  /* telha de barro */
+  ctx.fillStyle=vgrad(baseY-h-30,baseY-h+4,[[0,"#d98a4a"],[1,"#8a3d1a"]]);
+  ctx.beginPath();ctx.moveTo(x-8,baseY-h+2);ctx.lineTo(x+w/2,baseY-h-30);
+  ctx.lineTo(x+w+8,baseY-h+2);ctx.closePath();ctx.fill();outline(3);
+  /* faixa branca entre andares */
+  ctx.fillStyle="rgba(255,255,255,0.9)";
+  ctx.fillRect(x,baseY-h+58,w,7);ctx.fillRect(x,baseY-96,w,7);
+  /* janelas brancas arqueadas com sacada de ferro */
+  var colsN=Math.max(2,Math.floor(w/56)),rowsN=Math.max(2,Math.floor(h/82));
+  for(var r2=0;r2<rowsN;r2++)for(var c2=0;c2<colsN;c2++){
+    var wx=x+24+c2*(w-48)/Math.max(1,colsN-1)-15;
+    var wy=baseY-h+34+r2*(h-140)/Math.max(1,rowsN-1);
+    ctx.fillStyle="#ffffff";rr(wx-4,wy-4,38,56,16);ctx.fill();
+    ctx.fillStyle="#22384f";rr(wx,wy,30,48,13);ctx.fill();
+    ctx.fillStyle="rgba(143,227,251,0.9)";rr(wx+4,wy+4,22,19,8);ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(wx+15,wy+2);ctx.lineTo(wx+15,wy+46);ctx.stroke();
+    if(r2===0){ /* sacada de ferro preto */
+      ctx.strokeStyle="#1d2733";ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(wx-8,wy+52);ctx.lineTo(wx+38,wy+52);ctx.stroke();
+      for(var b2=0;b2<6;b2++){
+        ctx.beginPath();ctx.moveTo(wx-6+b2*9,wy+38);ctx.lineTo(wx-6+b2*9,wy+52);ctx.stroke();
+      }
+    }
+  }
+  /* portas de arco brancas no térreo */
+  for(var d2=0;d2<colsN;d2++){
+    var dx=x+24+d2*(w-48)/Math.max(1,colsN-1)-17;
+    ctx.fillStyle="#ffffff";rr(dx-4,baseY-84,42,84,18);ctx.fill();
+    ctx.fillStyle="#173a2e";rr(dx,baseY-80,34,80,15);ctx.fill();
+  }
+  if(idx%8===2){ /* Fundação Casa de Jorge Amado, o casarão azul */
+    ctx.fillStyle="#ffffff";rr(x+w/2-124,baseY-118,248,30,9);ctx.fill();outline(3);
+    ctx.fillStyle="#083763";ctx.font="700 14px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("FUNDAÇÃO CASA DE JORGE AMADO",x+w/2,baseY-102);
+    ctx.textAlign="left";
+  }
+}
+function drawIgreja4(cx,baseY,sc,stone){
+  /* igreja barroca de duas torres: azul/branca (tipo Rosário
+     dos Pretos) ou de pedra (tipo São Francisco) */
+  var body=stone?"#c9b18c":"#7fb6e8",trim="#ffffff",dark=stone?"#8a6f4a":"#2c6b96";
+  var w=340*sc,bodyTop=baseY-250*sc;
+  ctx.fillStyle=vgrad(bodyTop,baseY,[[0,body],[1,dark]]);
+  rr(cx-w/2,bodyTop,w,baseY-bodyTop,6);ctx.fill();outline(3.6);
+  /* frontão com volutas e cruz */
+  ctx.fillStyle=stone?"#dcc49c":"#a8d4f5";
+  ctx.beginPath();ctx.moveTo(cx-110*sc,bodyTop+4);
+  ctx.quadraticCurveTo(cx-96*sc,bodyTop-86*sc,cx-38*sc,bodyTop-96*sc);
+  ctx.lineTo(cx,bodyTop-138*sc);ctx.lineTo(cx+38*sc,bodyTop-96*sc);
+  ctx.quadraticCurveTo(cx+96*sc,bodyTop-86*sc,cx+110*sc,bodyTop+4);
+  ctx.closePath();ctx.fill();outline(3.6);
+  circ(cx,bodyTop-62*sc,24*sc);ctx.strokeStyle=trim;ctx.lineWidth=5*sc;ctx.stroke();
+  strokePath([[cx,bodyTop-138*sc],[cx,bodyTop-176*sc]],6*sc,"#5c4a2e");
+  strokePath([[cx-17*sc,bodyTop-160*sc],[cx+17*sc,bodyTop-160*sc]],6*sc,"#5c4a2e");
+  /* janela do coro e porta de pedra */
+  ctx.fillStyle="#22384f";rr(cx-26*sc,bodyTop+26*sc,52*sc,74*sc,24*sc);ctx.fill();
+  ctx.strokeStyle=trim;ctx.lineWidth=4*sc;rr(cx-26*sc,bodyTop+26*sc,52*sc,74*sc,24*sc);ctx.stroke();
+  ctx.fillStyle="#5c3418";rr(cx-40*sc,baseY-108*sc,80*sc,108*sc,34*sc);ctx.fill();outline(3.6);
+  /* torres sineiras */
+  [-1,1].forEach(function(side){
+    var tx=cx+side*(w/2-52*sc),tw=104*sc,topY=baseY-430*sc;
+    ctx.fillStyle=vgrad(topY,baseY,[[0,body],[1,dark]]);
+    rr(tx-tw/2,topY+70*sc,tw,baseY-topY-70*sc,6);ctx.fill();outline(3.6);
+    ctx.fillStyle=trim;ctx.fillRect(tx-tw/2,topY+150*sc,tw,8*sc);
+    ctx.fillRect(tx-tw/2,topY+250*sc,tw,8*sc);
+    /* sino no arco */
+    ctx.fillStyle="#22384f";rr(tx-27*sc,topY+92*sc,54*sc,78*sc,26*sc);ctx.fill();
+    ctx.strokeStyle=trim;ctx.lineWidth=4*sc;rr(tx-27*sc,topY+92*sc,54*sc,78*sc,26*sc);ctx.stroke();
+    ctx.fillStyle="#8a6a2f";
+    ctx.beginPath();ctx.moveTo(tx-17*sc,topY+148*sc);
+    ctx.quadraticCurveTo(tx-15*sc,topY+108*sc,tx,topY+104*sc);
+    ctx.quadraticCurveTo(tx+15*sc,topY+108*sc,tx+17*sc,topY+148*sc);
+    ctx.closePath();ctx.fill();outline(3);
+    /* cúpula com pináculos */
+    ctx.fillStyle=trim;
+    ctx.beginPath();ctx.moveTo(tx-tw/2-8*sc,topY+74*sc);
+    ctx.quadraticCurveTo(tx,topY-44*sc,tx+tw/2+8*sc,topY+74*sc);
+    ctx.closePath();ctx.fill();outline(3.6);
+    [-1,1].forEach(function(pn){
+      var px=tx+pn*(tw/2-4*sc);
+      ctx.fillStyle=trim;rr(px-8*sc,topY+38*sc,16*sc,38*sc,6*sc);ctx.fill();outline(2.8);
+      fillEll(px,topY+30*sc,9*sc,12*sc,stone?"#dcc49c":"#ffd32a");
+    });
+    strokePath([[tx,topY-40*sc],[tx,topY-74*sc]],5*sc,"#5c4a2e");
+    strokePath([[tx-13*sc,topY-62*sc],[tx+13*sc,topY-62*sc]],5*sc,"#5c4a2e");
+    /* janelinhas da torre */
+    ctx.fillStyle="#22384f";
+    rr(tx-16*sc,topY+196*sc,32*sc,48*sc,15*sc);ctx.fill();
+    rr(tx-16*sc,baseY-92*sc,32*sc,52*sc,15*sc);ctx.fill();
+  });
+}
+function drawCruzeiro4(cx,baseY,sc){
+  /* cruzeiro de pedra do largo, igual ao da foto */
+  softShadow(cx,baseY+8,120*sc,0.22);
+  ctx.fillStyle=vgrad(baseY-46*sc,baseY,[[0,"#d9d2c4"],[1,"#9a8f7a"]]);
+  rr(cx-118*sc,baseY-26*sc,236*sc,26*sc,5);ctx.fill();outline(3.4);
+  rr(cx-88*sc,baseY-50*sc,176*sc,26*sc,5);ctx.fill();outline(3.4);
+  ctx.fillStyle=vgrad(baseY-330*sc,baseY-50*sc,[[0,"#e8e2d4"],[1,"#a89c86"]]);
+  rr(cx-19*sc,baseY-322*sc,38*sc,274*sc,9*sc);ctx.fill();outline(3.6);
+  rr(cx-74*sc,baseY-292*sc,148*sc,36*sc,10*sc);ctx.fill();outline(3.6);
+  ctx.strokeStyle="rgba(90,78,58,0.55)";ctx.lineWidth=3;
+  rr(cx-11*sc,baseY-312*sc,22*sc,252*sc,7*sc);ctx.stroke();
+  fillEll(cx,baseY-274*sc,13*sc,13*sc,"#c9bda6");
+}
+
+function drawPessoa4(x,baseY,sc,seed,mode,dir){
+  /* turista do fundo: menor e mais apagado que os personagens
+     jogáveis, roupa colorida de verão, chapéu/boné e mochila */
+  var skins=["#f2c49b","#c98a54","#8d5524","#6d3f1c"];
+  var shirts=["#ff6b6b","#ffd32a","#2ee6a8","#4fc3f7","#ff8fb8","#ffffff","#ff9f1a"];
+  var skin=skins[Math.floor(hash(seed*3)*4)];
+  var shirt=shirts[Math.floor(hash(seed*7)*7)];
+  var shorts=shirts[Math.floor(hash(seed*11+2)*7)];
+  var walk=mode==="walk";
+  var ph=elapsed*5.2+seed*2.7;
+  var legSwing=walk?Math.sin(ph)*13*sc:5*sc;
+  var bob=walk?Math.abs(Math.sin(ph))*3*sc:Math.sin(elapsed*1.8+seed)*1.4*sc;
+  ctx.save();ctx.translate(x,baseY);ctx.scale(dir*sc,sc);
+  ctx.globalAlpha=0.9;
+  if(mode==="seated"){
+    /* sentado na escadaria, pernas dobradas, olhando a rua */
+    ctx.fillStyle="#b9ac9c";
+    rr(-52,-16,104,16,4);ctx.fill();outline(2.6);
+    rr(-40,-32,80,16,4);ctx.fill();outline(2.6);
+    strokePath([[-8,-34],[16,-30],[18,-6]],11,skin);
+    strokePath([[8,-34],[30,-28],[30,-6]],11,skin);
+    ctx.fillStyle=shorts;rr(-20,-52,42,24,8);ctx.fill();outline(2.8);
+    ctx.fillStyle=shirt;rr(-22,-92,44,46,13);ctx.fill();outline(3);
+    strokePath([[-18,-84],[-30,-52]],9,skin);
+    strokePath([[18,-84],[30,-54]],9,skin);
+    fillEll(0,-108,17,17,skin);circ(0,-108,17);outline(3);
+    ctx.fillStyle=shirts[Math.floor(hash(seed*13)*7)];
+    ell(0,-120,21,9);ctx.fill();outline(2.6);
+    ell(18,-116,13,5);ctx.fill();
+    ctx.restore();return;
+  }
+  /* pernas andando devagar */
+  strokePath([[-6,-44-bob],[-6+legSwing,-22],[-6+legSwing*1.3,-3]],10.5,skin);
+  strokePath([[7,-44-bob],[7-legSwing,-22],[7-legSwing*1.3,-3]],10.5,skin);
+  ctx.fillStyle="#ffffff";
+  ell(-4+legSwing*1.3,-3,11,5);ctx.fill();outline(2.4);
+  ell(9-legSwing*1.3,-3,11,5);ctx.fill();outline(2.4);
+  /* bermuda e camisa de verão */
+  ctx.fillStyle=shorts;rr(-17,-62-bob,35,24,8);ctx.fill();outline(2.8);
+  ctx.fillStyle=shirt;rr(-19,-104-bob,39,48,13);ctx.fill();outline(3);
+  /* mochila nas costas de alguns */
+  if(hash(seed*17)>0.45){
+    ctx.fillStyle=shirts[Math.floor(hash(seed*19+1)*7)];
+    rr(-30,-100-bob,17,38,8);ctx.fill();outline(2.8);
+    ctx.fillStyle="rgba(255,255,255,0.65)";rr(-27,-92-bob,11,13,5);ctx.fill();
+  }
+  if(mode==="photo"){
+    /* parado tirando foto com o celular, flash de vez em quando */
+    strokePath([[14,-96-bob],[30,-116-bob]],9.5,skin);
+    strokePath([[12,-88-bob],[28,-104-bob]],9.5,skin);
+    ctx.fillStyle="#1d2733";rr(26,-132-bob,15,26,4);ctx.fill();outline(2.6);
+    ctx.fillStyle="#8fe3fb";rr(29,-129-bob,9,17,2);ctx.fill();
+    if(Math.sin(elapsed*1.6+seed*3)>0.93){
+      ctx.save();ctx.globalAlpha=0.95;
+      drawStarShape(46,-140-bob,15,elapsed*3);ctx.restore();
+    }
+  }else{
+    var armSwing=walk?Math.sin(ph)*11:4;
+    strokePath([[-15,-96-bob],[-20-armSwing,-64-bob]],9.5,skin);
+    strokePath([[15,-96-bob],[20+armSwing,-64-bob]],9.5,skin);
+  }
+  /* cabeça com chapéu ou boné */
+  fillEll(2,-120-bob,17,17,skin);circ(2,-120-bob,17);outline(3);
+  if(hash(seed*23)>0.5){
+    ctx.fillStyle="#f7e3ae";ell(2,-133-bob,27,8);ctx.fill();outline(2.6);
+    ell(2,-138-bob,16,10);ctx.fill();outline(2.6);
+  }else{
+    ctx.fillStyle=shirts[Math.floor(hash(seed*29)*7)];
+    ctx.beginPath();ctx.arc(2,-124-bob,18,Math.PI,0);ctx.closePath();ctx.fill();outline(2.8);
+    ell(20,-124-bob,14,5);ctx.fill();outline(2.4);
+  }
+  fillEll(9,-119-bob,3,3.8,INK);
+  ctx.restore();
+}
+function drawTuristas4(){
+  /* gente passeando no fundo do Pelourinho, como nas fotos:
+     andando devagar em parallax atrás do herói, tirando foto,
+     casal de mãos dadas e gente sentada na escadaria — sem
+     colidir, sem atrapalhar e sem confundir com inimigo */
+  var modes=["walk","photo","couple","walk","seated","photo","walk","couple"];
+  ctx.save();
+  if(cam>12800)ctx.globalAlpha=0.4; /* arena da Baiana mais limpa */
+  for(var i=0;i<modes.length;i++){
+    var dir=i%2?1:-1;
+    var speed=modes[i]==="walk"||modes[i]==="couple"?(13+hash(i*3)*11)*dir:0;
+    var span=W+420;
+    var x=((i*457-cam*0.82+elapsed*speed)%span+span)%span-210;
+    if(x<-190||x>W+190)continue;
+    var baseY=groundY4(cam+x)+3;
+    var sc=0.62+hash(i*7)*0.1;
+    if(modes[i]==="couple"){
+      drawPessoa4(x-24,baseY,sc,i*3+1,"walk",dir);
+      drawPessoa4(x+24,baseY,sc*0.94,i*3+2,"walk",dir);
+      /* mãos dadas entre o casal */
+      ctx.save();ctx.globalAlpha=0.85;
+      strokePath([[x-24+dir*16*sc,baseY-64*sc],[x,baseY-58*sc],
+        [x+24-dir*16*sc,baseY-64*sc]],5,"#c98a54");
+      ctx.restore();
+    }else{
+      drawPessoa4(x,baseY,sc,i*3+1,modes[i],dir);
+    }
+  }
+  ctx.restore();
+}
+function drawBackground4(){
+  /* céu azul com nuvens brancas das fotos do Pelourinho */
+  ctx.fillStyle=vgrad(0,620,[[0,"#0878d8"],[0.42,"#25a8f2"],[0.78,"#8fe3fb"],[1,"#fff0c2"]]);
+  ctx.fillRect(0,0,W,620);
+  var sx=W-152-(cam*0.03)%50,sy=104;
+  ctx.fillStyle=rgrad(sx,sy,10,230,[[0,"rgba(255,246,180,0.98)"],[0.3,"rgba(255,220,90,0.5)"],[1,"rgba(255,220,90,0)"]]);
+  circ(sx,sy,230);ctx.fill();
+  ctx.fillStyle=rgrad(sx-16,sy-18,5,66,[[0,"#fffbe0"],[0.55,"#ffe45e"],[1,"#ffb52e"]]);
+  circ(sx,sy,62);ctx.fill();
+  ctx.strokeStyle="rgba(230,140,20,0.6)";ctx.lineWidth=4;ctx.stroke();
+  fillEll(sx-20,sy-25,19,11,"rgba(255,255,255,0.8)");
+  var i,cx;
+  for(i=0;i<6;i++){cx=pxSnap(((i*421-cam*0.14+elapsed*(4+i))%(W+300)+(W+300))%(W+300)-160);
+    cloud(cx,62+(i%3)*56,i%2?0.7:0.98,0.96)}
+  /* telhados longe, subindo a encosta do centro histórico */
+  ctx.save();ctx.globalAlpha=0.5;
+  for(i=0;i<10;i++){
+    var rx=((i*263-cam*0.3)%(W+320)+(W+320))%(W+320)-160;
+    var ry=392-hash(i*7)*70-clamp((cam-4200)/2600,0,1)*70;
+    ctx.fillStyle=["#ffd9d2","#ffe9a8","#cfeaff","#ffe3ee"][i%4];
+    rr(rx,ry,190,220,5);ctx.fill();
+    ctx.fillStyle="#b85c2e";
+    ctx.beginPath();ctx.moveTo(rx-8,ry+2);ctx.lineTo(rx+95,ry-38);
+    ctx.lineTo(rx+198,ry+2);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  /* fileira de casarões coloridos; a base sobe junto com a
+     ladeira e fica no largo elevado depois dela */
+  var startI=Math.max(0,Math.floor((cam*0.68-420)/360));
+  for(i=startI;i<startI+9;i++){
+    var anchor=i*360,bx=anchor-cam*0.68;
+    if(bx<-430||bx>W+60)continue;
+    var bw=288+hash(i*3)*48,bh=238+hash(i*13)*96;
+    var rise=clamp((anchor-3300)/1500,0,1);
+    rise=rise*rise*(3-2*rise);
+    drawCasarao4(bx,GY+6-rise*RAMP_RISE,bw,bh,i);
+  }
+  var sc=Math.min(1,W/1150);
+  /* igreja azul/branca chegando no largo */
+  var ix=W*0.58+(10100-cam)*0.92;
+  if(ix>-420*sc&&ix<W+420*sc)drawIgreja4(ix,BGY4+6,sc,false);
+  /* cruzeiro de pedra do largo */
+  var crx=W*0.72+(12700-cam)*0.92;
+  if(crx>-260*sc&&crx<W+260*sc)drawCruzeiro4(crx,BGY4+6,sc);
+  /* igreja de pedra atrás da arena da Baiana */
+  var sx2=W*0.34+(14850-cam)*0.92;
+  if(sx2>-420*sc&&sx2<W+420*sc)drawIgreja4(sx2,BGY4+6,sc,true);
+  drawTuristas4();
+}
+function drawGround4(){
+  /* paralelepípedo do Pelourinho: o topo do chão segue a rua,
+     sobe a ladeira num trecho só e volta ao plano no largo */
+  ctx.beginPath();
+  ctx.moveTo(-20,groundY4(cam-20));
+  for(var wx=cam-20;wx<=cam+W+40;wx+=40)
+    ctx.lineTo(wx-cam,groundY4(wx));
+  ctx.lineTo(W+20,H);ctx.lineTo(-20,H);ctx.closePath();
+  ctx.fillStyle=vgrad(BGY4,H,[[0,"#b9ac9c"],[0.3,"#978a76"],[0.75,"#6f6250"],[1,"#4c4234"]]);
+  ctx.fill();
+  /* pedras do calçamento acompanhando a ladeira */
+  var start=Math.floor(cam/66)*66;
+  for(wx=start;wx<cam+W+66;wx+=66){
+    var idx=Math.round(wx/66),top=groundY4(wx+33);
+    for(var row=0;row<5;row++){
+      var ox=(row%2)*33,py=top+16+row*30;
+      if(py>H-8)continue;
+      var shade=0.82+hash(idx*7+row*13)*0.34;
+      ctx.fillStyle="rgb("+Math.round(178*shade)+","+Math.round(164*shade)+","+Math.round(146*shade)+")";
+      ell(wx-cam+ox,py,31,13);ctx.fill();
+      ctx.strokeStyle="rgba(70,58,42,0.55)";ctx.lineWidth=2.6;
+      ell(wx-cam+ox,py,31,13);ctx.stroke();
+      ctx.save();ctx.globalAlpha=0.5;
+      fillEll(wx-cam+ox-9,py-5,13,4.4,"#ffffff");ctx.restore();
+    }
+  }
+  /* borda clara da rua/ladeira por cima das pedras */
+  ctx.strokeStyle="rgba(255,250,235,0.85)";ctx.lineWidth=5;ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(-20,groundY4(cam-20)+2);
+  for(wx=cam-20;wx<=cam+W+40;wx+=40)ctx.lineTo(wx-cam,groundY4(wx)+2);
+  ctx.stroke();
+  /* matinho entre as pedras da ladeira */
+  for(wx=start;wx<cam+W+66;wx+=198){
+    var gx=wx-cam+hash(wx)*60,gy=groundY4(wx)+8;
+    for(var b=-2;b<=2;b++)
+      strokePath([[gx+b*5,gy],[gx+b*8,gy-13-Math.abs(2-Math.abs(b))*4]],3.6,b%2?"#1e9e57":"#35cf72");
+  }
+}
+function drawBarracaAcaraje4(x,label){
+  /* barraca de acarajé no lugar dos quiosques: tabuleiro da
+     baiana com guarda-sol, panelas, acarajés dourados, tigela
+     de vatapá e placa ACARAJÉ */
+  var baseY=groundY4(x),sx=x-cam;
+  if(sx<-300||sx>W+300)return;
+  softShadow(sx,baseY+8,132,0.24);
+  /* baianinha atrás do tabuleiro */
+  var bx=sx-64,by=baseY;
+  ctx.fillStyle=vgrad(by-118,by,[[0,"#ffffff"],[1,"#e8e2d4"]]);
+  ctx.beginPath();ctx.moveTo(bx-16,by-116);
+  ctx.quadraticCurveTo(bx-52,by-40,bx-58,by);
+  ctx.lineTo(bx+58,by);ctx.quadraticCurveTo(bx+52,by-40,bx+16,by-116);
+  ctx.closePath();ctx.fill();outline(3.6);
+  ctx.fillStyle="#ffffff";rr(bx-24,by-152,48,44,15);ctx.fill();outline(3.4);
+  fillEll(bx,by-168,25,25,"#7a4820");circ(bx,by-168,25);outline(3.6);
+  ctx.fillStyle="#ffffff";
+  ell(bx,by-190,29,17);ctx.fill();outline(3.4);
+  ell(bx+12,by-202,17,12);ctx.fill();outline(3);
+  ["#ff4757","#ffd32a","#00c2a8"].forEach(function(c,ci){
+    ctx.strokeStyle=c;ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(bx,by-146,17+ci*6,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
+  });
+  fillEll(bx+9,by-170,4.4,5.2,INK);
+  ctx.strokeStyle=INK;ctx.lineWidth=3.2;ctx.lineCap="round";
+  ctx.beginPath();ctx.arc(bx+8,by-158,8,Math.PI*0.15,Math.PI*0.8);ctx.stroke();
+  /* guarda-sol listrado da barraca */
+  strokePath([[sx+56,baseY-96],[sx+56,baseY-252]],8,"#7c4520");
+  var cols=["#ffffff","#f43f4e","#ffffff","#ffb52e"];
+  for(var i=0;i<8;i++){
+    ctx.fillStyle=cols[i%4];
+    ctx.beginPath();ctx.moveTo(sx+56,baseY-266);
+    ctx.ellipse(sx+56,baseY-266,168,58,0,Math.PI+i*Math.PI/8,Math.PI+(i+1)*Math.PI/8);
+    ctx.closePath();ctx.fill();outline(2.8);
+  }
+  fillEll(sx+56,baseY-270,8,8,"#ffd32a");
+  /* tabuleiro com toalha branca rendada */
+  ctx.fillStyle=vgrad(baseY-112,baseY,[[0,"#ffffff"],[1,"#e3d9c6"]]);
+  rr(sx-118,baseY-112,236,112,10);ctx.fill();outline(4);
+  ctx.fillStyle="#f43f4e";rr(sx-118,baseY-112,236,26,10);ctx.fill();outline(3.4);
+  ctx.fillStyle="#ffffff";ctx.font="700 24px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(label,sx,baseY-98);ctx.textAlign="left";
+  ctx.fillStyle="rgba(255,255,255,0.9)";
+  for(i=0;i<10;i++){circ(sx-104+i*23,baseY-6,11);ctx.fill()}
+  /* panela preta com acarajés dourados fritando */
+  ctx.fillStyle=vgrad(baseY-152,baseY-112,[[0,"#3d4754"],[1,"#171d24"]]);
+  ell(sx+52,baseY-124,58,24);ctx.fill();outline(3.8);
+  ctx.fillStyle="#e07b1a";ell(sx+52,baseY-138,52,15);ctx.fill();
+  for(i=0;i<7;i++){
+    var ax=sx+18+(i%4)*23,ay=baseY-146-Math.floor(i/4)*15;
+    ctx.fillStyle=rgrad(ax-4,ay-5,2,15,[[0,"#ffc46a"],[0.6,"#ff9f1a"],[1,"#c95f00"]]);
+    circ(ax,ay,13);ctx.fill();outline(3);
+  }
+  for(i=0;i<3;i++){
+    var stx=sx+30+i*24,sty=baseY-178-Math.sin(elapsed*3+i*2)*5;
+    ctx.save();ctx.globalAlpha=0.65;
+    fillEll(stx,sty,7,12,"#ffffff");ctx.restore();
+  }
+  /* tigela de vatapá amarelo e garrafinha de pimenta */
+  ctx.fillStyle="#1463b8";
+  ctx.beginPath();ctx.moveTo(sx-92,baseY-140);
+  ctx.quadraticCurveTo(sx-62,baseY-104,sx-32,baseY-140);
+  ctx.closePath();ctx.fill();outline(3.4);
+  ctx.fillStyle="#ffd32a";ell(sx-62,baseY-140,30,9);ctx.fill();outline(3);
+  fillEll(sx-70,baseY-144,11,4,"rgba(255,255,255,0.75)");
+  ctx.fillStyle="#f43f4e";rr(sx+104,baseY-150,17,38,6);ctx.fill();outline(3);
+  ctx.fillStyle="#ffd32a";rr(sx+108,baseY-162,9,13,4);ctx.fill();outline(2.6);
+}
+function drawLamp4(x){
+  /* poste colonial preto com lanterna, igual aos das fotos */
+  var baseY=groundY4(x),sx=x-cam;
+  if(sx<-90||sx>W+90)return;
+  softShadow(sx,baseY+7,42,0.18);
+  strokePath([[sx,baseY],[sx,baseY-236]],9,"#1d2733");
+  strokePath([[sx,baseY-236],[sx+42,baseY-250]],8,"#1d2733");
+  ctx.fillStyle=rgrad(sx+48,baseY-244,2,32,[[0,"rgba(255,246,180,0.95)"],[1,"rgba(255,220,90,0)"]]);
+  circ(sx+48,baseY-244,32);ctx.fill();
+  ctx.fillStyle="#1d2733";
+  ctx.beginPath();ctx.moveTo(sx+28,baseY-262);ctx.lineTo(sx+68,baseY-262);
+  ctx.lineTo(sx+60,baseY-224);ctx.lineTo(sx+36,baseY-224);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#fff3a0";rr(sx+38,baseY-256,20,26,5);ctx.fill();
+  ctx.fillStyle="#1d2733";rr(sx-13,baseY-62,26,62,7);ctx.fill();
+}
+function drawBandeirinhas4(x){
+  /* cordão de bandeirinhas coloridas atravessando a rua */
+  var baseY=groundY4(x),sx=x-cam;
+  if(sx<-420||sx>W+420)return;
+  var cols=["#ff4757","#ffd32a","#00c2a8","#1e90ff","#ff6b9d","#ff9f1a"];
+  for(var row=0;row<2;row++){
+    var y0=baseY-300-row*54,sag=64+row*16;
+    ctx.strokeStyle="rgba(60,45,30,0.7)";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(sx-360,y0);
+    ctx.quadraticCurveTo(sx,y0+sag*2,sx+360,y0);ctx.stroke();
+    for(var i=0;i<15;i++){
+      var t=(i+0.5)/15;
+      var px=sx-360+720*t;
+      var py=(1-t)*(1-t)*y0+2*(1-t)*t*(y0+sag*2)+t*t*y0;
+      var sway=Math.sin(elapsed*3.4+i+row*2)*3;
+      ctx.fillStyle=cols[(i+row*3)%6];
+      ctx.beginPath();ctx.moveTo(px-15,py);
+      ctx.lineTo(px+15,py);ctx.lineTo(px+sway,py+34);
+      ctx.closePath();ctx.fill();outline(2.4);
+    }
+  }
+}
+function drawDecor4(){
+  /* barracas de acarajé, postes coloniais e bandeirinhas da
+     rua baixa, da ladeira e do largo; arena limpa para lutar.
+     Nenhum quiosque nem coqueiro no Pelourinho. */
+  var spots=[
+    ["barraca",430,"ACARAJÉ"],["barraca",2680,"ACARAJÉ DA BAIANA"],
+    ["barraca",4780,"ACARAJÉ"],["flags",9050],
+    ["barraca",8220,"ACARAJÉ"],["barraca",11200,"ACARAJÉ DA BAIANA"],
+    ["flags",11800],["barraca",13100,"ACARAJÉ"],["flags",13850]
+  ];
+  for(var i=0;i<spots.length;i++){
+    if(spots[i][1]>ARENA_X-420)continue;
+    if(spots[i][0]==="barraca")drawBarracaAcaraje4(spots[i][1],spots[i][2]);
+    else drawBandeirinhas4(spots[i][1]);
+  }
+  for(var lx=1750;lx<WORLD_W-1500;lx+=1450)drawLamp4(lx);
+  /* plaquinha de madeira no pé da ladeira */
+  var px=5050-cam;
+  if(px>-220&&px<W+220){
+    softShadow(px,GY+8,64,0.22);
+    strokePath([[px,GY],[px,GY-128]],11,"#7c4520");
+    ctx.save();ctx.translate(px,GY-152);ctx.rotate(-0.04);
+    ctx.fillStyle=vgrad(-34,34,[[0,"#e8a862"],[1,"#a65a2a"]]);
+    rr(-118,-34,236,68,13);ctx.fill();outline(4);
+    ctx.fillStyle="#fff7e8";ctx.font="700 27px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("PELOURINHO ↑",0,2);ctx.restore();ctx.textAlign="left";
+  }
+}
+function drawAcarajeShape4(x,y,sc,rot){
+  /* bolinho de acarajé dourado, com fumacinha de quente */
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);ctx.scale(sc,sc);
+  ctx.fillStyle=rgrad(-7,-9,3,27,[[0,"#ffc46a"],[0.55,"#ff9f1a"],[1,"#c95f00"]]);
+  circ(0,0,24);ctx.fill();outline(3.8);
+  ctx.save();circ(0,0,24);ctx.clip();
+  ctx.fillStyle="rgba(160,80,0,0.35)";
+  [[-10,8,7],[9,11,6],[12,-7,5],[-13,-6,5]].forEach(function(sp){
+    circ(sp[0],sp[1],sp[2]);ctx.fill();
+  });
+  ctx.fillStyle="rgba(255,255,255,0.75)";ell(-8,-13,9,5);ctx.fill();
+  ctx.restore();
+  circ(0,0,24);outline(3.8);
+  ctx.restore();
+}
+function drawVatapaShape4(x,y,sc,rot){
+  /* colherada de vatapá amarelo voando, pingando */
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(rot||0)*0.25);ctx.scale(sc,sc);
+  ctx.fillStyle=rgrad(-6,-8,3,28,[[0,"#ffeeb0"],[0.55,"#ffd32a"],[1,"#e0a800"]]);
+  ctx.beginPath();ctx.moveTo(0,-26);
+  ctx.quadraticCurveTo(21,-6,17,10);ctx.quadraticCurveTo(12,25,0,25);
+  ctx.quadraticCurveTo(-13,25,-17,10);ctx.quadraticCurveTo(-21,-6,0,-26);
+  ctx.closePath();ctx.fill();outline(3.6);
+  fillEll(-6,-6,6,10,"rgba(255,255,255,0.8)");
+  fillEll(8,12,5,7,"rgba(224,168,0,0.8)");
+  ctx.restore();
+}
+function drawBerimbauIcon4(x,y,sc){
+  /* berimbau: arco de madeira, corda e cabaça */
+  ctx.save();ctx.translate(x,y);ctx.scale(sc,sc);ctx.rotate(0.32);
+  ctx.strokeStyle="#8a4b21";ctx.lineWidth=7;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(0,-34);
+  ctx.quadraticCurveTo(30,0,0,34);ctx.stroke();
+  ctx.strokeStyle="#f7ead0";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(0,-34);ctx.lineTo(0,34);ctx.stroke();
+  ctx.fillStyle=rgrad(2,16,2,19,[[0,"#e8c46a"],[1,"#a8743c"]]);
+  circ(9,22,16);ctx.fill();outline(3.4);
+  fillEll(4,16,5,4,"rgba(255,255,255,0.75)");
+  ctx.restore();
+}
+function drawBossBaiana(){
+  if(!boss)return;
+  if(state==="won")return;
+  var cx=boss.x-cam+boss.w/2;
+  if(cx<-340||cx>W+340)return;
+  var dizzy=boss.recover>0||winTimer>=0;
+  var surrender=winTimer>=0;
+  var warnMode=boss.mode==="warn";
+  var introMode=boss.mode==="intro";
+  var walkPh=boss.walkPhase||0;
+  var moving=(boss.mode==="walk"||boss.mode==="recover")&&boss.moveDir!==0;
+  var bob=moving?Math.abs(Math.sin(walkPh))*5:Math.sin(elapsed*2.6)*2;
+  softShadow(cx+8,BGY4+10,132,0.26);
+  /* aviso: sombras no paralelepípedo + trajetória pontilhada
+     (laranja = acarajé em arco; amarela = vatapá/poça) */
+  if(warnMode&&boss.targets){
+    var wp=0.6+Math.sin(elapsed*14)*0.4;
+    var handX=cx+boss.dir*64,handY=BGY4-212;
+    boss.targets.forEach(function(tx4,idx4){
+      var col=(boss.targetColors&&boss.targetColors[idx4])||"#ff9f1a";
+      var sx4=tx4-cam;
+      var pT=clamp(Math.abs(tx4-(boss.x+boss.w/2+boss.dir*64))/430,0.75,1.1);
+      var vx4=(sx4-handX)/pT,vy4=((BGY4-14)-handY-0.5*900*pT*pT)/pT;
+      ctx.save();ctx.globalAlpha=0.75;ctx.fillStyle=col;
+      for(var d4=1;d4<=9;d4++){
+        var tt=pT*d4/10;
+        circ(handX+vx4*tt,handY+vy4*tt+450*tt*tt,4.6);ctx.fill();
+      }
+      ctx.restore();
+      ctx.save();ctx.globalAlpha=0.3+wp*0.32;
+      fillEll(sx4,BGY4+8,54,13,col);ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=col;ctx.lineWidth=4.6;
+      ell(sx4,BGY4+8,54,13);ctx.stroke();
+      ell(sx4,BGY4+8,54*(0.55+wp*0.2),8);ctx.stroke();ctx.restore();
+      if(boss.nextAtk==="vatapa"){
+        ctx.save();ctx.globalAlpha=0.55+wp*0.4;
+        fillEll(sx4,BGY4+7,34,7,"#ffe27a");ctx.restore();
+      }
+    });
+  }
+  ctx.save();
+  ctx.globalAlpha=(boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1;
+  ctx.translate(cx,BGY4);
+  ctx.scale(boss.dir,1);
+  if(dizzy&&!surrender)ctx.rotate(Math.sin(elapsed*9)*0.045);
+  /* guarda-sol do tabuleiro, atrás dela */
+  strokePath([[52,-116],[62,-272]],9,"#7c4520");
+  var umbCols=["#ffffff","#f43f4e","#ffffff","#ffb52e"];
+  for(var u=0;u<8;u++){
+    ctx.fillStyle=umbCols[u%4];
+    ctx.beginPath();ctx.moveTo(62,-248);
+    ctx.ellipse(62,-248,166,62,0,Math.PI+u*Math.PI/8,Math.PI+(u+1)*Math.PI/8);
+    ctx.closePath();ctx.fill();outline(2.8);
+  }
+  fillEll(62,-314,9,9,"#ffd32a");circ(62,-314,9);outline(3);
+  /* saia branca rodada de baiana, com barra de renda */
+  var sway=moving?Math.sin(walkPh)*7:Math.sin(elapsed*2.6)*3;
+  ctx.fillStyle=vgrad(-150-bob,0,[[0,"#ffffff"],[0.7,"#f4eee0"],[1,"#ddd2ba"]]);
+  ctx.beginPath();ctx.moveTo(-88,-148-bob);
+  ctx.quadraticCurveTo(-128+sway,-70,-122+sway,-6);
+  ctx.quadraticCurveTo(-60,8,0,2);
+  ctx.quadraticCurveTo(60,8,86,-6);
+  ctx.quadraticCurveTo(76,-78,34,-148-bob);
+  ctx.closePath();ctx.fill();outline(4.4);
+  ctx.fillStyle="rgba(255,255,255,0.95)";
+  for(var lace=0;lace<9;lace++)circ(-104+lace*24+sway*0.6,-8,12),ctx.fill();
+  ctx.strokeStyle="rgba(180,160,120,0.6)";ctx.lineWidth=3;
+  for(lace=-2;lace<=2;lace++){
+    ctx.beginPath();ctx.moveTo(-28+lace*16,-142-bob);
+    ctx.quadraticCurveTo(-34+lace*26+sway,-72,-40+lace*30+sway,-14);ctx.stroke();
+  }
+  /* sandálias aparecendo sob a saia ao andar */
+  if(moving){
+    var footSwing=Math.sin(walkPh)*24;
+    ctx.fillStyle="#7a4820";
+    ell(-52+footSwing,-7,21,8);ctx.fill();outline(3.2);
+    ell(-16-footSwing,-7,21,8);ctx.fill();outline(3.2);
+  }
+  /* blusa branca e pano da costa colorido no ombro */
+  ctx.fillStyle=vgrad(-206-bob,-140-bob,[[0,"#ffffff"],[1,"#e8e2d4"]]);
+  rr(-92,-208-bob,86,72,24);ctx.fill();outline(4.4);
+  ctx.fillStyle="#00a896";
+  ctx.beginPath();ctx.moveTo(-92,-206-bob);ctx.lineTo(-38,-206-bob);
+  ctx.lineTo(-64,-140-bob);ctx.lineTo(-92,-152-bob);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#ffd32a";
+  for(var dot=0;dot<4;dot++)circ(-78+dot*11,-192+dot*13-bob,4),ctx.fill();
+  /* colares de contas coloridas */
+  ["#ff4757","#ffd32a","#00c2a8","#1e90ff"].forEach(function(c,ci){
+    ctx.strokeStyle=c;ctx.lineWidth=5;
+    ctx.beginPath();ctx.arc(-48,-196-bob,20+ci*8,Math.PI*0.12,Math.PI*0.88);ctx.stroke();
+    for(var bead=0;bead<7;bead++){
+      var ba=Math.PI*(0.18+bead*0.11);
+      fillEll(-48+Math.cos(ba)*(20+ci*8),-196-bob+Math.sin(ba)*(20+ci*8),3.6,3.6,c);
+    }
+  });
+  /* braço de trás segurando o tabuleiro */
+  strokePath([[-86,-190-bob],[-98,-142-bob],[-46,-116]],19,"#7a4820");
+  fillEll(-44,-114,13,13,"#8d5524");circ(-44,-114,13);outline(3.4);
+  /* cabeça: turbante branco, argolas e cara de quem manda no largo */
+  var headX=-48,headY=-240-bob;
+  fillEll(headX-36,headY+8,11,14,"#7a4820");circ(headX-36,headY+8,11);outline(3.2);
+  ctx.strokeStyle="#ffd32a";ctx.lineWidth=5;
+  circ(headX-38,headY+30,11);ctx.stroke();
+  ctx.fillStyle=rgrad(headX-12,headY-16,6,48,[[0,"#a9713d"],[0.6,"#8d5524"],[1,"#6d3f1c"]]);
+  circ(headX,headY,37);ctx.fill();outline(4.4);
+  /* turbante branco bem enrolado */
+  ctx.fillStyle=vgrad(headY-62,headY-14,[[0,"#ffffff"],[1,"#ddd2ba"]]);
+  ell(headX,headY-34,44,30);ctx.fill();outline(4);
+  ell(headX+16,headY-56,28,20);ctx.fill();outline(3.8);
+  ell(headX-20,headY-50,22,16);ctx.fill();outline(3.6);
+  ctx.strokeStyle="rgba(180,160,120,0.75)";ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.arc(headX,headY-30,38,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+  ctx.beginPath();ctx.arc(headX+8,headY-48,26,Math.PI*1.1,Math.PI*1.9);ctx.stroke();
+  fillEll(headX+30,headY-66,9,9,"#ffd32a");circ(headX+30,headY-66,9);outline(3);
+  /* rosto */
+  if(dizzy){
+    strokePath([[headX+2,headY-4],[headX+20,headY+12]],6,INK);
+    strokePath([[headX+20,headY-4],[headX+2,headY+12]],6,INK);
+    fillEll(headX+14,headY+28,9,11,"#5c3418");ell(headX+14,headY+28,9,11);outline(3.2);
+  }else{
+    fillEll(headX+12,headY+3,11,13,"#ffffff");circ(headX+12,headY+3,11);outline(3.2);
+    fillEll(headX+16,headY+5,5,6,INK);fillEll(headX+14,headY+1,2,2,"#fff");
+    strokePath([[headX-2,headY-14],[headX+24,headY-6]],7,INK);
+    if(warnMode||introMode){
+      fillEll(headX+16,headY+29,12,14,"#7c2d12");ell(headX+16,headY+29,12,14);outline(3.4);
+      ctx.fillStyle="#ffffff";rr(headX+6,headY+17,20,8,4);ctx.fill();
+      fillEll(headX+16,headY+37,8,6,"#ff8fa3");
+    }else{
+      ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(headX+14,headY+32,12,Math.PI*1.12,Math.PI*1.88);ctx.stroke();
+    }
+  }
+  fillEll(headX+30,headY+16,8,6,"rgba(255,120,110,0.65)");
+  /* tabuleiro: mesa com toalha, panela de acarajé e vatapá */
+  var tabX=-38,tabY=-122,tabW=188,tabH=122;
+  ctx.fillStyle=vgrad(tabY,tabY+tabH,[[0,"#ffffff"],[1,"#e3d9c6"]]);
+  rr(tabX,tabY,tabW,tabH,14);ctx.fill();outline(4.6);
+  ctx.fillStyle="#f43f4e";rr(tabX,tabY,tabW,38,14);ctx.fill();outline(3.8);
+  ctx.save();ctx.translate(tabX+tabW/2,tabY+20);ctx.scale(boss.dir,1);
+  ctx.fillStyle="#ffffff";ctx.font="700 28px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("ACARAJÉ",0,0);ctx.restore();ctx.textAlign="left";
+  ctx.fillStyle="rgba(255,255,255,0.95)";
+  for(lace=0;lace<8;lace++)circ(tabX+14+lace*23,tabY+tabH-4,11),ctx.fill();
+  /* panela preta com acarajés */
+  ctx.fillStyle=vgrad(tabY-34,tabY+8,[[0,"#3d4754"],[1,"#171d24"]]);
+  ell(tabX+118,tabY-8,58,25);ctx.fill();outline(3.8);
+  ctx.fillStyle="#e07b1a";ell(tabX+118,tabY-22,52,15);ctx.fill();
+  for(var ip=0;ip<6;ip++)
+    drawAcarajeShape4(tabX+84+(ip%3)*34,tabY-34-Math.floor(ip/3)*17,0.72,(ip-2)*0.2);
+  /* tigela de vatapá */
+  ctx.fillStyle="#1463b8";
+  ctx.beginPath();ctx.moveTo(tabX+8,tabY-18);
+  ctx.quadraticCurveTo(tabX+38,tabY+16,tabX+68,tabY-18);
+  ctx.closePath();ctx.fill();outline(3.4);
+  ctx.fillStyle="#ffd32a";ell(tabX+38,tabY-18,30,9);ctx.fill();outline(3);
+  /* acarajés desenhados na toalha */
+  [-52,0,52].forEach(function(off){
+    drawAcarajeShape4(tabX+tabW/2+off,tabY+74,0.66,off*0.004);
+  });
+  /* braço da frente: aviso de acarajé = bolinhos na mão;
+     aviso de vatapá = concha levantada; rendida = bandeirinha */
+  var shX=-18,shY=-192-bob,handLX,handLY;
+  if(warnMode){handLX=64;handLY=-212}
+  else if(surrender){handLX=58;handLY=-256}
+  else if(dizzy){handLX=headX+32;handLY=headY-38}
+  else if(introMode){handLX=54;handLY=-198+Math.sin(elapsed*7)*8}
+  else{handLX=tabX+64;handLY=tabY+14}
+  strokePath([[shX,shY],[(shX+handLX)/2+10,(shY+handLY)/2+22],[handLX,handLY]],20,"#8d5524");
+  ctx.fillStyle="#ffffff";circ(shX,shY,14);ctx.fill();outline(3.4);
+  fillEll(handLX,handLY,14,14,"#a9713d");circ(handLX,handLY,14);outline(3.4);
+  if(warnMode&&boss.nextAtk==="vatapa"){
+    /* concha levantada, pingando vatapá amarelo */
+    strokePath([[handLX,handLY],[handLX+26,handLY-46]],7,"#8a6a2f");
+    ctx.fillStyle=vgrad(handLY-78,handLY-40,[[0,"#ffeeb0"],[1,"#e0a800"]]);
+    ell(handLX+34,handLY-56,27,19);ctx.fill();outline(3.8);
+    fillEll(handLX+26,handLY-63,11,6,"rgba(255,255,255,0.85)");
+    for(var drip=0;drip<3;drip++){
+      var dy=((elapsed*90+drip*26)%44);
+      ctx.save();ctx.globalAlpha=1-dy/48;
+      fillEll(handLX+22+drip*13,handLY-38+dy,4.6,7,"#ffd32a");ctx.restore();
+    }
+  }else if(warnMode){
+    /* leque de acarajés quentes na mão, com fumacinha */
+    [-1,0,1].forEach(function(off){
+      drawAcarajeShape4(handLX+off*24,handLY-36-Math.abs(off)*-6,0.92,off*0.3);
+    });
+    for(var stm=0;stm<3;stm++){
+      ctx.save();ctx.globalAlpha=0.6;
+      fillEll(handLX-22+stm*22,handLY-78-Math.sin(elapsed*4+stm*2)*6,7,12,"#ffffff");
+      ctx.restore();
+    }
+  }else if(surrender){
+    strokePath([[handLX,handLY],[handLX+6,handLY-54]],6,"#7c4520");
+    ctx.fillStyle="#ffffff";
+    ctx.beginPath();ctx.moveTo(handLX+6,handLY-54);
+    ctx.quadraticCurveTo(handLX+34,handLY-60+Math.sin(elapsed*8)*4,handLX+58,handLY-48);
+    ctx.quadraticCurveTo(handLX+32,handLY-38,handLX+6,handLY-32);
+    ctx.closePath();ctx.fill();outline(3.4);
+  }else if(introMode){
+    drawAcarajeShape4(handLX+8,handLY-30,0.95,0.3);
+  }
+  ctx.restore();
+  if(boss.warn>0){
+    ctx.fillStyle="#f43f4e";ctx.font="700 52px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
+    var byy=BGY4-336+Math.sin(elapsed*12)*4;
+    ctx.strokeText("!",cx+boss.dir*64,byy);ctx.fillText("!",cx+boss.dir*64,byy);
+    ctx.textAlign="left";
+  }
+  if(dizzy){
+    for(var s2=0;s2<3;s2++){
+      var a2=elapsed*4.4+s2*2.1;
+      drawStarShape(cx-48*boss.dir+Math.cos(a2)*52,BGY4-292-bob+Math.sin(a2)*11,12,a2);
+    }
+  }
+}
 function drawBackground(){
+  if(level===4){drawBackground4();return}
   if(level===3){drawBackground3();return}
   ctx.fillStyle=vgrad(0,478,[[0,"#0b7fe0"],[0.34,"#2fb3f2"],[0.66,"#8fe3fb"],[0.9,"#d8f7ff"],[1,"#fff0c2"]]);
   ctx.fillRect(0,0,W,478);
@@ -3211,6 +4248,7 @@ function drawBackground(){
 }
 
 function drawGrounds(){
+  if(level===4){drawGround4();return}
   if(level===3){drawGround3();return}
   if(level===2){drawRocks();return}
   for(var i=0;i<grounds.length;i++){var g=grounds[i],x=g.x-cam;
@@ -4701,10 +5739,13 @@ function drawHUD(hudW,compact,part){
   pill(22,86,cw,44);
   ctx.fillStyle="#083763";ctx.fillText(chip,44,109);
   var cocoY=compact?86:20,cocoH=compact?44:56,cocoCy=cocoY+cocoH/2;
-  pill(hudW-300,cocoY,278,cocoH);
-  drawCocoShape(hudW-262,cocoCy,19,0.15);
+  var cocoW=level===4?312:278;
+  pill(hudW-22-cocoW,cocoY,cocoW,cocoH);
+  if(level===4)drawBerimbauIcon4(hudW-22-cocoW+36,cocoCy,0.66);
+  else drawCocoShape(hudW-262,cocoCy,19,0.15);
   ctx.fillStyle="#083763";ctx.font="700 27px Fredoka, sans-serif";
-  ctx.fillText(specialSuit?"coco ∞":"coco × "+cocoAmmo,hudW-236,cocoCy+2);
+  ctx.fillText(level===4?(specialSuit?"berimbau ∞":"berimbau × "+cocoAmmo):
+    (specialSuit?"coco ∞":"coco × "+cocoAmmo),hudW-22-cocoW+64,cocoCy+2);
   if(hero.sandalCd>0){
     ctx.fillStyle="#14608f";ctx.font="700 20px Fredoka, sans-serif";ctx.textAlign="right";
     ctx.fillText("sandalhada "+Math.ceil(hero.sandalCd)+"s",hudW-38,cocoCy+2);
@@ -4715,10 +5756,10 @@ function drawHUD(hudW,compact,part){
   /* título do jogo no HUD, na ficha do espaço livre entre as
      outras fichas (em pé, na segunda fileira; deitado, no topo);
      encolhe a fonte ou some se a tela for estreita demais */
-  var titleLeft=compact?32+cw:x3+206,titleRight=hudW-310;
+  var titleLeft=compact?32+cw:x3+206,titleRight=hudW-(level===4?344:310);
   var titleY=compact?86:20,titleH=compact?44:56;
-  if(titleRight-titleLeft>=150){
-    var titleText=level===3?"Fase 3 • Baía de Todos os Santos":level===2?"Fase 2 • Forte de São Marcelo":"Fase 1 • Orla da Barra",titleSize=compact?21:25;
+  if(titleRight-titleLeft>=118){
+    var titleText=level===4?"Fase 4 • Pelourinho":level===3?"Fase 3 • Baía de Todos os Santos":level===2?"Fase 2 • Forte de São Marcelo":"Fase 1 • Orla da Barra",titleSize=compact?21:25;
     ctx.font="700 "+titleSize+"px Fredoka, sans-serif";
     var titleW=ctx.measureText(titleText).width+38;
     if(titleW>titleRight-titleLeft){
@@ -4737,7 +5778,7 @@ function drawHUD(hudW,compact,part){
     var bw=Math.min(460,W-44),bx=W/2-bw/2;
     pill(bx,86,bw,64);
     ctx.fillStyle="#083763";ctx.font="700 25px Fredoka, sans-serif";ctx.textAlign="center";
-    ctx.fillText((level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
+    ctx.fillText((level===4?"Baiana do Acarajé  ":level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
     ctx.fillStyle="rgba(8,55,99,0.22)";rr(bx+26,120,bw-52,16,8);ctx.fill();
     var frac=clamp(boss.hp/boss.maxHp,0,1);
     if(frac>0){ctx.fillStyle=vgrad(120,136,[[0,"#ff8a7a"],[1,"#d92b3a"]]);
@@ -4762,7 +5803,7 @@ function drawHUD(hudW,compact,part){
     ctx.fillStyle="rgba(8,55,99,0.82)";rr(-430,-31,860,62,31);ctx.fill();
     ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=3;rr(-430,-31,860,62,31);ctx.stroke();
     ctx.fillStyle="#ffffff";ctx.font="700 26px Fredoka, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.fillText("◀ ▶ andar  •  ↑ pular  •  Z soco  •  X sandalhada  •  C coco",0,2);
+    ctx.fillText("◀ ▶ andar  •  ↑ pular  •  Z soco  •  X sandalhada  •  C "+(level===4?"berimbau":"coco"),0,2);
     ctx.restore();
   }
 }
@@ -4803,7 +5844,7 @@ function drawPuddle(){
 function drawCheckpointFlag(){
   var x=CHECK_X-cam;
   if(x<-120||x>W+120)return;
-  var baseY=level===2?GY-35:GY;
+  var baseY=level===2?GY-35:level===4?BGY4:GY;
   softShadow(x,baseY+8,52,0.2);
   strokePath([[x,baseY],[x,baseY-190]],8,"#dfe6ee");
   ctx.fillStyle=rgrad(x-6,baseY-198,2,13,[[0,"#fff3a0"],[1,"#ffb52e"]]);
@@ -4899,17 +5940,18 @@ function drawPickups(){
       drawStarShape(x,pk.y+bob,24,Math.sin(elapsed*2.6+pk.phase)*0.2);
     }
     else if(pk.kind==="heart")heartShape(x,pk.y+bob,1.35,true);
+    else if(level===4)drawBerimbauIcon4(x,pk.y+bob,1.05);
     else drawCocoShape(x,pk.y+bob,23,Math.sin(elapsed*2.4+pk.phase)*0.18);
   }
 }
 function drawTurtle(e){
-  var x=e.x-cam+42,y=GY;
+  var x=e.x-cam+42,TGY=e.groundY||GY,y=TGY;
   if(x<-140||x>W+140)return;
   if(e.state==="flipped"){
     /* de barriga para cima com estrelinhas, desvanecendo até sumir */
     ctx.save();ctx.globalAlpha=clamp(e.stateT/0.4,0,1);
-    softShadow(x,GY+8,58,0.24);
-    ctx.save();ctx.translate(x,GY-24);ctx.rotate(Math.sin(elapsed*9)*0.06);
+    softShadow(x,TGY+8,58,0.24);
+    ctx.save();ctx.translate(x,TGY-24);ctx.rotate(Math.sin(elapsed*9)*0.06);
     ctx.fillStyle=vgrad(-26,26,[[0,"#ffe9a8"],[1,"#e8c46a"]]);
     ell(0,0,52,27);ctx.fill();outline(4.2);
     ctx.fillStyle="#fff7d6";ell(0,-2,38,18);ctx.fill();
@@ -4925,7 +5967,7 @@ function drawTurtle(e){
     ctx.restore();
     for(var s2=0;s2<3;s2++){
       var a=elapsed*4+s2*2.1;
-      drawStarShape(x+Math.cos(a)*38,GY-72+Math.sin(a)*9,9,a);
+      drawStarShape(x+Math.cos(a)*38,TGY-72+Math.sin(a)*9,9,a);
     }
     ctx.restore();
     return;
@@ -4935,8 +5977,8 @@ function drawTurtle(e){
     /* recolhida no casco: bola redondinha rolando no chao, girando
        em torno do proprio centro (cabeca e patinhas para dentro),
        com as placas do casco girando junto — rola direito */
-    softShadow(x,GY+8,44,0.24);
-    ctx.save();ctx.translate(x,GY-32);
+    softShadow(x,TGY+8,44,0.24);
+    ctx.save();ctx.translate(x,TGY-32);
     ctx.save();ctx.rotate(e.spin);
     ctx.fillStyle=rgrad(-12,-14,4,44,[[0,"#8fe36a"],[0.55,"#3fae4a"],[1,"#1e7a38"]]);
     circ(0,0,32);ctx.fill();
@@ -4958,7 +6000,7 @@ function drawTurtle(e){
     ctx.restore();
     return;
   }
-  softShadow(x,GY+8,58,0.24);
+  softShadow(x,TGY+8,58,0.24);
   ctx.save();ctx.translate(x,y);
   /* aviso: recolhe cabeca e patinhas para dentro do casco */
   var tuck=warning?clamp(1-e.stateT/0.5,0,1):0;
@@ -5010,13 +6052,13 @@ function drawTurtle(e){
     ctx.fillStyle="#f43f4e";ctx.font="700 44px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=7;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    ctx.strokeText("!",x,GY-104+Math.sin(elapsed*10)*4);
-    ctx.fillText("!",x,GY-104+Math.sin(elapsed*10)*4);
+    ctx.strokeText("!",x,TGY-104+Math.sin(elapsed*10)*4);
+    ctx.fillText("!",x,TGY-104+Math.sin(elapsed*10)*4);
     ctx.textAlign="left";
   }
   if(dizzy)for(var s3=0;s3<3;s3++){
     var a2=elapsed*4+s3*2.1;
-    drawStarShape(x+Math.cos(a2)*36,GY-92+Math.sin(a2)*8,9,a2);
+    drawStarShape(x+Math.cos(a2)*36,TGY-92+Math.sin(a2)*8,9,a2);
   }
 }
 
@@ -5148,6 +6190,7 @@ function drawBossFish(){
 }
 
 function drawBoss(){
+  if(level===4){drawBossBaiana();return}
   if(level===3){drawBossVendedorPicole();return}
   if(level===2){drawBossFish();return}
   if(!boss)return;
@@ -5198,16 +6241,45 @@ function drawBoss(){
 }
 function drawProjectiles(){
   var i,s,x;
+  /* poças de vatapá no paralelepípedo: mancha amarela
+     brilhante, borbulhando e piscando antes de sumir */
+  if(level===4)for(i=0;i<vatapaPools.length;i++){
+    var pool=vatapaPools[i],px4=pool.x-cam;
+    if(px4<-160||px4>W+160)continue;
+    var fade=clamp(pool.t/0.6,0,1);
+    var shine=0.6+Math.sin(elapsed*9+i*2)*0.4;
+    ctx.save();ctx.globalAlpha=0.92*fade;
+    ctx.fillStyle=vgrad(pool.groundY-12,pool.groundY+16,
+      [[0,"#ffeeb0"],[0.5,"#ffd32a"],[1,"#e0a800"]]);
+    ell(px4,pool.groundY+7,pool.w/2,15);ctx.fill();
+    ctx.strokeStyle="rgba(190,130,0,0.85)";ctx.lineWidth=3.6;
+    ell(px4,pool.groundY+7,pool.w/2,15);ctx.stroke();
+    ctx.globalAlpha=(0.35+shine*0.45)*fade;
+    fillEll(px4-26,pool.groundY+2,34,6,"#ffffff");
+    fillEll(px4+30,pool.groundY+10,24,5,"#fff7c9");
+    ctx.restore();
+    for(var bub=0;bub<4;bub++){
+      var bx4=px4-42+bub*28+Math.sin(elapsed*3+bub*2+i)*5;
+      var by4=pool.groundY+2-Math.abs(Math.sin(elapsed*4.4+bub*1.7+i))*9;
+      ctx.save();ctx.globalAlpha=0.8*fade;
+      fillEll(bx4,by4,6,5,"#ffe27a");ctx.restore();
+    }
+    if(pool.t>3.4){ /* acabou de cair: brilha avisando */
+      ctx.save();ctx.globalAlpha=0.5+shine*0.5;
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=4;
+      ell(px4,pool.groundY+7,pool.w/2+8,18);ctx.stroke();ctx.restore();
+    }
+  }
   /* sombra de aviso da gosma no chão */
   for(i=0;i<eshots.length;i++){s=eshots[i];
     x=s.targetX-cam;if(x<-80||x>W+80)continue;
     var sGY=s.groundY||GY;
     var prog=clamp(1-(sGY-s.y)/560,0.15,1);
     ctx.save();ctx.globalAlpha=0.3+prog*0.3;
-    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):"#5c3418");ctx.restore();
-    if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"){
+    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):s.kind==="acaraje"?"#c95f00":s.kind==="vatapa"?"#e0a800":"#5c3418");ctx.restore();
+    if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"||s.kind==="acaraje"||s.kind==="vatapa"){
       ctx.save();ctx.globalAlpha=0.85;
-      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?(s.color||"#ff6b9d"):"#19a8e0";ctx.lineWidth=3.4;
+      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?(s.color||"#ff6b9d"):s.kind==="acaraje"?"#ff9f1a":s.kind==="vatapa"?"#ffd32a":"#19a8e0";ctx.lineWidth=3.4;
       ell(x,sGY+8,20+prog*22,6+prog*4);ctx.stroke();ctx.restore();
     }
   }
@@ -5216,6 +6288,16 @@ function drawProjectiles(){
     if(s.kind==="picole"){
       /* picolé girando em arco até a sombra do aviso */
       drawPicoleShape3(x,s.y,1.05,s.spin,s.color||"#ff4757");
+      continue;
+    }
+    if(s.kind==="acaraje"){
+      /* acarajé quente voando em arco, com fumacinha */
+      drawAcarajeShape4(x,s.y,1.05,s.spin);
+      continue;
+    }
+    if(s.kind==="vatapa"){
+      /* colherada de vatapá voando até virar poça */
+      drawVatapaShape4(x,s.y,1.05,s.spin);
       continue;
     }
     if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"){
@@ -5248,8 +6330,31 @@ function drawProjectiles(){
     ctx.save();ctx.globalAlpha=0.5;fillEll(x,s.y-38,5,9,"#ffffff");ctx.restore();
   }
   for(i=0;i<shots.length;i++){s=shots[i];
-    x=s.x-cam;if(x<-80||x>W+80)continue;
+    x=s.x-cam;if(x<-140||x>W+140)continue;
     if(s.kind==="coco")drawCocoShape(x,s.y,24,s.spin);
+    else if(s.kind==="berimbau"){
+      /* onda sonora do berimbau: arcos dourados expandindo na
+         direção que o herói olha, com notinhas */
+      var waveP=1-clamp(s.life/0.9,0,1);
+      ctx.save();ctx.translate(x,s.y);ctx.scale(s.dir,1);
+      for(var arc=0;arc<3;arc++){
+        var ar=22+arc*26+waveP*30+Math.sin(elapsed*16-arc*1.4)*5;
+        ctx.save();
+        ctx.globalAlpha=(0.95-arc*0.26)*(1-waveP*0.55);
+        ctx.strokeStyle=arc===1?"#ffe27a":"#ffb52e";
+        ctx.lineWidth=8-arc*1.8;ctx.lineCap="round";
+        ctx.beginPath();ctx.arc(0,0,ar,-1.05,1.05);ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle="#ffd32a";ctx.font="700 30px Fredoka, sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.lineWidth=6;ctx.strokeStyle=INK;ctx.lineJoin="round";
+      var ny1=-52+Math.sin(elapsed*9+s.spin)*7;
+      ctx.strokeText("♪",34,ny1);ctx.fillText("♪",34,ny1);
+      ctx.strokeText("♫",62,44+Math.cos(elapsed*8+s.spin)*7);
+      ctx.fillText("♫",62,44+Math.cos(elapsed*8+s.spin)*7);
+      ctx.restore();ctx.textAlign="left";
+    }
     else drawSandalShape(x,s.y,s.spin);
   }
 }
@@ -5297,12 +6402,13 @@ function drawWarnMarks(){
          pulsando, exatamente onde a gosma branca vai cair */
       var wp2=0.6+Math.sin(elapsed*14)*0.4;
       ctx.save();ctx.globalAlpha=0.32+wp2*0.3;
-      fillEll(e.targetX-cam,GY+8,46,11,"#f43f4e");ctx.restore();
+      var gullGY=level===4?groundY4(e.targetX):GY;
+      fillEll(e.targetX-cam,gullGY+8,46,11,"#f43f4e");ctx.restore();
       ctx.save();ctx.globalAlpha=0.9;ctx.strokeStyle="#f43f4e";ctx.lineWidth=4;
-      ell(e.targetX-cam,GY+8,46,11);ctx.stroke();
-      ell(e.targetX-cam,GY+8,46*(0.55+wp2*0.2),7);ctx.stroke();ctx.restore();
+      ell(e.targetX-cam,gullGY+8,46,11);ctx.stroke();
+      ell(e.targetX-cam,gullGY+8,46*(0.55+wp2*0.2),7);ctx.stroke();ctx.restore();
       ctx.save();ctx.globalAlpha=0.85;
-      fillEll(e.targetX-cam,GY+8,13,4.5,"#ffffff");ctx.restore();
+      fillEll(e.targetX-cam,gullGY+8,13,4.5,"#ffffff");ctx.restore();
     }
     if(e.kind!=="fish"){ /* o "!" do peixe cinza já vai no drawFish */
       ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
@@ -5351,6 +6457,7 @@ function draw(){
   drawBackground();
   if(level===1)drawDecor();
   if(level===3)drawDecor3();
+  if(level===4)drawDecor4();
   drawGrounds();
   if(level===1){drawCalcadao();drawPuddle();drawSandDetails()}
   drawCheckpointFlag();
@@ -5369,6 +6476,30 @@ function draw(){
   }
   drawBoss();
   drawHero();
+  if(level===4&&hero.berimbauT>0){
+    /* herói tocando o berimbau: arco na frente, cabaça e
+       notinhas douradas saindo na direção que ele olha */
+    var bhx=hero.x-cam+26+hero.facing*34,bhy=hero.y+44;
+    ctx.save();ctx.translate(bhx,bhy);ctx.scale(hero.facing,1);
+    ctx.strokeStyle="#8a4b21";ctx.lineWidth=7;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(0,-58);
+    ctx.quadraticCurveTo(42,0,0,58);ctx.stroke();
+    ctx.strokeStyle="#f7ead0";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(0,-58);ctx.lineTo(0,58);ctx.stroke();
+    ctx.fillStyle=rgrad(4,28,2,24,[[0,"#e8c46a"],[1,"#a8743c"]]);
+    circ(14,36,20);ctx.fill();outline(3.6);
+    strokePath([[-26,-6],[16,-22]],5,"#c98a4b");
+    ctx.restore();
+    ctx.fillStyle="#ffd32a";ctx.font="700 30px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineWidth=6;ctx.strokeStyle=INK;ctx.lineJoin="round";
+    var noteY=hero.y-24-Math.sin(elapsed*10)*5;
+    ctx.strokeText("♪",bhx+hero.facing*34,noteY);
+    ctx.fillText("♪",bhx+hero.facing*34,noteY);
+    ctx.strokeText("♫",bhx+hero.facing*66,noteY-22);
+    ctx.fillText("♫",bhx+hero.facing*66,noteY-22);
+    ctx.textAlign="left";
+  }
   if(suitFx>0){
     /* apresentação da roupa especial: anel de estrelinhas girando
        ao redor do herói enquanto o brilho dura */
@@ -5414,7 +6545,7 @@ function draw(){
 
 var startParams=new URLSearchParams(window.location.search);
 var startFase=parseInt(startParams.get("fase")||"1",10);
-if(startFase>=1&&startFase<=3&&startParams.get("fase")){
+if(startFase>=1&&startFase<=4&&startParams.get("fase")){
   hideMenu();resetGame(startFase); /* abre com a historinha da fase */
   var startX=parseFloat(startParams.get("x")||"0");
   if(startX>160){ /* link direto para o meio da fase: sem cartão */
@@ -5429,6 +6560,17 @@ var last=performance.now();
 function frame(now){
   var dt=Math.min((now-last)/1000,0.033);last=now;
   update(dt);
+  var kh=document.querySelector(".keys-hint");
+  var khText=level===4?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C berimbau":
+    "◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C coco";
+  if(kh&&kh.textContent!==khText)kh.textContent=khText;
+  var cb=document.getElementById("btnCoco");
+  var cbLabel=level===4?"BERIMBAU":"COCO";
+  if(cb.querySelector("small").textContent!==cbLabel){
+    cb.querySelector("small").textContent=cbLabel;
+    cb.firstChild.textContent=level===4?"🎵":"🥥";
+    cb.setAttribute("aria-label",level===4?"Berimbau":"Coco");
+  }
   var sb=document.getElementById("btnSandal");
   if(hero.sandalCd>0){var f=Math.round((1-hero.sandalCd/4)*100);
     sb.style.background="linear-gradient(0deg,#ffd94d "+f+"%,#fff6c9 "+f+"%)";
