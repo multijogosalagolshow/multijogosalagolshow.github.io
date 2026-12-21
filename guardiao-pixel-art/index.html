@@ -3812,6 +3812,8 @@ function drawBackground3(){
   var msc=Math.min(1,W/1150);
   var mcx=W*0.36+(14320-cam)*0.92;
   if(mcx>-620*msc&&mcx<W+720*msc)drawMercadoModelo3(mcx,GY+4,msc);
+  /* pedestres e turistas no fundo da calçada e da praça */
+  drawPessoas3();
   /* tremulação do calor sobre a calçada */
   ctx.save();ctx.globalAlpha=0.16;ctx.strokeStyle="#ffffff";ctx.lineWidth=3;ctx.lineCap="round";
   for(i=0;i<7;i++){
@@ -4437,6 +4439,159 @@ function drawTuristas4(){
       ctx.restore();
     }else{
       drawPessoa4(x,baseY,sc,i*3+1,modes[i],dir);
+    }
+  }
+  ctx.restore();
+}
+function drawBanhista1(x,baseY,sc,seed,mode,dir){
+  /* banhista do fundo da Orla da Barra: deitado na toalha
+     tomando sol ou sentado com coco na mão, menor e mais
+     apagado que o herói, sem colidir nem atrapalhar */
+  var skins=["#f2c49b","#c98a54","#8d5524","#6d3f1c"];
+  var suits=["#ff4757","#00c2a8","#ffd32a","#ff6b9d","#1e90ff","#ff9f1a"];
+  var skin=skins[Math.floor(hash(seed*3)*4)];
+  var suit=suits[Math.floor(hash(seed*7)*6)];
+  var towel=suits[Math.floor(hash(seed*11+2)*6)];
+  ctx.save();ctx.translate(x,baseY);ctx.scale(dir*sc,sc);
+  ctx.globalAlpha=0.92;
+  softShadow(0,4,105,0.2);
+  /* toalha listrada na areia */
+  ctx.save();rr(-92,-16,184,22,9);ctx.clip();
+  for(var i=0;i<8;i++){ctx.fillStyle=i%2?"#ffffff":towel;
+    ctx.fillRect(-92+i*23,-16,23,22)}
+  ctx.restore();rr(-92,-16,184,22,9);outline(2.8);
+  if(mode==="deitado"){
+    /* deitado de barriga para cima, pernas esticadas e
+       um pé balançando de leve no ritmo da praia */
+    var kick=Math.sin(elapsed*2.2+seed*2)*5;
+    strokePath([[6,-22],[52,-20],[86,-16+kick]],12,skin);
+    strokePath([[2,-16],[46,-12],[80,-8-kick]],12,skin);
+    ctx.fillStyle=suit;rr(-34,-38,52,26,11);ctx.fill();outline(3);
+    strokePath([[-24,-30],[-52,-14]],10,skin);
+    strokePath([[-14,-34],[-34,-52]],10,skin);
+    fillEll(-52,-40,17,16,skin);circ(-52,-40,17);outline(3);
+    /* óculos de sol e chapéu de palha */
+    ctx.fillStyle="#1d2733";rr(-66,-48,26,11,5);ctx.fill();
+    ctx.fillStyle="#f7e3ae";ell(-54,-54,28,8);ctx.fill();outline(2.6);
+    ell(-54,-60,16,9);ctx.fill();outline(2.6);
+  }else{
+    /* sentado na toalha, pernas esticadas, tomando coco */
+    var sway=Math.sin(elapsed*1.8+seed)*2;
+    strokePath([[-6,-20],[44,-16],[84,-12]],12,skin);
+    strokePath([[-10,-14],[38,-8],[76,-5]],12,skin);
+    ctx.fillStyle=suit;rr(-34,-52,42,36,12);ctx.fill();outline(3);
+    strokePath([[-28,-44],[-48,-18]],10,skin);
+    strokePath([[4,-46],[30,-34+sway]],10,skin);
+    /* coco gelado com canudinho na mão */
+    ctx.fillStyle="#6d9e2f";circ(40,-36+sway,15);ctx.fill();outline(3);
+    fillEll(35,-41+sway,5,3.4,"rgba(255,255,255,0.7)");
+    strokePath([[44,-48+sway],[56,-66+sway]],5,"#ff4757");
+    fillEll(-14,-72,17,17,skin);circ(-14,-72,17);outline(3);
+    ctx.fillStyle="#f7e3ae";ell(-14,-85,27,8);ctx.fill();outline(2.6);
+    ell(-14,-90,16,10);ctx.fill();outline(2.6);
+    fillEll(-6,-71,3,3.8,INK);
+  }
+  ctx.restore();
+}
+function drawPessoas1(){
+  /* gente na Orla da Barra igual às fases novas: turistas
+     passeando e tirando foto no calçadão, casal de mãos
+     dadas, banhistas nas toalhas embaixo dos guarda-sóis,
+     cliente no quiosque e criança brincando no castelo de
+     areia — tudo no fundo, atrás do herói e dos inimigos,
+     sem cobrir o jogo; arena da Gaivota Bicuda mais limpa */
+  ctx.save();
+  if(cam>ARENA_X-1000)ctx.globalAlpha=0.38;
+  var modes=["walk","photo","couple","walk","photo","walk"];
+  for(var i=0;i<modes.length;i++){
+    var dir=i%2?1:-1;
+    var speed=modes[i]==="photo"?0:(13+hash(i*3)*11)*dir;
+    var span=W+420;
+    var x=((i*463-cam*0.84+elapsed*speed)%span+span)%span-210;
+    if(x<-190||x>W+190)continue;
+    var sc=0.56+hash(i*7)*0.08;
+    if(modes[i]==="couple"){
+      drawPessoa4(x-23,GY-2,sc,i*3+1,"walk",dir);
+      drawPessoa4(x+23,GY-2,sc*0.94,i*3+2,"walk",dir);
+      ctx.save();ctx.globalAlpha=0.85;
+      strokePath([[x-23+dir*16*sc,GY-2-64*sc],[x,GY-2-58*sc],
+        [x+23-dir*16*sc,GY-2-64*sc]],5,"#c98a54");
+      ctx.restore();
+    }else{
+      drawPessoa4(x,GY-2,sc,i*3+1,modes[i],dir);
+      if(i===3){
+        /* vendedor ambulante com a caixa térmica de isopor */
+        ctx.fillStyle=vgrad(GY-52,GY-18,[[0,"#ffffff"],[1,"#cfe3ef"]]);
+        rr(x+dir*26-24,GY-54,48,36,7);ctx.fill();outline(3);
+        ctx.fillStyle="#f43f4e";rr(x+dir*26-24,GY-54,48,11,6);ctx.fill();outline(2.6);
+        ctx.fillStyle="#083763";ctx.font="700 13px Fredoka, sans-serif";
+        ctx.textAlign="center";ctx.textBaseline="middle";
+        ctx.fillText("PICOLÉ",x+dir*26,GY-30);ctx.textAlign="left";
+      }
+    }
+  }
+  /* banhistas nas toalhas, um embaixo de cada guarda-sol */
+  var umbrellas=[850,1500,4050,5900,9150,11850,13100];
+  for(i=0;i<umbrellas.length;i++){
+    var ux=umbrellas[i]-cam;
+    if(ux<-240||ux>W+240||umbrellas[i]>ARENA_X-500)continue;
+    drawBanhista1(ux-6,GY+3,0.6,i*5+2,i%2?"sentado":"deitado",i%3===2?-1:1);
+  }
+  /* cliente parado no balcão de cada quiosque */
+  var quiosques=[330,3350,7000,10750];
+  for(i=0;i<quiosques.length;i++){
+    var qx=quiosques[i]+(i===0?392:338)-cam;
+    if(qx<-160||qx>W+160||quiosques[i]>ARENA_X-500)continue;
+    drawPessoa4(qx,GY+2,0.58,i*7+3,i%2?"photo":"walk",-1);
+  }
+  /* criança brincando ao lado de cada castelo de areia */
+  var castles=[2050,7900,12300];
+  for(i=0;i<castles.length;i++){
+    var kx=castles[i]+292-cam;
+    if(kx<-140||kx>W+140||castles[i]>ARENA_X-500)continue;
+    drawPessoa4(kx,GY+2,0.36,i*11+4,"walk",i%2?1:-1);
+    ctx.fillStyle="#1e90ff";
+    ctx.beginPath();ctx.moveTo(kx+26,GY-26);ctx.lineTo(kx+52,GY-26);
+    ctx.lineTo(kx+47,GY);ctx.lineTo(kx+31,GY);ctx.closePath();ctx.fill();outline(2.8);
+    ctx.strokeStyle="#ffd32a";ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(kx+39,GY-26,13,Math.PI,0);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawPessoas3(){
+  /* pedestres e turistas na Baía de Todos os Santos igual
+     às fases novas: passeando na calçada do Elevador
+     Lacerda, tirando foto, casal com sacolinhas do Mercado
+     Modelo, turista com picolé na mão e gente sentada na
+     praça — no fundo, sem cobrir o jogo; arena do Vendedor
+     de Picolé mais limpa */
+  var modes=["walk","couple","photo","walk","seated","photo","walk","couple"];
+  ctx.save();
+  if(cam>ARENA_X-1000)ctx.globalAlpha=0.4;
+  for(var i=0;i<modes.length;i++){
+    var dir=i%2?1:-1;
+    var speed=modes[i]==="walk"||modes[i]==="couple"?(13+hash(i*3)*11)*dir:0;
+    var span=W+420;
+    var x=((i*457-cam*0.84+elapsed*speed)%span+span)%span-210;
+    if(x<-190||x>W+190)continue;
+    var sc=0.6+hash(i*7)*0.1;
+    if(modes[i]==="couple"){
+      drawPessoa4(x-24,GY+3,sc,i*5+1,"walk",dir);
+      drawPessoa4(x+24,GY+3,sc*0.94,i*5+2,"walk",dir);
+      ctx.save();ctx.globalAlpha=0.85;
+      strokePath([[x-24+dir*16*sc,GY+3-64*sc],[x,GY+3-58*sc],
+        [x+24-dir*16*sc,GY+3-64*sc]],5,"#c98a54");
+      ctx.restore();
+      /* sacolinhas de compras do Mercado Modelo */
+      ctx.fillStyle="#ffd32a";rr(x+dir*38,GY+3-58*sc,20,24,5);ctx.fill();outline(2.6);
+      ctx.fillStyle="#00c2a8";rr(x-dir*52,GY+3-56*sc,18,22,5);ctx.fill();outline(2.6);
+    }else{
+      drawPessoa4(x,GY+3,sc,i*5+1,modes[i],dir);
+      if(modes[i]==="walk"&&i%2===1){
+        /* picolé na mão para aguentar o calor da Baía */
+        drawPicoleShape3(x+dir*30,GY+3-72*sc,0.5,dir*0.25,
+          ["#ff6b9d","#ffd32a","#00c2a8"][i%3]);
+      }
     }
   }
   ctx.restore();
@@ -8917,7 +9072,7 @@ function draw(){
   if(level===4)drawDecor4();
   if(level===5)drawDecor5();
   drawGrounds();
-  if(level===1){drawCalcadao();drawPuddle();drawSandDetails()}
+  if(level===1){drawCalcadao();drawPuddle();drawSandDetails();drawPessoas1()}
   drawCheckpointFlag();
   drawPlatformsAndBlocks();
   drawPickups();
