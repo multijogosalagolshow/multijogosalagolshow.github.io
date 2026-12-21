@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Guardião no Espaço — Capítulo 5</title>
+<title>O Guardião — Capítulo 5: Espaço</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -173,7 +173,7 @@
     font-size: clamp(38px, 6vw, 56px); line-height: 1.02; color: #fff;
     text-shadow: 0 3px 0 #14509e, 0 6px 0 rgba(16,64,128,.55), 0 10px 26px rgba(10,40,80,.45);
   }
-  #menu h1 .gold { color: #ffd93b; text-shadow: 0 3px 0 #b86a00, 0 6px 0 rgba(90,40,0,.55), 0 10px 26px rgba(255,180,0,.35); }
+  #menu h1 .gold { font-size: .68em; white-space: nowrap; color: #ffd93b; text-shadow: 0 3px 0 #b86a00, 0 6px 0 rgba(90,40,0,.55), 0 10px 26px rgba(255,180,0,.35); }
   #menu .choose {
     margin: 8px 0 14px; font-family: "Baloo 2", sans-serif; font-weight: 800;
     font-size: clamp(15px, 2.6vw, 20px); color: #fff; text-shadow: 0 2px 0 rgba(16,64,128,.8), 0 4px 14px rgba(10,40,80,.5);
@@ -244,11 +244,27 @@
   #rankList .pos { font-family: "Baloo 2", sans-serif; font-size: 18px; width: 34px; flex: none; }
   #rankList .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rankList .sc { font-family: "Baloo 2", sans-serif; color: #14509e; }
+
+  /* ---------- Cartão de historinha (início de cada fase) ---------- */
+  #storyOverlay {
+    position: absolute; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center;
+    background: rgba(5, 8, 24, .48); padding: 16px;
+    padding-bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .story-card {
+    background: linear-gradient(180deg, #f4fbff, #d8efff); border: 4px solid #1d6fb8; border-radius: 26px;
+    box-shadow: 0 18px 50px rgba(10,40,80,.55); padding: 20px 26px 24px; text-align: center;
+    max-width: 500px; width: 100%; color: #123a66;
+  }
+  .story-card .story-fase { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16px; letter-spacing: .06em; color: #1d6fb8; }
+  .story-card h2 { font-family: "Baloo 2", sans-serif; font-size: clamp(30px, 6.5vw, 44px); margin: 2px 0 6px; color: #14509e; line-height: 1.08; }
+  .story-card p { margin: 0 auto 16px; font-weight: 800; font-size: clamp(16px, 3.8vw, 19px); line-height: 1.35; max-width: 42ch; }
+  .story-card .big-btn { min-width: min(280px, 80vw); }
 </style>
 </head>
 <body>
 <div id="app"><div id="stage">
-  <canvas id="game" aria-label="Jogo Guardião no Espaço"></canvas>
+  <canvas id="game" aria-label="Jogo O Guardião — Capítulo 5: Espaço"></canvas>
 
   <div id="hud" class="hidden">
     <div class="hud-pill" id="hearts" aria-label="Corações"></div>
@@ -285,18 +301,27 @@
   </div>
 
   <div id="menu">
-    <h1>Guardião<br><span class="gold">no Espaço</span></h1>
+    <h1>O Guardião<br><span class="gold">Capítulo 5: Espaço</span></h1>
     <div class="choose">Escolha a fase:</div>
     <div id="levelGrid"></div>
   </div>
 
   <div id="overlay" class="hidden"><div class="panel" id="panel"></div></div>
+
+  <div id="storyOverlay" class="hidden">
+    <div class="story-card" role="dialog" aria-labelledby="storyTitle" aria-describedby="storyText">
+      <div class="story-fase" id="storyFase">Fase 1</div>
+      <h2 id="storyTitle">Base de Lançamento</h2>
+      <p id="storyText"></p>
+      <button class="big-btn green" id="storyPlay" type="button">▶ JOGAR</button>
+    </div>
+  </div>
 </div></div>
 
 <script>
 'use strict';
 /* ================================================================
-   Guardião no Espaço — Capítulo 5
+   O Guardião — Capítulo 5: Espaço
    Plataforma 2D em canvas: 12 fases no espaço, chefão em cada fase,
    mesmo boneco, mesmos tamanhos e mecânicas dos capítulos anteriores.
    Cada fase tem o seu traçado próprio: andaimes, crateras, cânions,
@@ -415,6 +440,22 @@ const LEVELS = [
   { name:'Planeta Final',         boss:'Imperador do Espaço',  kind:'sol',        power:'chocolate', pIcon:'🌌', sky:['#0d0518','#2a1050','#5e1d7a'], ground:'#c9a8e8', dirt:'#8459b5', plat:'gelo',    fly:'urubuFogo', roster:['urubuFogo','calango','chama','bode','cangaceiro','chama'], props:['cristal','torreGelo','pedraGelo','cristal'], btn:['#ffd93b','#b86a00'], solFinal:true, blizzard:true },
 ];
 
+/* Historinha curtinha de cada fase: 1-2 frases, sem textão */
+const STORIES = [
+  'O foguete está pronto, mas o Robozão travou a pista de lançamento. Guardião, desliga esse robô e decola!',
+  'Pegadas na Lua… e não são do Guardião! O Alienígena Verde anda aprontando por aqui.',
+  'Poeira vermelha, cânions e um Marciano de mau humor no caminho. Bora mostrar quem manda em Marte!',
+  'Pedras voando para todo lado! Atravessa o cinturão e encara o Meteoro Gigante.',
+  'A estação pirou: portas, decks e um Computador Maluco no comando. Hora de reiniciar na marra!',
+  'Cristais brilhando e um Cristal Gigante guardando o planeta. Cuidado para não virar enfeite!',
+  'Segura firme: a cauda do cometa escorrega que é uma beleza. O Cometa Veloz vem aí!',
+  'Esteiras, engrenagens e robôs por todo lado. No fim, o Robô Gigante espera o Guardião.',
+  'A Lua chamou o Guardião para um quiz das estrelas. Responde certo e segue viagem!',
+  'Tudo gira e puxa para o centro! Não deixa o Buraco Negro Sugador te engolir.',
+  'O Guardião entrou na Nave Mãe. O Capitão Alien não vai entregar o comando fácil!',
+  'Última parada da série: o Planeta Final. Vence o Imperador do Espaço e salva o universo!',
+];
+
 /* Comportamento e tamanho de cada bicho */
 const KIND = {
   bode:       { w:84, h:78, beh:'charger', hp:2 },
@@ -464,7 +505,7 @@ const PLAT_KIND = ['cacto','galinhaMilho','espiga','pedraViva','sanfoninha','car
 
 
 /* ---------------- Estado do jogo ---------------- */
-let mode = 'menu';            // menu | playing | celebrate | win | dead | final
+let mode = 'menu';            // menu | story | playing | celebrate | win | dead | final
 let levelIdx = 0;
 let camX = 0, time = 0, shake = 0;
 let solids = [], blocks = [], coins = [], stars = [], pickups = [], enemies = [];
@@ -475,14 +516,16 @@ let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBo
 /* Roupa especial MAG: matar TODOS os inimigos da fase antes do chefão
    veste o herói (moletom branco, camiseta preta MAG, capa vermelha),
    o poder fica ilimitado, soma +1 coração com os outros bônus e a capa
-   dá um voo curto: segurar o Pular no ar sobe voando por até 3 segundos,
-   soltar desce devagar planando e pousar no chão recarrega o voo. */
+   dá um voo curto: segurar o Pular no ar sobe voando por até 3 segundos;
+   soltou o botão (ou o voo acabou), desce rápido na gravidade normal,
+   sem planagem/descida devagar, e pousar no chão recarrega o voo.
+   O pisão do super mata qualquer inimigo de uma vez; no chefão, continua
+   tirando 1 de life por golpe, igual a antes. */
 let levelEnemyTotal = 0, enemiesDefeated = 0, specialOutfit = false;
 let outfitShowT = 0;                 // apresentação da roupa: pausa breve com o herói no centro
 const OUTFIT_SHOW_DUR = 2.7;
 const FLY_MAX = 3;          // segundos de voo da capa, recarrega pousando
 const FLY_RISE = -3.4;      // velocidade de subida voando (por passo)
-const GLIDE_FALL = 2.4;     // descida devagar planando de capa aberta
 const FLY_CEIL_Y = 84;      // teto suave do voo: não sai da tela por cima
 let blocksBroken = 0, solidsCache = null, solidsCacheKey = '';
 let bagreRaft = null;            // jangadinha da arena do Bagre Rei
@@ -1221,6 +1264,7 @@ function showMenu() {
   $('controls').classList.add('hidden');
   $('bossBar').classList.add('hidden');
   $('overlay').classList.add('hidden');
+  $('storyOverlay').classList.add('hidden');
   buildLevel(levelIdx);   // cenário da fase atual de fundo do menu
   buildMenuButtons();
   resize();
@@ -1240,16 +1284,33 @@ function buildMenuButtons() {
 function startLevel(i) {
   levelIdx = i;
   buildLevel(i);
-  mode = 'playing';
+  mode = 'story';   /* pausa no cartão da historinha até tocar em JOGAR */
+  keys.left = keys.right = keys.jump = false;
   $('menu').classList.add('hidden');
   $('overlay').classList.add('hidden');
+  $('hud').classList.add('hidden');
+  $('controls').classList.add('hidden');
+  $('bossBar').classList.add('hidden');
+  $('storyFase').textContent = 'Fase ' + (i + 1) + (i === 11 ? ' final' : '') + ' de 12';
+  $('storyTitle').textContent = cfg().name;
+  $('storyText').textContent = STORIES[i];
+  $('storyOverlay').classList.remove('hidden');
+  updateHUD();
+  resize();
+  $('storyPlay').focus({ preventScroll: true });
+}
+function playFromStory() {
+  if (mode !== 'story') return;
+  ensureAudio();
+  mode = 'playing';
+  keys.left = keys.right = keys.jump = false;
+  player.jumpBuf = 0;
+  $('storyOverlay').classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('controls').classList.remove('hidden');
-  $('bossBar').classList.add('hidden');
-  updateHUD();
-  toast(i === 9
+  toast(levelIdx === 9
     ? 'Buraco Negro: pula nas plataformas orbitando, cuidado com o puxão!'
-    : 'Fase ' + (i + 1) + ' — ' + cfg().name, i === 9 ? 2800 : 2000);
+    : 'Fase ' + (levelIdx + 1) + ' — ' + cfg().name, levelIdx === 9 ? 2800 : 2000);
   resize();
 }
 function showOverlay(html) { $('panel').innerHTML = html; $('overlay').classList.remove('hidden'); }
@@ -1274,7 +1335,7 @@ function winLevel() {
     '<div class="trophy">🏆</div>' +
     '<h2>' + (last ? 'Você venceu o Imperador do Espaço!' : 'Fase ' + (levelIdx + 1) + ' vencida!') + '</h2>' +
     '<p>O ' + cfg().boss + ' caiu. O universo agradece, Guardião!</p>' +
-    (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar o Capítulo 5.</p>' : '') +
+    (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar O Guardião — Capítulo 5: Espaço.</p>' : '') +
     statsHTML() +
     '<div class="btns">' +
     (!last ? '<button class="big-btn green" id="ovNext" type="button">Próxima fase ▶</button>' : '') +
@@ -1366,7 +1427,7 @@ function saveRanking(list) {
   try { localStorage.setItem(RANK_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
 }
 function rankingHTML(list, highlight) {
-  if (!list.length) return '<p>Ainda ninguém zerou o Capítulo 5. Seja o primeiro!</p>';
+  if (!list.length) return '<p>Ainda ninguém zerou O Guardião — Capítulo 5: Espaço. Seja o primeiro!</p>';
   const medals = ['🥇', '🥈', '🥉'];
   let h = '<div id="rankList">';
   list.slice(0, 10).forEach((r, i) => {
@@ -1382,9 +1443,9 @@ function showFinal() {
   const score = totalScore();
   showOverlay(
     '<div class="trophy">🏆🚀🌌</div>' +
-    '<h2>Você zerou a série inteira!</h2>' +
-    '<p>Parabéns, Guardião! Você venceu o <strong>Imperador do Espaço</strong> e fechou o ' +
-    '<strong>Capítulo 5</strong>, o último da série. Foram <strong>5 capítulos e 60 fases</strong>: ' +
+    '<h2>Você zerou O Guardião!</h2>' +
+    '<p>Parabéns, Guardião! Você venceu o <strong>Imperador do Espaço</strong> e fechou ' +
+    '<strong>O Guardião — Capítulo 5: Espaço</strong>, o último da série. Foram <strong>5 capítulos e 60 fases</strong>: ' +
     '🏖️ Praia, 🌿 Colinas Verdes, 🌵 Sertão, ❄️ Neve e 🚀 Espaço. ' +
     'Da areia da praia até o fim do universo, o Guardião protegeu todo mundo. ' +
     'O troféu de <strong>Guardião Supremo</strong> é seu, herói! 🎉⭐🎉</p>' +
@@ -1430,6 +1491,7 @@ bindHold($('btnJump'),  () => { keys.jump = true; pressJump(); }, () => keys.jum
 bindHold($('btnPunch'), () => pressPunch());
 bindHold($('btnSandal'),() => pressSandal());
 bindHold($('btnPower'), () => pressPower());
+$('storyOverlay').addEventListener('click', () => playFromStory());
 $('soundBtn').addEventListener('click', () => {
   ensureAudio(); soundOn = !soundOn;
   $('soundBtn').textContent = soundOn ? '♪ Som ✓' : '♪ Som ✕';
@@ -1441,6 +1503,7 @@ $('menuBtn').addEventListener('click', () => { ensureAudio(); showMenu(); });
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (mode === 'story' && (k === 'enter' || k === ' ')) { e.preventDefault(); playFromStory(); return; }
   if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
   else if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
   else if (k === 'arrowup' || k === 'w' || k === ' ') { ensureAudio(); keys.jump = true; pressJump(); e.preventDefault(); }
@@ -1658,7 +1721,7 @@ function sandalShotHit(s) {
     if (overlap(box, bossBox())) { landed(); hitBoss(1, false, 'sandal'); return true; }
   }
   if (s.age > 0.06) for (const b of blocks) {
-    if (!b.broken && overlap(box, b)) {
+    if (!b.broken && !(player.onGround && player.groundPlat === b) && overlap(box, b)) {
       if (b.kind === 'q') { landed(); breakBlock(b); }
       else { b.bump = 0.18; sfx('clang'); burst(b.x + 27, b.y + 27, '#cfd8dc', 5, 2.4); }
       return true;
@@ -1861,9 +1924,12 @@ function hurtPlayer(fromX) {
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
      Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
-     pisca, achata, fica tonto com estrelinhas e continua na luta. */
+     pisca, achata, fica tonto com estrelinhas e continua na luta.
+     COM A ROUPA ESPECIAL (super) é diferente: o pisão mata QUALQUER
+     inimigo de uma vez, tenha ele a vida que tiver. Chefão não entra
+     nisso: pisão nele continua hitBoss(1) — 1 de life por golpe. */
   if (e.dead || e.state === 'squash') return;
-  if (e.hp > 1) {
+  if (e.hp > 1 && !specialOutfit) {
     e.hp--; e.flash = 0.22; e.hitT = 0.38;
     sfx('stomp'); sfx('dizzy'); shake = Math.max(shake, 3);
     burst(e.x + e.w / 2, e.y + 8, '#ffd93b', 12, 3.4);
@@ -1985,10 +2051,9 @@ function updatePlayer(dt) {
      primeiro; segurando o Pular no ar, perto do topo do pulo ou caindo,
      a capa abre e o herói sobe voando por até 3 segundos (a barrinha
      esvazia, inclusive encostado no teto ou embaixo de plataforma).
-     Soltou o botão — ou o voo acabou — ele desce devagar planando de
-     capa aberta, sem recuperar altura: só pousando no chão recarrega.
-     Com a capa aberta quem manda na velocidade vertical é ela, sem a
-     gravidade somando por cima (senão o planar acelerava até cair). */
+     Soltou o botão — ou o voo acabou — NÃO tem planagem nem descida
+     devagar: a gravidade normal volta na hora e ele desce rápido,
+     igual a um pulo comum; só pousando no chão recarrega o voo. */
   const wasFlying = p.flying;
   p.flying = false; p.gliding = false;
   let capeActive = false;
@@ -1999,17 +2064,17 @@ function updatePlayer(dt) {
       p.vy = lerp(p.vy, p.y <= FLY_CEIL_Y ? 0.4 : FLY_RISE, 0.18);
       if (!wasFlying) sfx('fly');
       if (p.flyT <= 0) {
-        p.flying = false; p.gliding = true; sfx('flyEnd');
+        /* voo acabou: sem planagem — a gravidade normal assume já
+           neste passo e ele desce rápido, mesmo segurando o Pular */
+        p.flying = false; capeActive = false; sfx('flyEnd');
         floater(p.x + 16, p.y - 20, '🪽 Voo acabou! Pousa para recarregar', '#bfeaff');
       }
-    } else if (p.capeUsed) {
-      p.gliding = true; capeActive = true;
-      if (p.vy > GLIDE_FALL) p.vy = lerp(p.vy, GLIDE_FALL, 0.25);
-      else p.vy = Math.min(p.vy + (p.vy < 0 ? 0.5 : 0.16), GLIDE_FALL);
     }
-    if ((p.flying || p.gliding) && Math.random() < (p.flying ? 0.55 : 0.3))
+    /* soltou o Pular depois de voar: nada de planar — capeActive fica
+       falso e a gravidade normal logo abaixo faz a descida rápida */
+    if (p.flying && Math.random() < 0.55)
       particles.push({ x: p.x + 16 - p.dir * 24 + (Math.random() - .5) * 22, y: p.y + 30 + Math.random() * 26,
-        vx: -p.dir * (1.2 + Math.random()), vy: p.flying ? 2.3 : 0.9,
+        vx: -p.dir * (1.2 + Math.random()), vy: 2.3,
         life: .38, t: 0, color: 'rgba(255,255,255,.85)', r: 2.8 + Math.random() * 1.6, grav: 0 });
   }
   if (!capeActive)
@@ -2036,10 +2101,21 @@ function updatePlayer(dt) {
     p.x += p.groundPlat.conveyor * 1.7;
 
   const list = allSolids();
+  const prevBottom = p.y + p.h, prevTop = p.y;
   /* eixo X */
   p.x += p.vx;
   list.forEach(s => {
-    if (overlap(p, s)) {
+    if (!overlap(p, s)) return;
+    /* Caixa da fileira (a quebrável '?' e a de pedra): o TOPO é sólido,
+       dá para pular, pisar, ficar em pé e andar de uma caixa para a
+       outra sem quebrar — só cabeçada por baixo ou soco quebra. Como o
+       pulo do chão não alcança o topo por pouquinho, perto do topo do
+       pulo (ou já caindo) encostar na beirada sobe o herói para cima da
+       caixa, em vez de barrar na lateral. */
+    const isBlock = (s.kind === 'q' || s.kind === 'stone') && !s.broken;
+    if (isBlock && !p.onGround && prevBottom > s.y && prevBottom - s.y <= 36 && p.vy > -2.5) {
+      p.y = s.y - p.h; p.vy = Math.max(p.vy, 1);   // o passo Y confirma o pouso no topo
+    } else {
       if (p.vx > 0) p.x = s.x - p.w; else if (p.vx < 0) p.x = s.x + s.w;
       p.vx = 0;
     }
@@ -2049,13 +2125,21 @@ function updatePlayer(dt) {
   const wasGround = p.onGround;
   p.y += p.vy; p.onGround = false; p.groundPlat = null;
   list.forEach(s => {
-    if (overlap(p, s)) {
-      if (p.vy > 0) { p.y = s.y - p.h; p.vy = 0; p.onGround = true; p.groundPlat = s; }
-      else if (p.vy < 0) {
-        p.y = s.y + s.h; p.vy = 0;
-        if (s.kind === 'q' && !s.broken) breakBlock(s);
-        else if (s.kind === 'stone') { if (!s.bump) sfx('clang'); s.bump = 0.18; }
-      }
+    if (!overlap(p, s)) return;
+    if (p.vy >= 0 && prevBottom <= s.y + 36) {
+      /* pousou por cima: fica em pé no topo (inclusive da caixa
+         quebrável) e NÃO quebra a caixa ao pisar */
+      p.y = s.y - p.h; p.vy = 0; p.onGround = true; p.groundPlat = s;
+    } else if (p.vy < 0 && prevTop >= s.y + s.h - 36) {
+      /* cabeçada por baixo: essa sim quebra a caixa '?' */
+      p.y = s.y + s.h; p.vy = 0;
+      if (s.kind === 'q' && !s.broken) breakBlock(s);
+      else if (s.kind === 'stone') { if (!s.bump) sfx('clang'); s.bump = 0.18; }
+    } else if (p.vy > 0) { p.y = s.y - p.h; p.vy = 0; p.onGround = true; p.groundPlat = s; }
+    else if (p.vy < 0) {
+      p.y = s.y + s.h; p.vy = 0;
+      if (s.kind === 'q' && !s.broken) breakBlock(s);
+      else if (s.kind === 'stone') { if (!s.bump) sfx('clang'); s.bump = 0.18; }
     }
   });
   if (p.onGround) { p.coyote = 0.12; if (!wasGround) burst(p.x + 16, p.y + p.h, '#ffffff', 5, 1.8); }
@@ -2116,9 +2200,11 @@ function updatePlayer(dt) {
     toast(water ? '🕳️ O buraco negro sugou! Cuidado!' : 'Opa! Cuidado com o buraco', 1700);
     return;
   }
-  if (p.onGround && !bossStarted && p.groundPlat) {
+  if (p.onGround && !bossStarted && p.groundPlat &&
+      p.groundPlat.kind !== 'q' && p.groundPlat.kind !== 'stone') {
     /* último lugar firme onde o herói pisou: chão, mesa, deck,
-       asteroide, estrela ou plataforma orbitando */
+       asteroide, estrela ou plataforma orbitando (caixa não conta:
+       ela pode quebrar depois e o renascimento cairia no vazio) */
     p.lastSafeX = clamp(p.x, p.groundPlat.x + 6, p.groundPlat.x + p.groundPlat.w - p.w - 6);
     p.lastSafeY = p.groundPlat.y;
   }
@@ -2342,7 +2428,8 @@ function updateShots(dt) {
     s.vy += s.grav; s.x += s.vx; s.y += s.vy;
     let dead = s.life <= 0 || s.y > GROUND_Y + 30;
     for (const b of blocks) {
-      if (!b.broken && s.x > b.x - 8 && s.x < b.x + b.w + 8 && s.y > b.y - 8 && s.y < b.y + b.h + 12) {
+      if (!b.broken && !(player.onGround && player.groundPlat === b) &&
+          s.x > b.x - 8 && s.x < b.x + b.w + 8 && s.y > b.y - 8 && s.y < b.y + b.h + 12) {
         if (b.kind === 'q') breakBlock(b);
         else { b.bump = 0.18; sfx('clang'); burst(b.x + 27, b.y + 27, '#cfd8dc', 5, 2.4); }
         burst(s.x, s.y, '#ffd93b', 8, 3);
@@ -5760,7 +5847,7 @@ function drawHero(px, py, opts) {
       footX = hipX + 14 + sandalExt * 34; footY = -4 - sandalExt * 30;
       lift = sandalExt;
     } else if (airborne && capeOpen > 0) {
-      /* voando/planando: perninhas esticadas para trás, pose de herói */
+      /* voando: perninhas esticadas para trás, pose de herói */
       if (front) { kneeX = hipX + 8; kneeY = hipY + 22; footX = hipX - 2; footY = -8; }
       else { kneeX = hipX - 10; kneeY = hipY + 24; footX = hipX - 20; footY = -10; }
       lift = 1;
@@ -6336,7 +6423,7 @@ function drawPlayer() {
     punch: p.punchT, sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
     hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, ski: !!c.ski,
     outfit: specialOutfit,
-    capeOpen: specialOutfit && p.flying ? 0.8 : specialOutfit && p.gliding ? 1 : 0,
+    capeOpen: specialOutfit && p.flying ? 0.8 : 0,   // capa aberta só voando; caindo, sem planagem
   });
   ctx.globalAlpha = 1;
 }
@@ -8617,7 +8704,7 @@ function resize() {
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 120));
 document.addEventListener('gesturestart', e => e.preventDefault());
-document.addEventListener('touchmove', e => { if (mode === 'playing') e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (mode === 'playing' || mode === 'story') e.preventDefault(); }, { passive: false });
 
 /* ---------------- Início ---------------- */
 buildLevel(0);
@@ -8625,7 +8712,7 @@ showMenu();
 resize();
 requestAnimationFrame(frame);
 /* ganchos de conferência */
-window.GS = { startLevel, showMenu, player, LEVELS, keys, pressPunch, pressSandal, pressPower, pressJump,
+window.GS = { startLevel, playFromStory, STORIES, showMenu, player, LEVELS, keys, pressPunch, pressSandal, pressPower, pressJump,
               get perf() { return { renderScale, lowQ, frameEMA, particleCap, cw: cv.width, ch: cv.height }; },
               get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
               get blocks() { return blocks; }, get enemies() { return enemies; },

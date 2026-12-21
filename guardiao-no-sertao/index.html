@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Guardião no Sertão — Capítulo 3</title>
+<title>O Guardião — Capítulo 3: Sertão</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -165,6 +165,7 @@
     text-shadow: 0 3px 0 #9a4a12, 0 6px 0 rgba(122,58,10,.55), 0 10px 26px rgba(60,30,0,.45);
   }
   #menu h1 .gold { color: #ffd93b; text-shadow: 0 3px 0 #b25e09, 0 6px 0 rgba(122,58,10,.55), 0 10px 26px rgba(60,30,0,.45); }
+  #menu h1 .chapter { font-size: .56em; letter-spacing: .01em; }
   #menu .choose {
     margin: 8px 0 14px; font-family: "Baloo 2", sans-serif; font-weight: 800;
     font-size: clamp(15px, 2.6vw, 20px); color: #fff; text-shadow: 0 2px 0 rgba(90,45,5,.8), 0 4px 14px rgba(60,30,0,.5);
@@ -193,6 +194,40 @@
     #menu .choose { margin: 4px 0 8px; font-size: 18px; }
     .lvl-btn { min-height: 52px; font-size: 18px; padding: 6px 10px; }
     #levelGrid { gap: 8px; }
+  }
+
+  /* ---------- Cartão de historinha no início da fase ---------- */
+  #storyCard {
+    position: absolute; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center;
+    background: rgba(43, 20, 4, .38); padding: 16px;
+    padding-bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  #storyPanel {
+    background: linear-gradient(180deg, #fff7e6, #ffe3b3); border: 4px solid #9a4a12; border-radius: 26px;
+    box-shadow: 0 18px 50px rgba(40,18,0,.5); padding: 20px 24px 22px; text-align: center;
+    max-width: 480px; width: 100%; color: #5b2d08;
+  }
+  #storyPhase {
+    font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 15px;
+    letter-spacing: .04em; text-transform: uppercase; color: #b25e09;
+  }
+  #storyPanel h2 {
+    font-family: "Baloo 2", sans-serif; font-size: clamp(30px, 7vw, 42px);
+    margin: 2px 0 8px; color: #8a3d07; line-height: 1.05;
+  }
+  #storyText { margin: 0; font-weight: 800; font-size: clamp(17px, 4.4vw, 20px); line-height: 1.35; }
+  #storyBoss {
+    display: inline-block; margin-top: 12px; padding: 4px 14px; border-radius: 999px;
+    background: rgba(154,74,18,.14); border: 2px solid rgba(154,74,18,.35);
+    font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16px; color: #7a3a0a;
+  }
+  #storyPlay { display: block; margin: 16px auto 0; min-width: min(260px, 80%); }
+  @media (max-height: 430px) {
+    #storyPanel { padding: 12px 20px 14px; }
+    #storyPanel h2 { font-size: 30px; margin-bottom: 4px; }
+    #storyText { font-size: 17px; }
+    #storyBoss { margin-top: 8px; }
+    #storyPlay { margin-top: 10px; min-height: 52px; padding: 8px 32px; }
   }
 
   /* ---------- Overlay panels (win / defeat / final) ---------- */
@@ -239,7 +274,7 @@
 </head>
 <body>
 <div id="app"><div id="stage">
-  <canvas id="game" aria-label="Jogo Guardião no Sertão"></canvas>
+  <canvas id="game" aria-label="Jogo O Guardião — Capítulo 3: Sertão"></canvas>
 
   <div id="hud" class="hidden">
     <div class="hud-pill" id="hearts" aria-label="Corações"></div>
@@ -275,9 +310,19 @@
   </div>
 
   <div id="menu">
-    <h1>Guardião<br><span class="gold">no Sertão</span></h1>
+    <h1>O Guardião<br><span class="gold chapter">Capítulo 3: Sertão</span></h1>
     <div class="choose">Escolha a fase:</div>
     <div id="levelGrid"></div>
+  </div>
+
+  <div id="storyCard" class="hidden" role="dialog" aria-modal="true" aria-labelledby="storyTitle" aria-describedby="storyText">
+    <div id="storyPanel">
+      <div id="storyPhase">Fase 1 de 12</div>
+      <h2 id="storyTitle">Caatinga</h2>
+      <p id="storyText"></p>
+      <div id="storyBoss"></div>
+      <button class="big-btn green" id="storyPlay" type="button">▶ JOGAR</button>
+    </div>
   </div>
 
   <div id="overlay" class="hidden"><div class="panel" id="panel"></div></div>
@@ -286,7 +331,7 @@
 <script>
 'use strict';
 /* ================================================================
-   Guardião no Sertão — Capítulo 3
+   O Guardião — Capítulo 3: Sertão
    Plataforma 2D em canvas: 12 fases do sertão nordestino,
    chefão em cada fase, mesmo estilo dos capítulos anteriores.
    ================================================================ */
@@ -397,6 +442,22 @@ const LEVELS = [
   { name:'Sol do Sertão',   boss:'Rei do Sol',          kind:'sol',        power:'nuvem',    pIcon:'🌧️', sky:['#e86a1a','#ffb703','#fff3b0'], ground:'#e09a4e', dirt:'#a85a28', plat:'lajedo',  fly:'urubuFogo', roster:['urubuFogo','calango','chama','bode','urubuFogo','chama'], props:['mandacaru','lajedo','xiquexique','arvore','pedra'], btn:['#ffb703','#e85d04'], solFinal:true },
 ];
 
+/* Historinha curta de cada fase: 1-2 frases no cartão de início, sem textão */
+const STORIES = [
+  'O Guardião chegou ao sertão de chapéu de couro. No fim da caatinga, o Bode Rei já bate o casco esperando!',
+  'O rio secou e só restaram pedras quentes. O Calango Rei se esconde no alto, pronto para correr.',
+  'A feira está cheia de barracas, redes e galinhas. Quem manda no terreiro é o Galo Rei.',
+  'A água do açude guarda o tesouro do sertão. Lá no fundo, o Bagre Rei não quer visita.',
+  'Tem fogueira, bandeirinha e milho assando. Mas o Espantalho Rei estragou a festa junina!',
+  'A serra de pedra é alta e cheia de buracos. O Tatu-Bola Rei rola lá de cima sem parar.',
+  'Na vaquejada, o gado corre solto pela cerca. O Boi Bravo é o último a enfrentar.',
+  'O sol se põe no acampamento do cangaço. O Cangaceiro Rei espera atrás da cerca.',
+  'A noite caiu e os morcegos acordaram. A Coruja Sabida só deixa passar quem acerta suas perguntas.',
+  'A chuva finalmente chegou ao sertão! O Sapo Rei do Sertão pula feliz na lama.',
+  'O forró começou e todo mundo dança. O Sanfoneiro Rei toca sem deixar ninguém passar.',
+  'O solzão do sertão ficou bravo de verdade. É a luta final: vença o Rei do Sol!',
+];
+
 /* Comportamento e tamanho de cada bicho */
 const KIND = {
   bode:       { w:84, h:78, beh:'charger', hp:2 },
@@ -446,7 +507,7 @@ const PLAT_KIND = ['cacto','cobra','galinhaMilho','caranguejo','espiga','pedraVi
 
 
 /* ---------------- Estado do jogo ---------------- */
-let mode = 'menu';            // menu | playing | outfit | celebrate | win | dead | final
+let mode = 'menu';            // menu | story | playing | outfit | celebrate | win | dead | final
 let levelIdx = 0;
 let camX = 0, time = 0, shake = 0;
 let solids = [], blocks = [], coins = [], stars = [], pickups = [], enemies = [];
@@ -459,7 +520,7 @@ let allCoinsBonus = false, extraHeartBonus = false, coinBonusWarned = false;
 let levelEnemyTotal = 0, levelEnemiesDefeated = 0;
 let specialOutfit = false, outfitShowT = 0;   // roupa especial: todos os inimigos derrotados
 const FLY_MAX = 3;   /* voo curto da roupa especial: 3s segurando o pular no ar,
-                        soltar desce devagar e pousar no chão recarrega tudo */
+                        soltar desce rápido (sem planagem) e pousar recarrega tudo */
 let bagreRaft = null;            // jangadinha da arena do Bagre Rei
 let solPlat = null;              // plataforma de madeira da arena do Rei do Sol
 let groundFires = [];            // fogos queimando no chão da arena do Sol
@@ -943,6 +1004,7 @@ function updateHUD() {
 }
 function showMenu() {
   mode = 'menu'; bossStarted = false; boss = null;
+  $('storyCard').classList.add('hidden');
   $('menu').classList.remove('hidden');
   $('hud').classList.add('hidden');
   $('controls').classList.add('hidden');
@@ -967,14 +1029,37 @@ function buildMenuButtons() {
 function startLevel(i) {
   levelIdx = i;
   buildLevel(i);
-  mode = 'playing';
+  /* cartão de historinha: o jogo fica pausado (mode 'story') até o JOGAR.
+     Renascer no checkpoint/revanche não passa por aqui, então não repete. */
+  mode = 'story';
+  keys.left = keys.right = keys.jump = false;
   $('menu').classList.add('hidden');
   $('overlay').classList.add('hidden');
   $('hud').classList.remove('hidden');
-  $('controls').classList.remove('hidden');
+  $('controls').classList.add('hidden');
   $('bossBar').classList.add('hidden');
+  $('storyPhase').textContent = 'Fase ' + (i + 1) + ' de 12';
+  $('storyTitle').textContent = cfg().name;
+  $('storyText').textContent = STORIES[i] || '';
+  $('storyBoss').textContent = '👑 Chefão: ' + cfg().boss;
+  $('storyPanel').style.borderColor = cfg().btn[1];
+  $('storyPlay').style.background =
+    'linear-gradient(180deg,' + cfg().btn[0] + ',' + cfg().btn[1] + ')';
+  $('storyCard').classList.remove('hidden');
   updateHUD(); updateSandalButton();
-  toast('Fase ' + (i + 1) + ' — ' + cfg().name, 2000);
+  resize();
+  $('storyPlay').focus({ preventScroll: true });
+}
+function dismissStory() {
+  if (mode !== 'story') return;
+  ensureAudio();
+  mode = 'playing';
+  keys.left = keys.right = keys.jump = false;
+  player.jumpBuf = 0;
+  $('storyCard').classList.add('hidden');
+  $('controls').classList.remove('hidden');
+  $('storyPlay').blur();
+  toast('Fase ' + (levelIdx + 1) + ' — ' + cfg().name, 1600);
   resize();
 }
 function showOverlay(html) { $('panel').innerHTML = html; $('overlay').classList.remove('hidden'); }
@@ -999,7 +1084,7 @@ function winLevel() {
     '<div class="trophy">🏆</div>' +
     '<h2>' + (last ? 'Você venceu o Rei do Sol!' : 'Fase ' + (levelIdx + 1) + ' vencida!') + '</h2>' +
     '<p>O ' + cfg().boss + ' caiu. O sertão agradece, Guardião!</p>' +
-    (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar o Capítulo 3.</p>' : '') +
+    (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar O Guardião — Capítulo 3: Sertão.</p>' : '') +
     statsHTML() +
     '<div class="btns">' +
     (!last ? '<button class="big-btn green" id="ovNext" type="button">Próxima fase ▶</button>' : '') +
@@ -1091,7 +1176,7 @@ function saveRanking(list) {
   try { localStorage.setItem(RANK_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
 }
 function rankingHTML(list, highlight) {
-  if (!list.length) return '<p>Ainda ninguém zerou o Capítulo 3. Seja o primeiro!</p>';
+  if (!list.length) return '<p>Ainda ninguém zerou O Guardião — Capítulo 3: Sertão. Seja o primeiro!</p>';
   const medals = ['🥇', '🥈', '🥉'];
   let h = '<div id="rankList">';
   list.slice(0, 10).forEach((r, i) => {
@@ -1107,7 +1192,7 @@ function showFinal() {
   const score = totalScore();
   showOverlay(
     '<div class="trophy">🏆🌵👑</div>' +
-    '<h2>Capítulo 3 zerado!</h2>' +
+    '<h2>O Guardião — Capítulo 3: Sertão zerado!</h2>' +
     '<p>Parabéns, Guardião! Você venceu as <strong>12 fases do sertão</strong>, do Bode Rei ao Rei do Sol. ' +
     'A caatinga inteira está em festa!</p>' +
     '<div class="stats"><div class="stat">⭐ ' + score + ' pontos</div></div>' +
@@ -1159,10 +1244,17 @@ $('soundBtn').addEventListener('click', () => {
 });
 $('restartBtn').addEventListener('click', () => { ensureAudio(); startLevel(levelIdx); });
 $('menuBtn').addEventListener('click', () => { ensureAudio(); showMenu(); });
+/* tocar/clicar em qualquer lugar do cartão (ou no JOGAR) começa a fase */
+$('storyCard').addEventListener('click', dismissStory);
 
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (mode === 'story') {
+    if (k === 'enter' || k === ' ') { e.preventDefault(); dismissStory(); }
+    else if (k === 'escape') showMenu();
+    return;
+  }
   if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
   else if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
   else if (k === 'arrowup' || k === 'w' || k === ' ') { ensureAudio(); keys.jump = true; pressJump(); e.preventDefault(); }
@@ -1563,7 +1655,10 @@ function stompEnemy(e) {
      Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
      pisca, achata, fica tonto com estrelinhas e continua na luta. */
   if (e.dead || e.state === 'squash') return;
-  if (e.hp > 1) {
+  /* pisão do super (roupa especial): mata qualquer inimigo de uma vez,
+     mesmo quem tem mais vida. Chefão não entra aqui: continua perdendo
+     life golpe a golpe no hitBoss. */
+  if (e.hp > 1 && !specialOutfit) {
     e.hp--; e.flash = 0.22; e.hitT = 0.38;
     sfx('stomp'); sfx('dizzy'); shake = Math.max(shake, 3);
     burst(e.x + e.w / 2, e.y + 8, '#ffd93b', 12, 3.4);
@@ -1688,9 +1783,9 @@ function updatePlayer(dt) {
   }
   /* Voo curto da roupa especial: no ar, segurar o pular (depois do
      impulso do pulo) sobe voando com a capa aberta por até 3s no total;
-     soltar — ou acabar o voo — desce devagar planando. Só pousando no
-     chão/plataforma o voo recarrega (ver pouso abaixo). Sem a roupa
-     especial, nada muda. */
+     soltar — ou acabar o voo — desce rápido, normal, SEM planagem
+     devagar (igual ao HD). Só pousando no chão/plataforma/caixa o voo
+     recarrega (ver pouso abaixo). Sem a roupa especial, nada muda. */
   const wasFlying = p.flying;
   p.flying = !!(specialOutfit && !p.onGround && !p.dead && keys.jump &&
                 p.flyT > 0 && p.vy > -4.5 && p.hurtT <= 0);
@@ -1710,23 +1805,27 @@ function updatePlayer(dt) {
       p.flying = false; sfx('flyEmpty');
       floater(p.x + 16, p.y - 58, '🪽 Voo acabou! Pousa p/ recarregar', '#ffd9a0');
     }
-  } else if (specialOutfit && !p.onGround && p.flewAir && p.vy > 0 &&
-             (!keys.jump || p.flyT <= 0)) {
-    p.gliding = true;                                 // soltou: capa aberta, desce devagar
-    p.vy = Math.min(p.vy + 0.16, 3.1);
-    if (Math.random() < 0.3)
-      particles.push({ x: p.x + 16 - p.dir * 24, y: p.y + 34 + Math.random() * 14,
-        vx: -p.dir * 1.3, vy: .5, life: .4, t: 0, color: '#ffe3e3', r: 2.8, grav: -.02 });
   } else {
     p.gliding = false;
     p.vy = Math.min(p.vy + (keys.jump && p.vy < 0 ? 0.42 : 0.58), 14);
   }
 
   const list = allSolids();
+  /* Caixas quebráveis (blocos ? e pedra) são sólidas no topo em todas as
+     fases: pula, pisa, fica em pé e anda de uma caixa para outra sem
+     quebrar ao pisar. A tolerância de 26px na borda do topo deixa o
+     herói subir na caixa pulando pelo lado (o topo fica quase no limite
+     do pulo) sem bater na lateral nem dar cabeçada sem querer.
+     Cabeçada por baixo (pés bem abaixo do topo) e soco continuam
+     quebrando a caixa ? normalmente. */
+  const feetBefore = p.y + p.h;
+  const nearBoxTop = s => (s.kind === 'q' || s.kind === 'stone') &&
+                          feetBefore <= s.y + 26;
   /* eixo X */
   p.x += p.vx;
   list.forEach(s => {
     if (overlap(p, s)) {
+      if (nearBoxTop(s)) return;   // chegando por cima: quem resolve é o eixo Y
       if (p.vx > 0) p.x = s.x - p.w; else if (p.vx < 0) p.x = s.x + s.w;
       p.vx = 0;
     }
@@ -1738,6 +1837,11 @@ function updatePlayer(dt) {
   list.forEach(s => {
     if (overlap(p, s)) {
       if (p.vy > 0) { p.y = s.y - p.h; p.vy = 0; p.onGround = true; }
+      else if (p.vy < 0 && nearBoxTop(s)) {
+        /* subindo encostado na borda do topo: sobe e fica em pé na caixa,
+           sem quebrar */
+        p.y = s.y - p.h; p.vy = 0; p.onGround = true;
+      }
       else if (p.vy < 0) {
         p.y = s.y + s.h; p.vy = 0;
         if (s.kind === 'q' && !s.broken) breakBlock(s);
@@ -7243,7 +7347,7 @@ showMenu();
 resize();
 requestAnimationFrame(frame);
 /* ganchos de conferência */
-window.GS = { startLevel, showMenu, player, LEVELS, keys, pressPunch, pressSandal, pressPower, SANDAL_COOLDOWN, pressJump, hitEnemy,
+window.GS = { startLevel, showMenu, dismissStory, STORIES, player, LEVELS, keys, pressPunch, pressSandal, pressPower, SANDAL_COOLDOWN, pressJump, hitEnemy,
               get perf() { return { renderScale, lowQ, frameEMA, particleCap, cw: cv.width, ch: cv.height }; },
               get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
               get blocks() { return blocks; }, get enemies() { return enemies; },

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Guardião nas Colinas Verdes</title>
+<title>O Guardião — Capítulo 2: Colinas Verdes</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -239,11 +239,35 @@
     background: linear-gradient(180deg, rgba(2,80,130,.18), rgba(2,60,40,.10) 55%, rgba(2,50,30,.28));
   }
   .screen[hidden] { display: none; }
+  /* ---------- Cartão de historinha no início da fase ---------- */
+  #storyScreen { z-index: 11; cursor: pointer; background: linear-gradient(180deg, rgba(2,60,90,.34), rgba(2,50,30,.42)); }
+  .story-card {
+    background: rgba(255,255,255,.96); border: 4px solid #ffc61a; border-radius: 28px;
+    padding: 22px 30px 24px; max-width: min(92vw, 520px);
+    box-shadow: 0 24px 60px rgba(0,50,40,.45);
+  }
+  .story-card .story-phase {
+    font-family: "Baloo 2", sans-serif; font-weight: 800; color: #b45309;
+    font-size: clamp(15px, 2.6vw, 19px); letter-spacing: .04em; text-transform: uppercase;
+  }
+  .story-card h2 {
+    font-family: "Baloo 2", sans-serif; margin: 2px 0 8px; line-height: 1.05;
+    font-size: clamp(30px, 6vw, 44px); color: #15803d;
+  }
+  .story-card p { margin: 0 0 18px; color: #334155; font-weight: 800; font-size: clamp(17px, 3vw, 21px); line-height: 1.35; }
+  #storyPlayBtn { min-width: min(72vw, 300px); }
+  @media (max-height: 500px) {
+    .story-card { padding: 12px 24px 14px; }
+    .story-card h2 { font-size: 30px; }
+    .story-card p { font-size: 16.5px; margin-bottom: 12px; }
+    #storyPlayBtn { min-height: 50px; padding: 8px 44px; font-size: 24px; }
+  }
   .game-title {
     font-family: "Baloo 2", sans-serif; font-weight: 800; margin: 0; line-height: .98;
     font-size: clamp(38px, 6vw, 56px); color: #fff; letter-spacing: .5px;
     text-shadow: 0 3px 0 #0e9f4e, 0 6px 0 #087f3c, 0 10px 22px rgba(0,60,30,.45);
   }
+  .game-title .chapter { display: block; font-size: .5em; line-height: 1.05; margin-top: 6px; letter-spacing: .2px; }
   .game-title .gold {
     background: linear-gradient(180deg, #fff7ae, #ffc61a 55%, #f59e0b);
     -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
@@ -613,7 +637,7 @@
 <body>
 <div id="app">
   <div id="stage">
-    <canvas id="game" aria-label="Jogo Guardião nas Colinas Verdes"></canvas>
+    <canvas id="game" aria-label="Jogo O Guardião — Capítulo 2: Colinas Verdes"></canvas>
 
     <div id="hud" aria-live="polite">
       <div class="hud-pill" id="hearts" title="Corações de vida"></div>
@@ -634,7 +658,7 @@
     </div>
 
     <section class="screen" id="startScreen">
-      <h1 class="game-title">Guardião nas<br><span class="gold">Colinas Verdes</span></h1>
+      <h1 class="game-title">O Guardião<span class="gold chapter">Capítulo 2: Colinas Verdes</span></h1>
       <p class="subtitle">Escolha a fase:</p>
       <div class="level-btns">
         <button class="level-btn hills" id="level1Btn" type="button">▶ Fase 1<small>🌿 Colinas Verdes</small></button>
@@ -649,6 +673,15 @@
         <button class="level-btn garden" id="level10Btn" type="button">▶ Fase 10<small>🌸 Jardim Labirinto</small></button>
         <button class="level-btn dungeon" id="level11Btn" type="button">▶ Fase 11<small>🏰 Masmorras do Castelo</small></button>
         <button class="level-btn castle" id="level12Btn" type="button">▶ Fase 12 final<small>👑 Corredores do Castelo</small></button>
+      </div>
+    </section>
+
+    <section class="screen" id="storyScreen" hidden aria-live="polite" aria-label="Historinha da fase">
+      <div class="story-card">
+        <div class="story-phase" id="storyPhase">Fase 1</div>
+        <h2 id="storyTitle">🌿 Colinas Verdes</h2>
+        <p id="storyText"></p>
+        <button class="big-btn" id="storyPlayBtn" type="button">▶ JOGAR</button>
       </div>
     </section>
 
@@ -718,7 +751,7 @@
 <script>
 "use strict";
 /* ============================================================
-   Guardião nas Colinas Verdes
+   O Guardião — Capítulo 2: Colinas Verdes
    Plataforma tranquilo estilo clássico: andar, pular, socar
    blocos, coletar argolas e moedas e chegar à placa final.
    Arte 100% original desenhada em canvas.
@@ -2562,7 +2595,7 @@ var palms = [
 ];
 
 /* ---------------- estado ---------------- */
-var mode = "start"; /* start | playing | boss | win */
+var mode = "start"; /* start | story | playing | boss | win */
 var currentLevel = 1; /* 1 Colinas | 2 Caverna | 3 Cachoeira | 4 Grande Rio | 5 Lago | 6 Floresta à Noite | 7 Copa das Árvores | 8 Voo sobre a Floresta | 9 Montanha do Castelo | 10 Jardim Labirinto | 11 Masmorras do Castelo | 12 Corredores do Castelo (final) */
 var level, player, particles, floaters, rewards, projectiles, enemyShots, powers;
 var sandalShots = []; /* sandálias voadoras girando (igual à Praia) */
@@ -2585,8 +2618,9 @@ var coinsTotal = 0, coinsGot = 0, allCoinsBonus = false, heartBonus = false;
    da fase antes de chegar no chefão, veste a roupa na hora, o poder
    fica ilimitado e ganha +1 coração, somando com os bônus das moedas
    e do coração extra (teto de 6). A capa também voa curto: segurar
-   Pular no ar sobe voando por até 3 segundos (barrinha sobre o herói),
-   soltar desce devagar de capa aberta e pousar no chão recarrega.
+   Pular no ar sobe voando por até 3 segundos (barrinha sobre o herói);
+   soltar (ou acabar o voo) desce rápido, na gravidade normal, sem
+   planagem/descida devagar, igual ao HD; pousar no chão recarrega.
    Nas fases de veículo/mergulho/voo (4 rio, 5 lago, 8 asa-delta) o
    voo da capa não entra: lá continua tudo como já era.
    Vale a fase inteira: renasce com o
@@ -2597,7 +2631,8 @@ var coinsTotal = 0, coinsGot = 0, allCoinsBonus = false, heartBonus = false;
 var specialSuit = false, suitTargets = [], enemiesTotal = 0, enemiesDefeated = 0;
 var suitShowT = 0; /* apresentação da roupa: pausa breve, herói no centro */
 /* voo curto da capa: 3 segundos subindo segurando Pular no ar; soltar
-   (ou acabar o voo) desce devagar de capa aberta; pousar recarrega.
+   (ou acabar o voo) desce rápido na gravidade normal, sem planagem;
+   pousar recarrega.
    Um teto por salto impede morar no céu ou sair da arena por cima. */
 var SUIT_FLY_MAX = 3;
 function suitFlightAllowed() {
@@ -2633,7 +2668,7 @@ function updateSuitFlight(dt, f) {
       burst(player.x + player.w / 2 - player.dir * 22, player.y + 46,
         ["#ffffff", "#bae6fd", "#7dd3fc"], 10, 2.4, 0.03, ["circle", "star"]);
       floater(player.x + player.w / 2, player.y - 34,
-        "🪽 Voo da capa! Solta para descer devagar!", "#bae6fd");
+        "🪽 Voo da capa! Solta para descer!", "#bae6fd");
     }
     player.suitFlying = true; player.suitGliding = false;
     player.suitFly = Math.max(0, player.suitFly - dt);
@@ -2644,19 +2679,17 @@ function updateSuitFlight(dt, f) {
         ["#ffffff", "#bae6fd"], 1, 1.3, 0.02, ["circle"]);
     }
     if (player.suitFly <= 0) {
-      player.suitFlying = false; player.suitGliding = true;
+      player.suitFlying = false; player.suitGliding = false; /* sem planagem: desce rápido normal */
       sfx("suitFlyEmpty");
       floater(player.x + player.w / 2, player.y - 34,
         "🪽 Voo acabou, herói! Pousa para recarregar!", "#fde68a");
     }
   } else {
     player.suitFlying = false;
-    /* soltou depois de voar: capa aberta, descida lenta (ainda dá
-       para pisar em cima do inimigo descendo assim) */
-    player.suitGliding = !!player.suitFlew;
-    if (player.suitGliding && player.vy > 1.7) {
-      player.vy = Math.max(1.7, player.vy - 1.4 * f); /* mais forte que a gravidade: teto de verdade */
-    }
+    /* soltou depois de voar: SEM planagem/descida devagar (igual ao HD):
+       a gravidade normal manda e o herói desce rápido, podendo pisar
+       em cima do inimigo na queda */
+    player.suitGliding = false;
   }
   /* teto do voo deste salto: pairando, o voo continua gastando */
   if (player.suitFlying && player.suitFlyCeil != null &&
@@ -3076,6 +3109,11 @@ window.addEventListener("keydown", function (e) {
     else if (k === "3") chooseBossRound("tesoura");
     return;
   }
+  if (mode === "story") {
+    /* cartão da historinha: Enter ou Espaço começa a fase */
+    if (k === "Enter" || k === " ") { e.preventDefault(); dismissStoryCard(); }
+    return;
+  }
   if (k === "ArrowLeft" || k === "a" || k === "A") input.left = true;
   else if (k === "ArrowRight" || k === "d" || k === "D") input.right = true;
   else if ((k === "ArrowUp" || k === "w" || k === "W") && (currentLevel === 4 || currentLevel === 8)) { input.up = true; ensureAudio(); }
@@ -3153,6 +3191,7 @@ document.getElementById("restartBtn").addEventListener("click", function () {
   ensureAudio(); resetGame(currentLevel); mode = "playing";
   document.body.classList.add("playing");
   document.getElementById("startScreen").hidden = true;
+  document.getElementById("storyScreen").hidden = true;
   document.getElementById("winScreen").hidden = true;
   document.getElementById("bossScreen").hidden = true;
   toast("Fase recomeçada. Boa exploração, herói!");
@@ -3164,36 +3203,53 @@ soundBtn.addEventListener("click", function () {
   /* sem tocar som aqui: o próximo efeito do jogo já usa a nova preferência */
 });
 
+/* historinha curtinha de cada fase: nome + 1-2 frases, sem textão.
+   O cartão pausa o jogo no início da fase e sai no botão JOGAR,
+   num toque/clique em qualquer lugar ou com Enter/Espaço.
+   Não volta ao renascer no checkpoint nem ao recomeçar pelo botão Fase. */
+var LEVEL_STORIES = [
+  { title: "🌿 Colinas Verdes", text: "O Guardião chegou às colinas atrás do baú do tesouro. No fim do caminho, o Caranguejão Rei espera para um jokenpô!" },
+  { title: "💎 Caverna de Cristais", text: "Os cristais da caverna apagaram e a mata ficou no escuro. O Morcegão Rei guarda o brilho lá no fundo!" },
+  { title: "💦 Cachoeira do Guardião", text: "A cachoeira parou de cantar e as pedras ficaram escorregadias. O Sapo Rei está aprontando no lago!" },
+  { title: "🛶 Grande Rio da Mata", text: "De canoa pelo grande rio, o Guardião segue a correnteza. A Enguia Elétrica está soltando raios na água!" },
+  { title: "🤿 Lago do Guardião", text: "No fundo do lago brilha um tesouro escondido. Mas o Jacaré Rei nada guardando a gruta!" },
+  { title: "🌙 Floresta à Noite", text: "A floresta dormiu, mas olhos brilham entre as árvores. A Onça Rainha ronda a clareira!" },
+  { title: "🌅 Copa das Árvores", text: "Lá no alto, o sol nasce sobre as copas das árvores. A Aranha Gigante teceu uma teia no caminho!" },
+  { title: "🪽 Voo sobre a Floresta", text: "De asa-delta, o Guardião voa sobre a floresta inteira. A Águia Rainha protege o ninho no pico!" },
+  { title: "🏔️ Montanha do Castelo", text: "Pedra em pedra, o Guardião sobe rumo ao castelo. A Formiga Rainha guarda o portão!" },
+  { title: "🌸 Jardim Labirinto", text: "O Jardim Labirinto perdeu o perfume das flores. A Abelha Rainha zumbe na colmeia!" },
+  { title: "🏰 Masmorras do Castelo", text: "Nas masmorras escuras do castelo, algo se mexe nas sombras. O Vampiro Rei espera no trono!" },
+  { title: "👑 Corredores do Castelo", text: "É a hora final: os corredores do castelo levam ao trono. O Ciclope Rei guarda a coroa das Colinas Verdes!" }
+];
+function showStoryCard() {
+  var story = LEVEL_STORIES[currentLevel - 1] || LEVEL_STORIES[0];
+  document.getElementById("storyPhase").textContent =
+    currentLevel === 12 ? "Fase 12 final" : "Fase " + currentLevel;
+  document.getElementById("storyTitle").textContent = story.title;
+  document.getElementById("storyText").textContent = story.text;
+  document.getElementById("storyScreen").hidden = false;
+  mode = "story";
+  input.left = input.right = input.jumpHeld = input.up = input.down = input.rowHeld = false;
+  jumpQueued = punchQueued = sandalQueued = cocoQueued = false;
+}
+function dismissStoryCard() {
+  if (mode !== "story") return;
+  ensureAudio();
+  document.getElementById("storyScreen").hidden = true;
+  input.left = input.right = input.jumpHeld = input.up = input.down = input.rowHeld = false;
+  jumpQueued = punchQueued = sandalQueued = cocoQueued = false;
+  mode = "playing";
+}
+document.getElementById("storyScreen").addEventListener("click", dismissStoryCard);
+
 function startPlaying(levelNum) {
   ensureAudio();
   resetGame(levelNum >= 1 && levelNum <= 12 ? levelNum : 1);
-  mode = "playing";
   document.body.classList.add("playing");
   document.getElementById("startScreen").hidden = true;
   document.getElementById("winScreen").hidden = true;
   document.getElementById("bossScreen").hidden = true;
-  if (currentLevel === 12) toast("Entra nos corredores do castelo, herói! Olha os quadros nas paredes, joga ✨ onda de luz e cuidado com soldados, fantasmas e armaduras vivas! 🩴 X: sandália voadora de longe!", 3.6);
-  else toast((currentLevel === 11
-    ? "Desce para as masmorras do castelo, herói! Lanterninha acesa, passa no tempo do machado pêndulo e joga 🧄 alho nos mortos-vivos!"
-    : (currentLevel === 10
-    ? "Entra no Jardim Labirinto, herói! Segue as setinhas de flores, rega as flores carnívoras e cuidado com as abelhinhas!"
-    : (currentLevel === 9
-    ? "Sobe a montanha, herói! Pedra em pedra até o castelo: 🪨 pedrinha nas pedras rolantes, 🩴 sandalhada na minhoca!"
-    : (currentLevel === 8
-    ? "Voa sobre a floresta, herói! Asa-delta de folha verde: ⬆ sobe, ⬇ desce, 🍎 fruta bomba nos pássaros!"
-    : (currentLevel === 7
-    ? "Sobe na Copa das Árvores, herói! Lâmina de folha nos blocos dourados, teia elástica pula alto!"
-    : (currentLevel === 6
-    ? "Entra na Floresta à Noite, herói! Pó de vagalume nos blocos dourados, lanterninha acesa!"
-    : (currentLevel === 5
-    ? "Mergulha no Lago do Guardião, herói! 🫧 Nadar sobe, soltar afunda devagar, 🔱 arpão de bolhas nos inimigos!"
-    : (currentLevel === 4
-    ? "Desce o grande rio de canoa, herói! ⬆⬇ muda de faixa, 🛶 remar acelera, 🌊 onda nos inimigos!"
-    : (currentLevel === 3
-    ? "Explore a Cachoeira do Guardião, herói! 💧 Jato de água nos blocos dourados, cuidado com sapos e libélulas!"
-    : (currentLevel === 2
-    ? "Explore a Caverna de Cristais, herói! 🔥 Fogo nos blocos dourados, cuidado com morceguinhos e pedras caindo!"
-    : "Explore as colinas, herói! Cuidado: lama do caranguejo, gás da minhoca, fruta do papagaio e coco do macaquinho!")))))))))) + " 🩴 X joga a sandália de longe!", 3.6);
+  showStoryCard();
 }
 function showStartScreen() {
   ensureAudio();
@@ -3203,6 +3259,7 @@ function showStartScreen() {
   input.left = input.right = input.jumpHeld = input.up = input.down = input.rowHeld = false;
   document.getElementById("winScreen").hidden = true;
   document.getElementById("bossScreen").hidden = true;
+  document.getElementById("storyScreen").hidden = true;
   document.getElementById("startScreen").hidden = false;
 }
 
@@ -3447,7 +3504,7 @@ function stompEnemy(e, label) {
   sfx("stomp");
   burst(cx, top + 8, ["#fde047", "#fff7cc", "#ffffff"], 14, 3.6, 0.12, ["star", "circle"]);
   burst(cx, box.y + box.h - 4, ["#e7e5e4", "#d9f99d"], 9, 2.6, 0.2, ["circle"]);
-  if (e.hp > 1 && powers.strong <= 0) { hitEnemy(e, false, label); return; }
+  if (e.hp > 1 && powers.strong <= 0 && !specialSuit) { hitEnemy(e, false, label); return; } /* pisão do super mata qualquer inimigo; chefão continua golpe a golpe */
   e.squashT = 0.62; e.windup = 0; e.gasTimer = 0;
   floater(cx, top - 30, "💫 " + (label || "Boa, herói!"), "#ffe45e");
 }
@@ -4678,7 +4735,7 @@ function showWinScreen() {
   document.body.classList.remove("bossbar");
   sfx("win");
   if (currentLevel === 12) document.getElementById("winMsg").textContent =
-    "PARABÉNS, HERÓI! 🏆 Você acertou o olhão do Ciclope Rei 7 vezes com ondas de luz quando ele parou cansado esfregando o olho. Ele sentou tonto no chão, a coroa caiu, o trono ficou livre e o baú grande se abriu! Você venceu as 12 fases: das Colinas Verdes ao castelo, o Guardião salvou tudo! 👑👁️✨";
+    "PARABÉNS, HERÓI! 🏆 Você acertou o olhão do Ciclope Rei 7 vezes com ondas de luz quando ele parou cansado esfregando o olho. Ele sentou tonto no chão, a coroa caiu, o trono ficou livre e o baú grande se abriu! Você venceu as 12 fases de O Guardião — Capítulo 2: Colinas Verdes, das colinas ao castelo: o Guardião salvou tudo! 👑👁️✨";
   else document.getElementById("winMsg").textContent = currentLevel === 11
     ? "Você acertou o Vampiro Rei 5 vezes com alho quando ele parou cansado no trono e ele abriu o baú da masmorra! As masmorras do castelo estão em paz, graças ao Guardião corajoso! 🏰🧛"
     : (currentLevel === 10
@@ -7648,8 +7705,11 @@ function updateMountain(dt) {
   player.onGround = false;
   player.groundSolid = null;
   if (player.vy >= 0) {
-    for (i = 0; i < level.solids.length; i++) {
-      var sld = level.solids[i];
+    /* caixas quebráveis também são sólidas no topo: pula, pisa, fica
+       em pé e anda entre caixas sem quebrar ao pisar */
+    var landSolids = level.solids.concat(level.blocks.filter(function (bb) { return bb.alive; }));
+    for (i = 0; i < landSolids.length; i++) {
+      var sld = landSolids[i];
       if (sld.type === "wall") continue;
       if (player.x + player.w > sld.x + 4 && player.x < sld.x + sld.w - 4 &&
           prevFeet <= sld.y + 14 && player.y + player.h >= sld.y) {
@@ -7757,7 +7817,8 @@ function updateMountain(dt) {
     }
   }
 
-  /* --- blocos dourados: soco de baixo ou encostar pulando --- */
+  /* --- blocos dourados: só quebra com soco ou cabeçada por baixo;
+         pisar/ficar em cima NÃO quebra (topo sólido) --- */
   for (i = 0; i < level.blocks.length; i++) {
     var b = level.blocks[i];
     if (!b.alive) {
@@ -7768,7 +7829,9 @@ function updateMountain(dt) {
       continue;
     }
     var heroBox = { x: player.x - 8, y: player.y - 26, w: player.w + 16, h: player.h + 26 };
-    if (rectsOverlap(heroBox, b) && (player.vy < 1 || punchBox)) {
+    var headbutt9 = player.vy < 0 && player.y + 10 > b.y + b.h - 26;
+    if (rectsOverlap(heroBox, b) &&
+        ((punchBox && rectsOverlap(punchBox, b)) || headbutt9)) {
       breakBlock(b);
       if (b.arena) b.respawn = 7;
     }
@@ -7894,6 +7957,14 @@ function updateMountain(dt) {
         player.wormHintAt = timeSec;
         floater(w.x, w.y - 112, "O soco passa por cima dela! Vai de 🩴 sandalhada, herói!", "#fda4af");
         sfx("clang");
+      } else if (specialSuit && player.vy > 1.5 && Math.abs(pcx - w.x) < 44 &&
+                 (player.y + player.h) - (w.y - 86 * w.rise) < 34 && w.state !== "stretch") {
+        w.alive = false; /* pisão do super mata qualquer inimigo */
+        player.vy = input.jumpHeld ? -12 : -10; player.onGround = false;
+        player.doubleUsed = false; player.stompTimer = 0.45;
+        sfx("stomp");
+        burst(w.x, w.y - 40, ["#fda4af", "#ffd93b", "#ffffff"], 22, 3.8, 0.16, ["star", "circle"]);
+        floater(w.x, w.y - 112, "💫 Pisão do super! Boa, herói!", "#ffe45e");
       } else if (Math.abs(pcx - w.x) < 44 && Math.abs((player.y + player.h) - w.y) < 54 &&
                  w.state !== "stretch") {
         if (hurtPlayer(w.x, "Ai, herói! Encostou na minhoca! 🩴 Sandalhada nela!", { noKnock: true })) {
@@ -7936,6 +8007,14 @@ function updateMountain(dt) {
       sfx("stomp"); sfx("ant");
       burst(a.x, a.y - 32, ["#fdba74", "#ffd93b", "#ffffff"], 22, 3.8, 0.16, ["star", "circle"]);
       floater(a.x, a.y - 96, "Boa, herói! Formiga trabalhadora fora do caminho! 🐜", "#ffffff");
+    } else if (a.alive && specialSuit && player.vy > 1.5 && Math.abs(pcx - a.x) < 52 &&
+               (player.y + player.h) - (a.y - 62) < 34) {
+      a.alive = false; /* pisão do super mata qualquer inimigo */
+      player.vy = input.jumpHeld ? -12 : -10; player.onGround = false;
+      player.doubleUsed = false; player.stompTimer = 0.45;
+      sfx("stomp"); sfx("ant");
+      burst(a.x, a.y - 32, ["#fdba74", "#ffd93b", "#ffffff"], 22, 3.8, 0.16, ["star", "circle"]);
+      floater(a.x, a.y - 96, "💫 Pisão do super! Boa, herói! 🐜", "#ffe45e");
     } else if (a.alive && Math.abs(pcx - a.x) < 52 &&
                Math.abs((player.y + player.h) - a.y) < 62) {
       if (hurtPlayer(a.x, "Ai, herói! A formiga beliscou com as mandíbulas! 🐜", { noKnock: true })) {

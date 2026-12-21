@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Guardião na Neve — Capítulo 4</title>
+<title>O Guardião — Capítulo 4: Neve</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -199,6 +199,25 @@
     #levelGrid { gap: 8px; }
   }
 
+  /* ---------- Cartão de historinha no início da fase ---------- */
+  #story {
+    position: absolute; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 34, 66, .38); padding: 16px; overflow-y: auto; cursor: pointer;
+  }
+  .story-panel { max-width: 480px; animation: storyPop .28s ease-out; }
+  @keyframes storyPop { from { opacity: 0; transform: scale(.92) translateY(10px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .story-panel { animation: none; } }
+  #storyKicker { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16px; color: #1d6fb8; }
+  #storyText { font-size: clamp(18px, 4.5vw, 21px); line-height: 1.45; color: #23466e; }
+  #storyPlay { margin-top: 18px; min-width: min(280px, 82%); }
+  @media (max-height: 430px) {
+    .story-panel { padding: 14px 20px; }
+    .story-panel .trophy { font-size: 34px; }
+    .story-panel h2 { font-size: 30px; }
+    #storyText { font-size: 17px; }
+    #storyPlay { min-height: 52px; margin-top: 10px; }
+  }
+
   /* ---------- Overlay panels (win / defeat / final) ---------- */
   #overlay {
     position: absolute; inset: 0; z-index: 18; display: flex; align-items: center; justify-content: center;
@@ -243,7 +262,7 @@
 </head>
 <body>
 <div id="app"><div id="stage">
-  <canvas id="game" aria-label="Jogo Guardião na Neve"></canvas>
+  <canvas id="game" aria-label="Jogo O Guardião — Capítulo 4: Neve"></canvas>
 
   <div id="hud" class="hidden">
     <div class="hud-pill" id="hearts" aria-label="Corações"></div>
@@ -279,18 +298,28 @@
   </div>
 
   <div id="menu">
-    <h1>Guardião<br><span class="gold">na Neve</span></h1>
+    <h1>O Guardião<br><span class="gold">Capítulo 4: Neve</span></h1>
     <div class="choose">Escolha a fase:</div>
     <div id="levelGrid"></div>
   </div>
 
   <div id="overlay" class="hidden"><div class="panel" id="panel"></div></div>
+
+  <div id="story" class="hidden" role="dialog" aria-modal="true" aria-labelledby="storyTitle">
+    <div class="panel story-panel">
+      <div class="trophy" id="storyIcon">❄️</div>
+      <div id="storyKicker">Fase 1 de 12</div>
+      <h2 id="storyTitle">Floresta de Pinheiros</h2>
+      <p id="storyText"></p>
+      <button class="big-btn green" id="storyPlay" type="button">▶ JOGAR</button>
+    </div>
+  </div>
 </div></div>
 
 <script>
 'use strict';
 /* ================================================================
-   Guardião na Neve — Capítulo 4
+   O Guardião — Capítulo 4: Neve
    Plataforma 2D em canvas: 12 fases na neve, chefão em cada fase,
    mesmo boneco, mesmos tamanhos e mecânicas dos capítulos anteriores.
    Só mudam a roupa de neve completa, os cenários e os inimigos.
@@ -456,7 +485,7 @@ const PLAT_KIND = ['cacto','galinhaMilho','espiga','pedraViva','cacto','carangue
 
 
 /* ---------------- Estado do jogo ---------------- */
-let mode = 'menu';            // menu | playing | celebrate | win | dead | final
+let mode = 'menu';            // menu | story | playing | celebrate | win | dead | final
 let levelIdx = 0;
 let camX = 0, time = 0, shake = 0;
 let solids = [], blocks = [], coins = [], stars = [], pickups = [], enemies = [];
@@ -483,8 +512,9 @@ let soundOn = true;
    poder usar de novo (o botão vai enchendo até liberar) */
 const SANDAL_CD = 4;
 /* voo curto da roupa especial: segurar o pular no ar sobe voando com a
-   capa aberta por até 3 segundos; soltar desce devagar planando (também
-   gasta a barrinha) e pousar no chão recarrega tudo. */
+   capa aberta por até 3 segundos; soltar (ou acabar o voo) desce
+   RÁPIDO, normal, sem planagem/descida devagar (igual ao HD), e
+   pousar no chão recarrega tudo. */
 const FLY_MAX = 3;
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
@@ -1035,6 +1065,22 @@ function defeatEnemy(e) {
       : '⚔ Faltam ' + left + ' inimigos para a roupa especial!', 2200);
   updateHUD();
 }
+/* Historinha curtinha de cada fase: 1-2 frases, cenário + chefão,
+   mostrada no cartão de início. Sem textão. */
+const STORIES = [
+  'A neve cobriu os pinheiros e o caminho ficou branquinho. No fim da floresta, o Boneco de Neve Rei espera o Guardião!',
+  'O lago virou um espelho de gelo, lisinho e escorregadio. Cuidado: o Pinguim Rei desliza lá no fundo!',
+  'As luzinhas da vila piscam entre as casas e os presentes. A Rena Rei guarda a praça no fim do caminho!',
+  'Dentro da caverna, os cristais de gelo cantam no escuro. Repita o eco certo para enfrentar o Morcego do Gelo!',
+  'A descida de esqui é rápida e cheia de pinheiros. O Lobo Rei vem atrás na perseguição — não pare!',
+  'Os iglus branquinhos escondem surpresas no gelo. A Foca Rainha espera perto do último iglu!',
+  'O teleférico cruza a montanha por cima das nuvens. Lá no alto, a Águia da Neve vigia tudo!',
+  'Na fábrica, os brinquedos ganharam vida e fazem bagunça. Ache o Duende Rei no esconde-esconde das portas!',
+  'A aurora boreal pinta o céu da noite de verde e rosa. Responda às perguntas da Coruja da Neve!',
+  'O rio gelado só se atravessa pulando nas plataformas — a água tira coração! O Castor Rei espera nas pedras do outro lado.',
+  'As torres do castelo brilham como cristal no frio. O Cavaleiro do Gelo guarda o portão final!',
+  'É o topo da montanha, com nevasca e o céu bem pertinho. Vença o Rei do Gelo e feche o Capítulo 4!',
+];
 function showMenu() {
   mode = 'menu'; bossStarted = false; boss = null;
   $('menu').classList.remove('hidden');
@@ -1042,6 +1088,7 @@ function showMenu() {
   $('controls').classList.add('hidden');
   $('bossBar').classList.add('hidden');
   $('overlay').classList.add('hidden');
+  $('story').classList.add('hidden');
   buildLevel(levelIdx);   // cenário da fase atual de fundo do menu
   buildMenuButtons();
   resize();
@@ -1061,18 +1108,35 @@ function buildMenuButtons() {
 function startLevel(i) {
   levelIdx = i;
   buildLevel(i);
-  mode = 'playing';
+  /* cartão de historinha: o jogo fica pausado (mode 'story') atrás do
+     cartão até tocar/clicar ou apertar Enter/Espaço. Renascer no
+     checkpoint e a revanche no chefão não passam por aqui, então o
+     cartão não se repete neles. */
+  mode = 'story';
   $('menu').classList.add('hidden');
   $('overlay').classList.add('hidden');
   $('hud').classList.remove('hidden');
-  $('controls').classList.remove('hidden');
+  $('controls').classList.add('hidden');
   $('bossBar').classList.add('hidden');
   updateHUD();
-  toast(i === 9
-    ? 'Rio Gelado: pula nas plataformas!'
-    : 'Fase ' + (i + 1) + ' — ' + cfg().name, i === 9 ? 2800 : 2000);
+  $('storyIcon').textContent = cfg().pIcon;
+  $('storyKicker').textContent = 'Fase ' + (i + 1) + ' de 12' + (i === 11 ? ' — final' : '');
+  $('storyTitle').textContent = cfg().name;
+  $('storyText').textContent = STORIES[i];
+  $('story').classList.remove('hidden');
   resize();
 }
+function beginPlay() {
+  if (mode !== 'story') return;
+  ensureAudio();
+  $('story').classList.add('hidden');
+  keys.left = keys.right = keys.jump = false;
+  player.jumpBuf = 0;
+  mode = 'playing';
+  $('controls').classList.remove('hidden');
+  resize();
+}
+$('story').addEventListener('click', beginPlay);
 function showOverlay(html) { $('panel').innerHTML = html; $('overlay').classList.remove('hidden'); }
 function statsHTML() {
   return '<div class="stats"><div class="stat">🪙 ' + player.coins + '</div>' +
@@ -1095,7 +1159,7 @@ function winLevel() {
     '<div class="trophy">🏆</div>' +
     '<h2>' + (last ? 'Você venceu o Rei do Gelo!' : 'Fase ' + (levelIdx + 1) + ' vencida!') + '</h2>' +
     '<p>O ' + cfg().boss + ' caiu. A neve agradece, Guardião!</p>' +
-    (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar o Capítulo 4.</p>' : '') +
+    (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar O Guardião — Capítulo 4: Neve.</p>' : '') +
     statsHTML() +
     '<div class="btns">' +
     (!last ? '<button class="big-btn green" id="ovNext" type="button">Próxima fase ▶</button>' : '') +
@@ -1186,7 +1250,7 @@ function saveRanking(list) {
   try { localStorage.setItem(RANK_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
 }
 function rankingHTML(list, highlight) {
-  if (!list.length) return '<p>Ainda ninguém zerou o Capítulo 4. Seja o primeiro!</p>';
+  if (!list.length) return '<p>Ainda ninguém zerou O Guardião — Capítulo 4: Neve. Seja o primeiro!</p>';
   const medals = ['🥇', '🥈', '🥉'];
   let h = '<div id="rankList">';
   list.slice(0, 10).forEach((r, i) => {
@@ -1202,7 +1266,7 @@ function showFinal() {
   const score = totalScore();
   showOverlay(
     '<div class="trophy">🏆❄️👑</div>' +
-    '<h2>Capítulo 4 zerado!</h2>' +
+    '<h2>O Guardião — Capítulo 4: Neve zerado!</h2>' +
     '<p>Parabéns, Guardião! Você venceu as <strong>12 fases da neve</strong>, do Boneco de Neve Rei ao Rei do Gelo. ' +
     'A montanha inteira está em festa!</p>' +
     '<div class="stats"><div class="stat">⭐ ' + score + ' pontos</div></div>' +
@@ -1258,6 +1322,12 @@ $('menuBtn').addEventListener('click', () => { ensureAudio(); showMenu(); });
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (mode === 'story') {
+    /* Enter/Espaço fecha o cartão e começa; o Espaço não vira pulo */
+    if (k === 'enter' || k === ' ') { e.preventDefault(); beginPlay(); }
+    else if (k === 'escape') showMenu();
+    return;
+  }
   if (k === 'arrowleft' || k === 'a') { keys.left = true; e.preventDefault(); }
   else if (k === 'arrowright' || k === 'd') { keys.right = true; e.preventDefault(); }
   else if (k === 'arrowup' || k === 'w' || k === ' ') { ensureAudio(); keys.jump = true; pressJump(); e.preventDefault(); }
@@ -1483,7 +1553,7 @@ function sandalShotHit(s) {
   }
   if (s.age > 0.06) {
     for (const b of blocks) {
-      if (!b.broken && overlap(box, b)) {
+      if (!b.broken && !standingOnBlock(b) && overlap(box, b)) {
         if (b.kind === 'q') breakBlock(b);
         else { b.bump = 0.18; sfx('clang'); burst(b.x + 27, b.y + 27, '#cfd8dc', 5, 2.4); }
         return landed();
@@ -1568,6 +1638,12 @@ function pressPower() {
     grav: straight ? 0 : 0.30, rot: 0, life: 2.4, trail: [],
   });
 }
+/* herói em pé em cima desta caixa: ataque dele não quebra a caixa sob
+   os pés (quebrar é cabeçada por baixo ou soco/ataque de frente) */
+function standingOnBlock(b) {
+  return player.onGround && Math.abs(player.y + player.h - b.y) < 2 &&
+    player.x < b.x + b.w && player.x + player.w > b.x;
+}
 function breakBlock(b) {
   b.broken = true; blocksBroken++; sfx('block'); shake = Math.max(shake, 3);
   burst(b.x + 27, b.y + 27, '#ffc61a', 14, 3.6);
@@ -1601,9 +1677,12 @@ function hurtPlayer(fromX) {
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
      Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
-     pisca, achata, fica tonto com estrelinhas e continua na luta. */
+     pisca, achata, fica tonto com estrelinhas e continua na luta.
+     SUPER/roupa especial: o pisão mata QUALQUER inimigo de uma vez,
+     tenha ele 2 ou 3 de vida. Chefão não passa por aqui: continua
+     tirando life golpe a golpe (hitBoss(1) no contato com o chefão). */
   if (e.dead || e.state === 'squash') return;
-  if (e.hp > 1) {
+  if (e.hp > 1 && !specialOutfit) {
     e.hp--; e.flash = 0.22; e.hitT = 0.38;
     sfx('stomp'); sfx('dizzy'); shake = Math.max(shake, 3);
     burst(e.x + e.w / 2, e.y + 8, '#ffd93b', 12, 3.4);
@@ -1727,8 +1806,9 @@ function updatePlayer(dt) {
   }
   /* Voo curto da capa (só roupa especial; fora do esqui e do Rio Gelado,
      que têm travessia própria): segurar o pular no ar sobe voando por até
-     3s; soltar plana descendo devagar, gastando a mesma barrinha; quando
-     acaba, cai normal e só recarrega pousando no chão/plataforma. */
+     3s; soltar ou acabar o voo desce RÁPIDO, normal (gravidade de sempre,
+     sem planagem/descida devagar, igual ao HD) e só recarrega pousando
+     no chão/plataforma/caixa. */
   const canFly = specialOutfit && !cfg().ski && !cfg().water;
   const wasFlying = p.flying;
   p.flying = false; p.gliding = false;
@@ -1741,23 +1821,27 @@ function updatePlayer(dt) {
       particles.push({ x: p.x + 16 - p.dir * 18, y: p.y + 34 + Math.random() * 22,
         vx: -p.dir * (1 + Math.random()), vy: 1.6 + Math.random(),
         life: .42, t: 0, color: 'rgba(255,255,255,.9)', r: 3.2, grav: -.02 });
-  } else if (canFly && !p.onGround && p.capeOn && p.flyT > 0 && p.vy > -1) {
-    p.gliding = true;                          // soltou: capa aberta, desce devagar
-    p.flyT = Math.max(0, p.flyT - dt);
-    p.vy = Math.min(p.vy + 0.16, 2.1);
-    if (Math.random() < 0.3)
-      particles.push({ x: p.x + 16 - p.dir * 20, y: p.y + 30,
-        vx: -p.dir * 1.2, vy: .8, life: .4, t: 0,
-        color: 'rgba(255,255,255,.85)', r: 2.8, grav: -.02 });
   } else {
+    /* sem planagem: soltou o pular ou o voo de 3s acabou, desce rápido
+       normal, com a mesma gravidade de quem não está de roupa especial */
+    p.capeOn = false;
     p.vy = Math.min(p.vy + (keys.jump && p.vy < 0 ? 0.42 : 0.58), 14);
   }
 
   const list = allSolids();
+  /* Caixas quebráveis/blocos de gelo ('q' e 'stone', em `blocks`, já
+     entram em allSolids) são SÓLIDOS NO TOPO em todas as fases: pula,
+     pisa, fica em pé e anda de uma caixa para outra sem quebrar.
+     Quebrar continua sendo só cabeçada por baixo (vy<0 vindo de baixo)
+     ou soco/ataque — pisar em cima nunca quebra. A folga de 16px no
+     topo deixa o herói pousar na beiradinha sem ser empurrado de lado. */
+  const isBlock = s => s.kind === 'q' || s.kind === 'stone';
+  const feetBeforeX = p.y + p.h;
   /* eixo X */
   p.x += p.vx;
   list.forEach(s => {
     if (overlap(p, s)) {
+      if (isBlock(s) && feetBeforeX <= s.y + 16) return;  // pousando/andando no topo: não empurra de lado
       if (p.vx > 0) p.x = s.x - p.w; else if (p.vx < 0) p.x = s.x + s.w;
       p.vx = 0;
     }
@@ -1765,11 +1849,15 @@ function updatePlayer(dt) {
   p.x = clamp(p.x, 10, WORLD_W - 60);
   /* eixo Y */
   const wasGround = p.onGround;
+  const feetBeforeY = p.y + p.h, headBeforeY = p.y;
   p.y += p.vy; p.onGround = false; p.groundPlat = null;
   list.forEach(s => {
     if (overlap(p, s)) {
-      if (p.vy > 0) { p.y = s.y - p.h; p.vy = 0; p.onGround = true; p.groundPlat = s; }
-      else if (p.vy < 0) {
+      if (p.vy > 0 && (!isBlock(s) || feetBeforeY <= s.y + 16)) {
+        /* pouso no topo (chão, plataforma ou caixa): fica em pé, sem quebrar */
+        p.y = s.y - p.h; p.vy = 0; p.onGround = true; p.groundPlat = s;
+      } else if (p.vy < 0 && (!isBlock(s) || headBeforeY >= s.y + s.h - 16)) {
+        /* cabeçada por baixo: essa sim quebra a caixa '?' */
         p.y = s.y + s.h; p.vy = 0;
         if (s.kind === 'q' && !s.broken) breakBlock(s);
         else if (s.kind === 'stone') { s.bump = 0.18; sfx('clang'); }
@@ -2059,7 +2147,7 @@ function updateShots(dt) {
     s.vy += s.grav; s.x += s.vx; s.y += s.vy;
     let dead = s.life <= 0 || s.y > GROUND_Y + 30;
     for (const b of blocks) {
-      if (!b.broken && s.x > b.x - 8 && s.x < b.x + b.w + 8 && s.y > b.y - 8 && s.y < b.y + b.h + 12) {
+      if (!b.broken && !standingOnBlock(b) && s.x > b.x - 8 && s.x < b.x + b.w + 8 && s.y > b.y - 8 && s.y < b.y + b.h + 12) {
         if (b.kind === 'q') breakBlock(b);
         else { b.bump = 0.18; sfx('clang'); burst(b.x + 27, b.y + 27, '#cfd8dc', 5, 2.4); }
         burst(s.x, s.y, '#ffd93b', 8, 3);
@@ -7966,7 +8054,7 @@ showMenu();
 resize();
 requestAnimationFrame(frame);
 /* ganchos de conferência */
-window.GS = { startLevel, showMenu, player, LEVELS, keys, pressPunch, pressSandal, pressPower, pressJump,
+window.GS = { startLevel, showMenu, beginPlay, STORIES, player, LEVELS, keys, pressPunch, pressSandal, pressPower, pressJump,
               get perf() { return { renderScale, lowQ, frameEMA, particleCap, cw: cv.width, ch: cv.height }; },
               get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
               get blocks() { return blocks; }, get enemies() { return enemies; },
