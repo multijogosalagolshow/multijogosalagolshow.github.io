@@ -121,7 +121,7 @@ var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 /* Fase 1 do Guardião da Praia em HD: mesma fase do jogo original
    (Calçadão dos Guarda-sóis), nas proporções dele — tela 960x540 e
    mundo de 9450 viram 1280x720 e 12600 (x4/3), herói de 64 vira 85. */
-var W=1280,H=720,GY=598,WORLD_W=12600,ARENA_X=WORLD_W-1200;
+var W=1280,H=720,GY=598,WORLD_W=15000,ARENA_X=WORLD_W-1200,CHECK_X=6033;
 /* tela toda igual ao Guardião da Praia: o canvas preenche a
    viewport; deitado, a largura visível W acompanha a proporção
    da tela (sem faixas azuis dos lados); em pé, a faixa do jogo
@@ -202,7 +202,7 @@ var sfx={
 
 /* ---------- fase 1: Calçadão dos Guarda-sóis ---------- */
 var grounds,platforms,blocks,pickups,enemies,particles,floaters,shots,eshots;
-var hero,cam,state,elapsed,shellCount,starCount,collectTotal,collectGot,hearts,maxHearts;
+var hero,cam,state,elapsed,shellCount,starCount,starTotal,starsGot,suitFx,collectTotal,collectGot,hearts,maxHearts;
 var cocoAmmo,specialSuit,suitAnnounced,boss,bossActive,winTimer,arenaPowerTimer;
 var score,heartBonus,allCoins,enemiesTotal;
 var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,swoopHint,crabHint,lastGooAt;
@@ -210,8 +210,12 @@ var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,tu
 function buildLevel(){
   /* Fase 1 do Guardião da Praia em HD (Calçadão dos Guarda-sóis),
      com o traçado geral do original: quiosque no começo, poça,
-     checkpoint e coração no meio, arena da Gaivota Rainha no fim,
-     28 conchas e 3 estrelas (uma no centro da plataforma sobre a poça).
+     checkpoint e coração no meio e, antes da arena da Gaivota
+     Rainha, um trecho novo de praia (plataformas, caixas, conchas
+     e inimigos bem separados) que alonga a fase um pouco.
+     São 5 estrelas no total: uma sobre a poça, duas nas plataformas
+     do trecho antigo e duas nas do trecho novo. Pegar TODAS as 5
+     veste a roupa especial (apresentação, coco ilimitado, +1 coração).
      Ajuste pedido pelo Alair: NÃO precisa de muitas plataformas —
      são só 7, baixas e bem espaçadas. O grande diferencial da fase
      são as caixas bonitas ?/pedra para quebrar na cabeçada, em
@@ -267,9 +271,17 @@ function buildLevel(){
      poça, entre as conchas do arco, para pegar pulando dela */
   pickups.push({x:pPuddle.x+pPuddle.w/2,y:pPuddle.y-152,kind:"star",
     taken:false,phase:2.2,vy:0});
+  /* trecho novo de praia, antes do chefão: 2 plataformas com as
+     estrelas 4 e 5, conjunto de caixas, arco de conchas e inimigos
+     bem separados um do outro (caranguejo, pombo e tartaruga) */
+  plat(11050,160,300,"wood",true);
+  boxSet(11950,GY-248,["question","stone","question"]);
+  shellArc(12350);
+  plat(12650,170,320,"stone",true);
+  boxSet(13500,GY-248,["question","stone"]);
   /* caranguejos e gaivotas alternados, nos lugares do original */
   var ex=1040,ei=0;
-  while(ex<WORLD_W-1760){
+  while(ex<10840){
     var kind=ei%2===0?"crab":"gull";
     var ey=kind==="gull"?GY-(190+rand()*60)*4/3:GY-53;
     enemies.push({kind:kind,x:ex,y:ey,w:61,h:53,
@@ -280,14 +292,28 @@ function buildLevel(){
       atkT:(kind==="crab"?0.8+(ei%3)*0.25:0.7+(ei%3)*0.35),hitDone:false});
     ex+=(540+rand()*230)*4/3;ei++;
   }
-  /* tartarugas da areia que rolam, bem separadas dos outros */
-  [1373,3067,4800,6533,8267,10000].forEach(function(tx){
+  /* inimigos do trecho novo, um de cada vez e bem separados:
+     caranguejo depois da plataforma da estrela 4 e pombo sobre o
+     arco de conchas, longe das caixas e das plataformas */
+  [["crab",11600],["gull",12450]].forEach(function(spec){
+    var kind=spec[0],fx=spec[1];
+    var fy=kind==="gull"?GY-(215+rand()*40)*4/3:GY-53;
+    enemies.push({kind:kind,x:fx,y:fy,w:61,h:53,
+      baseX:fx,baseY:fy,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
+      shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
+      nextAtk:(kind==="crab"?"sand":"swoop"),
+      fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
+      atkT:(kind==="crab"?1.0:0.9),hitDone:false});
+  });
+  /* tartarugas da areia que rolam, bem separadas dos outros
+     (a última fica no trecho novo, depois da estrela 5) */
+  [1373,3067,4800,6533,8267,10000,13200].forEach(function(tx){
     enemies.push({kind:"turtle",x:tx,y:GY-59,w:83,h:59,baseX:tx,baseY:GY-59,dir:-1,
       t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,shootT:999,warn:0,
       state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0});
   });
   /* coração no meio do caminho, perto do checkpoint */
-  pickups.push({x:WORLD_W/2,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
+  pickups.push({x:6300,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
   /* um desafio de cada vez: inimigo colado no outro sai,
      a tartaruga fica (igual ao original) */
   var sorted=enemies.slice().sort(function(a,b){
@@ -300,8 +326,10 @@ function buildLevel(){
     if(!clash)kept.push(e);
   });
   enemies=kept.sort(function(a,b){return a.x-b.x});
-  /* as 28 conchinhas da fase: pegar TODAS dá +1 coração */
+  /* as conchinhas da fase: pegar TODAS dá +1 coração.
+     As 5 estrelas da fase: pegar TODAS veste a roupa especial */
   collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
+  starTotal=pickups.filter(function(pk){return pk.kind==="star"}).length;
   particles=[];floaters=[];shots=[];eshots=[];
 }
 function newHero(x){
@@ -312,14 +340,14 @@ function newHero(x){
 function resetGame(){
   buildLevel();
   hero=newHero(160);
-  cam=0;state="ready";elapsed=0;shellCount=0;starCount=0;collectGot=0;
+  cam=0;state="ready";elapsed=0;shellCount=0;starCount=0;starsGot=0;suitFx=0;collectGot=0;
   hearts=3;maxHearts=3;cocoAmmo=6;specialSuit=false;suitAnnounced=false;
   score=0;heartBonus=false;allCoins=false;enemiesTotal=enemies.length;
   boss=null;bossActive=false;winTimer=-1;arenaPowerTimer=5;
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
   toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;swoopHint=false;crabHint=false;lastGooAt=-9;
   document.getElementById("overlay").classList.remove("show");
-  toast("Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Quebre as caixas ? na cabeçada!",3.4);
+  toast("Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Pegue as 5 ⭐ e ganhe a roupa especial!",3.4);
 }
 function respawnAt(x,cocoMin){
   hero=newHero(x);hero.invincible=2;
@@ -415,14 +443,33 @@ function hurt(fromX,gentle){
   hero.invincible=1.6;
   if(!gentle){hero.vx=(hero.x+26<fromX?-1:1)*380;hero.vy=-470;hero.grounded=false}
 }
+function grantSuit(reason){
+  /* apresentação da roupa especial: explosão de estrelinhas ao
+     redor do herói, brilho girando por um tempo (suitFx), coco
+     ilimitado, +1 coração e voo curto segurando o pulo */
+  if(specialSuit){
+    if(reason==="stars"){
+      hearts=maxHearts;suitFx=2.2;sfx.power();
+      burst(hero.x+26,hero.y+40,["#ffd32a","#ffffff","#00c2a8"],30,240,500);
+      floater(hero.x+26,hero.y-34,"TODAS AS 5 ESTRELAS!","#ffd32a");
+      toast("Você pegou TODAS as 5 estrelas! Corações cheios, herói!",3.2);
+    }
+    return;
+  }
+  specialSuit=true;maxHearts=Math.min(6,maxHearts+1);hearts=maxHearts;
+  hero.invincible=Math.max(hero.invincible,3.2);suitFx=2.6;
+  sfx.power();sfx.checkpoint();shake=Math.max(shake,0.2);
+  burst(hero.x+26,hero.y+40,["#ffd32a","#ff4757","#00c2a8","#ffffff"],42,280,500);
+  burst(hero.x+26,hero.y-10,["#ffd32a","#ffffff"],22,190,380);
+  floater(hero.x+26,hero.y-38,"ROUPA ESPECIAL!","#ffd32a");
+  toast(reason==="stars"?
+    "Você pegou TODAS as 5 estrelas! Roupa especial: coco ilimitado, +1 coração e voo curto segurando o pulo!":
+    "Você derrotou todos! Roupa especial: coco ilimitado, +1 coração e voo curto segurando o pulo!",3.8);
+}
 function checkSuit(){
   if(specialSuit||bossActive)return;
   if(enemies.some(function(e){return e.alive}))return;
-  specialSuit=true;maxHearts=Math.min(6,maxHearts+1);hearts=maxHearts;hero.invincible=Math.max(hero.invincible,3.2);
-  sfx.power();shake=Math.max(shake,0.2);
-  burst(hero.x+26,hero.y+40,["#ffd32a","#ff4757","#00c2a8","#ffffff"],36,260,500);
-  floater(hero.x+26,hero.y-30,"ROUPA ESPECIAL!","#ffd32a");
-  toast("Você derrotou todos! Roupa especial: coco ilimitado, +1 coração e voo curto segurando o pulo!",3.6);
+  grantSuit("enemies");
 }
 function defeatEnemy(e,byPunch){
   /* bicho que morre some de vez: achata com estrelinhas (pisão) ou
@@ -458,7 +505,7 @@ function breakBlock(b){
   b.used=true;b.bump=0.25;shake=Math.max(shake,0.12);sfx.blockBreak();score+=20;
   floater(b.x+36,b.y-20,"+20","#ffd32a");
   burst(b.x+36,b.y+36,["#ff9f1a","#8a4b21","#ffe9a8"],20,220,620);
-  var roll=Math.random(),kind=roll<0.16?"heart":(roll<0.38?"star":"power");
+  var roll=Math.random(),kind=roll<0.18?"heart":"power"; /* caixa não solta estrela: são 5 na fase */
   pickups.push({x:b.x+36,y:b.y-14,kind:kind,taken:false,phase:0,vy:-215});
 }
 function damageBoss(){
@@ -475,9 +522,9 @@ function damageBoss(){
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
   if(boss.hp<=0){
-    winTimer=1.9;sfx.win();shake=0.4;shellCount+=5;starCount+=1;score+=500+hearts*100;
+    winTimer=1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
     burst(boss.x+boss.w/2,boss.y+50,["#ff4757","#ff9f1a","#22c55e","#0ea5e9","#a855f7"],44,320,560);
-    floater(boss.x+boss.w/2,boss.y-40,"+5 conchas  +1 estrela  +"+(500+hearts*100)+" pontos","#ffd32a");
+    floater(boss.x+boss.w/2,boss.y-40,"+5 conchas  +"+(500+hearts*100)+" pontos","#ffd32a");
     bossActive=false;
   }
 }
@@ -546,6 +593,7 @@ function update(dt){
   for(i=floaters.length-1;i>=0;i--){floaters[i].life-=dt;floaters[i].y-=58*dt;if(floaters[i].life<=0)floaters.splice(i,1)}
   for(i=0;i<blocks.length;i++)if(blocks[i].bump>0)blocks[i].bump-=dt;
   if(shake>0)shake-=dt;
+  if(suitFx>0)suitFx-=dt;
   if(state==="won"||state==="lost"){
     if(state==="won"&&Math.random()<0.4)
       burst(cam+70+Math.random()*(W-140),50+Math.random()*140,["#ff4757","#ffd32a","#00c2a8","#ff6b9d","#1e90ff"],10,160,520);
@@ -558,7 +606,7 @@ function update(dt){
     if(winTimer<0){
       state="won";
       showOverlay("Fase 1 completa!",
-        "Você venceu a Gaivota Rainha e salvou o Calçadão dos Guarda-sóis! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starCount+"  •  Corações: "+hearts,
+        "Você venceu a Gaivota Rainha e salvou o Calçadão dos Guarda-sóis! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Jogar de novo");
     }
   }
@@ -696,8 +744,8 @@ function update(dt){
     if(Math.abs(hero.vx)>300&&Math.random()<0.4)dust(hero.x+26-hero.facing*22,hero.y+hero.h,1);
   }
 
-  if(!checkpointOn&&hero.x>WORLD_W/2-267){
-    checkpointOn=true;checkpointX=WORLD_W/2-267;sfx.checkpoint();
+  if(!checkpointOn&&hero.x>CHECK_X){
+    checkpointOn=true;checkpointX=CHECK_X;sfx.checkpoint();
     toast("Checkpoint!",1.9);
     burst(hero.x+26,hero.y+30,["#ff4d6d","#ffd32a","#ffffff"],18,200,520);
   }
@@ -721,8 +769,11 @@ function update(dt){
             toast("Você pegou TODAS as conchinhas da fase! Agora tem "+maxHearts+" corações e renasce sempre com "+maxHearts+" nessa fase!",3.6);
           }}
       }else if(pk.kind==="star"){
-        starCount++;score+=50;sfx.power();floater(pk.x,pk.y-24,"estrela! +50","#ffd32a");
+        starCount++;starsGot++;score+=50;sfx.power();
+        floater(pk.x,pk.y-24,"estrela "+starsGot+"/"+starTotal+"! +50","#ffd32a");
         burst(pk.x,pk.y,["#ffd32a","#ffffff"],16,180,420);
+        if(starsGot>=starTotal)grantSuit("stars");
+        else toast("Estrela "+starsGot+" de "+starTotal+"! Pegue todas as "+starTotal+" e ganhe a roupa especial!",2.4);
       }else if(pk.kind==="heart"){
         score+=25;sfx.checkpoint();
         if(!heartBonus){heartBonus=true;maxHearts=Math.min(6,maxHearts+1);hearts=maxHearts;
@@ -2498,7 +2549,7 @@ function drawHUD(hudW,compact,part){
   ctx.fillStyle="#083763";ctx.font="700 29px Fredoka, sans-serif";ctx.textAlign="left";ctx.textBaseline="middle";
   ctx.fillText("× "+shellCount,x2+62,50);
   drawStarShape(x2+140,48,19,Math.sin(elapsed*3)*0.12);
-  ctx.fillText("× "+starCount,x2+164,50);
+  ctx.fillText("× "+starsGot+"/"+starTotal,x2+164,50);
   var x3=x2+250;
   pill(x3,20,196,56);
   drawTrophyShape(x3+34,48);
@@ -2595,7 +2646,7 @@ function drawPuddle(){
   fillEll(x+PUDDLE.w*0.3,GY+2,90,7,"rgba(255,255,255,0.5)");
 }
 function drawCheckpointFlag(){
-  var x=WORLD_W/2-267-cam;
+  var x=CHECK_X-cam;
   if(x<-120||x>W+120)return;
   softShadow(x,GY+8,52,0.2);
   strokePath([[x,GY],[x,GY-190]],8,"#dfe6ee");
@@ -2617,7 +2668,8 @@ function drawDecor(){
     ["castle",2050],["palm",2900],["quiosque",3350,"AÇAÍ"],["umbrella",4050],
     ["palm",4650],["lifeguard",5200],["umbrella",5900],["palm",6500],
     ["quiosque",7000,"COCO GELADO"],["castle",7900],["palm",8550],
-    ["umbrella",9150],["lifeguard",9750],["palm",10350],["quiosque",10750,"SORVETE"]
+    ["umbrella",9150],["lifeguard",9750],["palm",10350],["quiosque",10750,"SORVETE"],
+    ["palm",11400],["castle",12300],["umbrella",13100],["palm",13280]
   ];
   for(var i=0;i<spots.length;i++){
     var kind=spots[i][0],x=spots[i][1];
@@ -2958,6 +3010,17 @@ function draw(){
   }
   drawBoss();
   drawHero();
+  if(suitFx>0){
+    /* apresentação da roupa especial: anel de estrelinhas girando
+       ao redor do herói enquanto o brilho dura */
+    ctx.save();ctx.globalAlpha=clamp(suitFx/0.5,0,1);
+    for(var si=0;si<8;si++){
+      var sa=elapsed*4.2+si*Math.PI/4;
+      drawStarShape(hero.x+26-cam+Math.cos(sa)*62,hero.y+42+Math.sin(sa)*52,
+        13+Math.sin(elapsed*7+si)*3,sa);
+    }
+    ctx.restore();
+  }
   drawProjectiles();
   drawWarnMarks();
   for(i=0;i<particles.length;i++){var p=particles[i];
