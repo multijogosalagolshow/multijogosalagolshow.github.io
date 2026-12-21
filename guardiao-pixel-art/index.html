@@ -118,7 +118,7 @@
         <h1>Guardião da Praia HD</h1>
         <p>Escolha a fase, herói! Pegue as 5 ⭐ de cada uma e ganhe a roupa especial.</p>
         <button class="level-btn l1" id="level1Btn" type="button"><b>🏖️ Fase 1 — Calçadão dos Guarda-sóis</b><span>Quiosque Coco Gelado, caixas, pombo branco e a Gaivota Rainha</span></button>
-        <button class="level-btn l2" id="level2Btn" type="button"><b>🌊 Fase 2 — Maré Subindo</b><span>Pedras no mar, peixes pulando, caranguejos e o Peixe Rei</span></button>
+        <button class="level-btn l2" id="level2Btn" type="button"><b>🌊 Fase 2 — Maré Subindo</b><span>Pedras no mar, peixe laranja pula e cinza solta jato, caranguejos e o Peixe Rei</span></button>
       </div>
     </div>
   </div>
@@ -142,7 +142,7 @@ var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
    (Calçadão dos Guarda-sóis), nas proporções dele — tela 960x540 e
    mundo de 9450 viram 1280x720 e 12600 (x4/3), herói de 64 vira 85. */
 var W=1280,H=720,GY=598,WORLD_W=15000,ARENA_X=WORLD_W-1200,CHECK_X=6033;
-var level=1,menuOpen=true,lastSafe={x:160,y:GY},fishHint=false,mudHint=false,waterHint=false;
+var level=1,menuOpen=true,lastSafe={x:160,y:GY},fishHint=false,grayFishHint=false,mudHint=false,waterHint=false;
 var WATER_Y=GY+64;
 /* tela toda igual ao Guardião da Praia: o canvas preenche a
    viewport; deitado, a largura visível W acompanha a proporção
@@ -308,7 +308,7 @@ function buildLevel(){
     var ey=kind==="gull"?GY-(190+rand()*60)*4/3:GY-53;
     enemies.push({kind:kind,x:ex,y:ey,w:61,h:53,
       baseX:ex,baseY:ey,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
-      shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
+      shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,hp:1,dizzy:0,
       nextAtk:(kind==="crab"?"sand":"goo"), /* pombo branco pequeno: só cocô, sem rasante */
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
       atkT:(kind==="crab"?0.8+(ei%3)*0.25:0.7+(ei%3)*0.35),hitDone:false});
@@ -322,7 +322,7 @@ function buildLevel(){
     var fy=kind==="gull"?GY-(215+rand()*40)*4/3:GY-53;
     enemies.push({kind:kind,x:fx,y:fy,w:61,h:53,
       baseX:fx,baseY:fy,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
-      shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
+      shootT:0.5+rand()*0.45,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,hp:1,dizzy:0,
       nextAtk:(kind==="crab"?"sand":"goo"), /* pombo branco pequeno: só cocô, sem rasante */
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
       atkT:(kind==="crab"?1.0:0.9),hitDone:false});
@@ -357,9 +357,9 @@ function buildLevel(){
 
 function buildLevel2(){
   /* Fase 2 HD — Maré Subindo, igual à aprovada no jogo antigo:
-     SÓ pedras e água, sem areia nem plataforma. Muitos peixes
-     pulando entre as pedras, bem separados e sempre com aviso
-     (bolhas, barbatana, "!" e ondulação) antes do pulo.
+     SÓ pedras e água, sem areia nem plataforma. Peixes só em
+     2 cores entre as pedras, bem separados e sempre com aviso:
+     laranja só pula em arco, cinza emerge e solta jato de água.
      Caranguejo cinza aguenta 2 golpes (o 1º trinca a casca e
      deixa tonto) e solta lama; caranguejo rosa solta areia
      igual ao HD da Fase 1. No fim, a arena do Peixe Rei:
@@ -408,18 +408,20 @@ function buildLevel2(){
     var r=rocks[Math.min(idx,rocks.length-5)];
     pickups.push({x:r.x+r.w/2+70,y:r.y-72,kind:"power",taken:false,phase:idx,vy:0});
   });
-  /* muitos peixes pulando nos vãos entre as pedras, separados:
-     um por vão, em ciclo desencontrado, sempre com aviso */
+  /* muitos peixes nos vãos entre as pedras, separados: um por
+     vão, em ciclo desencontrado, sempre com aviso. Só 2 cores:
+     LARANJA só pula em arco; CINZA (1 a cada 3) não pula —
+     emerge, avisa e solta jato de água. Nenhuma outra cor. */
   var fi=0;
   for(i=0;i<rocks.length-1;i++){
     var a=rocks[i],b=rocks[i+1],gap=b.x-(a.x+a.w);
     if(gap<70)continue;
     if(i%1===0){
-      var fx=a.x+a.w+gap/2;
+      var fx=a.x+a.w+gap/2,fv=(fi%3===2)?"gray":"orange";
       enemies.push({kind:"fish",x:fx-31,y:WATER_Y,w:62,h:48,baseX:fx,baseY:WATER_Y,
         dir:fi%2?1:-1,t:rand()*3,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
         shootT:999,warn:0,state:"wait",stateT:0.6+fi*0.53%2.4,rollDir:1,spin:0,cool:0,ricT:0,
-        cycle:2.7+(fi%3)*0.45,leapP:0,hp:1,variant:"fish"+(fi%3),
+        cycle:(fv==="gray"?3.9:2.7)+(fi%3)*0.45,leapP:0,hp:1,variant:fv,
         fromX:0,fromY:0,toX:0,toY:0,targetX:fx,targetY:WATER_Y,tilt:0,atkT:9,hitDone:false});
       fi++;
     }
@@ -454,7 +456,7 @@ function resetGame(lv){
   if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
   hero=newHero(160,level===2?GY-25:GY);
   lastSafe={x:160,y:level===2?GY-25:GY};
-  fishHint=false;mudHint=false;waterHint=false;
+  fishHint=false;grayFishHint=false;mudHint=false;waterHint=false;
   cam=0;state="ready";elapsed=0;shellCount=0;starCount=0;starsGot=0;suitFx=0;collectGot=0;
   hearts=3;maxHearts=3;cocoAmmo=6;specialSuit=false;suitAnnounced=false;
   score=0;heartBonus=false;allCoins=false;enemiesTotal=enemies.length;
@@ -609,9 +611,23 @@ function defeatEnemy(e,byPunch){
   else burst(e.x+38,e.y+24,["#ff4757","#ff9f1a","#ffffff","#ffd32a"],16,190);
   checkSuit();
 }
+function isSuperStomp(e){
+  /* pisão do super: caindo (mesmo devagarinho, sem planagem) e
+     vindo de cima do inimigo — encostar de lado não conta */
+  return specialSuit&&hero.vy>-80&&
+    ((hero.prevBottom!=null&&hero.prevBottom<=e.y+22)||hero.y+hero.h-e.y<e.h*0.72);
+}
+function crackGrayCrab(e){
+  /* caranguejo cinza aguenta 2 golpes em qualquer fase onde
+     estiver, inclusive do super: o 1º trinca a casca e deixa
+     tonto, só o 2º mata */
+  e.hp--;e.dizzy=1.1;e.state="walk";e.warn=0;e.atkT=2.6;sfx.ricochet();sfx.bossHit();
+  burst(e.x+31,e.y+16,["#d7e6f2","#ffd32a","#ffffff"],16,190,460);
+  floater(e.x+31,e.y-26,"casca trincada! mais um golpe!","#d7e6f2");
+}
 function turtleHit(e,viaStomp){
   if(e.state==="flipped")return false;
-  if(!viaStomp||e.state==="roll"){
+  if(!viaStomp||(e.state==="roll"&&!specialSuit)){
     if(elapsed-e.ricT>0.45){e.ricT=elapsed;sfx.ricochet();
       burst(e.x+42,e.y+16,["#fff9c4","#a7f3d0"],12,150,420);
       floater(e.x+42,e.y-20,"casco duro!","#d9f99d");}
@@ -693,7 +709,7 @@ function updateTurtle(e,dt){
       e.dir=dx<0?-1:1;e.rollDir=e.dir;sfx.turtleWarn();
       dust(cx,GY,6);
       if(!turtleHint){turtleHint=true;
-        toast("Ela recolheu e vai rolar! Rolando, o pisão só quica no casco: só derrota com ela parada ou tonta!",3.4)}
+        toast(specialSuit?"Ela recolheu e vai rolar! Super, seu pisão mata ela até rolando!":"Ela recolheu e vai rolar! Rolando, o pisão só quica no casco: só derrota com ela parada ou tonta!",3.4)}
     }
   }else if(e.state==="warn"){
     e.stateT-=dt;e.warn=Math.max(0,e.stateT);
@@ -718,8 +734,11 @@ function updateTurtle(e,dt){
   }
   e.h=(e.state==="roll"?64:59);e.y=GY-e.h;
   if(e.alive&&e.state!=="flipped"&&overlap(hero,e)){
-    /* pisao so derrota com ela parada/tonta; rolando, so quica */
-    if(e.state==="roll"&&hero.vy>50&&hero.y+hero.h-e.y<59){hero.vy=input.jump?-900:-620;hero.jumping=true}
+    /* super mata qualquer inimigo no pisão, até a tartaruga
+       rolando; sem a roupa, pisão só derrota com ela parada/
+       tonta e rolando só quica no casco */
+    if(isSuperStomp(e)){turtleHit(e,true);hero.vy=input.jump?-900:-620;hero.jumping=true;hero.grounded=false}
+    else if(e.state==="roll"&&hero.vy>50&&hero.y+hero.h-e.y<59){hero.vy=input.jump?-900:-620;hero.jumping=true}
     else if(hero.vy>240&&hero.y+hero.h-e.y<53){turtleHit(e,true);hero.vy=input.jump?-900:-620;hero.jumping=true}
     else if(e.state==="roll")hurt(cx,true);
     else if(hero.x+26<cx)hero.x=e.x-hero.w-1;else hero.x=e.x+e.w+1;
@@ -804,8 +823,9 @@ function update(dt){
     if(hero.flyT<=0)floater(hero.x+26,hero.y-26,"pouse para recarregar o voo!","#bdf1ff");
   }else{
     if(!input.jump&&hero.jumping&&hero.vy<-440){hero.vy=-440;hero.jumping=false}
+    /* sem planagem: de roupa especial a descida é normal, igual
+       sem ela — nada de descer devagarinho e o pisão não matar */
     hero.vy=Math.min(hero.vy+(hero.vy<0?2200:3000)*dt,1250);
-    if(specialSuit&&!hero.grounded&&hero.vy>200){hero.vy=200;hero.gliding=true}
   }
   if(hero.y<40){hero.y=40;if(hero.vy<0)hero.vy=0}
 
@@ -861,6 +881,7 @@ function update(dt){
   var leftBound=bossActive?(level===2?WORLD_W-1430:WORLD_W-1307):40;
   hero.x=clamp(hero.x+hero.vx*dt,leftBound,WORLD_W-120);
   var prevBottom=hero.y+hero.h,wasGrounded=hero.grounded,fallSpeed=hero.vy;
+  hero.prevBottom=prevBottom;
   hero.y+=hero.vy*dt;hero.grounded=false;
   if(hero.vy>=0)for(i=0;i<grounds.length;i++){var gd=grounds[i];
     if(hero.x+hero.w>gd.x+4&&hero.x<gd.x+gd.w-4&&prevBottom<=gd.y+15&&hero.y+hero.h>=gd.y){
@@ -976,11 +997,7 @@ function update(dt){
       if(e.kind==="turtle"&&e.state==="flipped")continue;
       if(overlap(box,e)){
         if(e.kind==="crab"&&(e.hp||1)>1){
-          /* caranguejo cinza: 1º golpe trinca a casca e deixa
-             tonto; só o 2º mata */
-          e.hp--;e.dizzy=1.1;e.state="walk";e.warn=0;e.atkT=2.6;sfx.ricochet();sfx.bossHit();
-          burst(e.x+31,e.y+16,["#d7e6f2","#ffd32a","#ffffff"],16,190,460);
-          floater(e.x+31,e.y-26,"casca trincada! mais um golpe!","#d7e6f2");
+          crackGrayCrab(e);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
           else consumed=true;
         }else if(e.kind==="turtle"){turtleHit(e,false);
@@ -1011,19 +1028,57 @@ function update(dt){
     if(e.kind==="turtle"){updateTurtle(e,dt);if(state!=="playing")return;continue}
     var prevX=e.x;
     if(e.kind==="fish"){
-      /* peixe da Maré Subindo: espera embaixo d'água, AVISA com
-         bolhas/barbatana/"!"/ondulação no ponto do pulo e só então
-         pula em arco. Cada peixe no seu vão, ciclo desencontrado. */
+      /* peixe só em 2 cores, em qualquer fase onde aparecer:
+         LARANJA só pula em arco (aviso de ondulação antes);
+         CINZA não pula: emerge, AVISA com "!", sombra azul no
+         alvo travado e solta UM jato de água em arco, depois
+         mergulha. Cada peixe no seu vão, ciclo desencontrado. */
       e.stateT-=dt;
       if(e.state==="wait"){
-        e.warn=0;e.x=e.baseX-31;e.y=WATER_Y+6;
-        if(e.stateT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;sfx.splash();
-          if(!fishHint){fishHint=true;toast("Peixe pulando! Saia da ondulação do aviso ou pise nele no pulo!",2.8)}}
+        e.warn=0;e.x=e.baseX-31;e.y=WATER_Y+6;e.tilt=0;
+        if(e.stateT<=0){
+          if(e.variant==="gray"){
+            /* só ataca com o herói perto e um jato por vez */
+            var jetBusy=eshots.some(function(sh){return sh.kind==="water"})||
+              enemies.some(function(o){return o!==e&&o.alive&&o.kind==="fish"&&o.variant==="gray"&&o.state==="warn"});
+            if(winTimer>=0||Math.abs(hero.x+26-e.baseX)>780||jetBusy)e.stateT=0.35;
+            else{
+              e.state="warn";e.stateT=0.7;e.warn=0.5;sfx.splash();
+              e.dir=hero.x+26>e.baseX?1:-1;
+              e.targetX=hero.x+26;e.targetY=hero.y+hero.h;
+              if(!grayFishHint){grayFishHint=true;
+                toast("Peixe cinza avisa e solta jato de água! Saia da sombra azul!",3)}
+            }
+          }else{
+            e.state="warn";e.stateT=0.6;e.warn=0.5;sfx.splash();
+            if(!fishHint){fishHint=true;toast("Peixe laranja só pula! Saia da ondulação do aviso ou pise nele no pulo!",2.8)}
+          }
+        }
       }else if(e.state==="warn"){
-        e.warn=0.5;e.x=e.baseX-31;e.y=WATER_Y-8+Math.sin(elapsed*14)*3;
+        e.warn=0.5;e.x=e.baseX-31;
         if(Math.random()<0.5)burst(e.baseX+(Math.random()-0.5)*50,WATER_Y,["#bdf1ff","#ffffff"],1,70,300);
-        if(e.stateT<=0){e.state="leap";e.stateT=0.92;e.warn=0;sfx.splash();
-          burst(e.baseX,WATER_Y,["#bdf1ff","#ffffff"],12,170,480)}
+        if(e.variant==="gray"){
+          /* emerge mirando o alvo travado no começo do aviso */
+          e.y=WATER_Y-52+Math.sin(elapsed*10)*3;e.tilt=-0.18*e.dir;
+          if(e.stateT<=0){
+            e.state="spit";e.stateT=0.45;e.warn=0;sfx.splash();
+            var jFromX=e.baseX+e.dir*42,jFromY=WATER_Y-44,jGrav=900;
+            var jT=clamp(Math.abs(e.targetX-jFromX)/420,0.65,1.05);
+            eshots.push({kind:"water",x:jFromX,y:jFromY,
+              vx:(e.targetX-jFromX)/jT,
+              vy:((e.targetY-14)-jFromY-0.5*jGrav*jT*jT)/jT,
+              life:2.4,grav:jGrav,delay:0,targetX:e.targetX,groundY:e.targetY,spin:Math.random()*6});
+            burst(jFromX,jFromY,["#bdf1ff","#ffffff"],12,170,460);
+          }
+        }else{
+          e.y=WATER_Y-8+Math.sin(elapsed*14)*3;
+          if(e.stateT<=0){e.state="leap";e.stateT=0.92;e.warn=0;sfx.splash();
+            burst(e.baseX,WATER_Y,["#bdf1ff","#ffffff"],12,170,480)}
+        }
+      }else if(e.state==="spit"){
+        e.x=e.baseX-31;e.y=WATER_Y-46+Math.sin(elapsed*10)*3;e.tilt=-0.1*e.dir;
+        if(e.stateT<=0){e.state="wait";e.stateT=e.cycle;e.y=WATER_Y+6;sfx.splash();
+          burst(e.baseX,WATER_Y,["#bdf1ff","#ffffff"],10,150,460)}
       }else if(e.state==="leap"){
         var lp=1-Math.max(0,e.stateT)/0.92;e.leapP=lp;
         e.x=e.baseX-31+e.dir*Math.sin(lp*Math.PI)*46;
@@ -1032,8 +1087,8 @@ function update(dt){
         if(e.stateT<=0){e.state="wait";e.stateT=e.cycle;e.y=WATER_Y+6;sfx.splash();
           burst(e.baseX,WATER_Y,["#bdf1ff","#ffffff"],10,150,460)}
       }
-      if(e.state==="leap"&&overlap(hero,e)){
-        if(hero.vy>147&&hero.y+hero.h-e.y<52){
+      if((e.state==="leap"||e.state==="warn"||e.state==="spit")&&e.y<WATER_Y-20&&overlap(hero,e)){
+        if(isSuperStomp(e)||(hero.vy>147&&hero.y+hero.h-e.y<52)){
           defeatEnemy(e,false);hero.vy=input.jump?-900:-620;hero.jumping=true;
         }else{hurt(e.x+e.w/2,false);if(state!=="playing")return}
       }
@@ -1095,9 +1150,9 @@ function update(dt){
               e.targetX=hero.x+26;e.targetY=hero.y+42;
               sfx.turtleWarn();
               if(e.variant==="gray"&&!mudHint){mudHint=true;
-                toast("Caranguejo cinza solta lama e aguenta 2 golpes: o 1º trinca a casca!",3.6)}
+                toast("Caranguejo cinza solta lama e aguenta 2 golpes, até do super: o 1º trinca a casca e deixa tonto!",3.6)}
               else if(!crabHint){crabHint=true;
-                toast("Caranguejo de casca dura! Pular em cima tira coração: ele só morre com sandália (X) ou coco (C)!",3.6)}
+                toast(specialSuit?"Super, seu pisão mata o caranguejo! Só o cinza aguenta 2 golpes.":"Caranguejo de casca dura! Pular em cima tira coração: ele só morre com sandália (X) ou coco (C)!",3.6)}
             }
           }
         }
@@ -1143,9 +1198,17 @@ function update(dt){
       }
     }
     if(overlap(hero,e)){
-      if(e.kind==="crab"){
-        /* pular em cima do caranguejo tira coracao do heroi;
-           ele so morre com sandalhada ou coco */
+      if(isSuperStomp(e)){
+        /* super mata qualquer inimigo no pisão, inclusive
+           caranguejo — menos o cinza de uma vez: ele aguenta
+           2 golpes mesmo do super (1º trinca e tonta, 2º mata).
+           Chefão não entra nisso: continua tirando o life dele */
+        if(e.kind==="crab"&&(e.hp||1)>1)crackGrayCrab(e);
+        else defeatEnemy(e,false);
+        hero.vy=input.jump?-900:-620;hero.jumping=true;hero.grounded=false;
+      }else if(e.kind==="crab"){
+        /* sem a roupa, pular em cima do caranguejo tira coracao
+           do heroi; ele so morre com sandalhada ou coco */
         hurt(e.x+e.w/2,false);if(state!=="playing")return;
       }else if(hero.vy>147&&hero.y+hero.h-e.y<48){
         defeatEnemy(e,false);hero.vy=input.jump?-900:-620;hero.jumping=true;
@@ -3314,9 +3377,10 @@ function drawTurtle(e){
 }
 
 function drawFishShape(cx,cy,scale,dir,tilt,variant,crown){
-  var cols=variant==="fish1"?["#ffd76a","#ff9f1a","#e07f00"]:
-    variant==="fish2"?["#c39bff","#8b5cf6","#6d28d9"]:
-    ["#5fe3d0","#00b8a9","#047a72"];
+  /* peixe só em 2 cores: laranja (só pula) e cinza (jato de
+     água; o Peixe Rei é o cinza de coroa) — nenhuma outra */
+  var cols=variant==="gray"?["#d7e6f2","#8fa9bd","#5c748c"]:
+    ["#ffc46a","#ff8a1a","#d95f00"];
   ctx.save();ctx.translate(cx,cy);ctx.scale(dir*scale,scale);ctx.rotate(tilt||0);
   /* rabo */
   var wag=Math.sin(elapsed*14)*0.18;
@@ -3367,9 +3431,9 @@ function drawFish(e){
     ctx.restore();return;
   }
   if(e.state==="wait"){
-    /* só a barbatana e bolhas na superfície */
+    /* só a barbatana e bolhas na superfície, na cor do peixe */
     ctx.save();ctx.globalAlpha=0.85;
-    ctx.fillStyle="#047a72";
+    ctx.fillStyle=e.variant==="gray"?"#5c748c":"#d95f00";
     ctx.beginPath();ctx.moveTo(x-14,WATER_Y+2);
     ctx.quadraticCurveTo(x,WATER_Y-20+Math.sin(elapsed*3+e.baseX)*3,x+16,WATER_Y+2);
     ctx.closePath();ctx.fill();outline(3);
@@ -3377,22 +3441,30 @@ function drawFish(e){
     return;
   }
   if(e.state==="warn"){
-    /* aviso: ondulação no ponto do pulo, barbatana e "!" */
+    /* aviso: laranja = ondulação vermelha no ponto do pulo;
+       cinza = emerge mirando, ondulação azul e "!" antes do
+       jato de água (a sombra azul no alvo é do drawWarnMarks) */
     var wp=0.6+Math.sin(elapsed*14)*0.4;
+    var ripple=e.variant==="gray"?"#047fc2":"#f43f4e";
     ctx.save();ctx.globalAlpha=0.35+wp*0.35;
-    fillEll(x,WATER_Y+6,58,11,"#f43f4e");ctx.restore();
-    ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle="#f43f4e";ctx.lineWidth=4.5;
+    fillEll(x,WATER_Y+6,58,11,ripple);ctx.restore();
+    ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=ripple;ctx.lineWidth=4.5;
     ell(x,WATER_Y+6,58,11);ctx.stroke();
     ell(x,WATER_Y+6,58*(0.55+wp*0.25),7);ctx.stroke();ctx.restore();
-    ctx.fillStyle="#047a72";
-    ctx.beginPath();ctx.moveTo(x-16,WATER_Y+2);
-    ctx.quadraticCurveTo(x,WATER_Y-30,x+18,WATER_Y+2);
-    ctx.closePath();ctx.fill();outline(3.2);
+    if(e.variant==="gray"){
+      drawFishShape(x,e.y+24,1.05,e.dir,e.tilt,e.variant,false);
+    }else{
+      ctx.fillStyle="#d95f00";
+      ctx.beginPath();ctx.moveTo(x-16,WATER_Y+2);
+      ctx.quadraticCurveTo(x,WATER_Y-30,x+18,WATER_Y+2);
+      ctx.closePath();ctx.fill();outline(3.2);
+    }
     ctx.fillStyle="#f43f4e";ctx.font="700 42px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=8;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    ctx.strokeText("!",x,WATER_Y-66+Math.sin(elapsed*12)*4);
-    ctx.fillText("!",x,WATER_Y-66+Math.sin(elapsed*12)*4);
+    var bangY2=(e.variant==="gray"?WATER_Y-104:WATER_Y-66)+Math.sin(elapsed*12)*4;
+    ctx.strokeText("!",x,bangY2);
+    ctx.fillText("!",x,bangY2);
     ctx.textAlign="left";
     return;
   }
@@ -3415,14 +3487,14 @@ function drawBossFish(){
   ctx.save();ctx.globalAlpha=deathA*((boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1);
   if(boss.mode==="dive"){
     /* mergulhado: barbatana grande circulando + bolhas */
-    ctx.fillStyle="#047a72";
+    ctx.fillStyle="#46617f";
     ctx.beginPath();ctx.moveTo(cx-34,WATER_Y+4);
     ctx.quadraticCurveTo(cx,WATER_Y-52+Math.sin(elapsed*4)*5,cx+38,WATER_Y+4);
     ctx.closePath();ctx.fill();outline(4);
     ctx.save();ctx.globalAlpha=0.5;fillEll(cx,WATER_Y+8,86,12,"#035d96");ctx.restore();
   }else{
     var tilt=boss.mode==="leap"?Math.cos(clamp(1-boss.modeT/0.95,0,1)*Math.PI)*0.75*boss.dir:0;
-    drawFishShape(cx,boss.mode==="warn"?WATER_Y-24:cy,2.05,boss.dir,tilt,"fish0",true);
+    drawFishShape(cx,boss.mode==="warn"?WATER_Y-24:cy,2.05,boss.dir,tilt,"gray",true);
   }
   ctx.restore();
   if(boss.warn>0){
@@ -3555,7 +3627,7 @@ function drawProjectiles(){
 }
 function drawWarnMarks(){
   for(var i=0;i<enemies.length;i++){var e=enemies[i];
-    if(!e.alive||e.warn<=0||(e.kind!=="gull"&&e.kind!=="crab"))continue;
+    if(!e.alive||e.warn<=0||(e.kind!=="gull"&&e.kind!=="crab"&&!(e.kind==="fish"&&e.variant==="gray")))continue;
     var x=e.x-cam+37;if(x<-220||x>W+220)continue;
     if(e.kind==="crab"&&e.state==="sandWarn"){
       var wp3=0.6+Math.sin(elapsed*14)*0.4;
@@ -3575,6 +3647,23 @@ function drawWarnMarks(){
       ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.fillText(wlabel,0,2);ctx.restore();ctx.textAlign="left";
     }
+    if(e.kind==="fish"&&e.state==="warn"){
+      /* sombra azul do jato do peixe cinza: marca onde a água
+         vai cair, alvo travado no começo do aviso */
+      var wp4=0.6+Math.sin(elapsed*14)*0.4;
+      ctx.save();ctx.globalAlpha=0.3+wp4*0.35;
+      fillEll(e.targetX-cam,e.targetY+8,48,13,"#047fc2");ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle="#19a8e0";ctx.lineWidth=4.5;
+      ell(e.targetX-cam,e.targetY+8,48,13);ctx.stroke();
+      ell(e.targetX-cam,e.targetY+8,48*(0.55+wp4*0.2),8);ctx.stroke();ctx.restore();
+      ctx.font="700 30px Fredoka, sans-serif";
+      var jlabel="JATO DE ÁGUA!",jlw=ctx.measureText(jlabel).width+34;
+      ctx.save();ctx.translate(clamp(x,jlw/2+6,W-jlw/2-6),e.y-104+Math.sin(elapsed*12)*4);
+      ctx.fillStyle="#047fc2";rr(-jlw/2,-27,jlw,54,27);ctx.fill();
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.stroke();
+      ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText(jlabel,0,2);ctx.restore();ctx.textAlign="left";
+    }
     if(e.kind==="gull"&&e.state==="warn"){
       /* sombra de aviso do cocô do pombo branco: marca no chão,
          pulsando, exatamente onde a gosma branca vai cair */
@@ -3587,13 +3676,15 @@ function drawWarnMarks(){
       ctx.save();ctx.globalAlpha=0.85;
       fillEll(e.targetX-cam,GY+8,13,4.5,"#ffffff");ctx.restore();
     }
-    ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
-    ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    var bangY=(e.kind==="crab"?e.y-96:e.y-34)+Math.sin(elapsed*12)*4;
-    ctx.strokeText("!",x,bangY);
-    ctx.fillText("!",x,bangY);
-    ctx.textAlign="left";
+    if(e.kind!=="fish"){ /* o "!" do peixe cinza já vai no drawFish */
+      ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
+      var bangY=(e.kind==="crab"?e.y-96:e.y-34)+Math.sin(elapsed*12)*4;
+      ctx.strokeText("!",x,bangY);
+      ctx.fillText("!",x,bangY);
+      ctx.textAlign="left";
+    }
   }
 }
 
