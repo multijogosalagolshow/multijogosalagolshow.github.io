@@ -750,14 +750,19 @@ function breakBlock(b){
 function damageBoss(){
   if(!boss||boss.invuln>0||winTimer>=0)return;
   boss.hp--;boss.flash=0.3;shake=Math.max(shake,0.22);sfx.bossHit();
-  /* tomou o golpe: voa para o canto alto longe do herói e fica
-     tonta se recuperando lá em cima, sem receber dano; só volta
-     a atacar depois de se recuperar */
+  /* REGRA DE TODOS OS CHEFÕES HD: apanhou, fica tonto rapidinho
+     (0,55s) se recuperando no canto longe do herói e JÁ lança o
+     ataque dele com aviso, sem demora. Durante a recuperação, o
+     aviso e o revide ele é INVULNERÁVEL (counter): não dá para
+     ficar batendo nele sem parar e prendê-lo sem atacar. Ele só
+     volta a receber dano DEPOIS que o ataque dele termina. */
   if(boss.hp>0){
-    boss.recover=1.25;boss.invuln=1.3;boss.warn=0;
-    boss.mode="recover";boss.modeT=1.25;
+    boss.recover=0.55;boss.invuln=10;boss.warn=0;boss.counter=true;
+    boss.mode="recover";boss.modeT=0.55;
     boss.toX=(hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290;
-    if(level===2){boss.mode="dive";boss.modeT=1.15;boss.warn=0}
+    if(level===2){boss.mode="dive";boss.modeT=0.55;boss.warn=0;
+      boss.toX=(hero.x+26<WORLD_W-750)?WORLD_W-330:WORLD_W-1330;
+      burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],16,200,500)}
     if(level===3){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da praça, derretendo */
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
@@ -777,7 +782,7 @@ function spawnBoss(){
        tonto no canto se recuperando e depois volta a atacar.
        O life dele cai golpe a golpe, até do super. */
     boss={x:WORLD_W-750,y:GY-215,w:150,h:215,hp:8,maxHp:8,t:0,warn:0,
-      invuln:0,flash:0,recover:0,baseX:WORLD_W-675,dir:-1,
+      invuln:0,flash:0,recover:0,counter:false,baseX:WORLD_W-675,dir:-1,
       mode:"hop",modeT:0.7,nextAtk:"throw",swoopTargetX:0,targets:[],
       fromX:0,fromY:0,toX:WORLD_W-750,toY:GY-215,hopP:0,
       hintedSwoop:false,hintedGoo:false};
@@ -791,7 +796,7 @@ function spawnBoss(){
        ondulação e "!" e pula em arco de pedra em pedra mirando o
        herói; de vez em quando cospe jatos de água com aviso. */
     boss={x:WORLD_W-860,y:WATER_Y,w:190,h:120,hp:6,maxHp:6,t:0,warn:0,
-      invuln:0,flash:0,recover:0,baseX:WORLD_W-760,dir:-1,
+      invuln:0,flash:0,recover:0,counter:false,baseX:WORLD_W-760,dir:-1,
       mode:"dive",modeT:0.9,nextAtk:"leap",swoopTargetX:0,
       fromX:WORLD_W-760,fromY:WATER_Y,toX:WORLD_W-760,toY:WATER_Y,
       hintedSwoop:false,hintedGoo:false};
@@ -802,7 +807,7 @@ function spawnBoss(){
   }
   /* ave é ave: a Gaivota Rainha entra voando ALTO no céu */
   boss={x:WORLD_W-573,y:124,w:180,h:167,hp:6,maxHp:6,t:0,warn:0,
-    invuln:0,flash:0,recover:0,baseX:WORLD_W-453,dir:-1,
+    invuln:0,flash:0,recover:0,counter:false,baseX:WORLD_W-453,dir:-1,
     mode:"hover",modeT:0.18,nextAtk:"swoop",swoopTargetX:0,
     fromX:0,fromY:0,toX:0,hintedSwoop:false,hintedGoo:false};
   bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.gull();
@@ -1358,7 +1363,7 @@ function update(dt){
     }
     if(boss.mode==="dive"){
       boss.warn=0;
-      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*2.2);
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*(boss.counter?5.5:2.2));
       boss.y=WATER_Y-6+Math.sin(boss.t*3)*4;
       if(Math.random()<0.4)burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],1,80,320);
       if(boss.modeT<=0){
@@ -1384,7 +1389,9 @@ function update(dt){
           boss.nextAtk="spit";sfx.splash();
           burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],22,240,540);
         }else{
-          boss.mode="dive";boss.modeT=0.85;boss.nextAtk="leap";
+          /* jatos lançados: ataque feito, volta a receber dano */
+          boss.counter=false;boss.invuln=0;
+          boss.mode="dive";boss.modeT=0.9;boss.nextAtk="leap";
           boss.toX=WORLD_W-760+(Math.random()*300-150);
           sfx.splash();
           var bx2=boss.x+boss.w/2,by3=WATER_Y-70;
@@ -1404,7 +1411,9 @@ function update(dt){
       boss.y=WATER_Y-40-Math.sin(bp*Math.PI)*330;
       boss.dir=boss.toX>boss.fromX?1:-1;
       if(boss.modeT<=0){
-        boss.mode="dive";boss.modeT=0.8;boss.y=WATER_Y-6;
+        /* pulo de ataque terminou: volta a receber dano */
+        boss.counter=false;boss.invuln=0;
+        boss.mode="dive";boss.modeT=0.9;boss.y=WATER_Y-6;
         boss.toX=boss.x;sfx.splash();shake=Math.max(shake,0.16);
         burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],26,260,560);
       }
@@ -1431,7 +1440,16 @@ function update(dt){
       boss.x+=(boss.toX-boss.x)*Math.min(1,dt*5);
       boss.y+=(92+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*5);
       boss.warn=0;
-      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.08}
+      if(boss.modeT<=0){
+        /* recuperou do golpe: já avisa e revida, sem demora */
+        boss.mode="warn";boss.modeT=0.45;boss.warn=0.9;
+        boss.swoopTargetX=clamp(hero.x+26,WORLD_W-1240,WORLD_W-170);
+        sfx.gull();
+        if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
+          toast("Ela avisou: vai descer em rasante! Saia da sombra vermelha!",2.6)}
+        if(boss.nextAtk==="goo"&&!boss.hintedGoo){boss.hintedGoo=true;
+          toast("Gosma branca caindo lá do céu! Saia das sombras!",2.6)}
+      }
     }else if(boss.mode==="hover"){
       boss.x+=(hoverX-boss.x)*Math.min(1,dt*4.2);
       boss.y+=(hoverY-boss.y)*Math.min(1,dt*4.2);
@@ -1458,7 +1476,9 @@ function update(dt){
           boss.toX=clamp(boss.swoopTargetX+sdir*300-boss.w/2,WORLD_W-1330,WORLD_W-270);
           boss.nextAtk="goo";sfx.gull();
         }else{
-          boss.mode="hover";boss.modeT=0.15;boss.nextAtk="swoop";
+          /* gosma lançada: ataque feito, volta a receber dano */
+          boss.counter=false;boss.invuln=0;
+          boss.mode="hover";boss.modeT=0.9;boss.nextAtk="swoop";
           sfx.splat();
           var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.82;
           for(var gp=0;gp<3;gp++){
@@ -1479,12 +1499,15 @@ function update(dt){
       if(p>0.85)dive*=1-(p-0.85)*1.6;
       boss.y=boss.fromY+(GY-46-boss.h-boss.fromY)*dive;
       if(boss.y>GY-260&&Math.random()<0.6)dust(boss.x+boss.w/2,GY,1);
-      if(boss.modeT<=0){boss.mode="climb";boss.modeT=0.45}
+      if(boss.modeT<=0){
+        /* rasante terminou: volta a receber dano já na subida */
+        boss.counter=false;boss.invuln=0;
+        boss.mode="climb";boss.modeT=0.45}
     }else{
       /* climb: volta voando para o céu */
       boss.x+=(hoverX-boss.x)*Math.min(1,dt*3.6);
       boss.y+=(hoverY-boss.y)*Math.min(1,dt*3.8);
-      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.12}
+      if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.55}
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
     if(boss.mode!=="recover"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
@@ -1512,7 +1535,15 @@ function update(dt){
     if(boss.mode==="recover"){
       boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
       boss.y=GY-boss.h;boss.warn=0;
-      if(boss.modeT<=0){boss.mode="hop";boss.modeT=0.55;boss.hopP=0}
+      if(boss.modeT<=0){
+        /* recuperou do golpe: já avisa com as sombras e revida */
+        boss.mode="warn";boss.modeT=0.65;boss.warn=0.9;boss.y=GY-boss.h;
+        boss.targets=[-195,0,195].map(function(off){
+          return clamp(hero.x+26+off,WORLD_W-1260,WORLD_W-110)});
+        sfx.turtleWarn();
+        if(!boss.hintedGoo){boss.hintedGoo=true;
+          toast("Ele avisou: picolés em arco nas sombras! Saia de baixo delas!",2.8)}
+      }
     }else if(boss.mode==="hop"){
       boss.hopP=Math.min(1,boss.hopP+dt/0.55);
       boss.y=GY-boss.h-Math.sin(boss.hopP*Math.PI)*48;
@@ -1530,6 +1561,8 @@ function update(dt){
     }else if(boss.mode==="warn"){
       boss.warn=0.9;boss.y=GY-boss.h;
       if(boss.modeT<=0){
+        /* picolés lançados: ataque feito, volta a receber dano */
+        boss.counter=false;boss.invuln=0;
         boss.warn=0;boss.mode="hop";boss.modeT=0.95;boss.hopP=0;
         sfx.splat();
         var pFromX=boss.x+boss.w/2,pFromY=boss.y+52,pGrav=900;
