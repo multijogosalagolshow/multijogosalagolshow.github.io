@@ -3554,6 +3554,105 @@ function drawPirateShip(){
    ctx.beginPath();ctx.moveTo(px4+7,py4+28);ctx.lineTo(px4+7,py4+34);ctx.stroke();
  });
 }
+function drawFarolDaBarra(){
+ /* Farol da Barra ao longe no fundo da Fase 1: torre cônica de faixas
+    pretas e brancas sobre o forte de pedra, na ponta de pedra no mar.
+    Parallax bem lento, como ponto distante no horizonte */
+ var cx=Math.max(122,VW*.17)-camX*.016;
+ if(cx<-120||cx>VW+120)return;
+ var baseY=376,fortTop=334,towerBot=340,towerTop=198;
+ ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+ /* espuma e pedra da ponta */
+ ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3.5;
+ ctx.beginPath();ctx.ellipse(cx,baseY+5,98,13,0,Math.PI*.06,Math.PI*.94);ctx.stroke();
+ ell(cx,baseY+2,88,15,'#6b5a4a');
+ ell(cx-38,baseY-2,42,11,'#7d6a56');
+ ell(cx+42,baseY-1,38,10,'#5d4c3e');
+ /* forte de pedra */
+ var fortG=ctx.createLinearGradient(cx-80,0,cx+80,0);
+ fortG.addColorStop(0,'#c9a86a');fortG.addColorStop(.45,'#ecd9a8');fortG.addColorStop(1,'#b28c52');
+ ctx.fillStyle=fortG;ctx.beginPath();
+ ctx.moveTo(cx-66,fortTop);ctx.lineTo(cx+66,fortTop);
+ ctx.lineTo(cx+79,baseY);ctx.lineTo(cx-79,baseY);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(8,47,73,.5)';ctx.lineWidth=3;ctx.stroke();
+ /* fiadas de pedra do forte */
+ ctx.strokeStyle='rgba(146,104,52,.4)';ctx.lineWidth=2;
+ [348,360].forEach(function(fy){
+  ctx.beginPath();ctx.moveTo(cx-70-(fy-fortTop)*.3,fy);ctx.lineTo(cx+70+(fy-fortTop)*.3,fy);ctx.stroke();});
+ for(var fs=-2;fs<=2;fs++){if(!fs)continue;
+  ctx.beginPath();ctx.moveTo(cx+fs*27,fortTop+3);ctx.lineTo(cx+fs*29,baseY-3);ctx.stroke();}
+ /* ameias nas laterais do forte */
+ ctx.fillStyle='#e3cb92';
+ [-58,-38,30,50].forEach(function(mx){
+  rr(cx+mx,fortTop-11,15,13,3);ctx.fill();
+  ctx.strokeStyle='rgba(8,47,73,.45)';ctx.lineWidth=2.2;ctx.stroke();});
+ /* janelinhas e porta em arco do forte */
+ ctx.fillStyle='#334155';
+ [-46,38].forEach(function(wx){
+  ctx.beginPath();ctx.moveTo(cx+wx,362);ctx.lineTo(cx+wx,348);
+  ctx.quadraticCurveTo(cx+wx+6,341,cx+wx+12,348);ctx.lineTo(cx+wx+12,362);
+  ctx.closePath();ctx.fill();});
+ ctx.fillStyle='#5b3a22';ctx.beginPath();
+ ctx.moveTo(cx-10,baseY);ctx.lineTo(cx-10,354);
+ ctx.quadraticCurveTo(cx,343,cx+10,354);ctx.lineTo(cx+10,baseY);
+ ctx.closePath();ctx.fill();
+ /* matinho na ponta */
+ ell(cx-58,fortTop-3,20,7,'#3da35d');ell(cx+58,fortTop-3,18,6,'#57c273');
+ /* torre cônica de faixas pretas e brancas */
+ ctx.save();ctx.beginPath();
+ ctx.moveTo(cx-28,towerBot);ctx.lineTo(cx-19,towerTop);
+ ctx.lineTo(cx+19,towerTop);ctx.lineTo(cx+28,towerBot);ctx.closePath();ctx.clip();
+ var bandH=(towerBot-towerTop)/6;
+ for(var bi=0;bi<6;bi++){
+  ctx.fillStyle=bi%2?'#f8fafc':'#1e293b';
+  ctx.fillRect(cx-30,towerBot-(bi+1)*bandH,60,bandH+1);}
+ var shade=ctx.createLinearGradient(cx-28,0,cx+28,0);
+ shade.addColorStop(0,'rgba(255,255,255,.34)');shade.addColorStop(.45,'rgba(255,255,255,0)');
+ shade.addColorStop(1,'rgba(8,47,73,.34)');
+ ctx.fillStyle=shade;ctx.fillRect(cx-30,towerTop,60,towerBot-towerTop);
+ ctx.restore();
+ ctx.strokeStyle='rgba(8,47,73,.6)';ctx.lineWidth=3;ctx.beginPath();
+ ctx.moveTo(cx-28,towerBot);ctx.lineTo(cx-19,towerTop);
+ ctx.lineTo(cx+19,towerTop);ctx.lineTo(cx+28,towerBot);ctx.stroke();
+ /* janelinhas da torre, nas faixas brancas */
+ ctx.fillStyle='#0f2a3d';
+ [towerBot-bandH*1.5,towerBot-bandH*3.5,towerBot-bandH*5.5].forEach(function(wy){
+  ctx.beginPath();ctx.moveTo(cx-5,wy+8);ctx.lineTo(cx-5,wy-4);
+  ctx.quadraticCurveTo(cx,wy-10,cx+5,wy-4);ctx.lineTo(cx+5,wy+8);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle='rgba(186,230,253,.75)';ctx.fillRect(cx-2.5,wy-4,2.4,9);
+  ctx.fillStyle='#0f2a3d';});
+ /* galeria com gradil */
+ ell(cx,towerTop+2,30,7,'#1e293b');
+ ctx.strokeStyle='#1e293b';ctx.lineWidth=2.6;
+ for(var gi=-4;gi<=4;gi++){
+  ctx.beginPath();ctx.moveTo(cx+gi*6.4,towerTop-13);ctx.lineTo(cx+gi*6.4,towerTop);ctx.stroke();}
+ ctx.beginPath();ctx.moveTo(cx-27,towerTop-13);ctx.lineTo(cx+27,towerTop-13);ctx.stroke();
+ /* lanterna acesa e cúpula */
+ var glow=ctx.createRadialGradient(cx,towerTop-27,3,cx,towerTop-27,52);
+ glow.addColorStop(0,'rgba(255,240,170,.75)');glow.addColorStop(1,'rgba(255,240,170,0)');
+ ctx.fillStyle=glow;ellipsePath(cx,towerTop-27,52,52);ctx.fill();
+ var lampG=ctx.createLinearGradient(cx-15,0,cx+15,0);
+ lampG.addColorStop(0,'#fbbf24');lampG.addColorStop(.5,'#fef08a');lampG.addColorStop(1,'#f59e0b');
+ ctx.fillStyle=lampG;ctx.beginPath();
+ ctx.moveTo(cx-15,towerTop-13);ctx.lineTo(cx-12,towerTop-40);
+ ctx.lineTo(cx+12,towerTop-40);ctx.lineTo(cx+15,towerTop-13);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#1e293b';ctx.lineWidth=2.8;ctx.stroke();
+ ctx.lineWidth=2.2;
+ [-7,0,7].forEach(function(mx){
+  ctx.beginPath();ctx.moveTo(cx+mx,towerTop-39);ctx.lineTo(cx+mx*1.25,towerTop-14);ctx.stroke();});
+ circ(cx,towerTop-27,5.5,'#fffbe0');
+ ctx.fillStyle='#1e293b';ctx.beginPath();
+ ctx.moveTo(cx-19,towerTop-39);
+ ctx.quadraticCurveTo(cx,towerTop-66,cx+19,towerTop-39);
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(8,47,73,.6)';ctx.lineWidth=2.6;ctx.stroke();
+ ctx.strokeStyle='#1e293b';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(cx,towerTop-56);ctx.lineTo(cx,towerTop-66);ctx.stroke();
+ circ(cx,towerTop-69,4,'#1e293b');
+ drawSparkleShape(cx+30,towerTop-44,7,'#fff7cc');
+ ctx.restore();
+}
 function drawBackground(){
  if(lvl.decor==='castelo'&&state!=='menu'){
   /* céu da subida: nuvens passam para baixo conforme o herói sobe;
@@ -3731,6 +3830,7 @@ function drawBackground(){
    for(var csp=0;csp<14;csp++)
     ell(((csp*173+Math.sin(time*1.8+csp)*26)%VW),372+(csp*29)%88,13-(csp%3)*3,2.4,'rgba(224,242,254,.5)');
   }
+  if(lvl.decor==='calcadao')drawFarolDaBarra(); /* só Fase 1: Farol da Barra no fundo */
   /* mata da restinga em camadas, na frente do mar (não na Fase 2 nem na Fase 6) */
   if(lvl.mode!=='veiculo'&&lvl.decor!=='pedras'&&lvl.decor!=='castelo'&&lvl.decor!=='pirata'){
    drawCanopyLayer(.42,438,58,dark?'#14532d':'#2e8b57',dark?'#1d6b3a':'#43a865',11);
