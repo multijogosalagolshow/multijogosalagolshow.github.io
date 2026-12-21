@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>Guardião da Praia HD — Fase 1 e Fase 2: Maré Subindo</title>
+<title>Guardião da Praia HD — Fases 1, 2 e 3: Elevador Lacerda e Mercado Modelo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
@@ -70,6 +70,7 @@
   .level-btn span{font-weight:900;font-size:14px;color:#2c6b96}
   .level-btn.l1{background:linear-gradient(180deg,#fff3c4,#ffd76a)}
   .level-btn.l2{background:linear-gradient(180deg,#bdf1ff,#4fc3f7)}
+  .level-btn.l3{background:linear-gradient(180deg,#ffe3ee,#ffb3c8)}
   @media (max-height:430px) and (orientation:landscape){
     .pad-btn{width:56px;height:56px}
     .act-btn.jump{width:68px;height:68px}
@@ -119,6 +120,7 @@
         <p>Escolha a fase, herói! Pegue as 5 ⭐ de cada uma e ganhe a roupa especial.</p>
         <button class="level-btn l1" id="level1Btn" type="button"><b>🏖️ Fase 1 — Calçadão dos Guarda-sóis</b><span>Costa de Salvador: Cristo da Barra, Farol da Barra, Gordinhas, quiosque Coco Gelado e a Gaivota Rainha</span></button>
         <button class="level-btn l2" id="level2Btn" type="button"><b>🌊 Fase 2 — Maré Subindo</b><span>Forte de São Marcelo redondo no mar aberto, Salvador ao fundo, peixes, caranguejos e o Peixe Rei</span></button>
+        <button class="level-btn l3" id="level3Btn" type="button"><b>🍦 Fase 3 — Elevador Lacerda e Mercado Modelo</b><span>Calçada do Elevador Lacerda sem mar, calor forte, praça do Mercado Modelo com o mar ao lado e o Picolé Rei derretendo</span></button>
       </div>
     </div>
   </div>
@@ -416,6 +418,10 @@ function buildLevel2(){
   for(i=0;i<rocks.length-1;i++){
     var a=rocks[i],b=rocks[i+1],gap=b.x-(a.x+a.w);
     if(gap<70)continue;
+    /* arena do Peixe Rei limpa: nenhum peixinho comum pulando
+       ou jogando água durante a luta, só o chefão; os peixes
+       ficam no trajeto antes da arena */
+    if(a.x+a.w+gap/2>WORLD_W-2200)continue;
     if(i%1===0){
       var fx=a.x+a.w+gap/2,fv=(fi%3===2)?"gray":"orange";
       enemies.push({kind:"fish",x:fx-31,y:WATER_Y,w:62,h:48,baseX:fx,baseY:WATER_Y,
@@ -446,6 +452,92 @@ function buildLevel2(){
   particles=[];floaters=[];shots=[];eshots=[];
 }
 
+function buildLevel3(){
+  /* Fase 3 HD — Elevador Lacerda e Mercado Modelo, pelas fotos
+     do Alair: começa na calçada do Elevador Lacerda (torre bege
+     alta com ponte, encosta e casarões coloridos, SEM mar nessa
+     parte), atravessa a rua/calçada no calor forte e chega à
+     praça de mosaico português do Mercado Modelo amarelo, onde
+     aí sim aparece o mar com barcos e o Forte de São Marcelo
+     longe. Chefão: Picolé Rei derretendo no calor. 5 estrelas:
+     pegou todas, roupa especial. Plataformas poucas e
+     estratégicas (uma antes de cada pombo), caixas bonitas
+     ?/pedra sobre o chão e só um conjunto bem alto sobre
+     plataforma. Inimigos com os golpes permanentes: caranguejo
+     rosa só sandalhada/coco (pisão tira coração) e bola de
+     areia, cinza 2 golpes e lama, pombo branco só cocô,
+     tartaruga rola. */
+  WORLD_W=15600;ARENA_X=WORLD_W-1300;CHECK_X=7200;
+  var rand=rng(2026);
+  grounds=[{x:-80,y:GY,w:WORLD_W+160,h:H-GY+80,type:"calcada"}];
+  platforms=[];blocks=[];pickups=[];enemies=[];
+  function plat3(x,above,w,type,star){
+    var pl={x:x,y:GY-above,w:w,type:type};
+    platforms.push(pl);
+    for(var i=0;i<3;i++)
+      pickups.push({x:x+w/2+(i-1)*69,y:pl.y-56-Math.sin(i/2*Math.PI)*27,
+        kind:(star&&i===1)?"star":"shell",taken:false,phase:rand()*6,vy:0});
+    return pl;
+  }
+  function boxSet3(x,y,kinds){
+    for(var i=0;i<kinds.length;i++)
+      blocks.push({x:x+i*82,y:y,w:72,h:72,used:false,bump:0,kind:kinds[i]});
+  }
+  function shellArc3(x){
+    for(var j=0;j<3;j++)
+      pickups.push({x:x+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,kind:"shell",
+        taken:false,phase:j+x,vy:0});
+  }
+  function enemy3(kind,x,variant){
+    var isGull=kind==="gull",isTurtle=kind==="turtle";
+    var ey=isGull?GY-(215+rand()*40)*4/3:(isTurtle?GY-59:GY-53);
+    enemies.push({kind:kind,x:x,y:ey,w:isTurtle?83:61,h:isTurtle?59:53,
+      baseX:x,baseY:ey,dir:-1,t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,
+      shootT:0.6+rand()*0.4,leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,
+      spin:0,cool:0,ricT:0,hp:variant==="gray"?2:1,variant:variant,dizzy:0,
+      nextAtk:variant==="gray"?"mud":"sand",
+      fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
+      atkT:1.0,hitDone:false});
+  }
+  /* plataformas estratégicas, baixas e bem espaçadas */
+  plat3(1500,160,300,"wood",true);          /* estrela 1 */
+  plat3(3750,160,300,"wood",false);         /* antes do pombo */
+  var pStar=plat3(5650,170,320,"stone",true); /* estrela 2 */
+  plat3(7900,160,300,"wood",false);         /* antes do pombo */
+  plat3(9900,170,320,"stone",true);         /* estrela 3 */
+  plat3(12100,165,320,"wood",true);         /* estrela 4, antes do pombo */
+  /* caixas bonitas sobre o chão livre, na altura da cabeçada */
+  boxSet3(900,GY-248,["question","stone","question"]);
+  boxSet3(5050,GY-248,["question","stone"]);
+  boxSet3(9200,GY-248,["question","stone","question"]);
+  boxSet3(13500,GY-248,["question","stone"]);
+  /* único conjunto sobre plataforma, bem alto (fundo 200 acima
+     dela): cabeçada pulando de cima da plataforma */
+  boxSet3(pStar.x+83,pStar.y-272,["question","stone"]);
+  /* estrela 5 sobre as caixas da praça, subindo nelas */
+  pickups.push({x:13582,y:GY-365,kind:"star",taken:false,phase:2.6,vy:0});
+  shellArc3(2620);shellArc3(4620);shellArc3(6820);
+  shellArc3(8820);shellArc3(11020);shellArc3(13120);
+  /* coração extra no checkpoint e cocos pelo caminho */
+  pickups.push({x:7380,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
+  [3350,7600,11800].forEach(function(px){
+    pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});
+  });
+  /* inimigos bem separados, um desafio de cada vez */
+  enemy3("crab",2250,"pink");
+  enemy3("turtle",3050);
+  enemy3("gull",4350);
+  enemy3("crab",6450,"gray");
+  enemy3("gull",8500);
+  enemy3("turtle",10650);
+  enemy3("crab",11400,"pink");
+  enemy3("gull",12800);
+  enemies.sort(function(a,b){return a.x-b.x});
+  collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
+  starTotal=pickups.filter(function(pk){return pk.kind==="star"}).length;
+  particles=[];floaters=[];shots=[];eshots=[];
+}
+
 function newHero(x,y){
   return {x:x,y:(y==null?GY:y)-85,w:51,h:85,vx:0,vy:0,facing:1,grounded:true,coyote:0,jumpBuffer:0,
     jumping:false,runPhase:0,punch:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,
@@ -453,7 +545,7 @@ function newHero(x,y){
 }
 function resetGame(lv){
   if(lv)level=lv;
-  if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
+  if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
   hero=newHero(160,level===2?GY-25:GY);
   lastSafe={x:160,y:level===2?GY-25:GY};
   fishHint=false;grayFishHint=false;mudHint=false;waterHint=false;
@@ -464,7 +556,7 @@ function resetGame(lv){
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
   toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;crabHint=false;lastGooAt=-9;
   document.getElementById("overlay").classList.remove("show");
-  toast(level===2?"Fase 2 • 🌊 Maré Subindo • Só pedras e água: pegue as 5 ⭐!":"Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Pegue as 5 ⭐ e ganhe a roupa especial!",3.4);
+  toast(level===3?"Fase 3 • 🍦 Elevador Lacerda e Mercado Modelo • Calor forte: pegue as 5 ⭐!":level===2?"Fase 2 • 🌊 Maré Subindo • Só pedras e água: pegue as 5 ⭐!":"Fase 1 • 🏖️ Calçadão dos Guarda-sóis • Pegue as 5 ⭐ e ganhe a roupa especial!",3.4);
 }
 function respawnAt(x,cocoMin,gy){
   hero=newHero(x,gy);hero.invincible=2;
@@ -491,6 +583,7 @@ window.addEventListener("keydown",function(e){
   else if(e.code==="KeyC"&&!e.repeat){input.powerPressed=true}
   else if(menuOpen&&e.code==="Digit1")startLevel(1);
   else if(menuOpen&&e.code==="Digit2")startLevel(2);
+  else if(menuOpen&&e.code==="Digit3")startLevel(3);
   else if(e.code==="KeyR"){hideMenu();resetGame()}
   else if(e.code==="KeyM")toggleSound();
 });
@@ -524,10 +617,13 @@ function startLevel(lv){initAudio();hideMenu();resetGame(lv)}
 document.getElementById("menuBtn").addEventListener("click",function(){initAudio();showMenu()});
 document.getElementById("level1Btn").addEventListener("click",function(){startLevel(1)});
 document.getElementById("level2Btn").addEventListener("click",function(){startLevel(2)});
+document.getElementById("level3Btn").addEventListener("click",function(){startLevel(3)});
 document.getElementById("againBtn").addEventListener("click",function(){
   initAudio();
   if(state==="won"&&level===1)startLevel(2);
-  else if(state==="won"){resetGame(2);showMenu()}
+  else if(state==="won"&&level===2)startLevel(3);
+  else if(state==="won"){resetGame(3);showMenu()}
+  else if(diedAtBoss&&level===3){respawnAt(WORLD_W-1173,6);toast("Revanche no Picolé Rei! Saia das sombras dos picolés e acerte com o coco!",2.8)}
   else if(diedAtBoss&&level===2){respawnAt(WORLD_W-1330,6,GY-30);toast("Revanche no Peixe Rei! Acerte com o coco quando ele pular!",2.8)}
   else if(diedAtBoss){respawnAt(WORLD_W-1173,6);toast("Revanche na Gaivota Rainha! Acerte com o coco!",2.6)}
   else if(checkpointOn&&level===2){respawnAt(checkpointX,4,GY-35);toast("De volta ao checkpoint, herói!",2.2)}
@@ -563,7 +659,7 @@ function hurt(fromX,gentle){
     state="lost";sfx.lose();
     diedAtBoss=bossActive;
     showOverlay("Quase, herói!",
-      diedAtBoss?(level===2?"O Peixe Rei levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Rainha levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
+      diedAtBoss?(level===3?"O Picolé Rei levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Rei levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Rainha levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
       (checkpointOn?"Quase, herói! Você já passou do checkpoint: respira, toma uma água de coco e volta para o meio da fase, com "+maxHearts+" corações!":
       "Quase, herói! Respira, toma uma água de coco e tenta a fase de novo, com "+maxHearts+" corações. Você consegue!"),
       diedAtBoss?"Revanche no chefão!":(checkpointOn?"Voltar ao checkpoint":"Tentar de novo"));
@@ -662,6 +758,7 @@ function damageBoss(){
     boss.mode="recover";boss.modeT=1.25;
     boss.toX=(hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290;
     if(level===2){boss.mode="dive";boss.modeT=1.15;boss.warn=0}
+    if(level===3){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da praça, derretendo */
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
@@ -673,6 +770,22 @@ function damageBoss(){
   }
 }
 function spawnBoss(){
+  if(level===3){
+    /* Picolé Rei na praça do Mercado Modelo: derretendo no
+       calor forte, pula de um lado para o outro, AVISA com "!"
+       e sombras no chão e joga picolés em arco. Apanhou, fica
+       tonto no canto se recuperando e depois volta a atacar.
+       O life dele cai golpe a golpe, até do super. */
+    boss={x:WORLD_W-750,y:GY-215,w:150,h:215,hp:8,maxHp:8,t:0,warn:0,
+      invuln:0,flash:0,recover:0,baseX:WORLD_W-675,dir:-1,
+      mode:"hop",modeT:0.7,nextAtk:"throw",swoopTargetX:0,targets:[],
+      fromX:0,fromY:0,toX:WORLD_W-750,toY:GY-215,hopP:0,
+      hintedSwoop:false,hintedGoo:false};
+    bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.power();
+    burst(WORLD_W-675,GY-120,["#ff6b9d","#ffd32a","#ffffff"],26,240,520);
+    toast("Picolé Rei derretendo no calor! Saia das sombras e acerte com o coco (C)!",3.4);
+    return;
+  }
   if(level===2){
     /* Peixe Rei na arena de 3 pedras no mar: mergulha, avisa com
        ondulação e "!" e pula em arco de pedra em pedra mirando o
@@ -766,11 +879,15 @@ function update(dt){
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
     if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
+    if(boss&&level===3){boss.y=Math.min(boss.y+300*dt,GY-60)} /* derrete de vez na praça */
     if(winTimer<0){
       state="won";
-      if(level===2)showOverlay("Fase 2 completa!",
-        "Você venceu o Peixe Rei na Maré Subindo! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+      if(level===3)showOverlay("Fase 3 completa!",
+        "Você venceu o Picolé Rei na praça do Mercado Modelo! 🍦🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Voltar ao menu");
+      else if(level===2)showOverlay("Fase 2 completa!",
+        "Você venceu o Peixe Rei na Maré Subindo! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+        "Fase 3: Elevador Lacerda e Mercado Modelo ▶");
       else showOverlay("Fase 1 completa!",
         "Você venceu a Gaivota Rainha e salvou o Calçadão dos Guarda-sóis! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Fase 2: Maré Subindo ▶");
@@ -1376,6 +1493,64 @@ function update(dt){
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:(level===2?GY-215:GY-93),kind:"power",taken:false,phase:0,vy:0})}
   }
 
+  /* chefão da Fase 3: Picolé Rei derretendo na praça do
+     Mercado Modelo. Pula atrás do herói, AVISA com "!" e as
+     sombras no chão e joga 3 picolés em arco nas sombras
+     (alvo travado no aviso). Apanhou, fica tonto no canto
+     longe do herói se recuperando, sem receber dano, e
+     depois volta a atacar. Life golpe a golpe. */
+  if(level===3&&boss&&bossActive&&winTimer<0){
+    boss.t+=dt;
+    if(boss.flash>0)boss.flash-=dt;
+    if(boss.invuln>0)boss.invuln-=dt;
+    if(boss.recover>0)boss.recover-=dt;
+    boss.modeT-=dt;
+    /* derretendo no calor: gotinhas rosa caindo o tempo todo */
+    if(Math.random()<0.5)
+      burst(boss.x+20+Math.random()*(boss.w-40),boss.y+boss.h-58,
+        ["#ff6b9d","#ffb3c8"],1,36,520);
+    if(boss.mode==="recover"){
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
+      boss.y=GY-boss.h;boss.warn=0;
+      if(boss.modeT<=0){boss.mode="hop";boss.modeT=0.55;boss.hopP=0}
+    }else if(boss.mode==="hop"){
+      boss.hopP=Math.min(1,boss.hopP+dt/0.55);
+      boss.y=GY-boss.h-Math.sin(boss.hopP*Math.PI)*48;
+      var bdx3=(hero.x+26)-(boss.x+boss.w/2);
+      if(Math.abs(bdx3)>250)boss.x+=Math.sign(bdx3)*118*dt;
+      boss.x=clamp(boss.x,WORLD_W-1290,WORLD_W-250);
+      if(boss.modeT<=0){
+        boss.mode="warn";boss.modeT=0.65;boss.warn=0.9;boss.y=GY-boss.h;
+        boss.targets=[-195,0,195].map(function(off){
+          return clamp(hero.x+26+off,WORLD_W-1260,WORLD_W-110)});
+        sfx.turtleWarn();
+        if(!boss.hintedGoo){boss.hintedGoo=true;
+          toast("Ele avisou: picolés em arco nas sombras! Saia de baixo delas!",2.8)}
+      }
+    }else if(boss.mode==="warn"){
+      boss.warn=0.9;boss.y=GY-boss.h;
+      if(boss.modeT<=0){
+        boss.warn=0;boss.mode="hop";boss.modeT=0.95;boss.hopP=0;
+        sfx.splat();
+        var pFromX=boss.x+boss.w/2,pFromY=boss.y+52,pGrav=900;
+        boss.targets.forEach(function(tx3,idx3){
+          var pT=clamp(Math.abs(tx3-pFromX)/430,0.7,1.05);
+          eshots.push({kind:"picole",x:pFromX,y:pFromY,
+            vx:(tx3-pFromX)/pT,
+            vy:((GY-14)-pFromY-0.5*pGrav*pT*pT)/pT,
+            life:2.6,grav:pGrav,delay:idx3*0.18,targetX:tx3,groundY:GY,
+            spin:Math.random()*6});
+        });
+        burst(pFromX,pFromY,["#ff6b9d","#ffffff"],12,170,460);
+      }
+    }
+    boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
+    if(boss.mode!=="recover"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    arenaPowerTimer-=dt;
+    if(arenaPowerTimer<=0){arenaPowerTimer=9;
+      pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-93,kind:"power",taken:false,phase:0,vy:0})}
+  }
+
   /* gosma inimiga */
   for(i=eshots.length-1;i>=0;i--){s=eshots[i];
     if(s.delay>0){s.delay-=dt;continue}
@@ -1386,6 +1561,7 @@ function update(dt){
       if(s.kind==="sand"){burst(s.x,landGY-8,["#f2cf7e","#e0aa4e","#fff3c4"],14,200,500);dust(s.x,landGY,6)}
       else if(s.kind==="mud"){burst(s.x,landGY-8,["#8a6a4a","#c9a87a","#6d4c2f"],14,200,500);dust(s.x,landGY,6)}
       else if(s.kind==="water"){burst(s.x,landGY-8,["#bdf1ff","#ffffff"],14,190,500)}
+      else if(s.kind==="picole"){burst(s.x,landGY-8,["#ff6b9d","#ffb3c8","#ffffff"],16,200,500);dust(s.x,landGY,4)}
       else burst(s.x,landGY-8,["#ffffff","#e8f4ff"],12,150,460);
       sfx.splat();
       eshots.splice(i,1);continue;
@@ -1394,7 +1570,7 @@ function update(dt){
     var sh2=20;
     if(overlap(hero,{x:s.x-sh2,y:s.y-sh2,w:sh2*2,h:sh2*2})){
       eshots.splice(i,1);
-      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":"gosma branca!","#ffffff");
+      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":"gosma branca!","#ffffff");
       hurt(s.x,false);if(state!=="playing")return;
     }
   }
@@ -2153,7 +2329,582 @@ function drawForteSaoMarcelo(){
   });
 }
 
+/* ---------- Fase 3: Elevador Lacerda e Mercado Modelo ----------
+   Pelas fotos do Alair: no começo, a calçada do Elevador
+   Lacerda — torre bege alta com ponte ligando à encosta,
+   casarões coloridos de telha e SEM mar nessa parte. Depois
+   da rua, a praça do Mercado Modelo amarelo de frontão, com
+   árvore grande e barraquinhas; aí sim o mar aparece ao lado,
+   com barcos e o Forte de São Marcelo longe. Calor forte:
+   solzão, céu bem azul e carrinhos de picolé pelo caminho. */
+function drawCasarao3(x,baseY,w,h,idx){
+  var cols=["#fff7e8","#ffe9a8","#ffd9d2","#cfeaff","#ffe3ee","#e6f4d7"];
+  var roofCols=["#c95f2e","#e07b39","#a84a24"];
+  ctx.fillStyle=vgrad(baseY-h,baseY,[[0,cols[idx%6]],[1,"#e8dcc2"]]);
+  rr(x,baseY-h,w,h,5);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.45)";ctx.lineWidth=3;
+  rr(x,baseY-h,w,h,5);ctx.stroke();
+  /* telha de barro */
+  ctx.fillStyle=vgrad(baseY-h-30,baseY-h+4,[[0,roofCols[idx%3]],[1,"#8a3d1a"]]);
+  ctx.beginPath();ctx.moveTo(x-8,baseY-h+2);ctx.lineTo(x+w/2,baseY-h-30);
+  ctx.lineTo(x+w+8,baseY-h+2);ctx.closePath();ctx.fill();outline(3);
+  /* janelas de arco com veneziana */
+  var colsN=Math.max(2,Math.floor(w/52)),rowsN=Math.max(2,Math.floor(h/74));
+  for(var r2=0;r2<rowsN;r2++)for(var c2=0;c2<colsN;c2++){
+    var wx=x+22+c2*(w-44)/Math.max(1,colsN-1)-14,wy=baseY-h+34+r2*(h-118)/Math.max(1,rowsN-1);
+    if(rowsN===1)wy=baseY-h+48;
+    ctx.fillStyle="#ffffff";rr(wx-4,wy-4,36,52,14);ctx.fill();
+    ctx.fillStyle="#33566e";rr(wx,wy,28,44,11);ctx.fill();
+    ctx.fillStyle="rgba(143,227,251,0.9)";rr(wx+4,wy+4,20,17,7);ctx.fill();
+    ctx.strokeStyle="rgba(51,86,110,0.7)";ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(wx+14,wy+2);ctx.lineTo(wx+14,wy+42);ctx.stroke();
+  }
+  /* porta e toldinho da loja no térreo */
+  ctx.fillStyle="#5c3418";rr(x+w/2-17,baseY-58,34,58,14);ctx.fill();
+  ctx.fillStyle=idx%2?"#00a896":"#f43f4e";
+  ctx.beginPath();ctx.moveTo(x+w/2-72,baseY-70);ctx.lineTo(x+w/2+72,baseY-70);
+  ctx.lineTo(x+w/2+58,baseY-50);ctx.lineTo(x+w/2-58,baseY-50);ctx.closePath();ctx.fill();outline(2.6);
+  ctx.fillStyle="rgba(255,255,255,0.85)";
+  for(var aw=-3;aw<=3;aw++){circ(x+w/2+aw*20,baseY-50,10);ctx.fill()}
+}
+function drawElevadorLacerda3(cx,baseY,sc){
+  /* torre bege alta com nervuras, cabine no topo e a ponte
+     com janelas ligando à estação da encosta, igual à foto */
+  var tw=118*sc,topY=baseY-468*sc;
+  /* encosta atrás da ponte */
+  ctx.fillStyle=vgrad(baseY-330*sc,baseY,[[0,"#8a9a5b"],[0.55,"#6d7f45"],[1,"#54663a"]]);
+  ctx.beginPath();ctx.moveTo(cx+210*sc,baseY);
+  ctx.lineTo(cx+470*sc,baseY-300*sc);ctx.lineTo(cx+760*sc,baseY-340*sc);
+  ctx.lineTo(cx+760*sc,baseY);ctx.closePath();ctx.fill();
+  for(var i=0;i<26;i++){
+    var hx=cx+(120+hash(i*7)*560)*sc,hy=baseY-(60+hash(i*13)*250)*sc;
+    ctx.save();ctx.globalAlpha=0.5+hash(i)*0.5;
+    fillEll(hx,hy,(13+hash(i*3)*18)*sc,(8+hash(i)*9)*sc,i%3?"#2e7d46":"#57b06a");
+    ctx.restore();
+  }
+  /* casarão branco na encosta */
+  ctx.fillStyle="#ffffff";rr(cx+330*sc,baseY-372*sc,190*sc,64*sc,5);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.5)";ctx.lineWidth=3;
+  rr(cx+330*sc,baseY-372*sc,190*sc,64*sc,5);ctx.stroke();
+  ctx.fillStyle="#c95f2e";
+  ctx.beginPath();ctx.moveTo(cx+322*sc,baseY-370*sc);
+  ctx.lineTo(cx+425*sc,baseY-404*sc);ctx.lineTo(cx+528*sc,baseY-370*sc);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle="#33566e";
+  for(i=0;i<5;i++)rr(cx+(352+i*34)*sc,baseY-348*sc,17*sc,26*sc,7*sc),ctx.fill();
+  /* estação da cidade alta, no fim da ponte */
+  ctx.fillStyle=vgrad(baseY-430*sc,baseY-250*sc,[[0,"#f7efdb"],[1,"#d9cbae"]]);
+  rr(cx+470*sc,baseY-428*sc,190*sc,196*sc,8);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.55)";ctx.lineWidth=3.4;
+  rr(cx+470*sc,baseY-428*sc,190*sc,196*sc,8);ctx.stroke();
+  ctx.fillStyle="#33566e";
+  for(i=0;i<4;i++)for(var j=0;j<3;j++)
+    rr(cx+(492+i*42)*sc,baseY-(404-j*52)*sc,24*sc,34*sc,4),ctx.fill();
+  /* ponte com fileira de janelas */
+  ctx.fillStyle=vgrad(topY+58*sc,topY+128*sc,[[0,"#f7efdb"],[1,"#cdbb98"]]);
+  rr(cx+tw/2-8*sc,topY+62*sc,470*sc,64*sc,6);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.6)";ctx.lineWidth=3.4;
+  rr(cx+tw/2-8*sc,topY+62*sc,470*sc,64*sc,6);ctx.stroke();
+  ctx.fillStyle="#22384f";
+  for(i=0;i<11;i++)rr(cx+(tw/2+16+i*40)*sc,topY+76*sc,26*sc,34*sc,3),ctx.fill();
+  ctx.fillStyle="rgba(143,227,251,0.75)";
+  for(i=0;i<11;i++)rr(cx+(tw/2+19+i*40)*sc,topY+79*sc,20*sc,12*sc,3),ctx.fill();
+  /* torre */
+  ctx.fillStyle=vgrad(topY,baseY,[[0,"#fbf3df"],[0.6,"#efe3c8"],[1,"#d3c09c"]]);
+  rr(cx-tw/2,topY+44*sc,tw,baseY-topY-44*sc,7);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.6)";ctx.lineWidth=3.6;
+  rr(cx-tw/2,topY+44*sc,tw,baseY-topY-44*sc,7);ctx.stroke();
+  ctx.strokeStyle="rgba(150,128,90,0.65)";ctx.lineWidth=3*sc;
+  for(i=-2;i<=2;i++){
+    ctx.beginPath();ctx.moveTo(cx+i*20*sc,topY+140*sc);
+    ctx.lineTo(cx+i*20*sc,baseY-8*sc);ctx.stroke();
+  }
+  /* cabine descendo e subindo na torre */
+  var cabY=topY+(150+((elapsed*26)%250))*sc;
+  ctx.fillStyle="#22384f";rr(cx-30*sc,cabY,60*sc,52*sc,6);ctx.fill();
+  ctx.fillStyle="#8fe3fb";rr(cx-24*sc,cabY+7*sc,48*sc,24*sc,4);ctx.fill();
+  ctx.fillStyle="#f7efdb";rr(cx-30*sc,cabY+38*sc,60*sc,14*sc,4);ctx.fill();
+  /* topo art déco com mirante envidraçado e antena */
+  ctx.fillStyle=vgrad(topY-64*sc,topY+66*sc,[[0,"#fffaf0"],[1,"#e6d7b8"]]);
+  rr(cx-58*sc,topY-6*sc,116*sc,72*sc,7);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.6)";ctx.lineWidth=3.4;
+  rr(cx-58*sc,topY-6*sc,116*sc,72*sc,7);ctx.stroke();
+  ctx.fillStyle="#22384f";
+  for(i=0;i<4;i++)rr(cx+(-48+i*26)*sc,topY+8*sc,19*sc,38*sc,3),ctx.fill();
+  ctx.fillStyle="rgba(143,227,251,0.8)";
+  for(i=0;i<4;i++)rr(cx+(-45+i*26)*sc,topY+11*sc,13*sc,14*sc,3),ctx.fill();
+  ctx.fillStyle="#f7efdb";rr(cx-30*sc,topY-58*sc,60*sc,54*sc,6);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.55)";rr(cx-30*sc,topY-58*sc,60*sc,54*sc,6);ctx.stroke();
+  strokePath([[cx,topY-58*sc],[cx,topY-104*sc]],3.6*sc,"#8a7a5c");
+  fillEll(cx,topY-108*sc,5*sc,5*sc,"#f43f4e");
+  /* base da torre com entrada */
+  ctx.fillStyle="#e9dcbf";rr(cx-86*sc,baseY-92*sc,172*sc,92*sc,7);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.6)";ctx.lineWidth=3.4;
+  rr(cx-86*sc,baseY-92*sc,172*sc,92*sc,7);ctx.stroke();
+  ctx.fillStyle="#22384f";rr(cx-27*sc,baseY-72*sc,54*sc,72*sc,20*sc);ctx.fill();
+  ctx.fillStyle="#fffaf0";rr(cx-132*sc,baseY-132*sc,264*sc,34*sc,10*sc);ctx.fill();
+  ctx.strokeStyle="rgba(90,74,50,0.65)";ctx.lineWidth=3;
+  rr(cx-132*sc,baseY-132*sc,264*sc,34*sc,10*sc);ctx.stroke();
+  ctx.fillStyle="#083763";ctx.font="700 "+Math.round(20*sc)+"px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("ELEVADOR LACERDA",cx,baseY-114*sc);
+  ctx.textAlign="left";
+}
+function drawMercadoModelo3(cx,baseY,sc){
+  /* Mercado Modelo amarelo da foto: frontão triangular com
+     brasão redondo e o nome, janelas de grade, portas de arco
+     com moldura de pedra e telhado de telha dos lados */
+  var w=1040*sc,bodyTop=baseY-292*sc,apexY=baseY-432*sc;
+  /* telhado lateral de telha */
+  ctx.fillStyle=vgrad(apexY,bodyTop,[[0,"#d98a4a"],[1,"#a85a28"]]);
+  ctx.beginPath();ctx.moveTo(cx-w/2-26*sc,bodyTop+6*sc);
+  ctx.lineTo(cx,apexY-8*sc);ctx.lineTo(cx+w/2+150*sc,bodyTop-52*sc);
+  ctx.lineTo(cx+w/2+150*sc,bodyTop+6*sc);ctx.closePath();ctx.fill();outline(3.4);
+  ctx.save();ctx.globalAlpha=0.35;ctx.strokeStyle="#7c3d14";ctx.lineWidth=2.6;
+  for(var i=0;i<12;i++){
+    ctx.beginPath();ctx.moveTo(cx-w/2+i*w/11,bodyTop);
+    ctx.lineTo(cx+(i-5.5)*34*sc,apexY+16*sc);ctx.stroke();
+  }
+  ctx.restore();
+  /* corpo amarelo */
+  ctx.fillStyle=vgrad(bodyTop,baseY,[[0,"#ffe27a"],[0.55,"#ffd94d"],[1,"#f2bc2e"]]);
+  rr(cx-w/2,bodyTop,w,baseY-bodyTop,6);ctx.fill();outline(4);
+  /* frontão */
+  ctx.fillStyle=vgrad(apexY,bodyTop,[[0,"#fff0a0"],[1,"#ffd94d"]]);
+  ctx.beginPath();ctx.moveTo(cx-w/2-14*sc,bodyTop+4*sc);
+  ctx.lineTo(cx,apexY);ctx.lineTo(cx+w/2+14*sc,bodyTop+4*sc);
+  ctx.closePath();ctx.fill();outline(4);
+  ctx.strokeStyle="rgba(255,255,255,0.95)";ctx.lineWidth=5*sc;ctx.lineJoin="round";
+  ctx.beginPath();ctx.moveTo(cx-w/2+36*sc,bodyTop-16*sc);
+  ctx.lineTo(cx,apexY+34*sc);ctx.lineTo(cx+w/2-36*sc,bodyTop-16*sc);ctx.stroke();
+  /* brasão redondo e nome */
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=5*sc;
+  circ(cx,apexY+78*sc,34*sc);ctx.stroke();
+  circ(cx,apexY+78*sc,24*sc);ctx.stroke();
+  drawStarShape(cx,apexY+78*sc,15*sc,0.2);
+  ctx.fillStyle="#3d3418";ctx.font="700 "+Math.round(40*sc)+"px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("MERCADO  MODELO",cx,bodyTop-34*sc);
+  ctx.textAlign="left";
+  /* faixa branca e janelas de grade do andar de cima */
+  ctx.fillStyle="#ffffff";ctx.fillRect(cx-w/2,bodyTop+16*sc,w,9*sc);
+  for(i=0;i<6;i++){
+    var wx=cx-w/2+(110+i*164)*sc;
+    ctx.fillStyle="#cbb98f";rr(wx-34*sc,bodyTop+44*sc,68*sc,84*sc,5);ctx.fill();
+    ctx.fillStyle="#22384f";rr(wx-25*sc,bodyTop+53*sc,50*sc,66*sc,4);ctx.fill();
+    ctx.strokeStyle="rgba(143,227,251,0.55)";ctx.lineWidth=2.2;
+    for(var g2=1;g2<4;g2++){
+      ctx.beginPath();ctx.moveTo(wx-25*sc+g2*12.5*sc,bodyTop+53*sc);
+      ctx.lineTo(wx-25*sc+g2*12.5*sc,bodyTop+119*sc);ctx.stroke();
+    }
+  }
+  ctx.fillStyle="#ffffff";ctx.fillRect(cx-w/2,bodyTop+142*sc,w,9*sc);
+  /* portas de arco com moldura de pedra */
+  for(i=0;i<5;i++){
+    var dx=cx-w/2+(130+i*195)*sc;
+    ctx.fillStyle="#b8a888";rr(dx-52*sc,bodyTop+166*sc,104*sc,baseY-bodyTop-166*sc,40*sc);ctx.fill();
+    ctx.fillStyle="#173a2e";rr(dx-40*sc,bodyTop+178*sc,80*sc,baseY-bodyTop-178*sc,32*sc);ctx.fill();
+    ctx.fillStyle="rgba(255,226,122,0.5)";rr(dx-40*sc,bodyTop+178*sc,80*sc,26*sc,13*sc);ctx.fill();
+  }
+  /* mastro com bandeirinha no frontão */
+  strokePath([[cx,apexY+96*sc],[cx,baseY-150*sc]],4*sc,"#8a7a5c");
+  var fw=Math.sin(elapsed*5)*4*sc;
+  ctx.fillStyle="#1e9e57";
+  ctx.beginPath();ctx.moveTo(cx,apexY+100*sc);
+  ctx.quadraticCurveTo(cx+30*sc,apexY+106*sc+fw,cx+56*sc,apexY+114*sc+fw);
+  ctx.quadraticCurveTo(cx+28*sc,apexY+122*sc+fw,cx,apexY+126*sc);
+  ctx.closePath();ctx.fill();
+  fillEll(cx+27*sc,apexY+113*sc+fw*0.7,8*sc,8*sc,"#ffd32a");
+}
+function drawForteLonge3(cx,cy,sc){
+  /* Forte de São Marcelo longe no mar, redondinho */
+  ctx.save();ctx.globalAlpha=0.3;fillEll(cx,cy+52*sc,150*sc,16*sc,"#035d96");ctx.restore();
+  ctx.fillStyle=vgrad(cy-30*sc,cy+52*sc,[[0,"#a3937a"],[1,"#54452f"]]);
+  ell(cx,cy+16*sc,138*sc,44*sc);ctx.fill();
+  ctx.strokeStyle="rgba(60,48,30,0.6)";ctx.lineWidth=3;
+  ell(cx,cy+16*sc,138*sc,44*sc);ctx.stroke();
+  ctx.fillStyle=vgrad(cy-34*sc,cy+20*sc,[[0,"#d9cdb2"],[1,"#97866a"]]);
+  ell(cx,cy-8*sc,138*sc,32*sc);ctx.fill();
+  ctx.strokeStyle="rgba(60,48,30,0.55)";ell(cx,cy-8*sc,138*sc,32*sc);ctx.stroke();
+  ctx.fillStyle="#c9bda6";ell(cx,cy-6*sc,92*sc,21*sc);ctx.fill();
+  ctx.fillStyle="#e8dcc2";ell(cx,cy-4*sc,58*sc,14*sc);ctx.fill();
+  drawMiniPalm(cx-92*sc,cy-14*sc,58*sc,-14*sc);
+  drawMiniPalm(cx+96*sc,cy-16*sc,64*sc,15*sc);
+  strokePath([[cx,cy-14*sc],[cx,cy-66*sc]],3.4,"#7c4520");
+  ctx.fillStyle="#1e9e57";
+  ctx.beginPath();ctx.moveTo(cx,cy-66*sc);ctx.lineTo(cx+30*sc,cy-58*sc);
+  ctx.lineTo(cx,cy-50*sc);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=3.4;ctx.lineCap="round";
+  for(var i=0;i<4;i++){
+    var fx=cx-110*sc+i*72*sc+Math.sin(elapsed*2.4+i)*5;
+    ctx.beginPath();ctx.moveTo(fx,cy+52*sc);
+    ctx.quadraticCurveTo(fx+20*sc,cy+45*sc,fx+42*sc,cy+52*sc);ctx.stroke();
+  }
+}
+function drawBackground3(){
+  /* céu de calor forte */
+  ctx.fillStyle=vgrad(0,620,[[0,"#0878d8"],[0.42,"#25a8f2"],[0.78,"#8fe3fb"],[1,"#fff0c2"]]);
+  ctx.fillRect(0,0,W,620);
+  var sx=W-152-(cam*0.03)%50,sy=104;
+  ctx.fillStyle=rgrad(sx,sy,10,230,[[0,"rgba(255,246,180,0.98)"],[0.3,"rgba(255,220,90,0.5)"],[1,"rgba(255,220,90,0)"]]);
+  circ(sx,sy,230);ctx.fill();
+  ctx.save();ctx.translate(sx,sy);ctx.rotate(elapsed*0.06);
+  ctx.fillStyle="rgba(255,226,110,0.55)";
+  for(var r=0;r<12;r++){ctx.rotate(Math.PI/6);ctx.beginPath();
+    ctx.moveTo(66,-8);ctx.lineTo(104,0);ctx.lineTo(66,8);ctx.closePath();ctx.fill()}
+  ctx.restore();
+  ctx.fillStyle=rgrad(sx-16,sy-18,5,66,[[0,"#fffbe0"],[0.55,"#ffe45e"],[1,"#ffb52e"]]);
+  circ(sx,sy,62);ctx.fill();
+  ctx.strokeStyle="rgba(230,140,20,0.6)";ctx.lineWidth=4;ctx.stroke();
+  fillEll(sx-20,sy-25,19,11,"rgba(255,255,255,0.8)");
+  var i,cx;
+  for(i=0;i<5;i++){cx=pxSnap(((i*421-cam*0.14+elapsed*(4+i))%(W+300)+(W+300))%(W+300)-160);
+    cloud(cx,66+(i%3)*54,i%2?0.66:0.92,0.94)}
+  /* o mar só abre na parte do Mercado Modelo */
+  var seaOpen=clamp((cam-9300)/2200,0,1);
+  seaOpen=seaOpen*seaOpen*(3-2*seaOpen);
+  if(seaOpen>0){
+    var seaEdge=W-seaOpen*(W+240);
+    ctx.save();ctx.beginPath();ctx.rect(seaEdge,392,W-seaEdge+10,222);ctx.clip();
+    ctx.fillStyle=vgrad(392,614,[[0,"#2fd4c4"],[0.35,"#12b5c9"],[0.75,"#0793c4"],[1,"#0473ad"]]);
+    ctx.fillRect(seaEdge,392,W-seaEdge+10,222);
+    ctx.fillStyle="rgba(255,255,255,0.55)";ctx.fillRect(seaEdge,392,W-seaEdge+10,4);
+    for(i=0;i<40;i++){
+      var wx=pxSnap(((i*97+hash(i)*60-cam*0.5+Math.sin(elapsed*1.7+i)*7)%(W+120)+(W+120))%(W+120)-60);
+      var wy=414+(i%7)*25+hash(i+40)*12;
+      ctx.save();ctx.globalAlpha=0.3+hash(i+9)*0.5;
+      ctx.strokeStyle=i%4?"#8feaff":"#ffffff";ctx.lineWidth=3;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(wx,wy);
+      ctx.quadraticCurveTo(wx+16,wy-5,wx+34+hash(i)*26,wy);ctx.stroke();ctx.restore();
+    }
+    /* Forte de São Marcelo e barquinhos longe */
+    var forteX=W-196+(1-seaOpen)*260-Math.max(0,cam-12800)*0.04;
+    drawForteLonge3(forteX,478,Math.min(1,W/1200));
+    drawMiniBoat(W*0.62+Math.sin(elapsed*1.4)*8,528,0.72,1,"#ff7a6b");
+    drawMiniBoat(W*0.86+Math.cos(elapsed*1.2)*9,556,0.6,-1,"#2ee6a8");
+    drawMiniBoat(W*0.4+Math.sin(elapsed+2)*7,566,0.52,1,"#ffd32a");
+    ctx.restore();
+  }
+  /* encosta e casarões da calçada do elevador (sem mar) */
+  if(seaOpen<1){
+    ctx.save();ctx.globalAlpha=1-seaOpen*0.92;
+    var hillShift=-seaOpen*420-cam*0.05;
+    ctx.fillStyle=vgrad(240,610,[[0,"#7fae56"],[0.6,"#55863c"],[1,"#3d6b2e"]]);
+    ctx.beginPath();ctx.moveTo(-30+hillShift,610);ctx.lineTo(-30+hillShift,430);
+    ctx.quadraticCurveTo(W*0.3+hillShift,300,W*0.62+hillShift,330);
+    ctx.quadraticCurveTo(W*0.9+hillShift,300,W+180+hillShift,420);
+    ctx.lineTo(W+180+hillShift,610);ctx.closePath();ctx.fill();
+    for(i=0;i<44;i++){
+      var tx2=hash(i*17)*(W+260)-60+hillShift,ty2=340+hash(i*23)*190;
+      ctx.save();ctx.globalAlpha=0.35+hash(i)*0.5;
+      fillEll(tx2,ty2,12+hash(i*3)*20,8+hash(i*7)*10,i%3?"#2e7d46":"#7ce38b");
+      ctx.restore();
+    }
+    ctx.restore();
+    /* fileira de casarões coloridos atrás da calçada */
+    var startI=Math.max(0,Math.floor((cam*0.68-420)/360));
+    for(i=startI;i<startI+9;i++){
+      var anchor=i*360;
+      if(anchor>7600)continue; /* a rua abre para a praça e o mar */
+      var bx=anchor-cam*0.68;
+      if(bx<-430||bx>W+60)continue;
+      var bw=288+hash(i*3)*48,bh=208+hash(i*13)*88;
+      drawCasarao3(bx,GY+4,bw,bh,i);
+    }
+    /* o Elevador Lacerda logo no começo da fase */
+    var esc=Math.min(1,W/1150);
+    var ex=W*0.6-cam*0.9;
+    if(ex>-760*esc)drawElevadorLacerda3(ex,GY+4,esc);
+  }
+  /* Mercado Modelo chegando e ficando atrás da arena */
+  var msc=Math.min(1,W/1150);
+  var mcx=W*0.36+(14320-cam)*0.92;
+  if(mcx>-620*msc&&mcx<W+720*msc)drawMercadoModelo3(mcx,GY+4,msc);
+  /* tremulação do calor sobre a calçada */
+  ctx.save();ctx.globalAlpha=0.16;ctx.strokeStyle="#ffffff";ctx.lineWidth=3;ctx.lineCap="round";
+  for(i=0;i<7;i++){
+    var hx2=((i*197+elapsed*36)%(W+160))-80;
+    ctx.beginPath();ctx.moveTo(hx2,GY-16);
+    ctx.quadraticCurveTo(hx2+12,GY-44,hx2+2,GY-72);ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawGround3(){
+  /* calçada e praça de mosaico português: pedra clara com
+     ondas pretas, juntas das placas e meio-fio com asfalto
+     embaixo, igual às fotos do elevador e do mercado */
+  ctx.fillStyle=vgrad(GY,H,[[0,"#f7ead0"],[0.35,"#ecd9b4"],[0.78,"#d9bd8f"],[1,"#b8935c"]]);
+  ctx.fillRect(0,GY,W,H-GY);
+  ctx.fillStyle="rgba(255,255,255,0.6)";ctx.fillRect(0,GY,W,5);
+  /* ondas do mosaico português */
+  var start=Math.floor(cam/260)*260;
+  for(var wx=start;wx<cam+W+260;wx+=260){
+    var x=wx-cam;
+    ctx.fillStyle="#2b2b33";
+    ctx.beginPath();ctx.moveTo(x,GY+64);
+    ctx.quadraticCurveTo(x+65,GY+6,x+130,GY+48);
+    ctx.quadraticCurveTo(x+195,GY+6,x+260,GY+64);
+    ctx.lineTo(x+260,GY+82);ctx.quadraticCurveTo(x+195,GY+28,x+130,GY+68);
+    ctx.quadraticCurveTo(x+65,GY+28,x,GY+82);ctx.closePath();ctx.fill();
+    ctx.save();ctx.globalAlpha=0.5;fillEll(x+130,GY+96,54,9,"#2b2b33");ctx.restore();
+  }
+  /* juntas e pedrinhas */
+  ctx.strokeStyle="rgba(140,110,70,0.45)";ctx.lineWidth=2.6;
+  var s0=Math.floor(cam/130)*130;
+  for(wx=s0;wx<cam+W+130;wx+=130){
+    ctx.beginPath();ctx.moveTo(wx-cam,GY+6);ctx.lineTo(wx-cam-16,H-38);ctx.stroke();
+  }
+  for(var i=0;i<26;i++){
+    var gx=pxSnap(((i*83+hash(i)*44-cam)%(W+100)+(W+100))%(W+100)-50);
+    ctx.save();ctx.globalAlpha=0.4;
+    fillEll(gx,GY+18+hash(i*7)*62,4+hash(i)*6,2.4,hash(i)>0.5?"#b8935c":"#fff7e8");
+    ctx.restore();
+  }
+  /* meio-fio e asfalto da rua embaixo */
+  ctx.fillStyle="#9aa7b4";ctx.fillRect(0,H-42,W,10);
+  ctx.fillStyle=vgrad(H-32,H,[[0,"#3d4754"],[1,"#232a33"]]);
+  ctx.fillRect(0,H-32,W,32);
+  ctx.fillStyle="#ffd94d";
+  var d0=Math.floor(cam/150)*150;
+  for(wx=d0;wx<cam+W+150;wx+=150)ctx.fillRect(wx-cam,H-19,74,6);
+}
+function drawTree3(x,scale){
+  var sx=x-cam;if(sx<-260||sx>W+260)return;
+  softShadow(sx+16,GY+8,104*scale,0.22);
+  strokePath([[sx,GY+4],[sx-8*scale,GY-118*scale]],30*scale,"#6d4c2f");
+  strokePath([[sx-6*scale,GY-104*scale],[sx-74*scale,GY-168*scale]],16*scale,"#7c5a36");
+  strokePath([[sx-4*scale,GY-112*scale],[sx+72*scale,GY-176*scale]],15*scale,"#7c5a36");
+  var blobs=[[-86,-196,74],[0,-238,92],[88,-200,76],[-38,-168,66],[46,-164,64],[0,-196,80]];
+  for(var i=0;i<blobs.length;i++){
+    var bx=sx+blobs[i][0]*scale,by=GY+blobs[i][1]*scale,br=blobs[i][2]*scale;
+    ctx.fillStyle=rgrad(bx-br*0.35,by-br*0.4,4,br,[[0,"#57c96e"],[0.6,"#2e9e4f"],[1,"#1e7a3c"]]);
+    circ(bx,by,br);ctx.fill();
+  }
+  for(i=0;i<16;i++){
+    var lx=sx+(hash(i*7+x)-0.5)*230*scale,ly=GY-(150+hash(i*13+x)*130)*scale;
+    fillEll(lx,ly,13*scale,7*scale,i%2?"rgba(124,227,139,0.8)":"rgba(255,240,150,0.55)");
+  }
+}
+function drawPicoleCart3(x,label){
+  var sx=x-cam;if(sx<-240||sx>W+240)return;
+  softShadow(sx,GY+8,104,0.24);
+  /* guarda-sol colorido do carrinho */
+  strokePath([[sx+34,GY-92],[sx+34,GY-238]],8,"#7c4520");
+  var cols=["#ff4757","#ffd32a","#00c2a8","#ff6b9d"];
+  for(var i=0;i<8;i++){
+    ctx.fillStyle=cols[i%4];
+    ctx.beginPath();ctx.moveTo(sx+34,GY-252);
+    ctx.quadraticCurveTo(sx+34+(i-3.5)*34,GY-238,sx+34+(i-4)*34,GY-206);
+    ctx.quadraticCurveTo(sx+34+(i-3)*34,GY-220,sx+34,GY-252);
+    ctx.closePath();ctx.fill();outline(2.6);
+  }
+  fillEll(sx+34,GY-256,8,8,"#ffd32a");
+  /* caixa térmica do picolé */
+  ctx.fillStyle=vgrad(GY-128,GY-34,[[0,"#ffffff"],[0.5,"#d9f1ff"],[1,"#8fcbe8"]]);
+  rr(sx-92,GY-128,184,96,14);ctx.fill();outline(4);
+  ctx.fillStyle="#f43f4e";rr(sx-92,GY-128,184,30,14);ctx.fill();outline(3.4);
+  ctx.fillStyle="#ffffff";ctx.font="700 25px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(label,sx,GY-112);
+  ctx.textAlign="left";
+  /* picolés desenhados na caixa */
+  [-58,-20,20,58].forEach(function(off,idx){
+    ctx.save();ctx.translate(sx+off,GY-66);ctx.rotate((idx-1.5)*0.14);
+    ctx.fillStyle=cols[idx%4];rr(-11,-24,22,36,10);ctx.fill();outline(2.8);
+    ctx.fillStyle="#e8c39a";rr(-3,10,6,16,3);ctx.fill();
+    ctx.restore();
+  });
+  fillEll(sx-58,GY-24,19,19,"#2b2b33");fillEll(sx-58,GY-24,8,8,"#d7e6f2");
+  fillEll(sx+62,GY-24,19,19,"#2b2b33");fillEll(sx+62,GY-24,8,8,"#d7e6f2");
+  strokePath([[sx+92,GY-96],[sx+128,GY-70]],9,"#7c4520");
+}
+function drawStall3(x,label,color){
+  var sx=x-cam;if(sx<-280||sx>W+280)return;
+  softShadow(sx,GY+8,126,0.22);
+  strokePath([[sx-104,GY],[sx-104,GY-178]],10,"#7c4520");
+  strokePath([[sx+104,GY],[sx+104,GY-178]],10,"#7c4520");
+  /* toldo listrado */
+  for(var i=0;i<8;i++){
+    ctx.fillStyle=i%2?"#ffffff":color;
+    ctx.beginPath();ctx.moveTo(sx-132+i*33,GY-178);
+    ctx.lineTo(sx-99+i*33,GY-178);ctx.lineTo(sx-88+i*33,GY-216);
+    ctx.lineTo(sx-121+i*33,GY-216);ctx.closePath();ctx.fill();outline(2.6);
+  }
+  ctx.fillStyle="#fff7e8";rr(sx-72,GY-252,144,38,12);ctx.fill();outline(3.4);
+  ctx.fillStyle="#083763";ctx.font="700 24px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(label,sx,GY-232);ctx.textAlign="left";
+  /* balcão com caixas de fruta e garrafinhas */
+  ctx.fillStyle=vgrad(GY-104,GY,[[0,"#d18a4a"],[1,"#7c4520"]]);
+  rr(sx-112,GY-104,224,104,10);ctx.fill();outline(4);
+  var fruit=["#ff9f1a","#ffd32a","#ff4757","#2ecc71"];
+  for(i=0;i<9;i++)fillEll(sx-84+i*21,GY-116-(i%2)*10,13,12,fruit[i%4]);
+  for(i=0;i<4;i++){
+    ctx.fillStyle=fruit[(i+1)%4];rr(sx+44+i*17,GY-148,12,34,5);ctx.fill();outline(2.4);
+  }
+  ctx.fillStyle="#c98a4b";rr(sx-150,GY-56,58,56,7);ctx.fill();outline(3.4);
+  for(i=0;i<4;i++)fillEll(sx-134+(i%2)*26,GY-66-Math.floor(i/2)*18,13,12,fruit[i%4]);
+}
+function drawLamp3(x){
+  var sx=x-cam;if(sx<-90||sx>W+90)return;
+  softShadow(sx,GY+7,42,0.18);
+  strokePath([[sx,GY],[sx,GY-238]],9,"#33566e");
+  strokePath([[sx,GY-238],[sx+44,GY-252]],8,"#33566e");
+  ctx.fillStyle=rgrad(sx+50,GY-248,2,30,[[0,"rgba(255,246,180,0.95)"],[1,"rgba(255,220,90,0)"]]);
+  circ(sx+50,GY-248,30);ctx.fill();
+  ctx.fillStyle="#fff3a0";rr(sx+36,GY-260,28,20,8);ctx.fill();outline(3);
+  ctx.fillStyle="#33566e";rr(sx-13,GY-64,26,64,7);ctx.fill();
+}
+function drawDecor3(){
+  /* carrinhos de picolé, barraquinhas, árvores e postes da
+     calçada do elevador até a praça do Mercado Modelo;
+     arena do Picolé Rei limpa para lutar */
+  var spots=[
+    ["cart",430,"PICOLÉ"],["tree",1250,0.92],["stall",2680,"COCO GELADO","#00a896"],
+    ["tree",4780,1.02],["cart",6020,"PICOLÉ"],["stall",7020,"AÇAÍ","#7b2d8b"],
+    ["tree",8220,0.98],["cart",9580,"SORVETE"],["tree",11200,1.14],
+    ["stall",11860,"ARTESANATO","#f43f4e"],["tree",12640,1.2],["cart",13920,"PICOLÉ"]
+  ];
+  for(var i=0;i<spots.length;i++){
+    var kind=spots[i][0],x=spots[i][1];
+    if(x>ARENA_X-420)continue;
+    if(kind==="cart")drawPicoleCart3(x,spots[i][2]);
+    else if(kind==="tree")drawTree3(x,spots[i][2]);
+    else drawStall3(x,spots[i][2],spots[i][3]);
+  }
+  for(var lx=1750;lx<WORLD_W-1500;lx+=1450)drawLamp3(lx);
+}
+function drawPicoleShape3(x,y,sc,rot,color){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);ctx.scale(sc,sc);
+  ctx.fillStyle=vgrad(-30,18,[[0,"#ffb3c8"],[0.5,color||"#ff6b9d"],[1,"#e7548c"]]);
+  rr(-17,-32,34,52,16);ctx.fill();outline(3.4);
+  ctx.fillStyle="rgba(255,255,255,0.65)";rr(-11,-27,9,34,5);ctx.fill();
+  ctx.fillStyle="#e8c39a";rr(-4,18,8,22,4);ctx.fill();outline(2.6);
+  ctx.restore();
+}
+function drawBossPicole(){
+  if(!boss)return;
+  var deathA=state==="won"?0:(winTimer>=0?clamp((winTimer-0.85)/0.75,0,1):1);
+  if(deathA<=0)return;
+  var cx=boss.x-cam+boss.w/2;
+  if(cx<-300||cx>W+300)return;
+  var dizzy=boss.recover>0||winTimer>=0;
+  /* poça derretida na praça, maior conforme o life cai */
+  var melt=1-boss.hp/boss.maxHp;
+  ctx.save();ctx.globalAlpha=0.55*deathA;
+  fillEll(cx,GY+10,86+melt*66,13+melt*6,"#ff8fb8");
+  fillEll(cx-52,GY+13,34,8,"#ffb3c8");fillEll(cx+58,GY+14,28,7,"#ffb3c8");
+  ctx.restore();
+  /* sombras dos picolés do aviso, no chão da praça */
+  if(boss.mode==="warn"&&boss.targets){
+    var wp=0.6+Math.sin(elapsed*14)*0.4;
+    boss.targets.forEach(function(tx3){
+      ctx.save();ctx.globalAlpha=0.3+wp*0.32;
+      fillEll(tx3-cam,GY+8,54,13,"#e7548c");ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle="#e7548c";ctx.lineWidth=4.6;
+      ell(tx3-cam,GY+8,54,13);ctx.stroke();
+      ell(tx3-cam,GY+8,54*(0.55+wp*0.2),8);ctx.stroke();ctx.restore();
+    });
+  }
+  ctx.save();
+  ctx.globalAlpha=deathA*((boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1);
+  ctx.translate(cx,boss.y);
+  var squashY=winTimer>=0?0.45+0.55*deathA:1+Math.sin(elapsed*6)*0.015;
+  ctx.scale(boss.dir,squashY);
+  /* bracinhos: no aviso, levanta os picolés para jogar */
+  var armUp=boss.mode==="warn"?-1:0.35;
+  strokePath([[-58,84],[-102,84+armUp*62]],17,"#e7548c");
+  strokePath([[58,84],[102,84+armUp*62]],17,"#e7548c");
+  fillEll(-104,82+armUp*64,15,15,"#ffb3c8");circ(-104,82+armUp*64,15);outline(3.4);
+  fillEll(104,82+armUp*64,15,15,"#ffb3c8");circ(104,82+armUp*64,15);outline(3.4);
+  if(boss.mode==="warn"){
+    drawPicoleShape3(-112,44,0.92,-0.35,"#ff4757");
+    drawPicoleShape3(112,44,0.92,0.35,"#00c2a8");
+    drawPicoleShape3(0,-6,0.8,0,"#ffd32a");
+  }
+  /* corpo de picolé de morango derretendo */
+  ctx.fillStyle=vgrad(0,168,[[0,"#ffb3c8"],[0.42,"#ff6b9d"],[1,"#e7548c"]]);
+  rr(-70,0,140,166,52);ctx.fill();outline(5);
+  ctx.save();rr(-70,0,140,166,52);ctx.clip();
+  ctx.fillStyle="rgba(255,255,255,0.5)";rr(-52,14,26,118,13);ctx.fill();
+  ctx.fillStyle="rgba(194,58,114,0.45)";
+  [-30,2,34].forEach(function(off){rr(off,8,13,150,7);ctx.fill()});
+  /* gotas escorrendo */
+  for(var i=0;i<5;i++){
+    var dripX=-52+i*26,dripL=26+((elapsed*46+i*37)%54)+melt*26;
+    ctx.fillStyle="#ff8fb8";
+    rr(dripX,120,15,dripL,8);ctx.fill();
+    fillEll(dripX+7.5,122+dripL,9,11,"#ff8fb8");
+  }
+  ctx.restore();
+  /* palito e sapatinhos */
+  ctx.fillStyle=vgrad(158,216,[[0,"#f0d0a0"],[1,"#c99a5e"]]);
+  rr(-15,156,30,58,9);ctx.fill();outline(4);
+  ctx.fillStyle="#1463b8";
+  ell(-42,210,30,13);ctx.fill();outline(3.6);
+  ell(42,210,30,13);ctx.fill();outline(3.6);
+  ctx.fillStyle="#ffffff";rr(-66,198,48,9,5);ctx.fill();rr(18,198,48,9,5);ctx.fill();
+  /* rosto bravo suando no calor */
+  if(dizzy){
+    strokePath([[-38,52],[-18,72]],6,INK);strokePath([[-18,52],[-38,72]],6,INK);
+    strokePath([[18,52],[38,72]],6,INK);strokePath([[38,52],[18,72]],6,INK);
+    ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.lineCap="round";
+    ctx.beginPath();ctx.arc(0,104,15,Math.PI*1.1,Math.PI*1.9);ctx.stroke();
+  }else{
+    fillEll(-28,62,14,16,"#ffffff");fillEll(28,62,14,16,"#ffffff");
+    circ(-28,62,14);outline(3.4);circ(28,62,14);outline(3.4);
+    var look=clamp((hero.x+26-(boss.x+boss.w/2))/90,-4,4)*boss.dir;
+    fillEll(-28+look,65,6,7,INK);fillEll(28+look,65,6,7,INK);
+    fillEll(-30+look,61,2.2,2.2,"#fff");fillEll(26+look,61,2.2,2.2,"#fff");
+    strokePath([[-44,40],[-14,52]],7,INK);
+    strokePath([[44,40],[14,52]],7,INK);
+    ctx.strokeStyle=INK;ctx.lineWidth=5.4;ctx.lineCap="round";
+    ctx.beginPath();ctx.arc(0,112,17,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+    ctx.fillStyle="#ffffff";
+    ctx.beginPath();ctx.moveTo(-12,102);ctx.lineTo(-4,102);ctx.lineTo(-8,114);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(4,102);ctx.lineTo(12,102);ctx.lineTo(8,114);ctx.closePath();ctx.fill();
+  }
+  fillEll(-50,92,12,8,"rgba(255,71,87,0.65)");
+  fillEll(50,92,12,8,"rgba(255,71,87,0.65)");
+  /* gotas de suor voando */
+  for(i=0;i<3;i++){
+    var sa=elapsed*3.4+i*2.1;
+    ctx.save();ctx.globalAlpha=0.85;
+    fillEll(Math.cos(sa)*88,34+Math.sin(sa)*22,6,9,"#8fe3fb");
+    ctx.restore();
+  }
+  ctx.restore();
+  /* coroa do Picolé Rei, torta quando tonto */
+  ctx.save();ctx.globalAlpha=deathA;
+  ctx.translate(cx,boss.y-16*(winTimer>=0?deathA:1));
+  ctx.rotate(dizzy?Math.sin(elapsed*9)*0.16:Math.sin(elapsed*2.6)*0.05);
+  ctx.fillStyle=vgrad(-42,12,[[0,"#ffe45e"],[1,"#f59e0b"]]);
+  ctx.beginPath();
+  ctx.moveTo(-42,12);ctx.lineTo(-47,-30);ctx.lineTo(-22,-8);ctx.lineTo(0,-46);
+  ctx.lineTo(22,-8);ctx.lineTo(47,-30);ctx.lineTo(42,12);ctx.closePath();ctx.fill();outline(4.4);
+  [[-47,-35],[0,-53],[47,-35]].forEach(function(pt){
+    fillEll(pt[0],pt[1],8,8,"#ffd32a");circ(pt[0],pt[1],8);outline(3);});
+  fillEll(-21,0,7,7,"#f43f4e");fillEll(0,-4,8.5,8.5,"#00c2a8");fillEll(21,0,7,7,"#1e90ff");
+  ctx.restore();
+  if(boss.warn>0){
+    ctx.fillStyle="#f43f4e";ctx.font="700 52px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
+    var byy=boss.y-92+Math.sin(elapsed*12)*4;
+    ctx.strokeText("!",cx,byy);ctx.fillText("!",cx,byy);ctx.textAlign="left";
+  }
+  if(dizzy){
+    ctx.save();ctx.globalAlpha=deathA;
+    for(var s2=0;s2<3;s2++){
+      var a2=elapsed*4.4+s2*2.1;
+      drawStarShape(cx+Math.cos(a2)*58,boss.y-58+Math.sin(a2)*11,12,a2);
+    }
+    ctx.restore();
+  }
+}
+
 function drawBackground(){
+  if(level===3){drawBackground3();return}
   ctx.fillStyle=vgrad(0,478,[[0,"#0b7fe0"],[0.34,"#2fb3f2"],[0.66,"#8fe3fb"],[0.9,"#d8f7ff"],[1,"#fff0c2"]]);
   ctx.fillRect(0,0,W,478);
   /* sol com brilho */
@@ -2233,6 +2984,7 @@ function drawBackground(){
 }
 
 function drawGrounds(){
+  if(level===3){drawGround3();return}
   if(level===2){drawRocks();return}
   for(var i=0;i<grounds.length;i++){var g=grounds[i],x=g.x-cam;
     if(x+g.w<-30||x>W+30)continue;
@@ -3739,7 +4491,7 @@ function drawHUD(hudW,compact,part){
     var bw=Math.min(460,W-44),bx=W/2-bw/2;
     pill(bx,86,bw,64);
     ctx.fillStyle="#083763";ctx.font="700 25px Fredoka, sans-serif";ctx.textAlign="center";
-    ctx.fillText((level===2?"👑 Peixe Rei  ":"👑 Gaivota Rainha  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
+    ctx.fillText((level===3?"👑 Picolé Rei  ":level===2?"👑 Peixe Rei  ":"👑 Gaivota Rainha  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
     ctx.fillStyle="rgba(8,55,99,0.22)";rr(bx+26,120,bw-52,16,8);ctx.fill();
     var frac=clamp(boss.hp/boss.maxHp,0,1);
     if(frac>0){ctx.fillStyle=vgrad(120,136,[[0,"#ff8a7a"],[1,"#d92b3a"]]);
@@ -4159,6 +4911,7 @@ function drawBossFish(){
 }
 
 function drawBoss(){
+  if(level===3){drawBossPicole();return}
   if(level===2){drawBossFish();return}
   if(!boss)return;
   /* derrotada, a Gaivota Rainha também some de vez: cai achatando
@@ -4227,15 +4980,20 @@ function drawProjectiles(){
     var sGY=s.groundY||GY;
     var prog=clamp(1-(sGY-s.y)/560,0.15,1);
     ctx.save();ctx.globalAlpha=0.3+prog*0.3;
-    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":"#5c3418");ctx.restore();
-    if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"){
+    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?"#e7548c":"#5c3418");ctx.restore();
+    if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"){
       ctx.save();ctx.globalAlpha=0.85;
-      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":"#19a8e0";ctx.lineWidth=3.4;
+      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?"#ff6b9d":"#19a8e0";ctx.lineWidth=3.4;
       ell(x,sGY+8,20+prog*22,6+prog*4);ctx.stroke();ctx.restore();
     }
   }
   for(i=0;i<eshots.length;i++){s=eshots[i];if(s.delay>0)continue;
     x=s.x-cam;if(x<-80||x>W+80)continue;
+    if(s.kind==="picole"){
+      /* picolé girando em arco até a sombra do aviso */
+      drawPicoleShape3(x,s.y,1.05,s.spin,["#ff4757","#00c2a8","#ffd32a"][Math.abs(Math.round(s.targetX))%3]);
+      continue;
+    }
     if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"){
       /* bola normal em arco: areia do rosa, lama do cinza,
          jato de água do Peixe Rei */
@@ -4368,6 +5126,7 @@ function draw(){
     Math.round((Math.random()-0.5)*shake*24*viewScale)/viewScale);
   drawBackground();
   if(level===1)drawDecor();
+  if(level===3)drawDecor3();
   drawGrounds();
   if(level===1){drawCalcadao();drawPuddle();drawSandDetails()}
   drawCheckpointFlag();
@@ -4429,8 +5188,16 @@ function draw(){
   }
 }
 
-resetGame(1);
-showMenu();
+var startParams=new URLSearchParams(window.location.search);
+var startFase=parseInt(startParams.get("fase")||"1",10);
+if(startFase>=1&&startFase<=3&&startParams.get("fase")){
+  resetGame(startFase);hideMenu();state="playing";
+  var startX=parseFloat(startParams.get("x")||"0");
+  if(startX>160){hero.x=clamp(startX,40,WORLD_W-200);cam=clamp(hero.x-W/2,0,Math.max(0,WORLD_W-W))}
+}else{
+  resetGame(1);
+  showMenu();
+}
 var last=performance.now();
 function frame(now){
   var dt=Math.min((now-last)/1000,0.033);last=now;
