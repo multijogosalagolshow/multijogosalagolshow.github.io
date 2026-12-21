@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
-<title>O Guardião 2 em HD — Orla da Barra, Forte de São Marcelo, Baía de Todos os Santos, Pelourinho, Estação da Lapa e Dique do Tororó</title>
+<title>O Guardião 2 em HD — Orla da Barra, Forte de São Marcelo, Baía de Todos os Santos, Pelourinho, Estação da Lapa, Dique do Tororó e Rio Vermelho</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
@@ -73,6 +73,7 @@
   .level-btn.l4{background:linear-gradient(180deg,#ffe9a8,#ff9f68)}
   .level-btn.l5{background:linear-gradient(180deg,#bdf1ff,#2ee6a8)}
   .level-btn.l6{background:linear-gradient(180deg,#bdf1ff,#19a8e0)}
+  .level-btn.l7{background:linear-gradient(180deg,#ffffff,#7ec8f7)}
   /* historinha curta no início de cada fase: cartão central,
      jogo pausado atrás; ao fechar some de vez e não cobre o HUD */
   .story{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(6,35,66,.42);line-height:1.45;padding:16px;z-index:9}
@@ -154,6 +155,7 @@
         <button class="level-btn l4" id="level4Btn" type="button"><b>Fase 4 — Pelourinho</b></button>
         <button class="level-btn l5" id="level5Btn" type="button"><b>Fase 5 — Estação da Lapa</b></button>
         <button class="level-btn l6" id="level6Btn" type="button"><b>Fase 6 — Dique do Tororó</b></button>
+        <button class="level-btn l7" id="level7Btn" type="button"><b>Fase 7 — Rio Vermelho</b></button>
       </div>
     </div>
   </div>
@@ -191,7 +193,9 @@ var STORIES={
   5:{title:"🚌 Fase 5 — Estação da Lapa",
      text:"Saia da Praça Castro Alves, passe pelas lojas e camelôs da Avenida Sete e desça para a Estação da Lapa pegar o ônibus! Pegue as 5 ⭐ e cuidado: o Seu Zé da Lapa defende o cantinho dele na estação, herói."},
   6:{title:"🛶 Fase 6 — Dique do Tororó",
-     text:"Remando de canoa pelo Dique do Tororó, com a Arena Fonte Nova ao fundo e os orixás nas águas! Pegue as 5 ⭐ e cuidado: o Jacarézão do Dique está esperando no fim, herói."}
+     text:"Remando de canoa pelo Dique do Tororó, com a Arena Fonte Nova ao fundo e os orixás nas águas! Pegue as 5 ⭐ e cuidado: o Jacarézão do Dique está esperando no fim, herói."},
+  7:{title:"🌊 Fase 7 — Rio Vermelho",
+     text:"É dia de Festa de Iemanjá no Rio Vermelho: flores brancas e azuis no mar, pescadores e a Casa de Iemanjá enfeitada! Pegue as 5 ⭐ e cuidado: o Pescador da Festa está esperando no fim da orla, herói."}
 };
 function showStory(){
   var s=STORIES[level]||STORIES[1];
@@ -207,7 +211,13 @@ function hideStory(){
   document.getElementById("story").classList.remove("show");
 }
 function showBossIntro(){
-  if(level===6){
+  if(level===7){
+    document.getElementById("bossIntroTitle").textContent="🎣 Pescador da Festa de Iemanjá";
+    document.getElementById("bossIntroText").innerHTML=
+      "Pescador: “Ô, herói! Hoje é dia de festa no Rio Vermelho e ninguém passa sem respeitar o mar!”<br>"+
+      "Guardião: “Respeito sempre, pescador! Só vim ver as flores para Iemanjá...”<br>"+
+      "Pescador: “Então desvie da minha rede e do balde de flores, e a festa é nossa!”";
+  }else if(level===6){
     document.getElementById("bossIntroTitle").textContent="🐊 Jacarézão do Dique";
     document.getElementById("bossIntroText").innerHTML=
       "Jacarézão: “Quem rema no meu dique, herói? Aqui quem manda sou eu!”<br>"+
@@ -243,6 +253,7 @@ function dismissBossIntro(){
   if(boss&&level===4&&boss.mode==="intro")bossWarn4();
   if(boss&&level===5&&boss.mode==="intro")bossWarn5();
   if(boss&&level===6&&boss.mode==="intro")bossWarn6();
+  if(boss&&level===7&&boss.mode==="intro")bossWarn7();
 }
 function dismissStory(){
   if(!storyOpen)return;
@@ -276,6 +287,7 @@ function groundY5(x){
 }
 var ratHint=false,mosqHint=false,roachHint=false,pigeonHint=false,trashHint=false;
 var gatorHint=false;
+var siriHint=false,estrelaHint=false,aguavivaHint=false,garcaHint=false;
 /* tela toda igual ao Guardião da Praia: o canvas preenche a
    viewport; deitado, a largura visível W acompanha a proporção
    da tela (sem faixas azuis dos lados); em pé, a faixa do jogo
@@ -342,6 +354,9 @@ var sfx={
   apito:function(){tone(2093,2637,0.13,"square",0.055);tone(2637,2093,0.13,"square",0.05,0.12);tone(2093,3136,0.16,"sine",0.07,0.24)},
   remo:function(){tone(300,760,0.24,"sine",0.1);tone(760,380,0.26,"triangle",0.07,0.1);tone(520,980,0.18,"sine",0.05,0.16)},
   gator:function(){tone(140,70,0.32,"sawtooth",0.1);tone(210,95,0.24,"square",0.06,0.08)},
+  flores:function(){tone(784,1175,0.2,"sine",0.09);tone(988,1568,0.22,"sine",0.07,0.08);tone(1319,1760,0.2,"triangle",0.06,0.16)},
+  choque:function(){tone(1568,392,0.16,"sawtooth",0.07);tone(2093,523,0.14,"square",0.05,0.05)},
+  rede:function(){tone(392,784,0.22,"triangle",0.08);tone(587,880,0.18,"sine",0.06,0.08)},
   sandal:function(){tone(900,1500,0.22,"sine",0.06);tone(1500,900,0.22,"sine",0.05,0.2)},
   sandalHit:function(){tone(150,62,0.13,"square",0.12);tone(1180,760,0.08,"triangle",0.07,0.02)},
   ricochet:function(){tone(1400,900,0.1,"square",0.06)},
@@ -947,20 +962,109 @@ function buildLevel6(){
   particles=[];floaters=[];shots=[];eshots=[];
 }
 
+
+function buildLevel7(){
+  /* Fase 7 HD — Rio Vermelho, Festa de Iemanjá: orla com o
+     Largo da Mariquita e a Casa de Iemanjá azul e branca,
+     pescadores e barquinhos, flores brancas e azuis flutuando
+     no mar (oferendas), gente de branco e azul celebrando com
+     respeito ao fundo e barracas de acarajé. Inimigos NOVOS,
+     bem separados, um desafio de cada vez, sempre com aviso:
+     siri azul da pinça, estrela-do-mar rolando, água-viva no
+     raso com choque e garça do rasante. Poder do lugar:
+     buquê de flores (onda de flores brancas e azuis) — nada
+     de coco nesta fase; a sandalhada continua sendo a marca.
+     Chefão: Pescador da Festa de Iemanjá, com rede e balde
+     de flores. 5 estrelas: pegou todas, roupa especial. */
+  WORLD_W=16200;ARENA_X=WORLD_W-1300;CHECK_X=8000;
+  var rand=rng(7070);
+  grounds=[{x:-80,y:GY,w:WORLD_W+160,h:H-GY+80,type:"rio-vermelho"}];
+  platforms=[];blocks=[];pickups=[];enemies=[];vatapaPools=[];
+  function plat7(x,above,w,type,star){
+    var pl={x:x,y:GY-above,w:w,type:type};
+    platforms.push(pl);
+    for(var i=0;i<3;i++)
+      pickups.push({x:x+w/2+(i-1)*69,y:pl.y-56-Math.sin(i/2*Math.PI)*27,
+        kind:(star&&i===1)?"star":"shell",taken:false,phase:rand()*6,vy:0});
+    return pl;
+  }
+  function boxSet7(x,y,kinds){
+    for(var i=0;i<kinds.length;i++)
+      blocks.push({x:x+i*82,y:y,w:72,h:72,used:false,bump:0,kind:kinds[i]});
+  }
+  function shellArc7(x){
+    for(var j=0;j<3;j++)
+      pickups.push({x:x+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,
+        kind:"shell",taken:false,phase:j+x,vy:0});
+  }
+  function enemy7(kind,x){
+    var w=kind==="garca"?76:kind==="aguaviva"?64:kind==="estrela"?66:68;
+    var h=kind==="garca"?54:kind==="aguaviva"?72:kind==="estrela"?62:50;
+    var ey=kind==="garca"?GY-238:GY-h;
+    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,
+      baseX:x,baseY:ey,groundY:GY,dir:-1,t:rand()*6,phase:0,alive:true,
+      squash:0,fly:0,vx:0,vy:0,shootT:0.6+rand()*0.4,leap:rand()*3,warn:0,
+      state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
+      hp:1,variant:null,dizzy:0,nextAtk:"pinca",
+      fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
+      atkT:1.1+rand()*0.5,hitDone:false,gooDone:false});
+  }
+  /* plataformas estratégicas, baixas e bem espaçadas */
+  plat7(1550,165,310,"wood",true);            /* estrela 1 */
+  plat7(3900,165,310,"wood",false);
+  var pStar=plat7(5900,175,330,"stone",true); /* estrela 2 */
+  plat7(8300,165,310,"wood",false);
+  plat7(10400,175,330,"stone",true);          /* estrela 3 */
+  plat7(12600,165,320,"wood",true);           /* estrela 4 */
+  boxSet7(950,GY-248,["question","stone","question"]);
+  boxSet7(5050,GY-248,["question","stone"]);
+  boxSet7(9400,GY-248,["question","stone","question"]);
+  boxSet7(13900,GY-248,["question","stone"]);
+  /* único conjunto sobre plataforma, bem alto (fundo 200 acima) */
+  boxSet7(pStar.x+85,pStar.y-272,["question","stone"]);
+  /* estrela 5 sobre as caixas, subindo nelas */
+  pickups.push({x:13982,y:GY-365,kind:"star",taken:false,phase:2.6,vy:0});
+  shellArc7(2550);shellArc7(4600);shellArc7(6850);
+  shellArc7(9050);shellArc7(11450);shellArc7(13450);
+  /* coração extra no checkpoint e buquês pelo caminho */
+  pickups.push({x:8180,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
+  [3300,7300,11900].forEach(function(px){
+    pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});
+  });
+  /* inimigos novos bem separados, um desafio de cada vez */
+  enemy7("siri",2300);
+  enemy7("estrela",3400);
+  enemy7("garca",4500);
+  enemy7("aguaviva",5600);
+  enemy7("siri",6700);
+  enemy7("estrela",7600);
+  enemy7("garca",8800);
+  enemy7("aguaviva",9900);
+  enemy7("siri",11000);
+  enemy7("estrela",12100);
+  enemy7("garca",13200);
+  enemy7("aguaviva",14200);
+  enemies.sort(function(a,b){return a.x-b.x});
+  collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
+  starTotal=pickups.filter(function(pk){return pk.kind==="star"}).length;
+  particles=[];floaters=[];shots=[];eshots=[];
+}
+
 function newHero(x,y){
   return {x:x,y:(y==null?GY:y)-85,w:51,h:85,vx:0,vy:0,facing:1,grounded:true,coyote:0,jumpBuffer:0,
     jumping:false,runPhase:0,punch:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,
-    invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,flyT:3,flying:false,gliding:false,slipT:0,slipDir:1,berimbauT:0,apitoT:0,remoT:0,rowPhase:0};
+    invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,flyT:3,flying:false,gliding:false,slipT:0,slipDir:1,berimbauT:0,apitoT:0,remoT:0,floresT:0,rowPhase:0};
 }
 function resetGame(lv){
   if(lv)level=lv;
   WATER_Y=GY+64;
-  if(level===6)buildLevel6();else if(level===5)buildLevel5();else if(level===4)buildLevel4();else if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
+  if(level===7)buildLevel7();else if(level===6)buildLevel6();else if(level===5)buildLevel5();else if(level===4)buildLevel4();else if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
   hero=newHero(160,level===2?GY-25:level===5?BGY5:GY);
   lastSafe={x:160,y:level===2?GY-25:level===5?BGY5:GY};
   fishHint=false;grayFishHint=false;mudHint=false;waterHint=false;
   ratHint=false;mosqHint=false;roachHint=false;pigeonHint=false;trashHint=false;
   gatorHint=false;
+  siriHint=false;estrelaHint=false;aguavivaHint=false;garcaHint=false;
   cam=0;state="ready";elapsed=0;shellCount=0;starCount=0;starsGot=0;suitFx=0;collectGot=0;
   hearts=3;maxHearts=3;cocoAmmo=6;specialSuit=false;suitAnnounced=false;
   score=0;heartBonus=false;allCoins=false;enemiesTotal=enemies.length;
@@ -1011,6 +1115,7 @@ window.addEventListener("keydown",function(e){
   else if(menuOpen&&e.code==="Digit4")startLevel(4);
   else if(menuOpen&&e.code==="Digit5")startLevel(5);
   else if(menuOpen&&e.code==="Digit6")startLevel(6);
+  else if(menuOpen&&e.code==="Digit7")startLevel(7);
   else if(e.code==="KeyR"){hideMenu();resetGame()}
   else if(e.code==="KeyM")toggleSound();
 });
@@ -1051,6 +1156,7 @@ document.getElementById("level3Btn").addEventListener("click",function(){startLe
 document.getElementById("level4Btn").addEventListener("click",function(){startLevel(4)});
 document.getElementById("level5Btn").addEventListener("click",function(){startLevel(5)});
 document.getElementById("level6Btn").addEventListener("click",function(){startLevel(6)});
+document.getElementById("level7Btn").addEventListener("click",function(){startLevel(7)});
 document.getElementById("againBtn").addEventListener("click",function(){
   initAudio();
   if(state==="won"&&level===1)startLevel(2);
@@ -1058,7 +1164,9 @@ document.getElementById("againBtn").addEventListener("click",function(){
   else if(state==="won"&&level===3)startLevel(4);
   else if(state==="won"&&level===4)startLevel(5);
   else if(state==="won"&&level===5)startLevel(6);
+  else if(state==="won"&&level===6)startLevel(7);
   else if(state==="won"){resetGame(level);showMenu()}
+  else if(diedAtBoss&&level===7){respawnAt(WORLD_W-1173,6,GY);toast("Revanche no Pescador da Festa! Saia da sombra da rede e das flores do balde!",2.8)}
   else if(diedAtBoss&&level===6){respawnAt(WORLD_W-1173,6,GY);toast("Revanche no Jacarézão do Dique! Saia da sombra da mordida e pule a onda do rabo!",2.8)}
   else if(diedAtBoss&&level===5){respawnAt(WORLD_W-1173,6,GY);toast("Revanche no Seu Zé da Lapa! Saia das sombras dos sacos e pule o carrinho!",2.8)}
   else if(diedAtBoss&&level===4){respawnAt(WORLD_W-1173,6,BGY4);toast("Revanche na Baiana do Acarajé! Saia das sombras e não escorregue no vatapá!",2.8)}
@@ -1101,7 +1209,7 @@ function hurt(fromX,gentle){
     state="lost";sfx.lose();
     diedAtBoss=bossActive;
     showOverlay("O Guardião 2 em HD — Quase, herói!",
-      diedAtBoss?(level===6?"O Jacarézão do Dique levou essa, mas herói não desiste. Você volta direto para a canoa na arena do dique, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===5?"O Seu Zé da Lapa levou essa, mas herói não desiste. Você volta direto para a plataforma da estação, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===4?"A Baiana do Acarajé levou essa, mas herói da praia não desiste. Você volta direto para o largo do Pelourinho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
+      diedAtBoss?(level===7?"O Pescador da Festa de Iemanjá levou essa, mas herói não desiste. Você volta direto para a orla do Rio Vermelho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===6?"O Jacarézão do Dique levou essa, mas herói não desiste. Você volta direto para a canoa na arena do dique, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===5?"O Seu Zé da Lapa levou essa, mas herói não desiste. Você volta direto para a plataforma da estação, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===4?"A Baiana do Acarajé levou essa, mas herói da praia não desiste. Você volta direto para o largo do Pelourinho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
       (checkpointOn?"Quase, herói! Você já passou do checkpoint: respira, toma uma água de coco e volta para o meio da fase, com "+maxHearts+" corações!":
       "Quase, herói! Respira, toma uma água de coco e tenta a fase de novo, com "+maxHearts+" corações. Você consegue!"),
       diedAtBoss?"Revanche no chefão!":(checkpointOn?"Voltar ao checkpoint":"Tentar de novo"));
@@ -1130,8 +1238,8 @@ function grantSuit(reason){
   burst(hero.x+26,hero.y-10,["#ffd32a","#ffffff"],22,190,380);
   floater(hero.x+26,hero.y-38,"ROUPA ESPECIAL!","#ffd32a");
   toast(reason==="stars"?
-    "Você pegou TODAS as 5 estrelas! Roupa especial: "+(level===6?"remo ilimitado":level===5?"apito ilimitado":level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!":
-    "Você derrotou todos! Roupa especial: "+(level===6?"remo ilimitado":level===5?"apito ilimitado":level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!",3.8);
+    "Você pegou TODAS as 5 estrelas! Roupa especial: "+(level===7?"flores ilimitadas":level===6?"remo ilimitado":level===5?"apito ilimitado":level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!":
+    "Você derrotou todos! Roupa especial: "+(level===7?"flores ilimitadas":level===6?"remo ilimitado":level===5?"apito ilimitado":level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!",3.8);
 }
 function checkSuit(){
   if(specialSuit||bossActive)return;
@@ -1221,17 +1329,40 @@ function damageBoss(){
     if(level===4){boss.y=BGY4-boss.h;boss.warn=0} /* tonta no canto do largo, junto do tabuleiro */
     if(level===5){boss.y=GY-boss.h;boss.warn=0;boss.cartActive=false} /* tonto no canto da plataforma, junto do carrinho */
     if(level===6){boss.y=GY-118;boss.warn=0;boss.waveActive=false} /* tonto longe na água, recuperando */
+    if(level===7){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da orla, segurando a rede */
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
   if(boss.hp<=0){
-    winTimer=(level===5||level===6)?3.6:1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
+    winTimer=(level===5||level===6||level===7)?3.6:1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
     burst(boss.x+boss.w/2,boss.y+50,["#ff4757","#ff9f1a","#22c55e","#0ea5e9","#a855f7"],44,320,560);
     floater(boss.x+boss.w/2,boss.y-40,"+5 conchas  +"+(500+hearts*100)+" pontos","#ffd32a");
     bossActive=false;
   }
 }
 function spawnBoss(){
+  if(level===7){
+    /* Pescador da Festa de Iemanjá na orla do Rio Vermelho:
+       roupa branca e azul de festa, chapéu de palha, rede de
+       pesca e balde de flores. Conversa rapidinha com botão
+       LUTAR (só na primeira vez; na revanche entra direto).
+       Alterna dois golpes com aviso claro: rede jogada em arco
+       (sombra grande travada) e balde de flores (3 sombras).
+       Apanhou, fica tonto rapidinho, recupera invulnerável
+       longe e já revida. Life golpe a golpe, até do super. */
+    boss={x:WORLD_W-760,y:GY-238,w:170,h:238,hp:8,maxHp:8,t:0,warn:0,
+      invuln:10,flash:0,recover:0,counter:true,baseX:WORLD_W-675,dir:-1,
+      mode:bossIntroSeen?"walk":"intro",modeT:bossIntroSeen?0.8:999,
+      nextAtk:"rede",swoopTargetX:0,targets:[],targetColors:[],
+      volley:0,walkPhase:0,moveDir:0,
+      fromX:0,fromY:0,toX:WORLD_W-760,toY:GY-238,hopP:0,
+      hintedSwoop:false,hintedGoo:false};
+    bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.flores();
+    burst(WORLD_W-675,GY-170,["#ffffff","#4fc3f7","#1e90ff","#ffd32a"],28,250,520);
+    if(!bossIntroSeen)showBossIntro();
+    else toast("Pescador da Festa de novo! Saia da sombra da rede e das flores do balde!",2.8);
+    return;
+  }
   if(level===6){
     /* Jacarézão do Dique na água, com a Fonte Nova ao fundo:
        conversa rapidinha com botão LUTAR (só na primeira vez).
@@ -1394,6 +1525,28 @@ function bossWarn6(){
     toast("Jacarézão abriu a bocarra: vai investir na sombra vermelha! Saia dela!",3.0)}
 }
 
+
+function bossWarn7(){
+  /* aviso justo do Pescador: rede = UMA sombra grande travada
+     onde a rede vai cair, com trajetória pontilhada; balde de
+     flores = 3 sombras brancas/azuis bem separadas. A pose
+     mostra o golpe que vem (rede erguida ou balde na mão). */
+  if(boss.nextAtk==="rede"){
+    boss.targets=[clamp(hero.x+26,WORLD_W-1150,WORLD_W-220)];
+    boss.targetColors=["#1e90ff"];
+  }else{
+    var c7=clamp(hero.x+26,WORLD_W-1005,WORLD_W-340);
+    boss.targets=[c7-235,c7,c7+235];
+    boss.targetColors=["#ffffff","#4fc3f7","#1e90ff"];
+  }
+  boss.mode="warn";boss.modeT=0.9;boss.warn=0.9;boss.y=GY-boss.h;
+  sfx.turtleWarn();
+  if(boss.nextAtk==="rede"&&!boss.hintedSwoop){boss.hintedSwoop=true;
+    toast("Ele ergueu a rede de pesca: vai cair na sombra grande! Saia de baixo dela!",3.2)}
+  if(boss.nextAtk==="balde"&&!boss.hintedGoo){boss.hintedGoo=true;
+    toast("Balde de flores na mão: flores voando nas sombras! Saia de baixo delas!",3.0)}
+}
+
 /* ---------- atualização ---------- */
 function updateTurtle(e,dt){
   var cx=e.x+42,dx=(hero.x+26)-cx,adx=Math.abs(dx),TGY=e.groundY||GY;
@@ -1472,6 +1625,9 @@ function update(dt){
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
     if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
+    if(boss&&level===7){boss.y=GY-boss.h; /* rendeu-se com bandeirinha branca: os dois jogam flores no mar juntos */
+      boss.dir=hero.x+26<boss.x+boss.w/2?-1:1;
+      if(Math.random()<0.6)burst(boss.x+boss.w/2+(Math.random()-0.5)*220,GY-190,["#ffffff","#bdf1ff","#4fc3f7","#1e90ff"],8,190,460)}
     if(boss&&level===6){boss.y=GY-118;boss.waveActive=false; /* rendeu-se com bandeirinha branca na água */
       boss.dir=hero.x+26<boss.x+boss.w/2?-1:1;
       if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*220,WATER_Y-40,["#2ee6a8","#bdf1ff","#ffffff","#ffd32a"],8,190,520)}
@@ -1484,9 +1640,12 @@ function update(dt){
       if(Math.random()<0.5)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,GY-150,["#ff4757","#00c2a8","#ffd32a","#a855f7","#ff9f1a"],8,190,520)}
     if(winTimer<0){
       state="won";
-      if(level===6)showOverlay("O Guardião 2 em HD — Fase 6: Dique do Tororó completa!",
-        "Você venceu o Jacarézão do Dique! Ele se rendeu com a bandeirinha branca, virou amigo e nadou do lado da canoa enquanto o Guardião remava vendo a Arena Fonte Nova e os orixás nas águas do Tororó! 🐊🛶🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+      if(level===7)showOverlay("O Guardião 2 em HD — Fase 7: Rio Vermelho completa!",
+        "Você venceu o Pescador da Festa de Iemanjá! Ele se rendeu com a bandeirinha branca, fez as pazes e os dois jogaram flores brancas e azuis no mar do Rio Vermelho, com todo mundo de branco celebrando na orla! 🌊💐🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Voltar ao menu");
+      else if(level===6)showOverlay("O Guardião 2 em HD — Fase 6: Dique do Tororó completa!",
+        "Você venceu o Jacarézão do Dique! Ele se rendeu com a bandeirinha branca, virou amigo e nadou do lado da canoa enquanto o Guardião remava vendo a Arena Fonte Nova e os orixás nas águas do Tororó! 🐊🛶🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+        "Fase 7: Rio Vermelho ▶");
       else if(level===5)showOverlay("O Guardião 2 em HD — Fase 5: Estação da Lapa completa!",
         "Você venceu o Seu Zé da Lapa! Ele se rendeu com a bandeirinha branca e o Guardião, em vez de brigar, sentou com ele e dividiu um lanche 🥪 — metade para cada um, com suquinho e conversa boa. Depois ajudou a arrumar o cantinho dele e pegou o ônibus na estação! 🚌🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Fase 6: Dique do Tororó ▶");
@@ -1579,6 +1738,7 @@ function update(dt){
   if(hero.berimbauT>0)hero.berimbauT-=dt;
   if(hero.apitoT>0)hero.apitoT-=dt;
   if(hero.remoT>0)hero.remoT-=dt;
+  if(hero.floresT>0)hero.floresT-=dt;
   if(level===6&&hero.grounded&&Math.abs(hero.vx)>40&&winTimer<0){
     hero.rowPhase+=Math.abs(hero.vx)*dt*0.022;
     if(Math.random()<0.55)burst(hero.x+26-hero.facing*64,WATER_Y+4,["#bdf1ff","#ffffff"],2,110,380);
@@ -1590,7 +1750,145 @@ function update(dt){
     for(i=0;i<enemies.length;i++){e=enemies[i];
       if(e.alive&&e.squash<=0&&e.fly<=0&&overlap(fist,e)){
         if(e.kind==="turtle")turtleHit(e,false);
-        else if(e.kind==="crab"){
+        else if(e.kind==="siri"||e.kind==="estrela"||e.kind==="aguaviva"||e.kind==="garca"){
+      /* inimigos do Rio Vermelho (Festa de Iemanjá), regras
+         próprias em qualquer fase futura: siri AZUL avisa
+         erguendo a pinça e dá o beliscão avançando; estrela-
+         do-mar avisa e ROLA pela areia; água-viva fica no
+         raso (não sai da água), avisa brilhando e solta o
+         CHOQUE em anel; garça voa alto, avisa e dá RASANTE.
+         Todos avisam antes, com respiro, e morrem no pisão/
+         soco/sandalhada/flores (super mata no pisão). */
+      var rGY=GY,rcx=e.x+e.w/2,rdx=(hero.x+26)-rcx,radx=Math.abs(rdx);
+      var rNear=winTimer<0&&radx<Math.min(620,W*0.78)&&Math.abs((hero.y+42)-(e.y+e.h/2))<380;
+      if(e.kind==="siri"){
+        if(e.state==="warn"){
+          e.warn=0.5;e.y=rGY-e.h;e.dir=e.targetX<rcx?-1:1;
+          if(Math.random()<0.5)dust(rcx+e.dir*32,rGY,1);
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="dash";e.stateT=0.5;e.warn=0;sfx.splat();dust(rcx,rGY,8)}
+        }else if(e.state==="dash"){
+          /* beliscão da pinça: avança rápido na direção do aviso */
+          e.x+=e.dir*540*dt;e.y=rGY-e.h-Math.abs(Math.sin(e.t*26))*4;
+          if(Math.random()<0.7)dust(rcx-e.dir*30,rGY,1);
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.4}
+        }else{
+          e.state="walk";e.warn=0;
+          e.x=e.baseX+Math.sin(e.t*1.5)*92;
+          e.y=rGY-e.h-Math.abs(Math.sin(e.t*6))*4;
+          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
+          if(rNear){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.turtleWarn();
+              if(!siriHint){siriHint=true;toast("Siri azul ergueu a pinça: vai beliscar avançando! Pule ou acerte com sandália (X) / flores (C)!",3.2)}}}
+        }
+      }else if(e.kind==="estrela"){
+        if(e.state==="warn"){
+          e.warn=0.5;e.y=rGY-e.h;e.dir=e.targetX<rcx?-1:1;e.rollDir=e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="roll";e.stateT=0.95;e.warn=0;sfx.turtleRoll();dust(rcx,rGY,9)}
+        }else if(e.state==="roll"){
+          /* rola como roda na areia, redondinha o caminho todo */
+          e.x+=e.rollDir*500*dt;e.spin+=e.rollDir*500*dt/31;e.y=rGY-e.h;
+          if(Math.random()<0.8)dust(rcx-e.rollDir*28,rGY,1);
+          e.stateT-=dt;
+          if(e.stateT<=0||e.x<93||e.x>WORLD_W-1493){
+            e.x=clamp(e.x,93,WORLD_W-1493);
+            e.state="dizzy";e.stateT=0.9;
+            burst(rcx,rGY-10,["#ffe9a8","#ffffff"],10,140,460);
+          }
+        }else if(e.state==="dizzy"){
+          e.warn=0;e.y=rGY-e.h;e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.2}
+        }else{
+          e.state="walk";e.warn=0;e.spin*=0.9;
+          e.x=e.baseX+Math.sin(e.t*1.3)*80;
+          e.y=rGY-e.h-Math.abs(Math.sin(e.t*4))*3;
+          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
+          if(rNear){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.55;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.turtleWarn();
+              if(!estrelaHint){estrelaHint=true;toast("Estrela-do-mar vai ROLAR pela areia! Pule por cima ou acerte ela parada!",3)}}}
+        }
+      }else if(e.kind==="aguaviva"){
+        /* água-viva no raso: flutua na poça de água do mar e
+           NÃO sai dela; avisa brilhando com anel no chão e
+           solta o choque em anel — pular escapa do anel */
+        if(e.state==="warn"){
+          e.warn=0.5;e.x=e.baseX+Math.sin(e.t*2)*10;
+          e.y=rGY-e.h-6+Math.sin(e.t*9)*3;
+          if(Math.random()<0.7)
+            burst(rcx+(Math.random()-0.5)*60,rGY-8,["#bdf1ff","#ffffff","#ffe45e"],1,90,320);
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="pulse";e.stateT=0.55;e.warn=0;
+            e.hitDone=false;sfx.choque();
+            burst(rcx,rGY-24,["#ffe45e","#bdf1ff","#ffffff"],16,210,420)}
+        }else if(e.state==="pulse"){
+          e.warn=0;e.x=e.baseX;e.y=rGY-e.h-10+Math.sin(e.t*12)*3;
+          var ringR=30+(0.55-Math.max(0,e.stateT))/0.55*165;
+          if(!e.hitDone&&winTimer<0&&hero.grounded&&
+             Math.abs((hero.x+26)-rcx)<ringR&&Math.abs((hero.x+26)-rcx)>ringR-95){
+            e.hitDone=true;
+            floater(hero.x+26,hero.y-24,"choque da água-viva!","#ffe45e");
+            hurt(rcx,false);if(state!=="playing")return;
+          }
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.atkT=2.6}
+        }else{
+          e.state="walk";e.warn=0;
+          e.x=e.baseX+Math.sin(e.t*1.1)*36;
+          e.y=rGY-e.h+Math.sin(e.t*2.6)*5;
+          e.dir=rNear?(rdx<0?-1:1):1;
+          if(rNear&&radx<330){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.7;e.warn=0.5;
+              e.targetX=rcx;sfx.turtleWarn();sfx.choque();
+              if(!aguavivaHint){aguavivaHint=true;toast("Água-viva brilhando no raso: CHOQUE em anel vindo! Pule para escapar do anel!",3.2)}}}
+        }
+      }else{ /* garca: voa alto e dá rasante, igual ao pombo cinza */
+        if(e.state==="warn"){
+          e.warn=0.5;e.dir=e.targetX>rcx?1:-1;
+          var perchX7=clamp(e.targetX-e.dir*350-e.w/2,60,WORLD_W-180);
+          e.x+=(perchX7-e.x)*Math.min(1,dt*4.2);
+          e.y+=((rGY-252)-e.y)*Math.min(1,dt*4.2);
+          e.tilt=-0.16*e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="dive";e.stateT=0.92;e.warn=0;
+            e.fromX=e.x;e.fromY=e.y;
+            e.toX=clamp(e.targetX+e.dir*350-e.w/2,60,WORLD_W-180);
+            e.toY=rGY-252;sfx.sandal();sfx.gull()}
+        }else if(e.state==="dive"){
+          var gp=1-Math.max(0,e.stateT)/0.92;
+          e.x=e.fromX+(e.toX-e.fromX)*gp;
+          var lowY7=rGY-96,dip7=Math.cos(gp*Math.PI);
+          e.y=lowY7+(e.fromY-lowY7)*dip7*dip7;
+          e.dir=e.toX>e.fromX?1:-1;
+          e.tilt=Math.cos(gp*Math.PI)*0.5*e.dir;
+          if(Math.random()<0.7)
+            particles.push({x:e.x+e.w/2-e.dir*46,y:e.y+e.h/2+(Math.random()-0.5)*30,
+              vx:-e.dir*180,vy:0,life:0.3,maxLife:0.3,size:3.2,
+              color:"#ffffff",gravity:0,star:false,rot:0});
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="return";e.stateT=0.75;e.tilt=0}
+        }else if(e.state==="return"){
+          e.x+=(e.baseX-e.x)*Math.min(1,dt*2.8);
+          e.y+=(e.baseY-e.y)*Math.min(1,dt*2.8);
+          e.dir=e.baseX>e.x?1:-1;e.tilt=0.1*e.dir;
+          e.stateT-=dt;
+          if(e.stateT<=0){e.state="walk";e.tilt=0;e.atkT=2.6}
+        }else{
+          e.state="walk";e.warn=0;e.tilt=Math.sin(e.t*2)*0.08;
+          e.x=e.baseX+Math.sin(e.t*1.2)*150;
+          e.y=e.baseY+Math.sin(e.t*2.4)*26;
+          e.dir=rNear?(rdx<0?-1:1):(e.x>prevX?1:-1);
+          if(rNear){e.atkT-=dt;
+            if(e.atkT<=0){e.state="warn";e.stateT=0.65;e.warn=0.5;
+              e.targetX=hero.x+26;sfx.gull();sfx.turtleWarn();
+              if(!garcaHint){garcaHint=true;toast("Garça vai dar RASANTE! Saia da sombra vermelha ou acerte ela no voo!",3.2)}}}
+        }
+      }
+    }
+    else if(e.kind==="crab"){
           /* casca dura: soco nao mata, so sandalhada ou coco */
           if(elapsed-e.ricT>0.5){e.ricT=elapsed;sfx.ricochet();
             burst(e.x+31,e.y+14,["#ffd9a8","#ffffff"],10,150,420);
@@ -1617,7 +1915,15 @@ function update(dt){
     if(specialSuit||cocoAmmo>0){
       if(!specialSuit)cocoAmmo--;
       hero.powerCd=0.38;
-      if(level===6){
+      if(level===7){
+        /* buquê de flores: onda de flores brancas e azuis que
+           atravessa os inimigos na direção que o herói olha */
+        hero.floresT=0.55;sfx.flores();
+        shots.push({kind:"flores",x:hero.x+26+hero.facing*46,y:hero.y+38,
+          vx:hero.facing*660,vy:0,life:0.9,age:0,spin:0,dir:hero.facing,hitSet:[]});
+        floater(hero.x+26+hero.facing*56,hero.y-18,"flores! 💐","#1e90ff");
+        burst(hero.x+26+hero.facing*46,hero.y+38,["#ffffff","#bdf1ff","#4fc3f7","#1e90ff"],12,160,320);
+      }else if(level===6){
         hero.remoT=0.55;sfx.remo();sfx.splash();
         shots.push({kind:"remo",x:hero.x+26+hero.facing*52,y:GY-34,
           vx:hero.facing*640,vy:0,life:0.95,age:0,spin:0,dir:hero.facing,hitSet:[]});
@@ -1649,7 +1955,7 @@ function update(dt){
         vx:shotVx,vy:shotVy,life:1.7,age:0,spin:0});
       burst(hero.x+26+hero.facing*40,hero.y+30,["#d6a05a","#ffffff"],7,120,420);
       }
-    }else{toast(level===6?"Acabou a carga do remo! Quebre um bloco dourado ?":level===5?"Acabou a carga do apito! Quebre um bloco dourado ?":level===4?"Acabou a carga do berimbau! Quebre um bloco dourado ?":"Acabou o coco! Quebre um bloco dourado ?",2);sfx.hurt()}
+    }else{toast(level===7?"Acabou o buquê de flores! Quebre um bloco dourado ?":level===6?"Acabou a carga do remo! Quebre um bloco dourado ?":level===5?"Acabou a carga do apito! Quebre um bloco dourado ?":level===4?"Acabou a carga do berimbau! Quebre um bloco dourado ?":"Acabou o coco! Quebre um bloco dourado ?",2);sfx.hurt()}
   }
   input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
 
@@ -1783,7 +2089,7 @@ function update(dt){
           floater(pk.x,pk.y-24,hearts+"/"+maxHearts+" corações","#ff8fb8");}
         burst(pk.x,pk.y,["#ff6b9d","#ffffff"],16,180,420);
       }else if(pk.kind==="power"){
-        cocoAmmo+=4;sfx.power();floater(pk.x,pk.y-24,level===6?"remo +4 🛶":level===5?"apito +4 ♪":level===4?"berimbau +4 ♪":"coco +4",level===6?"#19a8e0":level===5?"#4fc3f7":level===4?"#ffd32a":"#ffd9a8");
+        cocoAmmo+=4;sfx.power();floater(pk.x,pk.y-24,level===7?"flores +4 💐":level===6?"remo +4 🛶":level===5?"apito +4 ♪":level===4?"berimbau +4 ♪":"coco +4",level===7?"#1e90ff":level===6?"#19a8e0":level===5?"#4fc3f7":level===4?"#ffd32a":"#ffd9a8");
         burst(pk.x,pk.y,["#d6a05a","#ffffff"],14,170,420);
       }
     }
@@ -1801,40 +2107,40 @@ function update(dt){
         if(dist<46){shots.splice(i,1);sfx.shell(3);continue}
       }
       s.x+=s.vx*dt;s.y+=s.vy*dt;
-    }else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"){
+    }else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores"){
       s.x+=s.vx*dt;
       if(Math.random()<0.8)
         particles.push({x:s.x-s.dir*20,y:s.y+(Math.random()-0.5)*56,
           vx:-s.dir*60,vy:-26-Math.random()*30,life:0.45,maxLife:0.45,
-          size:3.4+Math.random()*3,color:s.kind==="remo"?"#5fd4f7":s.kind==="apito"?"#4fc3f7":"#ffd32a",gravity:-60,star:true,rot:Math.random()*6});
+          size:3.4+Math.random()*3,color:s.kind==="flores"?(Math.random()<0.5?"#ffffff":"#4fc3f7"):s.kind==="remo"?"#5fd4f7":s.kind==="apito"?"#4fc3f7":"#ffd32a",gravity:-60,star:true,rot:Math.random()*6});
     }else{
       s.vy+=620*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
       var shotFloor=level===5?groundY5(s.x):level===4?groundY4(s.x):GY;
       if(s.y>shotFloor-10){burst(s.x,shotFloor-8,["#d6a05a","#ffffff"],8,130,460);shots.splice(i,1);continue}
     }
     if(s.life<=0){shots.splice(i,1);continue}
-    var box=(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")?{x:s.x-34,y:s.y-52,w:68,h:104}:{x:s.x-24,y:s.y-24,w:48,h:48},consumed=false;
+    var box=(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores")?{x:s.x-34,y:s.y-52,w:68,h:104}:{x:s.x-24,y:s.y-24,w:48,h:48},consumed=false;
     for(var j=0;j<enemies.length;j++){e=enemies[j];
       if(!e.alive||e.squash>0||e.fly>0)continue;
-      if((s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")&&s.hitSet.indexOf(e)>=0)continue;
+      if((s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores")&&s.hitSet.indexOf(e)>=0)continue;
       if(e.kind==="turtle"&&e.state==="flipped")continue;
       if(overlap(box,e)){
         if((e.kind==="crab"||e.kind==="gator")&&(e.hp||1)>1){
           if(e.kind==="gator")crackGator(e);else crackGrayCrab(e);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
-          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")s.hitSet.push(e);
+          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores")s.hitSet.push(e);
           else consumed=true;
         }else if(e.kind==="turtle"){turtleHit(e,false);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
-          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")s.hitSet.push(e);
+          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores")s.hitSet.push(e);
           else consumed=true;
         }else{
           defeatEnemy(e,true);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
-          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")s.hitSet.push(e);
+          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores")s.hitSet.push(e);
           else consumed=true;
         }
-        if(s.kind!=="berimbau"&&s.kind!=="apito")break;
+        if(s.kind!=="berimbau"&&s.kind!=="apito"&&s.kind!=="flores")break;
       }
     }
     if(!consumed&&boss&&bossActive&&boss.invuln<=0&&overlap(box,boss)){
@@ -2741,6 +3047,75 @@ function update(dt){
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-110,kind:"power",taken:false,phase:0,vy:0})}
   }
 
+  /* chefão da Fase 7: Pescador da Festa de Iemanjá na orla do
+     Rio Vermelho. Alterna dois golpes com aviso claro: rede
+     de pesca jogada em arco (sombra grande travada) e balde
+     de flores (3 sombras brancas/azuis). Apanhou, fica tonto
+     rapidinho no canto longe, recupera invulnerável e já
+     revida; só volta a receber dano depois que o revide
+     termina. Life golpe a golpe, até do super. */
+  if(level===7&&boss&&bossActive&&winTimer<0){
+    boss.t+=dt;
+    if(boss.flash>0)boss.flash-=dt;
+    if(boss.invuln>0)boss.invuln-=dt;
+    if(boss.recover>0)boss.recover-=dt;
+    boss.modeT-=dt;boss.moveDir=0;
+    if(boss.mode==="intro"){
+      boss.y=GY-boss.h;boss.warn=0; /* conversa no cartão LUTAR */
+    }else if(boss.mode==="recover"){
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
+      boss.moveDir=boss.toX>boss.x?1:-1;
+      boss.walkPhase+=dt*9;
+      boss.y=GY-boss.h;boss.warn=0;
+      if(boss.modeT<=0)bossWarn7(); /* recuperou: já revida */
+    }else if(boss.mode==="walk"){
+      var bdx7=(hero.x+26)-(boss.x+boss.w/2),adx7=Math.abs(bdx7);
+      if(adx7>450)boss.moveDir=Math.sign(bdx7);
+      else if(adx7<300)boss.moveDir=-Math.sign(bdx7||1);
+      boss.x+=boss.moveDir*112*dt;
+      boss.x=clamp(boss.x,WORLD_W-1270,WORLD_W-280);
+      if(boss.moveDir!==0)boss.walkPhase+=dt*10;
+      boss.y=GY-boss.h;
+      if(boss.modeT<=0)bossWarn7();
+    }else if(boss.mode==="warn"){
+      boss.warn=0.9;boss.y=GY-boss.h;
+      if(boss.modeT<=0){
+        boss.counter=false;boss.invuln=0;
+        boss.warn=0;boss.mode="walk";boss.modeT=1.5;
+        var kind7=boss.nextAtk;
+        boss.nextAtk=kind7==="rede"?"balde":"rede";
+        var pFromX7=boss.x+boss.w/2+boss.dir*64,pFromY7=GY-212,pGrav7=900;
+        if(kind7==="rede"){
+          sfx.rede();
+          var rT=clamp(Math.abs(boss.targets[0]-pFromX7)/430,0.8,1.15);
+          eshots.push({kind:"rede",x:pFromX7,y:pFromY7,
+            vx:(boss.targets[0]-pFromX7)/rT,
+            vy:((GY-14)-pFromY7-0.5*pGrav7*rT*rT)/rT,
+            life:2.8,grav:pGrav7,delay:0,targetX:boss.targets[0],groundY:GY,
+            color:"#1e90ff",spin:0});
+          burst(pFromX7,pFromY7,["#bdf1ff","#ffffff","#4fc3f7"],12,170,460);
+        }else{
+          sfx.flores();
+          boss.targets.forEach(function(tx7,idx7){
+            var pT7=clamp(Math.abs(tx7-pFromX7)/430,0.75,1.1);
+            eshots.push({kind:"balde",x:pFromX7,y:pFromY7,
+              vx:(tx7-pFromX7)/pT7,
+              vy:((GY-14)-pFromY7-0.5*pGrav7*pT7*pT7)/pT7,
+              life:2.8,grav:pGrav7,delay:idx7*0.32,targetX:tx7,groundY:GY,
+              color:boss.targetColors[idx7],spin:Math.random()*6});
+          });
+          burst(pFromX7,pFromY7,["#ffffff","#bdf1ff","#4fc3f7","#1e90ff"],14,180,460);
+        }
+        boss.volley++;
+      }
+    }
+    boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
+    if(boss.mode!=="recover"&&boss.mode!=="intro"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    arenaPowerTimer-=dt;
+    if(arenaPowerTimer<=0){arenaPowerTimer=9;
+      pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-93,kind:"power",taken:false,phase:0,vy:0})}
+  }
+
   /* gosma inimiga */
   for(i=eshots.length-1;i>=0;i--){s=eshots[i];
     if(s.delay>0){s.delay-=dt;continue}
@@ -2769,6 +3144,8 @@ function update(dt){
       else if(s.kind==="picole"){burst(s.x,landGY-8,[s.color||"#ff6b9d","#ffffff","#ffd32a"],16,200,500);dust(s.x,landGY,4)}
       else if(s.kind==="acaraje"){burst(s.x,landGY-8,["#ff9f1a","#e07b1a","#ffe9a8"],16,200,500);dust(s.x,landGY,4)}
       else if(s.kind==="lixo"){burst(s.x,landGY-8,["#3d4754","#2e7d5b","#c9a87a","#ffffff"],16,200,500);dust(s.x,landGY,5)}
+      else if(s.kind==="rede"){burst(s.x,landGY-8,["#bdf1ff","#ffffff","#4fc3f7"],18,210,500);dust(s.x,landGY,6)}
+      else if(s.kind==="balde"){burst(s.x,landGY-8,["#ffffff","#bdf1ff","#4fc3f7","#1e90ff"],18,210,460)}
       else if(s.kind==="vatapa"){
         burst(s.x,landGY-8,["#ffd32a","#ffe27a","#ffffff"],16,190,480);
         /* vatapá derramado vira poça amarela brilhante e
@@ -2780,10 +3157,10 @@ function update(dt){
       eshots.splice(i,1);continue;
     }
     if(s.life<=0){eshots.splice(i,1);continue}
-    var sh2=20;
+    var sh2=s.kind==="rede"?38:s.kind==="balde"?30:20;
     if(overlap(hero,{x:s.x-sh2,y:s.y-sh2,w:sh2*2,h:sh2*2})){
       eshots.splice(i,1);
-      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":s.kind==="acaraje"?"acarajé quente!":s.kind==="vatapa"?"vatapá quente!":s.kind==="lixo"?"saco de lixo!":"gosma branca!","#ffffff");
+      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":s.kind==="acaraje"?"acarajé quente!":s.kind==="vatapa"?"vatapá quente!":s.kind==="lixo"?"saco de lixo!":s.kind==="rede"?"rede de pesca!":s.kind==="balde"?"flores do balde!":"gosma branca!","#ffffff");
       hurt(s.x,false);if(state!=="playing")return;
     }
   }
@@ -6862,7 +7239,874 @@ function drawBossGator6(){
   }
 }
 
+
+/* ---------- Fase 7 Rio Vermelho — Festa de Iemanjá ----------
+   Orla do Rio Vermelho com o Largo da Mariquita e a Casa de
+   Iemanjá azul e branca, pescadores e barquinhos, flores
+   brancas e azuis flutuando no mar como oferendas, gente de
+   branco e azul celebrando com respeito ao fundo e barracas
+   de acarajé. Nada de coco: o poder é o buquê de flores. */
+function drawFlor7(x,y,sc,color,rot){
+  ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);ctx.scale(sc,sc);
+  ctx.fillStyle=color||"#ffffff";
+  for(var pt=0;pt<5;pt++){
+    var a=pt/5*Math.PI*2-Math.PI/2;
+    ell(Math.cos(a)*11,Math.sin(a)*11,10,7);ctx.fill();outline(2.4);
+  }
+  fillEll(0,0,6,6,"#ffd32a");circ(0,0,6);outline(2.4);
+  ctx.restore();
+}
+function drawBuqueIcon7(x,y,sc){
+  /* buquê de flores brancas e azuis amarrado com fita azul */
+  ctx.save();ctx.translate(x,y);ctx.scale(sc,sc);
+  strokePath([[0,34],[-14,-6]],6,"#1e9e57");
+  strokePath([[0,34],[0,-12]],6,"#2ecc71");
+  strokePath([[0,34],[14,-6]],6,"#1e9e57");
+  ctx.fillStyle="#1e90ff";
+  ctx.beginPath();ctx.moveTo(-11,20);ctx.lineTo(11,20);ctx.lineTo(6,38);
+  ctx.lineTo(-6,38);ctx.closePath();ctx.fill();outline(3);
+  drawFlor7(-17,-14,0.95,"#ffffff",0.3);
+  drawFlor7(17,-14,0.95,"#4fc3f7",-0.3);
+  drawFlor7(0,-26,1.1,"#ffffff",0);
+  drawFlor7(-9,-2,0.8,"#bdf1ff",0.5);
+  drawFlor7(10,-2,0.8,"#ffffff",-0.5);
+  ctx.restore();
+}
+function drawPessoaFesta7(x,baseY,sc,seed,dir,mode){
+  /* gente da festa ao fundo, de branco e azul, menor e mais
+     apagada que o herói: segurando flores, com cesta de
+     oferendas ou pescador com vara e balde. Sem colidir. */
+  var skins=["#f2c49b","#c98a54","#8d5524","#6d3f1c"];
+  var skin=skins[Math.floor(hash(seed*3)*4)];
+  var top=hash(seed*7)>0.45?"#ffffff":"#bdf1ff";
+  var bottom=hash(seed*11)>0.5?"#1e90ff":"#ffffff";
+  var walk=mode==="walk";
+  var ph=elapsed*5+seed*2.7;
+  var legSwing=walk?Math.sin(ph)*12:4;
+  var bob=walk?Math.abs(Math.sin(ph))*3:Math.sin(elapsed*1.9+seed)*1.6;
+  ctx.save();ctx.translate(x,baseY);ctx.scale(dir*sc,sc);
+  ctx.globalAlpha=0.92;
+  softShadow(0,5,34,0.2);
+  /* pernas e chinelo */
+  strokePath([[-6,-44-bob],[-6+legSwing,-22],[-6+legSwing*1.3,-3]],10.5,skin);
+  strokePath([[7,-44-bob],[7-legSwing,-22],[7-legSwing*1.3,-3]],10.5,skin);
+  ctx.fillStyle="#1e90ff";
+  ell(-4+legSwing*1.3,-3,11,5);ctx.fill();outline(2.4);
+  ell(9-legSwing*1.3,-3,11,5);ctx.fill();outline(2.4);
+  /* bermuda/saia azul ou branca e camisa branca */
+  ctx.fillStyle=bottom;rr(-17,-64-bob,35,26,8);ctx.fill();outline(2.8);
+  ctx.fillStyle=top;rr(-19,-106-bob,39,50,13);ctx.fill();outline(3);
+  ctx.fillStyle="#4fc3f7";ctx.fillRect(-19,-72-bob,39,7);
+  if(mode==="pescador"){
+    /* vara de pesca apontando para o mar e balde no chão */
+    strokePath([[14,-92-bob],[86,-168-bob]],5,"#7c4520");
+    ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(86,-168-bob);
+    ctx.quadraticCurveTo(96,-110,92,-58+Math.sin(elapsed*2.4+seed)*4);ctx.stroke();
+    fillEll(92,-54+Math.sin(elapsed*2.4+seed)*4,5,5,"#f43f4e");
+    strokePath([[12,-96-bob],[34,-112-bob]],9.5,skin);
+    strokePath([[-14,-96-bob],[-22,-64-bob]],9.5,skin);
+    ctx.fillStyle="#1e90ff";
+    ctx.beginPath();ctx.moveTo(-44,-34);ctx.lineTo(-14,-34);
+    ctx.lineTo(-18,0);ctx.lineTo(-40,0);ctx.closePath();ctx.fill();outline(3);
+    ctx.fillStyle="#bdf1ff";ell(-29,-34,15,5);ctx.fill();outline(2.6);
+  }else if(mode==="cesta"){
+    /* cesta de oferendas com flores brancas e azuis */
+    strokePath([[-14,-96-bob],[-24,-66-bob]],9.5,skin);
+    strokePath([[14,-96-bob],[26,-68-bob]],9.5,skin);
+    ctx.fillStyle="#c98a54";
+    ctx.beginPath();ctx.moveTo(-6,-62-bob);ctx.lineTo(42,-62-bob);
+    ctx.lineTo(34,-24-bob);ctx.lineTo(2,-24-bob);ctx.closePath();ctx.fill();outline(3);
+    ctx.strokeStyle="rgba(90,45,15,0.6)";ctx.lineWidth=2.6;
+    ctx.beginPath();ctx.moveTo(-2,-46-bob);ctx.lineTo(38,-46-bob);ctx.stroke();
+    drawFlor7(4,-70-bob,0.75,"#ffffff",0.2);
+    drawFlor7(20,-76-bob,0.85,"#4fc3f7",-0.2);
+    drawFlor7(34,-68-bob,0.7,"#ffffff",0.4);
+  }else{
+    /* segurando um buquê para jogar no mar */
+    var armSwing=walk?Math.sin(ph)*10:5;
+    strokePath([[-14,-96-bob],[-20-armSwing,-64-bob]],9.5,skin);
+    strokePath([[14,-96-bob],[24,-76-bob]],9.5,skin);
+    drawBuqueIcon7(30,-92-bob,0.62);
+  }
+  /* cabeça com chapéu de palha ou turbante branco */
+  fillEll(2,-122-bob,17,17,skin);circ(2,-122-bob,17);outline(3);
+  if(mode==="pescador"||hash(seed*23)>0.55){
+    ctx.fillStyle="#f7e3ae";ell(2,-134-bob,28,8);ctx.fill();outline(2.6);
+    ell(2,-140-bob,16,10);ctx.fill();outline(2.6);
+    ctx.fillStyle="#1e90ff";ctx.fillRect(-14,-138-bob,32,6);
+  }else{
+    ctx.fillStyle="#ffffff";ell(2,-136-bob,20,13);ctx.fill();outline(2.8);
+    ell(12,-146-bob,12,9);ctx.fill();outline(2.6);
+  }
+  fillEll(9,-121-bob,3,3.8,INK);
+  ctx.restore();
+}
+function drawCasaIemanja7(cx){
+  /* Casa de Iemanjá do Rio Vermelho: casinha branca de
+     detalhes azuis, telhado, placa com o nome, portas e
+     janelas azuis, guirlanda de flores brancas e azuis e
+     gente de branco na frente, com respeito */
+  var sx=cx-cam,baseY=566;
+  if(sx<-420||sx>W+420)return;
+  softShadow(sx,baseY+8,250,0.24);
+  /* parede branca com faixa azul embaixo */
+  ctx.fillStyle=vgrad(baseY-196,baseY,[[0,"#ffffff"],[1,"#e8f4ff"]]);
+  rr(sx-225,baseY-196,450,196,10);ctx.fill();outline(4.4);
+  ctx.fillStyle="#1e90ff";ctx.fillRect(sx-225,baseY-34,450,34);
+  ctx.fillStyle="rgba(255,255,255,0.85)";ctx.fillRect(sx-225,baseY-40,450,6);
+  /* telhado azul com beiral */
+  ctx.fillStyle=vgrad(baseY-262,baseY-196,[[0,"#4fc3f7"],[1,"#1463b8"]]);
+  ctx.beginPath();ctx.moveTo(sx-252,baseY-192);
+  ctx.lineTo(sx-150,baseY-262);ctx.lineTo(sx+150,baseY-262);
+  ctx.lineTo(sx+252,baseY-192);ctx.closePath();ctx.fill();outline(4.4);
+  ctx.strokeStyle="rgba(8,55,99,0.45)";ctx.lineWidth=3.4;
+  for(var tl=-4;tl<=4;tl++){
+    ctx.beginPath();ctx.moveTo(sx+tl*52,baseY-254);
+    ctx.lineTo(sx+tl*60,baseY-196);ctx.stroke();
+  }
+  /* placa com o nome, bem legível */
+  ctx.fillStyle="#ffffff";rr(sx-196,baseY-190,392,52,14);ctx.fill();outline(4);
+  ctx.fillStyle="#1463b8";ctx.font="700 34px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("CASA DE IEMANJÁ",sx,baseY-163);ctx.textAlign="left";
+  drawFlor7(sx-214,baseY-164,0.8,"#4fc3f7",0.2);
+  drawFlor7(sx+214,baseY-164,0.8,"#ffffff",-0.2);
+  /* porta azul central arqueada e janelas azuis */
+  ctx.fillStyle=vgrad(baseY-128,baseY,[[0,"#19a8e0"],[1,"#0b5fa5"]]);
+  ctx.beginPath();ctx.moveTo(sx-42,baseY);
+  ctx.lineTo(sx-42,baseY-92);
+  ctx.quadraticCurveTo(sx,baseY-140,sx+42,baseY-92);
+  ctx.lineTo(sx+42,baseY);ctx.closePath();ctx.fill();outline(4.2);
+  ctx.strokeStyle="rgba(255,255,255,0.8)";ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.moveTo(sx,baseY-126);ctx.lineTo(sx,baseY);ctx.stroke();
+  fillEll(sx-12,baseY-62,5,5,"#ffd32a");fillEll(sx+12,baseY-62,5,5,"#ffd32a");
+  [-160,160].forEach(function(off){
+    ctx.fillStyle=vgrad(baseY-126,baseY-52,[[0,"#bdf1ff"],[1,"#4fc3f7"]]);
+    rr(sx+off-42,baseY-126,84,74,10);ctx.fill();outline(4);
+    ctx.strokeStyle="#1463b8";ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(sx+off,baseY-126);ctx.lineTo(sx+off,baseY-52);
+    ctx.moveTo(sx+off-42,baseY-89);ctx.lineTo(sx+off+42,baseY-89);ctx.stroke();
+    /* vasinho de flores na janela */
+    ctx.fillStyle="#c95f4a";rr(sx+off-30,baseY-56,60,16,5);ctx.fill();outline(3);
+    drawFlor7(sx+off-18,baseY-62,0.62,"#ffffff",0.2);
+    drawFlor7(sx+off,baseY-68,0.7,"#4fc3f7",0);
+    drawFlor7(sx+off+18,baseY-62,0.62,"#ffffff",-0.2);
+  });
+  /* guirlanda de flores brancas e azuis na fachada */
+  for(var gi=0;gi<11;gi++){
+    var gx=sx-200+gi*40,gy=baseY-132+Math.sin(gi/10*Math.PI)*16;
+    drawFlor7(gx,gy,0.66,gi%2?"#4fc3f7":"#ffffff",gi*0.4);
+  }
+  /* gente de branco e azul na frente da casa */
+  drawPessoaFesta7(sx-268,baseY+6,0.66,31,1,"cesta");
+  drawPessoaFesta7(sx+272,baseY+6,0.66,47,-1,"flores");
+}
+function drawBarco7(x,y,sc,dir,color){
+  /* barquinho de pescador balançando no mar, com rede e flores */
+  var sx=x-cam;
+  if(sx<-240||sx>W+240)return;
+  var bobY=y+Math.sin(elapsed*1.9+x*0.01)*4;
+  ctx.save();ctx.translate(sx,bobY);ctx.rotate(Math.sin(elapsed*1.9+x*0.01)*0.03);
+  ctx.scale(dir*sc,sc);
+  ctx.save();ctx.globalAlpha=0.3;fillEll(0,30,86,10,"#035d96");ctx.restore();
+  ctx.fillStyle=vgrad(-6,34,[[0,color],[1,"#0b5fa5"]]);
+  ctx.beginPath();ctx.moveTo(-88,-8);ctx.lineTo(88,-8);
+  ctx.lineTo(60,30);ctx.lineTo(-56,30);ctx.closePath();ctx.fill();outline(4);
+  ctx.fillStyle="#ffffff";ctx.fillRect(-88,-16,176,10);
+  ctx.strokeStyle="rgba(255,255,255,0.75)";ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.moveTo(-70,8);ctx.quadraticCurveTo(0,20,70,6);ctx.stroke();
+  /* mastro, vela branca e bandeirinha azul */
+  strokePath([[0,-14],[0,-118]],6,"#7c4520");
+  ctx.fillStyle=vgrad(-116,-24,[[0,"#ffffff"],[1,"#d9f1ff"]]);
+  ctx.beginPath();ctx.moveTo(6,-114);
+  ctx.quadraticCurveTo(58,-72,10,-26);ctx.closePath();ctx.fill();outline(3.4);
+  ctx.fillStyle="#1e90ff";
+  ctx.beginPath();ctx.moveTo(0,-122);ctx.lineTo(34,-114);ctx.lineTo(0,-105);
+  ctx.closePath();ctx.fill();outline(2.8);
+  /* rede enrolada e flores na proa */
+  ctx.strokeStyle="rgba(23,58,94,0.8)";ctx.lineWidth=3;
+  for(var ni=0;ni<4;ni++){
+    ctx.beginPath();ctx.arc(-52,-22,16-ni*3,Math.PI,0);ctx.stroke();
+  }
+  drawFlor7(64,-24,0.8,"#ffffff",0.2);
+  drawFlor7(80,-18,0.65,"#4fc3f7",-0.3);
+  ctx.restore();
+}
+function drawBarraca7(x,label){
+  /* barraca de acarajé da orla: guarda-sol azul e branco,
+     tabuleiro com panelas e placa ACARAJÉ */
+  var sx=x-cam,baseY=GY;
+  if(sx<-320||sx>W+320)return;
+  softShadow(sx,baseY+8,140,0.24);
+  strokePath([[sx+40,baseY-90],[sx+40,baseY-248]],8,"#7c4520");
+  var cols=["#ffffff","#1e90ff","#ffffff","#4fc3f7"];
+  for(var i=0;i<8;i++){
+    ctx.fillStyle=cols[i%4];
+    ctx.beginPath();ctx.moveTo(sx+40,baseY-258);
+    ctx.ellipse(sx+40,baseY-258,172,58,0,Math.PI+i*Math.PI/8,Math.PI+(i+1)*Math.PI/8);
+    ctx.closePath();ctx.fill();outline(2.8);
+  }
+  fillEll(sx+40,baseY-264,8,8,"#ffd32a");
+  /* baianinha de branco atrás do tabuleiro */
+  var bx=sx-72;
+  ctx.fillStyle=vgrad(baseY-112,baseY,[[0,"#ffffff"],[1,"#e8e2d4"]]);
+  ctx.beginPath();ctx.moveTo(bx-15,baseY-110);
+  ctx.quadraticCurveTo(bx-50,baseY-38,bx-55,baseY);
+  ctx.lineTo(bx+55,baseY);ctx.quadraticCurveTo(bx+50,baseY-38,bx+15,baseY-110);
+  ctx.closePath();ctx.fill();outline(3.6);
+  fillEll(bx,baseY-140,24,24,"#7a4820");circ(bx,baseY-140,24);outline(3.6);
+  ctx.fillStyle="#ffffff";ell(bx,baseY-162,28,16);ctx.fill();outline(3.4);
+  ell(bx+11,baseY-174,16,11);ctx.fill();outline(3);
+  fillEll(bx+9,baseY-142,4.2,5,INK);
+  /* tabuleiro com toalha branca e faixa azul */
+  ctx.fillStyle=vgrad(baseY-108,baseY,[[0,"#ffffff"],[1,"#e3d9c6"]]);
+  rr(sx-122,baseY-108,244,108,10);ctx.fill();outline(4);
+  ctx.fillStyle="#1e90ff";rr(sx-122,baseY-108,244,28,10);ctx.fill();outline(3.4);
+  ctx.fillStyle="#ffffff";ctx.font="700 24px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(label,sx,baseY-93);ctx.textAlign="left";
+  /* panela com acarajés dourados */
+  ctx.fillStyle=vgrad(baseY-146,baseY-108,[[0,"#3d4754"],[1,"#171d24"]]);
+  ell(sx+54,baseY-120,58,23);ctx.fill();outline(3.8);
+  ctx.fillStyle="#e07b1a";ell(sx+54,baseY-133,52,14);ctx.fill();
+  for(i=0;i<7;i++){
+    var ax=sx+20+(i%4)*23,ay=baseY-141-Math.floor(i/4)*15;
+    ctx.fillStyle=rgrad(ax-4,ay-5,2,15,[[0,"#ffc46a"],[0.6,"#ff9f1a"],[1,"#c95f00"]]);
+    circ(ax,ay,13);ctx.fill();outline(3);
+  }
+  drawFlor7(sx-92,baseY-122,0.8,"#ffffff",0.2);
+  drawFlor7(sx-70,baseY-128,0.7,"#4fc3f7",-0.2);
+}
+function drawBackground7(){
+  /* céu da festa, morros e prédios longe, mar com barquinhos
+     e flores flutuando, Casa de Iemanjá e gente de branco */
+  ctx.fillStyle=vgrad(0,430,[[0,"#0878d8"],[0.45,"#25a8f2"],[0.8,"#8fe3fb"],[1,"#e8fbff"]]);
+  ctx.fillRect(0,0,W,430);
+  var sx=W-150-(cam*0.03)%50,sy=96;
+  ctx.fillStyle=rgrad(sx,sy,10,220,[[0,"rgba(255,246,180,0.98)"],[0.3,"rgba(255,220,90,0.5)"],[1,"rgba(255,220,90,0)"]]);
+  circ(sx,sy,220);ctx.fill();
+  ctx.fillStyle=rgrad(sx-16,sy-18,5,62,[[0,"#fffbe0"],[0.55,"#ffe45e"],[1,"#ffb52e"]]);
+  circ(sx,sy,58);ctx.fill();
+  ctx.strokeStyle="rgba(230,140,20,0.6)";ctx.lineWidth=4;ctx.stroke();
+  var i,cx;
+  for(i=0;i<6;i++){cx=pxSnap(((i*421-cam*0.14+elapsed*(4+i))%(W+300)+(W+300))%(W+300)-160);
+    cloud(cx,58+(i%3)*52,i%2?0.68:0.94,0.95)}
+  /* morros verdes e prédios do Rio Vermelho ao fundo */
+  ctx.save();ctx.globalAlpha=0.8;
+  ctx.fillStyle="#2e9e6e";
+  ctx.beginPath();ctx.moveTo(-30,424);
+  ctx.quadraticCurveTo(W*0.2,330,W*0.42,424);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(W*0.62,424);
+  ctx.quadraticCurveTo(W*0.86,336,W+30,424);ctx.closePath();ctx.fill();
+  for(i=0;i<12;i++){
+    var hx=((i*231-cam*0.18)%(W+280)+(W+280))%(W+280)-140;
+    var hh=70+hash(i*7)*90;
+    ctx.fillStyle=["#ffffff","#ffe9c9","#d9f1ff","#ffd9d2"][i%4];
+    rr(hx,424-hh,58,hh,5);ctx.fill();
+    ctx.fillStyle="rgba(20,99,184,0.55)";
+    for(var wy=0;wy<Math.floor(hh/26);wy++)
+      for(var wx2=0;wx2<3;wx2++)ctx.fillRect(hx+8+wx2*17,424-hh+10+wy*26,10,13);
+  }
+  ctx.restore();
+  /* mar da festa */
+  ctx.fillStyle=vgrad(408,566,[[0,"#2fd4c4"],[0.35,"#12b5c9"],[0.75,"#0793c4"],[1,"#0473ad"]]);
+  ctx.fillRect(0,408,W,158);
+  ctx.fillStyle="rgba(255,255,255,0.55)";ctx.fillRect(0,408,W,4);
+  for(i=0;i<40;i++){
+    var wx=pxSnap(((i*97+hash(i)*60-cam*0.5+Math.sin(elapsed*1.7+i)*7)%(W+120)+(W+120))%(W+120)-60);
+    var wy2=424+(i%6)*22+hash(i+40)*10;
+    ctx.save();ctx.globalAlpha=0.28+hash(i+9)*0.5;
+    ctx.strokeStyle=i%4?"#8feaff":"#ffffff";ctx.lineWidth=3;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(wx,wy2);
+    ctx.quadraticCurveTo(wx+16,wy2-5,wx+36+hash(i)*26,wy2);ctx.stroke();ctx.restore();
+  }
+  /* barquinhos de pescadores no mar */
+  drawBarco7(1520,478,0.9,1,"#1e90ff");
+  drawBarco7(4700,492,1.0,-1,"#f43f4e");
+  drawBarco7(7350,476,0.85,1,"#00a896");
+  drawBarco7(10050,494,1.0,1,"#ff9f1a");
+  drawBarco7(12700,478,0.9,-1,"#1e90ff");
+  drawBarco7(15450,486,1.05,1,"#1463b8");
+  /* flores brancas e azuis flutuando no mar (oferendas) */
+  var fstart=Math.floor(cam/190)*190;
+  for(var fx=fstart;fx<cam+W+190;fx+=190){
+    var fidx=Math.round(fx/190);
+    var fsx=fx-cam+hash(fidx*3)*110;
+    var fsy=438+hash(fidx*7)*104+Math.sin(elapsed*2+fidx)*3;
+    drawFlor7(fsx,fsy,0.72+hash(fidx)*0.3,fidx%2?"#4fc3f7":"#ffffff",hash(fidx*5)*1.2);
+    if(fidx%3===0)drawFlor7(fsx+52,fsy+16,0.55,fidx%2?"#ffffff":"#bdf1ff",0.4);
+  }
+  /* faixa de areia molhada da orla, com espuma */
+  ctx.fillStyle=vgrad(548,612,[[0,"#ffe6a3"],[0.5,"#f7d98a"],[1,"#f0c46a"]]);
+  ctx.fillRect(0,548,W,64);
+  for(i=0;i<26;i++){
+    var ex=pxSnap(((i*97-cam*0.85+Math.sin(elapsed*2.2+i)*8)%(W+110)+(W+110))%(W+110)-55);
+    ctx.save();ctx.globalAlpha=0.8;ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(ex,556+(i%2)*8);
+    ctx.quadraticCurveTo(ex+26,548+(i%2)*8,ex+56,556+(i%2)*8);ctx.stroke();ctx.restore();
+  }
+  /* Casa de Iemanjá no começo da orla */
+  drawCasaIemanja7(620);
+  /* gente de branco e azul celebrando ao fundo, pescadores
+     com vara e cestas de flores — sem colidir com o herói */
+  ctx.save();
+  if(cam>ARENA_X-900)ctx.globalAlpha=0.5;
+  var spots7=[[300,"pescador",1],[1750,"pescador",1],[2650,"cesta",1],[3600,"flores",-1],
+    [5200,"pescador",1],[6250,"walk",1],[7150,"cesta",-1],
+    [9050,"pescador",1],[10100,"flores",1],[11250,"walk",-1],
+    [12350,"cesta",1],[13650,"pescador",1],[14650,"flores",-1]];
+  for(i=0;i<spots7.length;i++){
+    var px7=spots7[i][0]-cam;
+    if(px7<-160||px7>W+160)continue;
+    drawPessoaFesta7(px7,574,0.62+hash(i*7)*0.08,i*5+3,spots7[i][2],spots7[i][1]);
+  }
+  ctx.restore();
+}
+function drawGround7(){
+  /* areia da orla com pétalas, conchas e as poças do raso
+     onde as águas-vivas ficam (não saem da água) */
+  ctx.fillStyle=vgrad(GY,H,[[0,"#ffedb0"],[0.16,"#ffd76a"],[0.62,"#f7bd4f"],[1,"#dd9432"]]);
+  ctx.fillRect(0,GY,W,H-GY);
+  ctx.fillStyle="rgba(255,255,255,0.55)";ctx.fillRect(0,GY+3,W,5);
+  var start=Math.floor(cam/150)*150;
+  for(var wx=start;wx<cam+W+150;wx+=150){
+    var idx=Math.round(wx/150),sx=wx-cam+hash(idx*3)*80;
+    var gy=GY+30+hash(idx*7)*64;
+    if(idx%3===0)drawFlor7(sx,gy,0.55,idx%2?"#4fc3f7":"#ffffff",hash(idx)*1.4);
+    else if(idx%3===1){
+      ctx.save();ctx.globalAlpha=0.55;
+      fillEll(sx,gy,5+hash(idx)*6,3,hash(idx)>0.5?"#d99a35":"#fff0b8");ctx.restore();
+    }else{
+      ctx.fillStyle="#ffd9e8";
+      ctx.beginPath();ctx.arc(sx,gy,11,Math.PI,0);ctx.closePath();ctx.fill();outline(2.4);
+    }
+  }
+  /* poças do raso das águas-vivas */
+  [5632,9932,14232].forEach(function(poolX){
+    var px=poolX-cam;
+    if(px<-280||px>W+280)return;
+    ctx.fillStyle=vgrad(GY-14,GY+34,[[0,"rgba(95,212,247,0.85)"],[1,"rgba(4,127,194,0.9)"]]);
+    ell(px,GY+10,168,30);ctx.fill();
+    ctx.strokeStyle="rgba(255,255,255,0.95)";ctx.lineWidth=4.4;
+    ell(px,GY+10,164,27);ctx.stroke();
+    for(var wi=0;wi<5;wi++){
+      var wxx=px-110+wi*55+Math.sin(elapsed*2.6+wi*1.7)*7;
+      ctx.save();ctx.globalAlpha=0.8;ctx.strokeStyle="#ffffff";ctx.lineWidth=3.4;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(wxx,GY+4+(wi%3)*9);
+      ctx.quadraticCurveTo(wxx+15,GY-2+(wi%3)*9,wxx+32,GY+4+(wi%3)*9);ctx.stroke();ctx.restore();
+    }
+    drawFlor7(px-128,GY+16,0.6,"#ffffff",0.3);
+    drawFlor7(px+132,GY+20,0.55,"#4fc3f7",-0.3);
+  });
+}
+function drawDecor7(){
+  /* Largo da Mariquita, barracas de acarajé, coqueiros e
+     bandeirinhas azuis e brancas da festa; arena limpa */
+  var px=1420-cam;
+  if(px>-260&&px<W+260){
+    softShadow(px,GY+8,80,0.22);
+    strokePath([[px,GY],[px,GY-168]],11,"#1463b8");
+    ctx.save();ctx.translate(px,GY-196);ctx.rotate(-0.03);
+    ctx.fillStyle=vgrad(-40,40,[[0,"#ffffff"],[1,"#d9f1ff"]]);
+    rr(-152,-40,304,80,14);ctx.fill();outline(4.4);
+    ctx.fillStyle="#1463b8";ctx.font="700 27px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("LARGO DA",0,-19);
+    ctx.fillText("MARIQUITA",0,17);
+    ctx.restore();ctx.textAlign="left";
+    drawFlor7(px-128,GY-196,0.7,"#4fc3f7",0.2);
+    drawFlor7(px+128,GY-196,0.7,"#ffffff",-0.2);
+  }
+  drawBarraca7(2900,"ACARAJÉ");
+  drawBarraca7(7250,"ACARAJÉ DA BAIANA");
+  drawBarraca7(11650,"ACARAJÉ");
+  [2100,4400,6600,9600,13300].forEach(function(palmX,i){
+    if(palmX<ARENA_X-420)drawPalm(palmX,GY+4,290+(i%3)*24,i%2?-60:58,0.92);
+  });
+  /* bandeirinhas azuis e brancas entre postes da festa */
+  [1800,6100,10300].forEach(function(flagX){
+    var fx=flagX-cam;
+    if(fx<-460||fx>W+60)return;
+    strokePath([[fx,GY],[fx,GY-252]],8,"#1463b8");
+    strokePath([[fx+430,GY],[fx+430,GY-252]],8,"#1463b8");
+    ctx.strokeStyle="rgba(23,58,94,0.7)";ctx.lineWidth=3.4;
+    ctx.beginPath();ctx.moveTo(fx,GY-248);
+    ctx.quadraticCurveTo(fx+215,GY-196,fx+430,GY-248);ctx.stroke();
+    for(var fi=0;fi<9;fi++){
+      var ft=(fi+0.5)/9;
+      var fxx=fx+430*ft;
+      var fyy=GY-248+Math.sin(ft*Math.PI)*44;
+      ctx.fillStyle=fi%2?"#1e90ff":"#ffffff";
+      ctx.beginPath();ctx.moveTo(fxx-17,fyy);ctx.lineTo(fxx+17,fyy);
+      ctx.lineTo(fxx,fyy+34+Math.sin(elapsed*5+fi)*3);ctx.closePath();ctx.fill();outline(2.6);
+    }
+  });
+  /* arco de flores na entrada da arena do Pescador */
+  var ax=ARENA_X+60-cam;
+  if(ax>-320&&ax<W+320){
+    strokePath([[ax,GY],[ax,GY-300]],13,"#1463b8");
+    strokePath([[ax+300,GY],[ax+300,GY-300]],13,"#1463b8");
+    ctx.strokeStyle="#1463b8";ctx.lineWidth=11;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(ax,GY-296);
+    ctx.quadraticCurveTo(ax+150,GY-356,ax+300,GY-296);ctx.stroke();
+    for(var ai=0;ai<7;ai++){
+      var at=ai/6;
+      drawFlor7(ax+300*at,GY-300-Math.sin(at*Math.PI)*52,0.85,
+        ai%2?"#4fc3f7":"#ffffff",ai*0.4);
+    }
+  }
+}
+function drawRio7(e){
+  var x=e.x-cam+e.w/2,gY=GY;
+  if(x<-240||x>W+240)return;
+  var alpha=e.squash>0?clamp(e.squash/0.4,0,1):e.fly>0?clamp(e.fly/0.5,0,1):1;
+  ctx.save();ctx.globalAlpha=alpha;
+  if(e.squash>0&&(e.kind==="siri"||e.kind==="estrela")){
+    softShadow(x,gY+7,52,0.24);
+    ctx.fillStyle=e.kind==="siri"?"#1e90ff":"#ff8a3d";
+    ell(x,gY-10,48,13);ctx.fill();outline(3.8);
+    for(var s=0;s<3;s++){var a=elapsed*5+s*2.1;
+      drawStarShape(x+Math.cos(a)*40,gY-50+Math.sin(a)*8,9,a);}
+    ctx.restore();return;
+  }
+  var cy=e.y+e.h/2;
+  if(e.kind==="siri"){
+    /* siri azul: corpo azul, pinças grandes (uma maior),
+       olhinhos no talo e perninhas de lado */
+    softShadow(x,gY+7,54,0.24);
+    ctx.save();ctx.translate(x,gY-4);ctx.scale(e.dir,1);
+    ctx.rotate(e.fly>0?elapsed*9:0);
+    var warnS=e.state==="warn",dashS=e.state==="dash";
+    var clawOpen=warnS?1:dashS?0.15:0.55+Math.sin(e.t*6)*0.2;
+    /* perninhas */
+    for(var li=0;li<3;li++){
+      var lph=Math.sin(e.phase*1.4+li*2)*7;
+      strokePath([[-26+li*8,-14],[-52+li*6,-8+lph],[-66+li*6,0]],7,"#1463b8");
+      strokePath([[18-li*6,-14],[40-li*4,-8-lph],[52-li*4,0]],7,"#1463b8");
+    }
+    /* pinça de trás, menor */
+    ctx.save();ctx.translate(-40,-30);ctx.rotate(-0.5-clawOpen*0.3);
+    ctx.fillStyle=vgrad(-26,18,[[0,"#4fc3f7"],[1,"#1463b8"]]);
+    ell(0,0,20,15);ctx.fill();outline(3.8);
+    ctx.beginPath();ctx.moveTo(-8,-8);ctx.quadraticCurveTo(-34,-26,-40,-6);
+    ctx.quadraticCurveTo(-24,2,-10,4);ctx.closePath();ctx.fill();outline(3.4);
+    ctx.restore();
+    /* corpo azul com manchas claras */
+    ctx.fillStyle=rgrad(-10,-52,6,64,[[0,"#5fd4f7"],[0.55,"#1e90ff"],[1,"#0b5fa5"]]);
+    ell(0,-26,46,27);ctx.fill();outline(4.4);
+    ctx.fillStyle="rgba(255,255,255,0.5)";
+    ell(-16,-38,15,8);ctx.fill();ell(14,-18,11,6);ctx.fill();
+    ctx.strokeStyle="rgba(8,55,99,0.55)";ctx.lineWidth=3.2;
+    ctx.beginPath();ctx.arc(0,-24,34,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+    /* pinça da frente, bem grande: ergue no aviso, fecha no beliscão */
+    var raise=warnS?-34:dashS?-6:-16;
+    strokePath([[34,-30],[58,-38+raise*0.4]],13,"#1463b8");
+    ctx.save();ctx.translate(66,-44+raise);ctx.rotate(warnS?-0.35:dashS>0?0.15:-0.1);
+    ctx.fillStyle=vgrad(-34,24,[[0,"#5fd4f7"],[1,"#0b5fa5"]]);
+    ell(0,0,27,20);ctx.fill();outline(4.2);
+    /* dedo de cima da pinça, abrindo e fechando */
+    ctx.save();ctx.rotate(-clawOpen*0.55);
+    ctx.beginPath();ctx.moveTo(10,-12);
+    ctx.quadraticCurveTo(48,-34,58,-14);
+    ctx.quadraticCurveTo(38,-2,14,2);ctx.closePath();ctx.fill();outline(3.8);
+    ctx.restore();
+    ctx.beginPath();ctx.moveTo(12,8);
+    ctx.quadraticCurveTo(46,20,54,6);
+    ctx.quadraticCurveTo(34,-4,14,-2);ctx.closePath();ctx.fill();outline(3.8);
+    fillEll(-8,-12,9,6,"rgba(255,255,255,0.7)");
+    ctx.restore();
+    /* olhinhos no talo, bravos */
+    strokePath([[16,-48],[20,-70]],6,"#1463b8");
+    strokePath([[34,-46],[42,-68]],6,"#1463b8");
+    fillEll(21,-74,9,10,"#ffffff");circ(21,-74,9);outline(3.2);
+    fillEll(43,-72,9,10,"#ffffff");circ(43,-72,9);outline(3.2);
+    fillEll(24,-73,4,5,INK);fillEll(46,-71,4,5,INK);
+    strokePath([[12,-86],[30,-80]],5.5,INK);
+    strokePath([[36,-84],[54,-78]],5.5,INK);
+    /* boquinha de bolhas */
+    if(warnS||dashS){
+      fillEll(38,-22,8,7,"#083763");ell(38,-22,8,7);outline(3);
+    }else{
+      ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(34,-24,9,Math.PI*1.15,Math.PI*1.8);ctx.stroke();
+    }
+    ctx.restore();
+  }else if(e.kind==="estrela"){
+    /* estrela-do-mar laranja: parada é fofa, rolando vira roda */
+    softShadow(x,gY+7,48,0.24);
+    ctx.save();ctx.translate(x,gY-32);ctx.scale(e.dir,1);
+    var rollE=e.state==="roll";
+    ctx.rotate(e.fly>0?elapsed*10:(e.spin||0));
+    var squashE=e.state==="warn"?0.82:1;
+    ctx.scale(1,squashE);
+    ctx.fillStyle=rgrad(-8,-14,5,52,[[0,"#ffb52e"],[0.6,"#ff8a3d"],[1,"#e05e10"]]);
+    ctx.beginPath();
+    for(var ai2=0;ai2<10;ai2++){
+      var ang=-Math.PI/2+ai2*Math.PI/5,rad=ai2%2?19:40;
+      var px3=Math.cos(ang)*rad,py3=Math.sin(ang)*rad;
+      if(ai2===0)ctx.moveTo(px3,py3);
+      else ctx.quadraticCurveTo(Math.cos(ang-Math.PI/10)*30,Math.sin(ang-Math.PI/10)*30,px3,py3);
+    }
+    ctx.closePath();ctx.fill();outline(4.2);
+    /* pintinhas nas pontas */
+    for(var di=0;di<5;di++){
+      var da=-Math.PI/2+di*Math.PI*2/5;
+      fillEll(Math.cos(da)*27,Math.sin(da)*27,4.6,4.6,"#ffe9a8");
+      fillEll(Math.cos(da)*15,Math.sin(da)*15,3.4,3.4,"#fff3c4");
+    }
+    if(!rollE){
+      /* carinha: olhos bravinhos no aviso, tonta depois de rolar */
+      if(e.state==="dizzy"){
+        strokePath([[-14,-8],[-4,2]],5,INK);strokePath([[-4,-8],[-14,2]],5,INK);
+        strokePath([[4,-8],[14,2]],5,INK);strokePath([[14,-8],[4,2]],5,INK);
+        fillEll(0,12,7,8,"#7c2d12");ell(0,12,7,8);outline(3);
+      }else{
+        fillEll(-9,-4,7,8,"#ffffff");circ(-9,-4,7);outline(3);
+        fillEll(9,-4,7,8,"#ffffff");circ(9,-4,7);outline(3);
+        fillEll(-7,-3,3.4,4.4,INK);fillEll(11,-3,3.4,4.4,INK);
+        strokePath([[-16,-14],[-3,-9]],5,INK);
+        strokePath([[16,-14],[3,-9]],5,INK);
+        if(e.state==="warn"){fillEll(0,10,8,9,"#7c2d12");ell(0,10,8,9);outline(3)}
+        else{ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.lineCap="round";
+          ctx.beginPath();ctx.arc(0,12,8,Math.PI*1.15,Math.PI*1.85);ctx.stroke()}
+      }
+      fillEll(-18,6,6,4.4,"rgba(255,120,110,0.7)");
+      fillEll(18,6,6,4.4,"rgba(255,120,110,0.7)");
+    }
+    ctx.restore();
+    if(e.state==="dizzy")for(var ds=0;ds<3;ds++){
+      var dsa=elapsed*5+ds*2.1;
+      drawStarShape(x+Math.cos(dsa)*36,gY-86+Math.sin(dsa)*8,9,dsa);
+    }
+  }else if(e.kind==="aguaviva"){
+    /* água-viva translúcida no raso, tentáculos ondulando;
+       no aviso brilha e o anel do choque aparece no chão */
+    var warnA=e.state==="warn",pulseA=e.state==="pulse";
+    if(warnA||pulseA){
+      var ringR=pulseA?30+(0.55-Math.max(0,e.stateT))/0.55*165:195;
+      var wpA=0.6+Math.sin(elapsed*14)*0.4;
+      ctx.save();ctx.globalAlpha=pulseA?0.85:0.3+wpA*0.35;
+      ctx.strokeStyle="#ffe45e";ctx.lineWidth=pulseA?7:5;
+      ell(x,gY+10,ringR,ringR*0.16);ctx.stroke();ctx.restore();
+      if(warnA){
+        ctx.save();ctx.globalAlpha=0.35+wpA*0.3;ctx.fillStyle="#ffe45e";
+        ell(x,gY+10,195,31);ctx.fill();ctx.restore();
+      }
+    }
+    ctx.save();ctx.translate(x,cy+6);ctx.scale(e.dir,1);
+    ctx.rotate(e.fly>0?elapsed*9:Math.sin(e.t*2.2)*0.06);
+    /* tentáculos ondulando na água */
+    for(var ti=0;ti<6;ti++){
+      var tx0=-30+ti*12;
+      ctx.strokeStyle=ti%2?"rgba(79,195,247,0.9)":"rgba(255,179,200,0.9)";
+      ctx.lineWidth=6;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(tx0,16);
+      ctx.quadraticCurveTo(tx0+Math.sin(elapsed*5+ti*1.6)*13,38,
+        tx0+Math.sin(elapsed*5+ti*1.6+1.2)*17,58);
+      ctx.stroke();
+    }
+    /* cúpula translúcida azul e rosa */
+    ctx.save();ctx.globalAlpha=0.88;
+    ctx.fillStyle=rgrad(-12,-34,6,58,[[0,"#e8fbff"],[0.45,"#8fe3fb"],[0.8,"#ffb3c8"],[1,"#ff8fb8"]]);
+    ctx.beginPath();ctx.moveTo(-42,18);
+    ctx.quadraticCurveTo(-46,-30,0,-44);
+    ctx.quadraticCurveTo(46,-30,42,18);
+    for(var wi2=0;wi2<6;wi2++)
+      ctx.quadraticCurveTo(35-wi2*14,26+((wi2%2)?5:-3),28-wi2*14,18);
+    ctx.closePath();ctx.fill();ctx.restore();
+    ctx.beginPath();ctx.moveTo(-42,18);
+    ctx.quadraticCurveTo(-46,-30,0,-44);
+    ctx.quadraticCurveTo(46,-30,42,18);outline(4);
+    fillEll(-16,-26,15,9,"rgba(255,255,255,0.85)");
+    /* carinha */
+    if(warnA||pulseA){
+      fillEll(-11,-8,8,9,"#ffffff");circ(-11,-8,8);outline(3);
+      fillEll(13,-8,8,9,"#ffffff");circ(13,-8,8);outline(3);
+      fillEll(-9,-7,4,5,INK);fillEll(15,-7,4,5,INK);
+      strokePath([[-19,-20],[-4,-14]],5.5,INK);
+      strokePath([[21,-20],[6,-14]],5.5,INK);
+      fillEll(1,8,8,9,"#7c2d12");ell(1,8,8,9);outline(3);
+      /* raiozinhos do choque ao redor */
+      ctx.strokeStyle="#ffe45e";ctx.lineWidth=4.6;ctx.lineJoin="round";
+      [[-52,-30],[52,-34],[-58,8],[58,4]].forEach(function(off){
+        ctx.beginPath();
+        ctx.moveTo(off[0],off[1]-14);ctx.lineTo(off[0]-7,off[1]+2);
+        ctx.lineTo(off[0]+1,off[1]+2);ctx.lineTo(off[0]-6,off[1]+16);
+        ctx.stroke();
+      });
+    }else{
+      fillEll(-11,-8,7,8,"#ffffff");circ(-11,-8,7);outline(3);
+      fillEll(13,-8,7,8,"#ffffff");circ(13,-8,7);outline(3);
+      fillEll(-9,-7,3.4,4.4,INK);fillEll(15,-7,3.4,4.4,INK);
+      ctx.strokeStyle=INK;ctx.lineWidth=4;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(1,8,8,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+    }
+    fillEll(-24,2,7,5,"rgba(255,120,160,0.75)");
+    fillEll(26,2,7,5,"rgba(255,120,160,0.75)");
+    ctx.restore();
+  }else{ /* garca */
+    /* garça branca de pescoço comprido, bico laranja e
+       pernas finas atrás; asas batendo no voo e no rasante */
+    ctx.save();ctx.globalAlpha=0.16*alpha;fillEll(x,gY+8,44,8,"#22384c");ctx.restore();
+    ctx.save();ctx.translate(x,cy);ctx.scale(e.dir,1);
+    ctx.rotate(e.fly>0?elapsed*9:(e.tilt||0));
+    var diveG=e.state==="dive";
+    var flapG=diveG?0.12:Math.sin(elapsed*11+e.t)*0.75;
+    /* asa de trás */
+    ctx.save();ctx.translate(-8,-12);ctx.rotate(-0.5-flapG*0.8);
+    ctx.fillStyle=vgrad(-70,10,[[0,"#ffffff"],[1,"#c9d9e8"]]);
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(-58,-52,-96,-30);
+    ctx.quadraticCurveTo(-52,6,-6,12);ctx.closePath();ctx.fill();outline(3.8);
+    ctx.restore();
+    /* pernas finas esticadas atrás */
+    strokePath([[-30,14],[-78,26]],5.5,"#3d4754");
+    strokePath([[-26,20],[-72,36]],5.5,"#3d4754");
+    strokePath([[-78,26],[-92,20]],4.5,"#3d4754");
+    strokePath([[-72,36],[-86,34]],4.5,"#3d4754");
+    /* corpo branco comprido e rabo */
+    ctx.fillStyle=rgrad(-12,-22,6,64,[[0,"#ffffff"],[0.65,"#eef6ff"],[1,"#c9d9e8"]]);
+    ell(-6,0,52,24);ctx.fill();outline(4.2);
+    ctx.beginPath();ctx.moveTo(-52,-8);ctx.lineTo(-88,-20);
+    ctx.lineTo(-80,4);ctx.lineTo(-54,10);ctx.closePath();ctx.fill();outline(3.8);
+    /* pescoço em S e cabeça com bico comprido laranja */
+    ctx.strokeStyle="#ffffff";ctx.lineWidth=17;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(34,-8);
+    ctx.quadraticCurveTo(58,-30,52,-52);
+    ctx.quadraticCurveTo(48,-66,64,-70);ctx.stroke();
+    ctx.strokeStyle="rgba(160,190,220,0.8)";ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(40,-14);
+    ctx.quadraticCurveTo(60,-34,55,-54);ctx.stroke();
+    fillEll(68,-70,17,14,"#ffffff");ell(68,-70,17,14);outline(3.8);
+    /* penacho preto atrás da cabeça */
+    strokePath([[56,-80],[34,-92]],5,INK);
+    strokePath([[58,-76],[38,-82]],4.4,INK);
+    ctx.fillStyle=vgrad(-76,-60,[[0,"#ffb52e"],[1,"#e07b1a"]]);
+    ctx.beginPath();ctx.moveTo(80,-76);ctx.lineTo(134,-64);
+    ctx.lineTo(82,-58);ctx.closePath();ctx.fill();outline(3.6);
+    fillEll(70,-72,6,7,"#ffffff");circ(70,-72,6);outline(2.8);
+    fillEll(72,-72,3.2,4.2,INK);fillEll(73,-74,1.4,1.4,"#fff");
+    strokePath([[60,-84],[78,-79]],5,INK);
+    /* asa da frente batendo */
+    ctx.save();ctx.translate(2,-14);ctx.rotate(-0.35-flapG);
+    ctx.fillStyle=vgrad(-84,14,[[0,"#ffffff"],[1,"#d7e6f2"]]);
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(-44,-72,-104,-58);
+    ctx.quadraticCurveTo(-58,-6,-4,14);ctx.closePath();ctx.fill();outline(4);
+    ctx.strokeStyle="rgba(160,190,220,0.85)";ctx.lineWidth=3.4;
+    ctx.beginPath();ctx.moveTo(-16,-16);
+    ctx.quadraticCurveTo(-52,-48,-88,-46);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-12,-4);
+    ctx.quadraticCurveTo(-44,-28,-76,-28);ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawBossPescador7(){
+  if(!boss||state==="won")return;
+  var cx=boss.x-cam+boss.w/2;
+  if(cx<-380||cx>W+380)return;
+  var dizzy=boss.recover>0||winTimer>=0;
+  var surrender=winTimer>=0;
+  var warnMode=boss.mode==="warn";
+  var introMode=boss.mode==="intro";
+  var walkPh=boss.walkPhase||0;
+  var moving=(boss.mode==="walk"||boss.mode==="recover")&&boss.moveDir!==0;
+  var bob=moving?Math.abs(Math.sin(walkPh))*5:Math.sin(elapsed*2.6)*2;
+  softShadow(cx+8,GY+10,128,0.26);
+  /* aviso: sombras + trajetória pontilhada (rede = sombra
+     grande azul; balde = 3 sombras brancas/azuis) */
+  if(warnMode&&boss.targets){
+    var wp=0.6+Math.sin(elapsed*14)*0.4;
+    var handX=cx+boss.dir*64,handY=GY-212;
+    boss.targets.forEach(function(tx7,idx7){
+      var col=(boss.targetColors&&boss.targetColors[idx7])||"#1e90ff";
+      var sx7=tx7-cam;
+      var pT=clamp(Math.abs(tx7-(boss.x+boss.w/2+boss.dir*64))/430,0.75,1.15);
+      var vx7=(sx7-handX)/pT,vy7=((GY-14)-handY-0.5*900*pT*pT)/pT;
+      ctx.save();ctx.globalAlpha=0.75;ctx.fillStyle=col;
+      for(var d7=1;d7<=9;d7++){
+        var tt=pT*d7/10;
+        circ(handX+vx7*tt,handY+vy7*tt+450*tt*tt,4.6);ctx.fill();
+      }
+      ctx.restore();
+      var rad7=boss.nextAtk==="rede"?96:54;
+      ctx.save();ctx.globalAlpha=0.3+wp*0.32;
+      fillEll(sx7,GY+8,rad7,rad7*0.24,col);ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=col;ctx.lineWidth=4.8;
+      ell(sx7,GY+8,rad7,rad7*0.24);ctx.stroke();
+      ell(sx7,GY+8,rad7*(0.55+wp*0.2),rad7*0.15);ctx.stroke();ctx.restore();
+      if(boss.nextAtk==="rede"){
+        /* desenho da rede dentro da sombra grande */
+        ctx.save();ctx.globalAlpha=0.65;ctx.strokeStyle="#1463b8";ctx.lineWidth=2.8;
+        for(var ni2=-2;ni2<=2;ni2++){
+          ctx.beginPath();ctx.moveTo(sx7+ni2*34,GY-8);
+          ctx.quadraticCurveTo(sx7+ni2*20,GY+8,sx7+ni2*34,GY+24);ctx.stroke();
+        }
+        ctx.restore();
+      }
+    });
+  }
+  ctx.save();
+  ctx.globalAlpha=(boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1;
+  ctx.translate(cx,GY);
+  ctx.scale(boss.dir,1);
+  if(dizzy&&!surrender)ctx.rotate(Math.sin(elapsed*9)*0.045);
+  /* balde de flores no chão, do lado dele */
+  ctx.fillStyle=vgrad(-52,0,[[0,"#4fc3f7"],[1,"#1463b8"]]);
+  ctx.beginPath();ctx.moveTo(-104,-52);ctx.lineTo(-52,-52);
+  ctx.lineTo(-60,0);ctx.lineTo(-96,0);ctx.closePath();ctx.fill();outline(4);
+  ctx.fillStyle="#bdf1ff";ell(-78,-52,26,8);ctx.fill();outline(3.4);
+  drawFlor7(-92,-62,0.8,"#ffffff",0.2);
+  drawFlor7(-76,-70,0.9,"#4fc3f7",0);
+  drawFlor7(-60,-60,0.75,"#ffffff",-0.3);
+  /* pernas de calça branca arregaçada e chinelo azul */
+  var legSwing=moving?Math.sin(walkPh)*26:8;
+  strokePath([[-14,-96-bob],[-16+legSwing,-48],[-14+legSwing*1.2,-8]],24,"#8d5524");
+  strokePath([[16,-96-bob],[14-legSwing,-48],[16-legSwing*1.2,-8]],24,"#7a4820");
+  ctx.fillStyle="#ffffff";
+  rr(-34,-118-bob,38,52,12);ctx.fill();outline(4);
+  rr(0,-118-bob,38,52,12);ctx.fill();outline(4);
+  ctx.fillStyle="#1e90ff";
+  ell(-10+legSwing*1.2,-6,22,8);ctx.fill();outline(3.4);
+  ell(20-legSwing*1.2,-6,22,8);ctx.fill();outline(3.4);
+  /* camisa branca de festa com faixa azul */
+  ctx.fillStyle=vgrad(-196-bob,-108-bob,[[0,"#ffffff"],[1,"#e8f4ff"]]);
+  rr(-46,-198-bob,92,96,24);ctx.fill();outline(4.4);
+  ctx.fillStyle="#1e90ff";ctx.fillRect(-46,-128-bob,92,13);
+  drawFlor7(22,-168-bob,0.7,"#4fc3f7",0.2);
+  /* rede de pesca pendurada no ombro de trás */
+  ctx.save();ctx.globalAlpha=0.9;
+  ctx.strokeStyle="rgba(23,58,94,0.75)";ctx.lineWidth=3;
+  for(var ri=0;ri<5;ri++){
+    ctx.beginPath();ctx.moveTo(-44+ri*4,-196-bob);
+    ctx.quadraticCurveTo(-72+ri*7,-140-bob,-58+ri*8,-96-bob);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-66,-170+ri*17-bob);
+    ctx.quadraticCurveTo(-44,-158+ri*17-bob,-30,-168+ri*17-bob);ctx.stroke();
+  }
+  ctx.restore();
+  /* braço de trás */
+  strokePath([[-40,-182-bob],[-58,-132-bob],[-40,-104-bob]],20,"#8d5524");
+  fillEll(-40,-102-bob,13,13,"#a9713d");circ(-40,-102-bob,13);outline(3.4);
+  /* cabeça: chapéu de palha, barba grisalha e cara de pescador */
+  var headX=6,headY=-228-bob;
+  fillEll(headX-34,headY+8,11,14,"#7a4820");circ(headX-34,headY+8,11);outline(3.2);
+  ctx.fillStyle=rgrad(headX-12,headY-16,6,48,[[0,"#a9713d"],[0.6,"#8d5524"],[1,"#6d3f1c"]]);
+  circ(headX,headY,37);ctx.fill();outline(4.4);
+  /* barba grisalha */
+  ctx.fillStyle=vgrad(headY+8,headY+52,[[0,"#e8eef4"],[1,"#b9c6d4"]]);
+  ctx.beginPath();ctx.moveTo(headX-30,headY+6);
+  ctx.quadraticCurveTo(headX-26,headY+48,headX+4,headY+54);
+  ctx.quadraticCurveTo(headX+34,headY+48,headX+34,headY+8);
+  ctx.quadraticCurveTo(headX+18,headY+26,headX,headY+24);
+  ctx.quadraticCurveTo(headX-18,headY+26,headX-30,headY+6);
+  ctx.closePath();ctx.fill();outline(3.8);
+  /* chapéu de palha com fita azul */
+  ctx.fillStyle=vgrad(headY-58,headY-24,[[0,"#f7e3ae"],[1,"#e0bc72"]]);
+  ell(headX,headY-30,58,15);ctx.fill();outline(4);
+  ctx.beginPath();ctx.arc(headX,headY-32,34,Math.PI,0);ctx.closePath();ctx.fill();outline(4);
+  ctx.fillStyle="#1e90ff";ctx.fillRect(headX-34,headY-40,68,10);
+  drawFlor7(headX+40,headY-44,0.65,"#ffffff",0.3);
+  /* rosto */
+  if(dizzy&&!surrender){
+    strokePath([[headX+2,headY-10],[headX+20,headY+4]],6,INK);
+    strokePath([[headX+20,headY-10],[headX+2,headY+4]],6,INK);
+    fillEll(headX+14,headY+18,8,9,"#5c3418");ell(headX+14,headY+18,8,9);outline(3.2);
+  }else{
+    fillEll(headX+13,headY-3,11,13,"#ffffff");circ(headX+13,headY-3,11);outline(3.2);
+    fillEll(headX+17,headY-1,5,6,INK);fillEll(headX+15,headY-5,2,2,"#fff");
+    strokePath([[headX-1,headY-19],[headX+26,headY-12]],7,INK);
+    if(warnMode||introMode){
+      fillEll(headX+16,headY+16,11,12,"#7c2d12");ell(headX+16,headY+16,11,12);outline(3.4);
+      ctx.fillStyle="#ffffff";rr(headX+7,headY+6,18,7,3);ctx.fill();
+    }else{
+      ctx.strokeStyle=INK;ctx.lineWidth=5;ctx.lineCap="round";
+      ctx.beginPath();ctx.arc(headX+14,headY+14,11,Math.PI*1.15,Math.PI*1.85);ctx.stroke();
+    }
+  }
+  fillEll(headX+30,headY+8,8,6,"rgba(255,120,110,0.6)");
+  /* braço da frente: aviso de rede = rede erguida; aviso de
+     balde = balde de flores na mão; rendido = bandeirinha */
+  var shX=34,shY=-182-bob,handLX,handLY;
+  if(warnMode){handLX=64;handLY=-212}
+  else if(surrender){handLX=58;handLY=-262}
+  else if(dizzy){handLX=headX+36;handLY=headY-30}
+  else if(introMode){handLX=56;handLY=-200+Math.sin(elapsed*7)*8}
+  else{handLX=52;handLY=-118-bob}
+  strokePath([[shX,shY],[(shX+handLX)/2+12,(shY+handLY)/2+20],[handLX,handLY]],20,"#8d5524");
+  ctx.fillStyle="#ffffff";circ(shX,shY,15);ctx.fill();outline(3.4);
+  fillEll(handLX,handLY,14,14,"#a9713d");circ(handLX,handLY,14);outline(3.4);
+  if(warnMode&&boss.nextAtk==="rede"){
+    /* rede de pesca erguida, aberta, pronta para jogar */
+    ctx.save();ctx.translate(handLX+38,handLY-38);
+    ctx.rotate(Math.sin(elapsed*9)*0.08);
+    ctx.save();ctx.globalAlpha=0.35;ctx.fillStyle="#bdf1ff";
+    ell(0,0,62,52);ctx.fill();ctx.restore();
+    ctx.strokeStyle="rgba(23,58,94,0.85)";ctx.lineWidth=3.2;
+    ell(0,0,62,52);ctx.stroke();
+    for(var ni3=-3;ni3<=3;ni3++){
+      ctx.beginPath();ctx.moveTo(ni3*17,-50);
+      ctx.quadraticCurveTo(ni3*11,0,ni3*17,50);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(-60,ni3*14);
+      ctx.quadraticCurveTo(0,ni3*10,60,ni3*14);ctx.stroke();
+    }
+    /* boiazinhas na borda da rede */
+    for(var bi2=0;bi2<8;bi2++){
+      var ba2=bi2/8*Math.PI*2;
+      fillEll(Math.cos(ba2)*62,Math.sin(ba2)*52,6,6,bi2%2?"#ffffff":"#f43f4e");
+    }
+    ctx.restore();
+  }else if(warnMode){
+    /* balde de flores levantado, flores transbordando */
+    ctx.save();ctx.translate(handLX+16,handLY-30);
+    ctx.rotate(Math.sin(elapsed*9)*0.07);
+    ctx.fillStyle=vgrad(-26,30,[[0,"#4fc3f7"],[1,"#1463b8"]]);
+    ctx.beginPath();ctx.moveTo(-34,-26);ctx.lineTo(34,-26);
+    ctx.lineTo(26,30);ctx.lineTo(-26,30);ctx.closePath();ctx.fill();outline(4);
+    ctx.fillStyle="#bdf1ff";ell(0,-26,34,9);ctx.fill();outline(3.4);
+    drawFlor7(-20,-38,0.85,"#ffffff",0.2);
+    drawFlor7(0,-48,0.95,"#4fc3f7",0);
+    drawFlor7(20,-38,0.85,"#ffffff",-0.2);
+    drawFlor7(-8,-30,0.7,"#bdf1ff",0.4);
+    drawFlor7(10,-30,0.7,"#ffffff",-0.4);
+    ctx.restore();
+  }else if(surrender){
+    strokePath([[handLX,handLY],[handLX+6,handLY-56]],6,"#7c4520");
+    ctx.fillStyle="#ffffff";
+    ctx.beginPath();ctx.moveTo(handLX+6,handLY-56);
+    ctx.quadraticCurveTo(handLX+36,handLY-62+Math.sin(elapsed*8)*4,handLX+62,handLY-50);
+    ctx.quadraticCurveTo(handLX+34,handLY-40,handLX+6,handLY-34);
+    ctx.closePath();ctx.fill();outline(3.4);
+    /* flores para jogar no mar, na outra mão */
+    drawBuqueIcon7(-52,-128-bob,0.85);
+    for(var hi=0;hi<3;hi++){
+      var hp=((elapsed*0.55+hi/3)%1);
+      ctx.save();ctx.globalAlpha=1-hp*0.85;
+      heartShape((hi-1)*64,-300-hp*64,0.85-hp*0.25,true);
+      ctx.restore();
+    }
+  }else if(introMode){
+    drawBuqueIcon7(handLX+10,handLY-26,0.8);
+  }
+  ctx.restore();
+  if(boss.warn>0){
+    ctx.fillStyle="#f43f4e";ctx.font="700 52px Fredoka, sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
+    var byy=GY-338+Math.sin(elapsed*12)*4;
+    ctx.strokeText("!",cx+boss.dir*64,byy);ctx.fillText("!",cx+boss.dir*64,byy);
+    ctx.textAlign="left";
+  }
+  if(dizzy&&!surrender)for(var s2=0;s2<3;s2++){
+    var a2=elapsed*4.4+s2*2.1;
+    drawStarShape(cx+6*boss.dir+Math.cos(a2)*54,GY-292-bob+Math.sin(a2)*11,12,a2);
+  }
+}
+
 function drawBackground(){
+  if(level===7){drawBackground7();return}
   if(level===6){drawBackground6();return}
   if(level===5){drawBackground5();return}
   if(level===4){drawBackground4();return}
@@ -6946,6 +8190,7 @@ function drawBackground(){
 }
 
 function drawGrounds(){
+  if(level===7){drawGround7();return}
   if(level===6){drawGround6();return}
   if(level===5){drawGround5();return}
   if(level===4){drawGround4();return}
@@ -8439,14 +9684,15 @@ function drawHUD(hudW,compact,part){
   pill(22,86,cw,44);
   ctx.fillStyle="#083763";ctx.fillText(chip,44,109);
   var cocoY=compact?86:20,cocoH=compact?44:56,cocoCy=cocoY+cocoH/2;
-  var cocoW=(level===4||level===5||level===6)?312:278;
+  var cocoW=(level===4||level===5||level===6||level===7)?312:278;
   pill(hudW-22-cocoW,cocoY,cocoW,cocoH);
-  if(level===6)drawRemoIcon6(hudW-22-cocoW+36,cocoCy,0.72);
+  if(level===7)drawBuqueIcon7(hudW-22-cocoW+36,cocoCy,0.72);
+  else if(level===6)drawRemoIcon6(hudW-22-cocoW+36,cocoCy,0.72);
   else if(level===5)drawApitoIcon5(hudW-22-cocoW+36,cocoCy,0.72);
   else if(level===4)drawBerimbauIcon4(hudW-22-cocoW+36,cocoCy,0.66);
   else drawCocoShape(hudW-262,cocoCy,19,0.15);
   ctx.fillStyle="#083763";ctx.font="700 27px Fredoka, sans-serif";
-  ctx.fillText(level===6?(specialSuit?"remo ∞":"remo × "+cocoAmmo):level===5?(specialSuit?"apito ∞":"apito × "+cocoAmmo):level===4?(specialSuit?"berimbau ∞":"berimbau × "+cocoAmmo):
+  ctx.fillText(level===7?(specialSuit?"flores ∞":"flores × "+cocoAmmo):level===6?(specialSuit?"remo ∞":"remo × "+cocoAmmo):level===5?(specialSuit?"apito ∞":"apito × "+cocoAmmo):level===4?(specialSuit?"berimbau ∞":"berimbau × "+cocoAmmo):
     (specialSuit?"coco ∞":"coco × "+cocoAmmo),hudW-22-cocoW+64,cocoCy+2);
   if(hero.sandalCd>0){
     ctx.fillStyle="#14608f";ctx.font="700 20px Fredoka, sans-serif";ctx.textAlign="right";
@@ -8458,10 +9704,10 @@ function drawHUD(hudW,compact,part){
   /* título do jogo no HUD, na ficha do espaço livre entre as
      outras fichas (em pé, na segunda fileira; deitado, no topo);
      encolhe a fonte ou some se a tela for estreita demais */
-  var titleLeft=compact?32+cw:x3+206,titleRight=hudW-((level===4||level===5||level===6)?344:310);
+  var titleLeft=compact?32+cw:x3+206,titleRight=hudW-((level===4||level===5||level===6||level===7)?344:310);
   var titleY=compact?86:20,titleH=compact?44:56;
   if(titleRight-titleLeft>=118){
-    var titleText=level===6?(titleRight-titleLeft<250?"Fase 6 • Tororó":"Fase 6 • Dique do Tororó"):level===5?(titleRight-titleLeft<250?"Fase 5 • Lapa":"Fase 5 • Estação da Lapa"):level===4?"Fase 4 • Pelourinho":level===3?"Fase 3 • Baía de Todos os Santos":level===2?"Fase 2 • Forte de São Marcelo":"Fase 1 • Orla da Barra",titleSize=compact?21:25;
+    var titleText=level===7?(titleRight-titleLeft<250?"Rio Vermelho":"Fase 7 • Rio Vermelho"):level===6?(titleRight-titleLeft<250?"Fase 6 • Tororó":"Fase 6 • Dique do Tororó"):level===5?(titleRight-titleLeft<250?"Fase 5 • Lapa":"Fase 5 • Estação da Lapa"):level===4?"Fase 4 • Pelourinho":level===3?"Fase 3 • Baía de Todos os Santos":level===2?"Fase 2 • Forte de São Marcelo":"Fase 1 • Orla da Barra",titleSize=compact?21:25;
     ctx.font="700 "+titleSize+"px Fredoka, sans-serif";
     var titleW=ctx.measureText(titleText).width+38;
     if(titleW>titleRight-titleLeft){
@@ -8480,7 +9726,7 @@ function drawHUD(hudW,compact,part){
     var bw=Math.min(460,W-44),bx=W/2-bw/2;
     pill(bx,86,bw,64);
     ctx.fillStyle="#083763";ctx.font="700 25px Fredoka, sans-serif";ctx.textAlign="center";
-    ctx.fillText((level===6?"Jacarézão do Dique  ":level===5?"Seu Zé da Lapa  ":level===4?"Baiana do Acarajé  ":level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
+    ctx.fillText((level===7?"Pescador da Festa  ":level===6?"Jacarézão do Dique  ":level===5?"Seu Zé da Lapa  ":level===4?"Baiana do Acarajé  ":level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
     ctx.fillStyle="rgba(8,55,99,0.22)";rr(bx+26,120,bw-52,16,8);ctx.fill();
     var frac=clamp(boss.hp/boss.maxHp,0,1);
     if(frac>0){ctx.fillStyle=vgrad(120,136,[[0,"#ff8a7a"],[1,"#d92b3a"]]);
@@ -8505,7 +9751,7 @@ function drawHUD(hudW,compact,part){
     ctx.fillStyle="rgba(8,55,99,0.82)";rr(-430,-31,860,62,31);ctx.fill();
     ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=3;rr(-430,-31,860,62,31);ctx.stroke();
     ctx.fillStyle="#ffffff";ctx.font="700 26px Fredoka, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
-    ctx.fillText("◀ ▶ andar  •  ↑ pular  •  Z soco  •  X sandalhada  •  C "+(level===6?"remo":level===5?"apito":level===4?"berimbau":"coco"),0,2);
+    ctx.fillText("◀ ▶ andar  •  ↑ pular  •  Z soco  •  X sandalhada  •  C "+(level===7?"flores":level===6?"remo":level===5?"apito":level===4?"berimbau":"coco"),0,2);
     ctx.restore();
   }
 }
@@ -8642,6 +9888,7 @@ function drawPickups(){
       drawStarShape(x,pk.y+bob,24,Math.sin(elapsed*2.6+pk.phase)*0.2);
     }
     else if(pk.kind==="heart")heartShape(x,pk.y+bob,1.35,true);
+    else if(level===7)drawBuqueIcon7(x,pk.y+bob,1.0);
     else if(level===6)drawRemoIcon6(x,pk.y+bob,1.05);
     else if(level===5)drawApitoIcon5(x,pk.y+bob,1.05);
     else if(level===4)drawBerimbauIcon4(x,pk.y+bob,1.05);
@@ -8894,6 +10141,7 @@ function drawBossFish(){
 }
 
 function drawBoss(){
+  if(level===7){drawBossPescador7();return}
   if(level===6){drawBossGator6();return}
   if(level===5){drawBossZe5();return}
   if(level===4){drawBossBaiana();return}
@@ -8983,10 +10231,10 @@ function drawProjectiles(){
     var sGY=s.groundY||GY;
     var prog=clamp(1-(sGY-s.y)/560,0.15,1);
     ctx.save();ctx.globalAlpha=0.3+prog*0.3;
-    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):s.kind==="acaraje"?"#c95f00":s.kind==="vatapa"?"#e0a800":s.kind==="lixo"?"#3d4754":"#5c3418");ctx.restore();
-    if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"||s.kind==="acaraje"||s.kind==="vatapa"||s.kind==="lixo"){
+    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):s.kind==="acaraje"?"#c95f00":s.kind==="vatapa"?"#e0a800":s.kind==="lixo"?"#3d4754":s.kind==="rede"?"#1463b8":s.kind==="balde"?(s.color||"#4fc3f7"):"#5c3418");ctx.restore();
+    if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"||s.kind==="acaraje"||s.kind==="vatapa"||s.kind==="lixo"||s.kind==="rede"||s.kind==="balde"){
       ctx.save();ctx.globalAlpha=0.85;
-      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?(s.color||"#ff6b9d"):s.kind==="acaraje"?"#ff9f1a":s.kind==="vatapa"?"#ffd32a":s.kind==="lixo"?"#f43f4e":"#19a8e0";ctx.lineWidth=3.4;
+      ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?(s.color||"#ff6b9d"):s.kind==="acaraje"?"#ff9f1a":s.kind==="vatapa"?"#ffd32a":s.kind==="lixo"?"#f43f4e":s.kind==="rede"?"#1e90ff":s.kind==="balde"?(s.color||"#4fc3f7"):"#19a8e0";ctx.lineWidth=3.4;
       ell(x,sGY+8,20+prog*22,6+prog*4);ctx.stroke();ctx.restore();
     }
   }
@@ -9031,6 +10279,33 @@ function drawProjectiles(){
       drawLixoShape5(x,s.y,1.08,s.spin,s.color||"#3d4754");
       continue;
     }
+    if(s.kind==="rede"){
+      /* rede de pesca aberta girando em arco até a sombra grande */
+      ctx.save();ctx.translate(x,s.y);ctx.rotate(s.spin*0.7);
+      ctx.save();ctx.globalAlpha=0.35;ctx.fillStyle="#bdf1ff";
+      ell(0,0,58,48);ctx.fill();ctx.restore();
+      ctx.strokeStyle="rgba(23,58,94,0.9)";ctx.lineWidth=3.4;
+      ell(0,0,58,48);ctx.stroke();
+      for(var ni4=-3;ni4<=3;ni4++){
+        ctx.beginPath();ctx.moveTo(ni4*16,-46);
+        ctx.quadraticCurveTo(ni4*10,0,ni4*16,46);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(-56,ni4*13);
+        ctx.quadraticCurveTo(0,ni4*9,56,ni4*13);ctx.stroke();
+      }
+      for(var bi3=0;bi3<8;bi3++){
+        var ba3=bi3/8*Math.PI*2;
+        fillEll(Math.cos(ba3)*58,Math.sin(ba3)*48,6.5,6.5,bi3%2?"#ffffff":"#f43f4e");
+      }
+      ctx.restore();
+      continue;
+    }
+    if(s.kind==="balde"){
+      /* punhado de flores do balde voando em arco até a sombra */
+      drawFlor7(x,s.y,1.15,s.color||"#ffffff",s.spin);
+      drawFlor7(x-24,s.y+14,0.8,"#ffffff",s.spin+1);
+      drawFlor7(x+24,s.y+16,0.8,"#4fc3f7",s.spin-1);
+      continue;
+    }
     if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"){
       /* bola normal em arco: areia do rosa, lama do cinza,
          jato de água do Peixe Pula-Pula */
@@ -9063,7 +10338,7 @@ function drawProjectiles(){
   for(i=0;i<shots.length;i++){s=shots[i];
     x=s.x-cam;if(x<-140||x>W+140)continue;
     if(s.kind==="coco")drawCocoShape(x,s.y,24,s.spin);
-    else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"){
+    else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores"){
       /* onda sonora do berimbau (dourada) ou do apito de
          cobrador (azul): arcos expandindo na direção que o
          herói olha, com notinhas */
@@ -9073,18 +10348,19 @@ function drawProjectiles(){
         var ar=22+arc*26+waveP*30+Math.sin(elapsed*16-arc*1.4)*5;
         ctx.save();
         ctx.globalAlpha=(0.95-arc*0.26)*(1-waveP*0.55);
-        ctx.strokeStyle=s.kind==="remo"?(arc===1?"#e8fbff":"#047fc2"):s.kind==="apito"?(arc===1?"#bdf1ff":"#1463b8"):(arc===1?"#ffe27a":"#ffb52e");
+        ctx.strokeStyle=s.kind==="flores"?(arc===1?"#ffffff":"#1e90ff"):s.kind==="remo"?(arc===1?"#e8fbff":"#047fc2"):s.kind==="apito"?(arc===1?"#bdf1ff":"#1463b8"):(arc===1?"#ffe27a":"#ffb52e");
         ctx.lineWidth=8-arc*1.8;ctx.lineCap="round";
         ctx.beginPath();ctx.arc(0,0,ar,-1.05,1.05);ctx.stroke();
         ctx.restore();
       }
-      ctx.fillStyle=s.kind==="remo"?"#19a8e0":s.kind==="apito"?"#4fc3f7":"#ffd32a";ctx.font="700 30px Fredoka, sans-serif";
+      ctx.fillStyle=s.kind==="flores"?"#1e90ff":s.kind==="remo"?"#19a8e0":s.kind==="apito"?"#4fc3f7":"#ffd32a";ctx.font="700 30px Fredoka, sans-serif";
       ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.lineWidth=6;ctx.strokeStyle=INK;ctx.lineJoin="round";
       var ny1=-52+Math.sin(elapsed*9+s.spin)*7;
-      ctx.strokeText(s.kind==="remo"?"🌊":"♪",34,ny1);ctx.fillText(s.kind==="remo"?"🌊":"♪",34,ny1);
+      if(s.kind==="flores"){drawFlor7(34,ny1,0.85,"#ffffff",s.spin);drawFlor7(64,44,0.75,"#4fc3f7",-s.spin)}
+      else{ctx.strokeText(s.kind==="remo"?"🌊":"♪",34,ny1);ctx.fillText(s.kind==="remo"?"🌊":"♪",34,ny1);
       ctx.strokeText("♫",62,44+Math.cos(elapsed*8+s.spin)*7);
-      ctx.fillText("♫",62,44+Math.cos(elapsed*8+s.spin)*7);
+      ctx.fillText("♫",62,44+Math.cos(elapsed*8+s.spin)*7);}
       ctx.restore();ctx.textAlign="left";
     }
     else drawSandalShape(x,s.y,s.spin);
@@ -9092,7 +10368,7 @@ function drawProjectiles(){
 }
 function drawWarnMarks(){
   for(var i=0;i<enemies.length;i++){var e=enemies[i];
-    if(!e.alive||e.warn<=0||(e.kind!=="gull"&&e.kind!=="crab"&&e.kind!=="rat"&&e.kind!=="mosquito"&&e.kind!=="cockroach"&&e.kind!=="pigeon"&&e.kind!=="trashbag"&&e.kind!=="gator"&&!(e.kind==="fish"&&e.variant==="gray")))continue;
+    if(!e.alive||e.warn<=0||(e.kind!=="gull"&&e.kind!=="crab"&&e.kind!=="rat"&&e.kind!=="mosquito"&&e.kind!=="cockroach"&&e.kind!=="pigeon"&&e.kind!=="trashbag"&&e.kind!=="gator"&&e.kind!=="siri"&&e.kind!=="estrela"&&e.kind!=="aguaviva"&&e.kind!=="garca"&&!(e.kind==="fish"&&e.variant==="gray")))continue;
     var x=e.x-cam+37;if(x<-220||x>W+220)continue;
     if(e.kind==="crab"&&e.state==="sandWarn"){
       var wp3=0.6+Math.sin(elapsed*14)*0.4;
@@ -9181,11 +10457,33 @@ function drawWarnMarks(){
         ctx.fillText(rlabel,0,2);ctx.restore();ctx.textAlign="left";
       }
     }
+    if(e.kind==="siri"||e.kind==="estrela"||e.kind==="aguaviva"||e.kind==="garca"){
+      /* sombra + placa do aviso do Rio Vermelho */
+      var wp7=0.6+Math.sin(elapsed*14)*0.4;
+      var rCol=e.kind==="siri"?"#1e90ff":e.kind==="estrela"?"#ff8a3d":
+        e.kind==="aguaviva"?"#e0a800":"#f43f4e";
+      var rTx=e.kind==="aguaviva"?e.x+e.w/2:e.targetX;
+      var rRad=e.kind==="aguaviva"?195:54;
+      ctx.save();ctx.globalAlpha=0.28+wp7*0.3;
+      fillEll(rTx-cam,GY+8,rRad,rRad*0.16+4,rCol);ctx.restore();
+      ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=rCol;ctx.lineWidth=4.8;
+      ell(rTx-cam,GY+8,rRad,rRad*0.16+4);ctx.stroke();
+      ell(rTx-cam,GY+8,rRad*(0.55+wp7*0.2),(rRad*0.16+4)*0.7);ctx.stroke();ctx.restore();
+      var rlabel=e.kind==="siri"?"PINÇA!":e.kind==="estrela"?"VAI ROLAR!":
+        e.kind==="aguaviva"?"CHOQUE!":"RASANTE!";
+      ctx.font="700 30px Fredoka, sans-serif";
+      var rlw7=ctx.measureText(rlabel).width+34;
+      ctx.save();ctx.translate(clamp(x,rlw7/2+6,W-rlw7/2-6),e.y-104+Math.sin(elapsed*12)*4);
+      ctx.fillStyle=rCol;rr(-rlw7/2,-27,rlw7,54,27);ctx.fill();
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.stroke();
+      ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText(rlabel,0,2);ctx.restore();ctx.textAlign="left";
+    }
     if(e.kind!=="fish"){ /* o "!" do peixe cinza já vai no drawFish */
       ctx.fillStyle="#f43f4e";ctx.font="700 40px Fredoka, sans-serif";
       ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-      var bangY=(e.kind==="crab"||e.kind==="rat"||e.kind==="pigeon"||e.kind==="trashbag"||e.kind==="gator"?e.y-72:e.y-34)+Math.sin(elapsed*12)*4;
+      var bangY=(e.kind==="crab"||e.kind==="rat"||e.kind==="pigeon"||e.kind==="trashbag"||e.kind==="gator"||e.kind==="siri"||e.kind==="estrela"?e.y-72:e.y-34)+Math.sin(elapsed*12)*4;
       ctx.strokeText("!",x,bangY);
       ctx.fillText("!",x,bangY);
       ctx.textAlign="left";
@@ -9230,6 +10528,7 @@ function draw(){
   if(level===3)drawDecor3();
   if(level===4)drawDecor4();
   if(level===5)drawDecor5();
+  if(level===7)drawDecor7();
   drawGrounds();
   if(level===1){drawCalcadao();drawPuddle();drawSandDetails();drawPessoas1()}
   drawCheckpointFlag();
@@ -9241,7 +10540,8 @@ function draw(){
     /* morto só aparece durante a animação de sumir (achatar com
        estrelinhas ou voar girando); depois, nunca mais */
     if(!e.alive&&e.squash<=0&&e.fly<=0)continue;
-    if(e.kind==="gator")drawAquatic6(e);
+    if(e.kind==="siri"||e.kind==="estrela"||e.kind==="aguaviva"||e.kind==="garca")drawRio7(e);
+    else if(e.kind==="gator")drawAquatic6(e);
     else if(e.kind==="rat"||e.kind==="mosquito"||e.kind==="cockroach"||e.kind==="pigeon"||e.kind==="trashbag")drawUrban5(e);
     else if(e.kind==="crab")drawCrab(e);
     else if(e.kind==="gull")drawGull(e);
@@ -9251,6 +10551,10 @@ function draw(){
   drawBoss();
   drawHero();
   drawCanoe6();
+  if(level===7&&hero.floresT>0){
+    /* herói jogando o buquê: flores na mão na direção que olha */
+    drawBuqueIcon7(hero.x-cam+26+hero.facing*40,hero.y+30,0.95);
+  }
   drawLanche5();
   if(level===4&&hero.berimbauT>0){
     /* herói tocando o berimbau: arco na frente, cabaça e
@@ -9344,7 +10648,7 @@ function draw(){
 
 var startParams=new URLSearchParams(window.location.search);
 var startFase=parseInt(startParams.get("fase")||"1",10);
-if(startFase>=1&&startFase<=6&&startParams.get("fase")){
+if(startFase>=1&&startFase<=7&&startParams.get("fase")){
   hideMenu();resetGame(startFase); /* abre com a historinha da fase */
   var startX=parseFloat(startParams.get("x")||"0");
   if(startX>160){ /* link direto para o meio da fase: sem cartão */
@@ -9360,15 +10664,15 @@ function frame(now){
   var dt=Math.min((now-last)/1000,0.033);last=now;
   update(dt);
   var kh=document.querySelector(".keys-hint");
-  var khText=level===6?"◀ ▶ remar  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C remo":level===5?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C apito":level===4?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C berimbau":
+  var khText=level===7?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C flores":level===6?"◀ ▶ remar  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C remo":level===5?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C apito":level===4?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C berimbau":
     "◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco  •  X sandalhada  •  C coco";
   if(kh&&kh.textContent!==khText)kh.textContent=khText;
   var cb=document.getElementById("btnCoco");
-  var cbLabel=level===6?"REMO":level===5?"APITO":level===4?"BERIMBAU":"COCO";
+  var cbLabel=level===7?"FLORES":level===6?"REMO":level===5?"APITO":level===4?"BERIMBAU":"COCO";
   if(cb.querySelector("small").textContent!==cbLabel){
     cb.querySelector("small").textContent=cbLabel;
-    cb.firstChild.textContent=level===6?"🛶":level===5?"📣":level===4?"🎵":"🥥";
-    cb.setAttribute("aria-label",level===6?"Remo":level===5?"Apito":level===4?"Berimbau":"Coco");
+    cb.firstChild.textContent=level===7?"💐":level===6?"🛶":level===5?"📣":level===4?"🎵":"🥥";
+    cb.setAttribute("aria-label",level===7?"Buquê de flores":level===6?"Remo":level===5?"Apito":level===4?"Berimbau":"Coco");
   }
   var sb=document.getElementById("btnSandal");
   if(hero.sandalCd>0){var f=Math.round((1-hero.sandalCd/4)*100);
