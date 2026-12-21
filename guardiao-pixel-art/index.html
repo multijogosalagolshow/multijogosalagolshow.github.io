@@ -1279,7 +1279,7 @@ document.getElementById("againBtn").addEventListener("click",function(){
   else if(state==="won"&&level===6)startLevel(7);
   else if(state==="won"&&level===7)startLevel(8);
   else if(state==="won"){resetGame(level);showMenu()}
-  else if(diedAtBoss&&level===8){respawnAt(WORLD_W-1173,6,GY);toast("Revanche na Sereia de Itapuã! Saia das sombras das notas e pule a onda!",2.8)}
+  else if(diedAtBoss&&level===8){respawnAt(WORLD_W-790,6,GY);toast("Revanche na Sereia de Itapuã! Ela fica na pedra do canto: saia das sombras das notas e pule a onda!",2.8)}
   else if(diedAtBoss&&level===7){respawnAt(WORLD_W-1173,6,GY);toast("Revanche no Pescador da Festa! Saia da sombra da rede e das flores do balde!",2.8)}
   else if(diedAtBoss&&level===6){respawnAt(WORLD_W-1173,6,GY);toast("Revanche no Jacarézão do Dique! Saia da sombra da mordida e pule a onda do rabo!",2.8)}
   else if(diedAtBoss&&level===5){respawnAt(WORLD_W-1173,6,GY);toast("Revanche no Seu Zé da Lapa! Saia das sombras dos sacos e pule o carrinho!",2.8)}
@@ -1459,7 +1459,19 @@ function damageBoss(){
     if(level===5){boss.y=GY-boss.h;boss.warn=0;boss.cartActive=false} /* tonto no canto da plataforma, junto do carrinho */
     if(level===6){boss.y=GY-118;boss.warn=0;boss.waveActive=false} /* tonto longe na água, recuperando */
     if(level===7){boss.y=GY-boss.h;boss.warn=0} /* tonto no canto da orla, segurando a rede */
-    if(level===8){boss.y=GY-boss.h;boss.warn=0;boss.waveActive=false} /* tonta na pedra longe, sem cantar */
+    if(level===8){ /* apanhou na pedra: NÃO desliza pela areia — mergulha
+       na água da arena e só aparece sentada na OUTRA pedra do canto,
+       de onde já revida com aviso (regra do Alair) */
+      boss.warn=0;boss.waveActive=false;
+      boss.mode="dive";boss.modeT=1.25;boss.recover=1.25;
+      boss.fromX=boss.x;
+      boss.rock=boss.rock?0:1;
+      boss.toX=(boss.rock?WORLD_W-330:WORLD_W-1200);
+      boss.diveOff=0;boss.diveSplash=0;
+      sfx.splash();
+      burst(boss.x+boss.w/2,GY-14,["#5fd4f7","#ffffff","#bdf1ff"],24,240,540);
+      floater(boss.x+boss.w/2,GY-120,"mergulhou!","#5fd4f7");
+    }
   }
   burst(boss.x+boss.w/2,boss.y+boss.h/2,["#ffd32a","#ffffff"],18,220,520);
   floater(boss.x+boss.w/2,boss.y-18,"acertou!","#ffd32a");
@@ -1482,17 +1494,20 @@ function spawnBoss(){
        (sombra comprida, pule por cima). Apanhou, fica tonta
        rapidinho, recupera invulnerável longe e já revida.
        Life golpe a golpe, até do super. */
-    boss={x:WORLD_W-790,y:GY-252,w:200,h:252,hp:8,maxHp:8,t:0,warn:0,
-      invuln:10,flash:0,recover:0,counter:true,baseX:WORLD_W-690,dir:-1,
+    /* sentada na pedra do canto direito da arena (só água e as
+       2 pedras dos cantos, sem areia); ela nunca sai deslizando
+       da pedra: se trocar de canto, mergulha e aparece na outra */
+    boss={x:WORLD_W-330,y:GY-286,w:200,h:252,hp:8,maxHp:8,t:0,warn:0,
+      invuln:10,flash:0,recover:0,counter:true,baseX:WORLD_W-230,dir:-1,
       mode:bossIntroSeen?"walk":"intro",modeT:bossIntroSeen?0.8:999,
       nextAtk:"notas",swoopTargetX:0,targets:[],targetColors:[],
-      volley:0,walkPhase:0,moveDir:0,
-      fromX:0,fromY:0,toX:WORLD_W-790,toY:GY-252,hopP:0,
+      volley:0,walkPhase:0,moveDir:0,rock:1,diveOff:0,diveSplash:0,
+      fromX:WORLD_W-330,fromY:GY-286,toX:WORLD_W-330,toY:GY-286,hopP:0,
       waveActive:false,hintedSwoop:false,hintedGoo:false};
     bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.sereia();sfx.splash();
-    burst(WORLD_W-690,GY-170,["#5fd4f7","#ffffff","#ffd32a","#ff8fb8"],28,250,520);
+    burst(WORLD_W-230,GY-40,["#5fd4f7","#ffffff","#ffd32a","#ff8fb8"],28,250,520);
     if(!bossIntroSeen)showBossIntro();
-    else toast("Sereia de Itapuã de novo! Saia das sombras das notas e pule a onda!",2.8);
+    else toast("Sereia de Itapuã de novo, na pedra do canto! Saia das sombras das notas e pule a onda!",2.8);
     return;
   }
   if(level===7){
@@ -1714,7 +1729,7 @@ function bossWarn8(){
     boss.targets=[c8-235,c8,c8+235];
     boss.targetColors=["#ff8fb8","#ffd32a","#5fd4f7"];
   }
-  boss.mode="warn";boss.modeT=0.9;boss.warn=0.9;boss.y=GY-boss.h;
+  boss.mode="warn";boss.modeT=0.9;boss.warn=0.9;boss.y=GY-286;boss.diveOff=0;
   sfx.turtleWarn();sfx.sereia();
   if(boss.nextAtk==="onda"&&!boss.hintedGoo){boss.hintedGoo=true;
     toast("Ela ergueu os braços cantando: onda vindo pelas pedras! Pule por cima dela!",3.2)}
@@ -1800,7 +1815,7 @@ function update(dt){
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
     if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
-    if(boss&&level===8){boss.y=GY-boss.h;boss.waveActive=false; /* rendeu-se com bandeirinha branca: canta baixinho e o farol acende */
+    if(boss&&level===8){boss.y=GY-286;boss.diveOff=0;boss.waveActive=false; /* rendeu-se com bandeirinha branca: canta baixinho e o farol acende */
       boss.dir=hero.x+26<boss.x+boss.w/2?-1:1;
       if(Math.random()<0.6)burst(boss.x+boss.w/2+(Math.random()-0.5)*240,GY-220,["#5fd4f7","#ffffff","#ffd32a","#ff8fb8"],8,190,460)}
     if(boss&&level===7){boss.y=GY-boss.h; /* rendeu-se com bandeirinha branca: os dois jogam flores no mar juntos */
@@ -3453,32 +3468,46 @@ function update(dt){
     if(boss.recover>0)boss.recover-=dt;
     boss.modeT-=dt;boss.moveDir=0;
     if(boss.mode==="intro"){
-      boss.y=GY-boss.h;boss.warn=0; /* conversa no cartão LUTAR */
-    }else if(boss.mode==="recover"){
-      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*4.6);
-      boss.moveDir=boss.toX>boss.x?1:-1;
-      boss.walkPhase+=dt*9;
-      boss.y=GY-boss.h;boss.warn=0;
-      if(boss.modeT<=0)bossWarn8(); /* recuperou: já revida */
+      boss.y=GY-286;boss.diveOff=0;boss.warn=0; /* conversa no cartão LUTAR, sentada na pedra */
+    }else if(boss.mode==="dive"){
+      /* MERGULHO entre as pedras: afunda na água do canto onde
+         estava, nada escondida (só bolhas na superfície) e
+         emerge sentada na outra pedra. Nunca desliza pela arena. */
+      boss.warn=0;
+      var dp8=clamp(1-Math.max(0,boss.modeT)/1.25,0,1);
+      if(dp8<0.38){ /* afundando na pedra de onde apanhou */
+        boss.x=boss.fromX;
+        var dq8=dp8/0.38;boss.diveOff=390*dq8*dq8;
+        if(Math.random()<0.7)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,GY-16,["#5fd4f7","#ffffff"],2,150,420);
+      }else if(dp8<0.68){ /* embaixo d'água, rumo à outra pedra */
+        var du8=(dp8-0.38)/0.3;
+        boss.x=boss.fromX+(boss.toX-boss.fromX)*du8;
+        boss.diveOff=390;
+        if(Math.random()<0.85)burst(boss.x+boss.w/2+(Math.random()-0.5)*70,GY-14,["#bdf1ff","#ffffff"],2,90,300);
+      }else{ /* emergindo sentada na outra pedra do canto */
+        if(!boss.diveSplash){boss.diveSplash=1;sfx.splash();
+          burst(boss.toX+boss.w/2,GY-16,["#5fd4f7","#ffffff","#bdf1ff"],26,260,560);
+          floater(boss.toX+boss.w/2,GY-150,"apareceu na outra pedra!","#5fd4f7");}
+        boss.x=boss.toX;
+        var de8=(dp8-0.68)/0.32;boss.diveOff=390*(1-de8)*(1-de8);
+        if(Math.random()<0.6)burst(boss.x+boss.w/2+(Math.random()-0.5)*150,GY-16,["#5fd4f7","#ffffff"],2,150,420);
+      }
+      boss.y=GY-286+boss.diveOff;
+      if(boss.modeT<=0){boss.x=boss.toX;boss.diveOff=0;boss.y=GY-286;bossWarn8()} /* emergiu: já revida */
     }else if(boss.mode==="walk"){
-      /* desliza na pedra mantendo distância: nem cola no herói
-         nem fica presa no canto — perto demais, ela recua */
-      var bdx8=(hero.x+26)-(boss.x+boss.w/2),adx8=Math.abs(bdx8);
-      if(adx8>470)boss.moveDir=Math.sign(bdx8);
-      else if(adx8<320)boss.moveDir=-Math.sign(bdx8||1);
-      boss.x+=boss.moveDir*108*dt;
-      boss.x=clamp(boss.x,WORLD_W-1270,WORLD_W-300);
-      if(boss.moveDir!==0)boss.walkPhase+=dt*10;
-      boss.y=GY-boss.h;
+      /* fica SÓ na pedra do canto onde está, cantando; não
+         desliza, não persegue e não sai da pedra andando */
+      boss.x=boss.rock?WORLD_W-330:WORLD_W-1200;
+      boss.y=GY-286;boss.diveOff=0;
       if(boss.modeT<=0)bossWarn8();
     }else if(boss.mode==="warn"){
-      boss.warn=0.9;boss.y=GY-boss.h;
+      boss.warn=0.9;boss.y=GY-286;boss.diveOff=0;
       if(boss.modeT<=0){
         boss.counter=false;boss.invuln=0;
         boss.warn=0;boss.mode="walk";boss.modeT=1.5;
         var kind8=boss.nextAtk;
         boss.nextAtk=kind8==="notas"?"onda":"notas";
-        var pFromX8=boss.x+boss.w/2+boss.dir*70,pFromY8=GY-216,pGrav8=900;
+        var pFromX8=boss.x+boss.w/2+boss.dir*70,pFromY8=GY-250,pGrav8=900;
         if(kind8==="onda"){
           sfx.sereia();sfx.splash();
           var wDir8=hero.x+26<boss.x+boss.w/2?-1:1;
@@ -3503,7 +3532,7 @@ function update(dt){
       }
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
-    if(boss.mode!=="recover"&&boss.mode!=="intro"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    if(boss.mode!=="dive"&&boss.mode!=="intro"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
     arenaPowerTimer-=dt;
     if(arenaPowerTimer<=0){arenaPowerTimer=9;
       pickups.push({x:WORLD_W-1013+Math.random()*347,y:GY-93,kind:"power",taken:false,phase:0,vy:0})}
@@ -7946,10 +7975,14 @@ function drawBackground7(){
     if(fidx%3===0)drawFlor7(fsx+52,fsy+16,0.55,fidx%2?"#ffffff":"#bdf1ff",0.4);
   }
   /* faixa de areia molhada da orla, com espuma */
+  /* a areia do fundo termina na entrada da arena da Sereia:
+     dali para a frente é SÓ ÁGUA, sem areia (pedido do Alair) */
+  var arenaEdge8=clamp(ARENA_X-260-cam,0,W);
   ctx.fillStyle=vgrad(548,612,[[0,"#ffe6a3"],[0.5,"#f7d98a"],[1,"#f0c46a"]]);
-  ctx.fillRect(0,548,W,64);
+  ctx.fillRect(0,548,arenaEdge8,64);
   for(i=0;i<26;i++){
     var ex=pxSnap(((i*97-cam*0.85+Math.sin(elapsed*2.2+i)*8)%(W+110)+(W+110))%(W+110)-55);
+    if(ex>arenaEdge8)continue;
     ctx.save();ctx.globalAlpha=0.8;ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.lineCap="round";
     ctx.beginPath();ctx.moveTo(ex,556+(i%2)*8);
     ctx.quadraticCurveTo(ex+26,548+(i%2)*8,ex+56,556+(i%2)*8);ctx.stroke();ctx.restore();
@@ -8830,6 +8863,110 @@ function drawGround8(){
       ctx.quadraticCurveTo(wxx+15,GY+(wi%3)*9,wxx+32,GY+6+(wi%3)*9);ctx.stroke();ctx.restore();
     }
   });
+  drawArenaSereia8();
+}
+function drawPedraCanto8(cx){
+  /* pedra grande de canto da arena, saindo da água, com o topo
+     achatado onde a Sereia senta; espuma batendo na base */
+  var sx=cx-cam;
+  if(sx<-320||sx>W+320)return;
+  ctx.save();ctx.globalAlpha=0.35;fillEll(sx,GY+34,168,26,"#035d96");ctx.restore();
+  ctx.fillStyle=vgrad(GY-72,GY+86,[[0,"#b3a189"],[0.45,"#8a7660"],[1,"#57463a"]]);
+  ctx.beginPath();ctx.moveTo(sx-132,GY+86);
+  ctx.quadraticCurveTo(sx-166,GY-20,sx-104,GY-54);
+  ctx.quadraticCurveTo(sx-44,GY-74,sx+18,GY-64);
+  ctx.quadraticCurveTo(sx+92,GY-72,sx+132,GY-44);
+  ctx.quadraticCurveTo(sx+164,GY-12,sx+132,GY+86);
+  ctx.closePath();ctx.fill();outline(4.6);
+  ctx.strokeStyle="rgba(30,22,16,0.5)";ctx.lineWidth=3.6;ctx.lineCap="round";
+  [[-118,-26,-52,16],[-28,-52,36,0],[54,-44,112,4],[-88,34,-20,56],[32,36,98,54]].forEach(function(l){
+    ctx.beginPath();ctx.moveTo(sx+l[0],GY+l[1]);ctx.lineTo(sx+l[2],GY+l[3]);ctx.stroke();});
+  ctx.fillStyle="rgba(255,255,255,0.34)";
+  ell(sx-44,GY-56,70,12);ctx.fill();ell(sx+76,GY-50,46,10);ctx.fill();
+  /* cracas e algas na linha da água */
+  for(var bi=0;bi<9;bi++){
+    var bx=sx-128+bi*32+hash(cx+bi)*14;
+    fillEll(bx,GY+18+hash(bi*3+cx)*22,7,5,"#e8e0d0");
+    ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#1e9e57";ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(bx+12,GY+30);
+    ctx.quadraticCurveTo(bx+18+Math.sin(elapsed*2.4+bi)*5,GY+8,bx+10,GY-6);ctx.stroke();ctx.restore();
+  }
+  /* espuma em volta da base, na superfície */
+  for(var fi=0;fi<7;fi++){
+    var fx=sx-150+fi*50+Math.sin(elapsed*2.8+fi*1.6)*7;
+    ctx.save();ctx.globalAlpha=0.9;ctx.strokeStyle="#ffffff";ctx.lineWidth=4.6;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(fx,GY-12+(fi%2)*7);
+    ctx.quadraticCurveTo(fx+20,GY-19+(fi%2)*7,fx+42,GY-12+(fi%2)*7);ctx.stroke();ctx.restore();
+  }
+}
+function drawArenaSereia8(){
+  /* ARENA DA SEREIA (pedido do Alair): quando chega nela, NÃO
+     tem areia — é só água, com 2 pedras, uma em cada canto do
+     cenário. A Sereia fica sentada numa delas e, para trocar
+     de canto, mergulha e aparece na outra pedra. */
+  var ax=ARENA_X-260-cam;
+  if(ax>W+40)return;
+  var x0=Math.max(ax,0);
+  ctx.fillStyle=vgrad(GY-44,H,[[0,"#2fd4c4"],[0.22,"#12b5c9"],[0.6,"#0793c4"],[1,"#035d96"]]);
+  ctx.fillRect(x0,GY-42,W-x0,H-GY+42);
+  /* brilhos e ondinhas na água da arena */
+  for(var i=0;i<34;i++){
+    var wx=pxSnap(((i*89+hash(i+31)*54-cam+Math.sin(elapsed*2.1+i)*8)%(W+120)+(W+120))%(W+120)-60);
+    if(wx<x0-40)continue;
+    var wy=GY+16+(i%5)*26+hash(i+7)*10;
+    ctx.save();ctx.globalAlpha=0.3+hash(i+9)*0.45;
+    ctx.strokeStyle=i%4?"#8feaff":"#ffffff";ctx.lineWidth=3.2;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(wx,wy);
+    ctx.quadraticCurveTo(wx+16,wy-5,wx+36+hash(i)*24,wy);ctx.stroke();ctx.restore();
+  }
+  /* superfície com espuma */
+  ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.lineCap="round";
+  ctx.beginPath();
+  for(var fx2=x0;fx2<=W;fx2+=46){
+    var fy=GY-42+Math.sin(elapsed*2.6+fx2*0.03)*3;
+    if(fx2===x0)ctx.moveTo(fx2,fy);else ctx.quadraticCurveTo(fx2-23,fy-6,fx2,fy);
+  }
+  ctx.stroke();ctx.restore();
+  /* beirada onde a areia acaba e a água da arena começa */
+  if(ax>-30&&ax<W+30){
+    ctx.save();ctx.globalAlpha=0.9;ctx.strokeStyle="#ffffff";ctx.lineWidth=6;ctx.lineCap="round";
+    for(var ei=0;ei<5;ei++){
+      ctx.beginPath();ctx.moveTo(ax-6+Math.sin(elapsed*3+ei)*4,GY-14+ei*28);
+      ctx.quadraticCurveTo(ax+16,GY-2+ei*28,ax-4,GY+12+ei*28);ctx.stroke();
+    }
+    ctx.restore();
+  }
+  drawPedraCanto8(WORLD_W-1100); /* pedra do canto esquerdo */
+  drawPedraCanto8(WORLD_W-230);  /* pedra do canto direito */
+  /* ondulação nos pés do herói andando na água rasa */
+  if(hero&&hero.x+26>ARENA_X&&hero.grounded){
+    var hx=hero.x-cam+26;
+    ctx.save();ctx.globalAlpha=0.85;ctx.strokeStyle="#ffffff";ctx.lineWidth=4;ctx.lineCap="round";
+    for(var ri=0;ri<2;ri++){
+      var rr2=30+ri*22+Math.sin(elapsed*5+ri*2)*5;
+      ell(hx,GY-8,rr2,rr2*0.24);ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawArenaWaterFront8(){
+  /* lâmina de água na frente dos pés: herói e cauda da Sereia
+     ficam dentro da água da arena, não em cima da areia */
+  if(level!==8)return;
+  var ax=ARENA_X-260-cam;
+  if(ax>W+40)return;
+  var x0=Math.max(ax,0);
+  ctx.save();ctx.globalAlpha=0.45;
+  ctx.fillStyle=vgrad(GY-14,GY+30,[[0,"#5fd4f7"],[1,"#0473ad"]]);
+  ctx.fillRect(x0,GY-12,W-x0,44);
+  ctx.restore();
+  ctx.save();ctx.globalAlpha=0.9;ctx.strokeStyle="#ffffff";ctx.lineWidth=4.4;ctx.lineCap="round";
+  ctx.beginPath();
+  for(var fx=x0;fx<=W;fx+=52){
+    var fy=GY-12+Math.sin(elapsed*2.9+fx*0.035)*3;
+    if(fx===x0)ctx.moveTo(fx,fy);else ctx.quadraticCurveTo(fx-26,fy-6,fx,fy);
+  }
+  ctx.stroke();ctx.restore();
 }
 function drawDecor8(){
   var px=1960-cam;
@@ -9038,17 +9175,14 @@ function drawBossSereia8(){
   var warnMode=boss.mode==="warn";
   var introMode=boss.mode==="intro";
   var bob=Math.sin(elapsed*2.4)*3;
-  softShadow(cx,GY+10,150,0.26);
-  ctx.fillStyle=vgrad(GY-64,GY+8,[[0,"#9a8874"],[1,"#5c4c3d"]]);
-  ctx.beginPath();ctx.moveTo(cx-190,GY+8);
-  ctx.quadraticCurveTo(cx-150,GY-58,cx-40,GY-66);
-  ctx.lineTo(cx+130,GY-66);
-  ctx.quadraticCurveTo(cx+196,GY-44,cx+200,GY+8);
-  ctx.closePath();ctx.fill();outline(4.2);
-  ctx.fillStyle="rgba(255,255,255,0.3)";ell(cx-70,GY-54,70,12);ctx.fill();
+  var diveOff=boss.diveOff||0;
+  /* mergulhando/emergindo: o corpo some DENTRO da água (corta
+     na superfície), sem deslizar por cima da pedra ou da areia */
+  var diveClip=boss.mode==="dive";
+  if(diveClip){ctx.save();ctx.beginPath();ctx.rect(0,0,W,GY-34);ctx.clip()}
   if(warnMode&&boss.targets){
     var wp=0.6+Math.sin(elapsed*14)*0.4;
-    var handX=cx+boss.dir*70,handY=GY-216;
+    var handX=cx+boss.dir*70,handY=GY-250;
     boss.targets.forEach(function(tx8,idx8){
       var col=(boss.targetColors&&boss.targetColors[idx8])||"#ff8fb8";
       var sx8=tx8-cam;
@@ -9064,21 +9198,21 @@ function drawBossSereia8(){
       }
       var rad8=boss.nextAtk==="onda"?150:54;
       ctx.save();ctx.globalAlpha=0.3+wp*0.32;
-      fillEll(sx8,GY+8,rad8,rad8*0.22,col);ctx.restore();
+      fillEll(sx8,GY-12,rad8,rad8*0.22,col);ctx.restore();
       ctx.save();ctx.globalAlpha=0.95;ctx.strokeStyle=col;ctx.lineWidth=4.8;
-      ell(sx8,GY+8,rad8,rad8*0.22);ctx.stroke();
-      ell(sx8,GY+8,rad8*(0.55+wp*0.2),rad8*0.14);ctx.stroke();ctx.restore();
+      ell(sx8,GY-12,rad8,rad8*0.22);ctx.stroke();
+      ell(sx8,GY-12,rad8*(0.55+wp*0.2),rad8*0.14);ctx.stroke();ctx.restore();
       ctx.fillStyle=col;ctx.font="700 30px Fredoka, sans-serif";
       ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.lineWidth=6;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
       var lab8=boss.nextAtk==="onda"?"ONDA!":"♪";
-      ctx.strokeText(lab8,sx8,GY-34);ctx.fillText(lab8,sx8,GY-34);
+      ctx.strokeText(lab8,sx8,GY-54);ctx.fillText(lab8,sx8,GY-54);
       ctx.textAlign="left";
     });
   }
   ctx.save();
   ctx.globalAlpha=(boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1;
-  ctx.translate(cx,GY-58+bob);
+  ctx.translate(cx,GY-96+bob+diveOff);
   ctx.scale(boss.dir,1);
   if(dizzy&&!surrender)ctx.rotate(Math.sin(elapsed*9)*0.04);
   var tailSway=Math.sin(elapsed*3.2)*8;
@@ -9207,13 +9341,24 @@ function drawBossSereia8(){
     ctx.fillStyle="#f43f4e";ctx.font="700 52px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=9;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    var byy=GY-356+Math.sin(elapsed*12)*4;
+    var byy=GY-396+Math.sin(elapsed*12)*4;
     ctx.strokeText("!",cx+boss.dir*70,byy);ctx.fillText("!",cx+boss.dir*70,byy);
     ctx.textAlign="left";
   }
-  if(dizzy&&!surrender)for(var s2=0;s2<3;s2++){
+  if(dizzy&&!surrender&&diveOff<130)for(var s2=0;s2<3;s2++){
     var a2=elapsed*4.4+s2*2.1;
-    drawStarShape(cx+Math.cos(a2)*54,GY-316+bob+Math.sin(a2)*11,12,a2);
+    drawStarShape(cx+Math.cos(a2)*54,GY-354+bob+diveOff+Math.sin(a2)*11,12,a2);
+  }
+  if(diveClip){
+    ctx.restore();
+    /* bolhas na superfície enquanto ela nada para a outra pedra */
+    if(diveOff>200)for(var bb2=0;bb2<6;bb2++){
+      var bph=((elapsed*0.9+bb2/6)%1);
+      ctx.save();ctx.globalAlpha=0.85-bph*0.5;
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=3;
+      circ(cx-52+bb2*21+Math.sin(elapsed*4+bb2*2)*6,GY-20-bph*26,5+bph*6);ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
@@ -11733,6 +11878,7 @@ function draw(){
   }
   drawBoss();
   drawHero();
+  drawArenaWaterFront8();
   drawCanoe6();
   if(level===7&&hero.floresT>0){
     /* herói jogando o buquê: flores na mão na direção que olha */
