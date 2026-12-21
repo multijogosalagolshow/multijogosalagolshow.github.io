@@ -218,6 +218,37 @@
     #storyPlay { min-height: 52px; margin-top: 10px; }
   }
 
+  /* ---------- Apresentação do chefão antes da luta ---------- */
+  #bossIntro {
+    position: absolute; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 34, 66, .42); padding: 14px; overflow-y: auto; cursor: pointer;
+  }
+  .boss-panel { max-width: 560px; animation: storyPop .28s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .boss-panel { animation: none; } }
+  .boss-panel h2 { margin: 2px 0 10px; }
+  #bossIntroKicker { font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 16px; color: #c1440e; }
+  #bossScene {
+    display: block; width: 100%; height: auto; border-radius: 18px;
+    border: 3px solid #1d6fb8; box-shadow: 0 8px 22px rgba(10,40,80,.35);
+  }
+  #bossTalk { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; text-align: left; }
+  .talk-line {
+    margin: 0; max-width: 90%; padding: 7px 13px; border-radius: 16px;
+    font-weight: 800; font-size: clamp(15px, 4vw, 17.5px); line-height: 1.32;
+  }
+  .talk-line b { font-family: "Baloo 2", sans-serif; }
+  .talk-line.hero { align-self: flex-start; background: #dff2ff; border: 2px solid #7fc4ee; color: #123a66; border-bottom-left-radius: 5px; }
+  .talk-line.boss { align-self: flex-end; background: #ffe9d6; border: 2px solid #ffb703; color: #6b3a00; border-bottom-right-radius: 5px; }
+  #bossFight { margin-top: 16px; min-width: min(300px, 84%); background: linear-gradient(180deg, #ff5964, #c81e3a); }
+  @media (max-height: 500px) {
+    .boss-panel { padding: 10px 18px; }
+    .boss-panel h2 { font-size: 27px; margin-bottom: 6px; }
+    #bossScene { width: min(430px, 80%); margin: 0 auto; }
+    #bossTalk { gap: 4px; margin-top: 8px; }
+    .talk-line { font-size: 14.5px; padding: 4px 11px; }
+    #bossFight { min-height: 50px; margin-top: 9px; font-size: 25px; padding: 8px 34px; }
+  }
+
   /* ---------- Overlay panels (win / defeat / final) ---------- */
   #overlay {
     position: absolute; inset: 0; z-index: 18; display: flex; align-items: center; justify-content: center;
@@ -314,6 +345,16 @@
       <button class="big-btn green" id="storyPlay" type="button">▶ JOGAR</button>
     </div>
   </div>
+
+  <div id="bossIntro" class="hidden" role="dialog" aria-modal="true" aria-labelledby="bossIntroName">
+    <div class="panel boss-panel">
+      <div id="bossIntroKicker">👑 Chefão</div>
+      <h2 id="bossIntroName">Chefão</h2>
+      <canvas id="bossScene" width="880" height="380" aria-label="Guardião e chefão frente a frente"></canvas>
+      <div id="bossTalk"></div>
+      <button class="big-btn" id="bossFight" type="button">⚔️ LUTAR</button>
+    </div>
+  </div>
 </div></div>
 
 <script>
@@ -325,7 +366,7 @@
    Só mudam a roupa de neve completa, os cenários e os inimigos.
    ================================================================ */
 const cv = document.getElementById('game');
-const ctx = cv.getContext('2d', { alpha: false });   // opaco: compositing bem mais leve no celular
+let ctx = cv.getContext('2d', { alpha: false });   // let: a cena do chefão desenha num canvas próprio   // opaco: compositing bem mais leve no celular
 const VIEW_W = 960, VIEW_H = 540;
 /* ---- Desempenho (celular deitado não pode ficar lento) ----
    A física anda em passos fixos de 1/60s (ver frame/stepGame), então o herói
@@ -485,13 +526,14 @@ const PLAT_KIND = ['cacto','galinhaMilho','espiga','pedraViva','cacto','carangue
 
 
 /* ---------------- Estado do jogo ---------------- */
-let mode = 'menu';            // menu | story | playing | celebrate | win | dead | final
+let mode = 'menu';            // menu | story | bossIntro | playing | celebrate | win | dead | final
 let levelIdx = 0;
 let camX = 0, time = 0, shake = 0;
 let solids = [], blocks = [], coins = [], stars = [], pickups = [], enemies = [];
 let pits = [], particles = [], floaters = [], shots = [], enemyShots = [], beams = [];
 let sandalShots = [];   /* sandálias voadoras girando, igual às da Praia e das Colinas */
 let checkpointOn = false, bossStarted = false, boss = null, celebrateT = 0;
+let bossIntroShown = false;   // apresentação do chefão: 1x por tentativa, nunca na revanche
 let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBonus = false;
 /* Roupa especial MAG: matar TODOS os inimigos da fase antes do chefão
    veste o herói (moletom branco, camiseta preta MAG, capa vermelha),
@@ -795,6 +837,7 @@ function buildLevel(idx) {
   solids = []; blocks = []; coins = []; stars = []; pickups = []; enemies = [];
   pits = []; particles = []; floaters = []; shots = []; enemyShots = []; beams = []; sandalShots = [];
   checkpointOn = false; bossStarted = false; boss = null; shake = 0; bagreRaft = null;
+  bossIntroShown = false;
   blocksBroken = 0; solidsCache = null; solidsCacheKey = '';
   solPlat = null; groundFires = [];
 
@@ -1089,6 +1132,7 @@ function showMenu() {
   $('bossBar').classList.add('hidden');
   $('overlay').classList.add('hidden');
   $('story').classList.add('hidden');
+  $('bossIntro').classList.add('hidden');
   buildLevel(levelIdx);   // cenário da fase atual de fundo do menu
   buildMenuButtons();
   resize();
@@ -1123,6 +1167,7 @@ function startLevel(i) {
   $('storyKicker').textContent = 'Fase ' + (i + 1) + ' de 12' + (i === 11 ? ' — final' : '');
   $('storyTitle').textContent = cfg().name;
   $('storyText').textContent = STORIES[i];
+  $('bossIntro').classList.add('hidden');
   $('story').classList.remove('hidden');
   resize();
 }
@@ -1322,9 +1367,9 @@ $('menuBtn').addEventListener('click', () => { ensureAudio(); showMenu(); });
 window.addEventListener('keydown', e => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
-  if (mode === 'story') {
+  if (mode === 'story' || mode === 'bossIntro') {
     /* Enter/Espaço fecha o cartão e começa; o Espaço não vira pulo */
-    if (k === 'enter' || k === ' ') { e.preventDefault(); beginPlay(); }
+    if (k === 'enter' || k === ' ') { e.preventDefault(); if (mode === 'story') beginPlay(); else beginBossFight(); }
     else if (k === 'escape') showMenu();
     return;
   }
@@ -2343,6 +2388,124 @@ const BOSS_HINT = {
 /* buracos do Tatu-Bola Rei na arena da Fase 6 (centros) */
 const TATU_HOLES = [8630, 8890, 9130];
 
+/* Conversinha rapidinha antes da luta: 3-4 falinhas curtas alternadas,
+   cada chefão com a sua voz e a dica da luta dele (eco, esqui,
+   esconde-esconde, quiz...). Sem textão. */
+const BOSS_TALKS = [
+  [['boss','Quem pisou na minha floresta branquinha?'],
+   ['hero','Sou o Guardião! Vim derreter essa confusão!'],
+   ['boss','Então desvia das minhas bolas de neve!']],
+  [['boss','No meu lago ninguém fica de pé!'],
+   ['hero','Eu deslizo, pulo e não caio, Pinguim Rei!'],
+   ['boss','Quero ver pular na minha cabeça!']],
+  [['boss','A praça de Natal é minha, Guardião!'],
+   ['hero','As luzinhas são de todo mundo, Rena Rei!'],
+   ['boss','Então aguenta minha chifrada na neve!']],
+  [['boss','Escuta os cristais... e repete o eco!'],
+   ['hero','Ouvi tudinho, Morcego do Gelo!'],
+   ['boss','Erra a sequência e a caverna ri de você!'],
+   ['hero','Pode tocar: eu repito e venço!']],
+  [['boss','Na descida de esqui, ninguém me alcança!'],
+   ['hero','Segura aí, Lobo Rei: eu vou colado!'],
+   ['boss','Desvia dos obstáculos... se conseguir!']],
+  [['boss','Minha bola no focinho não cai nunca!'],
+   ['hero','Quero ver equilibrar comigo aqui, Foca Rainha!'],
+   ['boss','Bolhas e pulos, então! Vem!']],
+  [['boss','Do alto do teleférico, eu vejo tudo!'],
+   ['hero','Então viu que eu cheguei, Águia da Neve!'],
+   ['boss','Desce daí com meu rasante de neve!']],
+  [['boss','Escondi o boneco numa das portas!'],
+   ['hero','Sigo a pegada mais forte, Duende Rei!'],
+   ['boss','Hihi! Quero ver achar de primeira!']],
+  [['boss','Para passar, responde minhas perguntas!'],
+   ['hero','Pode perguntar, Coruja da Neve!'],
+   ['boss','Erra três e perde os corações, hein!']],
+  [['boss','Meu rio gelado não é lugar para herói!'],
+   ['hero','Pulo nas pedras e chego aí, Castor Rei!'],
+   ['boss','Quero ver acertar o arpão no meu pulo!']],
+  [['boss','Ninguém passa pelo portão do castelo!'],
+   ['hero','Sua lança de gelo não me assusta, Cavaleiro!'],
+   ['boss','Então quebra meus escudos de gelo!']],
+  [['boss','O topo da montanha é meu trono de gelo!'],
+   ['hero','Vim fechar o Capítulo 4, Rei do Gelo!'],
+   ['boss','Gelos do céu e onda de gelo para você!'],
+   ['hero','Pode vir: a neve vai ficar em paz!']],
+];
+/* Cena parada da apresentação: herói e chefão frente a frente,
+   desenhados com o próprio desenho do jogo num canvas do cartão. */
+function drawBossScene() {
+  const c = cfg(), scene = $('bossScene'), mainCtx = ctx;
+  ctx = scene.getContext('2d');
+  try {
+    const W = scene.width, H = scene.height, feetY = 332;
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, c.sky[0]); sky.addColorStop(0.55, c.sky[1]); sky.addColorStop(1, c.sky[2]);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 46; i++)   // flocos parados no ar
+      circ(hash(i * 3.1 + levelIdx) * W, hash(i * 7.7) * 250, 2 + hash(i) * 3, 'rgba(255,255,255,.85)');
+    drawPine(64, feetY + 4, 0.85, true);
+    drawPine(W - 58, feetY + 4, 1.0, true);
+    ctx.fillStyle = c.ground; ctx.fillRect(0, feetY, W, H - feetY);
+    ell(W / 2, feetY + 6, W / 2, 16, c.ground);
+    ell(292, feetY + 12, 74, 11, 'rgba(70,120,180,.35)');
+    ell(596, feetY + 12, 104, 13, 'rgba(70,120,180,.35)');
+    drawHero(292, feetY + 6, { dir: 1, phase: 0, scale: 1.55, outfit: specialOutfit, ski: !!c.ski });
+    const size = BOSS_SIZE[c.kind];
+    drawCreature(c.kind, 596, feetY + 6, size[0] * 1.12, size[1] * 1.12, -1,
+      { boss: true, state: 'idle', ph: 1 });
+    /* selo VS no meio */
+    circ(W / 2, 196, 37, '#f77f00', 4);
+    circ(W / 2, 196, 29, '#ffb703');
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 31px "Baloo 2", sans-serif';
+    ctx.fillText('VS', W / 2, 198);
+    /* plaquinhas com os nomes */
+    const label = (x, text, bg) => {
+      ctx.font = '800 21px "Baloo 2", sans-serif';
+      const w = ctx.measureText(text).width + 30;
+      rr(x - w / 2, H - 38, w, 30, 15);
+      ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = 2.6; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillText(text, x, H - 22);
+    };
+    label(292, 'Guardião', '#1d6fb8');
+    label(596, c.boss, '#c81e3a');
+  } finally { ctx = mainCtx; }
+}
+function showBossIntro() {
+  const c = cfg();
+  mode = 'bossIntro';   // pausa: herói e chefão parados, sem dano
+  player.invuln = Math.max(player.invuln, 1);
+  keys.left = keys.right = keys.jump = false;
+  player.jumpBuf = 0;
+  camX = c.kind === 'coruja' ? ARENA_X + 20 : ARENA_X - 40;   // arena ao fundo
+  $('controls').classList.add('hidden');
+  $('bossBar').classList.add('hidden');
+  $('bossIntroKicker').textContent = '👑 Chefão da Fase ' + (levelIdx + 1);
+  $('bossIntroName').textContent = c.boss;
+  $('bossTalk').innerHTML = BOSS_TALKS[levelIdx].map(line =>
+    '<p class="talk-line ' + line[0] + '"><b>' +
+    (line[0] === 'hero' ? 'Guardião' : c.boss) + ':</b> ' + line[1] + '</p>').join('');
+  drawBossScene();
+  $('bossIntro').classList.remove('hidden');
+  resize();
+}
+function beginBossFight() {
+  if (mode !== 'bossIntro') return;
+  ensureAudio();
+  $('bossIntro').classList.add('hidden');
+  keys.left = keys.right = keys.jump = false;
+  player.jumpBuf = 0;
+  player.invuln = Math.max(player.invuln, 1);   // respiro para se preparar
+  enemyShots = [];   // tiro de inimigo de antes do portão não acerta na luta
+  mode = 'playing';
+  $('controls').classList.remove('hidden');
+  $('bossBar').classList.remove('hidden');
+  bossSfx('enter');
+  toast('👑 ' + cfg().boss + '! ' + (BOSS_HINT[cfg().kind] || ''), 2600);
+  resize();
+}
+$('bossIntro').addEventListener('click', beginBossFight);
+
 function spawnBoss(isRematch) {
   const c = cfg();
   const size = BOSS_SIZE[c.kind];
@@ -2396,10 +2559,18 @@ function spawnBoss(isRematch) {
      para nunca ficar recarga duplicada ou perdida na arena */
   pickups = pickups.filter(p => !p.arena);
   bossStarted = true;
+  updateHUD();
+  /* primeira vez neste chefão: apresentação frente a frente com a
+     conversinha, pausado, antes da luta. Na revanche (renascer no
+     chefão) não repete: entra direto, como sempre. */
+  if (!isRematch && !bossIntroShown) {
+    bossIntroShown = true;
+    showBossIntro();
+    return;
+  }
   $('bossBar').classList.remove('hidden');
   bossSfx('enter');
   toast('👑 ' + c.boss + '! ' + (BOSS_HINT[c.kind] || ''), 2600);
-  updateHUD();
 }
 /* Recarga de poder DENTRO da arena de TODOS os chefões.
    O portão fecha atrás do herói, então o poder nunca pode acabar
@@ -8054,9 +8225,9 @@ showMenu();
 resize();
 requestAnimationFrame(frame);
 /* ganchos de conferência */
-window.GS = { startLevel, showMenu, beginPlay, STORIES, player, LEVELS, keys, pressPunch, pressSandal, pressPower, pressJump,
+window.GS = { startLevel, showMenu, beginPlay, beginBossFight, STORIES, BOSS_TALKS, player, LEVELS, keys, pressPunch, pressSandal, pressPower, pressJump,
               get perf() { return { renderScale, lowQ, frameEMA, particleCap, cw: cv.width, ch: cv.height }; },
-              get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
+              get mode() { return mode; }, get boss() { return boss; }, get bossIntroShown() { return bossIntroShown; }, get completed() { return completed; },
               get blocks() { return blocks; }, get enemies() { return enemies; },
               get pickups() { return pickups; },
               get coins() { return coins; }, collectCheck,
