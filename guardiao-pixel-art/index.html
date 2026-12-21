@@ -865,7 +865,7 @@ function buildLevel6(){
      lateral com árvores, pedestres e ciclistas, pedalinhos
      brancos. Inimigos aquáticos bem separados, sempre com
      aviso: peixe laranja só pulando, peixe cinza jato de água
-     (regras permanentes), jacaré com mordida/investida
+     (regras permanentes), jacaré com mordida/investida e couro duro (aguenta 2 ataques)
      e a muriçoca continua zumbindo.
      Poder: remo gerando onda. Chefão: Jacarézão do Dique.
      5 estrelas: pegou todas, roupa especial. */
@@ -899,7 +899,7 @@ function buildLevel6(){
       baseX:kind==="fish"?x+w/2:x,baseY:ey,groundY:GY,dir:-1,t:rand()*6,phase:0,
       alive:true,squash:0,fly:0,vx:0,vy:0,shootT:999,warn:0,
       state:kind==="fish"?"wait":"walk",stateT:0.8+rand()*1.6,rollDir:-1,
-      spin:0,cool:0,ricT:0,hp:1,variant:variant,dizzy:0,nextAtk:"dash",
+      spin:0,cool:0,ricT:0,hp:kind==="gator"?2:1,variant:variant,dizzy:0,nextAtk:"dash",
       cycle:variant==="gray"?3.9:2.8,leapP:0,
       fromX:0,fromY:0,toX:0,toY:0,targetX:x,targetY:GY,tilt:0,
       atkT:1.2+rand()*0.6,hitDone:false,gooDone:false});
@@ -1162,6 +1162,18 @@ function crackGrayCrab(e){
   e.hp--;e.dizzy=1.1;e.state="walk";e.warn=0;e.atkT=2.6;sfx.ricochet();sfx.bossHit();
   burst(e.x+31,e.y+16,["#d7e6f2","#ffd32a","#ffffff"],16,190,460);
   floater(e.x+31,e.y-26,"casca trincada! mais um golpe!","#d7e6f2");
+}
+function crackGator(e){
+  /* REGRA PERMANENTE do jacaré comum (não o chefão Jacarézão):
+     em qualquer fase onde aparecer, ele só morre com 2 ataques,
+     inclusive do super — soco, sandalhada, poder ou pisão.
+     O 1º golpe trinca o couro, deixa tonto e avisa; o 2º mata.
+     O chefão continua com o life dele, golpe a golpe. */
+  e.hp--;e.dizzy=1.15;e.state="walk";e.warn=0;e.atkT=2.8;
+  e.baseX=e.x-Math.sin(e.t*1.15)*110;
+  sfx.ricochet();sfx.bossHit();sfx.splash();
+  burst(e.x+e.w/2,e.y+10,["#57c75e","#ffd32a","#bdf1ff","#ffffff"],18,200,480);
+  floater(e.x+e.w/2,e.y-32,"couro duro! mais um golpe!","#a7f3d0");
 }
 function turtleHit(e,viaStomp){
   if(e.state==="flipped")return false;
@@ -1584,6 +1596,7 @@ function update(dt){
             burst(e.x+31,e.y+14,["#ffd9a8","#ffffff"],10,150,420);
             floater(e.x+31,e.y-22,"casca dura! sandália ou coco!","#ffd9a8");}
         }
+        else if(e.kind==="gator"&&(e.hp||1)>1)crackGator(e);
         else defeatEnemy(e,true);}}
     if(boss&&bossActive&&overlap(fist,boss))damageBoss();
   }
@@ -1806,8 +1819,8 @@ function update(dt){
       if((s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")&&s.hitSet.indexOf(e)>=0)continue;
       if(e.kind==="turtle"&&e.state==="flipped")continue;
       if(overlap(box,e)){
-        if(e.kind==="crab"&&(e.hp||1)>1){
-          crackGrayCrab(e);
+        if((e.kind==="crab"||e.kind==="gator")&&(e.hp||1)>1){
+          if(e.kind==="gator")crackGator(e);else crackGrayCrab(e);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
           else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo")s.hitSet.push(e);
           else consumed=true;
@@ -1913,7 +1926,12 @@ function update(dt){
       var aCx=e.x+e.w/2,aDx=(hero.x+26)-aCx,aAdx=Math.abs(aDx);
       var aNear=winTimer<0&&aAdx<Math.min(640,W*0.8)&&Math.abs((hero.y+42)-(e.y+e.h/2))<380;
       var surfY=WATER_Y-e.h+18;
-      if(e.state==="warn"){
+      if(e.dizzy>0){
+        /* tonto do 1º golpe: couro trincado, sem investir */
+        e.dizzy-=dt;e.warn=0;e.state="walk";
+        e.y=surfY+Math.sin(e.t*3)*3;
+        if(Math.random()<0.4)burst(aCx+(Math.random()-0.5)*60,WATER_Y,["#bdf1ff","#ffffff"],1,80,320);
+      }else if(e.state==="warn"){
         e.warn=0.5;e.dir=e.targetX>aCx?1:-1;
         e.y=surfY-8+Math.sin(e.t*12)*3;
         if(Math.random()<0.6)burst(aCx+(Math.random()-0.5)*70,WATER_Y,["#bdf1ff","#ffffff"],2,110,380);
@@ -1936,7 +1954,7 @@ function update(dt){
           if(e.atkT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;
             e.targetX=hero.x+26;sfx.turtleWarn();
             if(!gatorHint){gatorHint=true;
-              toast("Jacaré avisou: vai investir de bocarra aberta! Saia da sombra ou acerte com remo (C)!",3.2)}}}
+              toast("Jacaré avisou: vai investir de bocarra aberta! Saia da sombra ou acerte com remo (C) — ele aguenta 2 golpes!",3.4)}}}
       }
     }
     else if(e.kind==="rat"||e.kind==="mosquito"||e.kind==="cockroach"||e.kind==="pigeon"||e.kind==="trashbag"){
@@ -2221,6 +2239,7 @@ function update(dt){
            2 golpes mesmo do super (1º trinca e tonta, 2º mata).
            Chefão não entra nisso: continua tirando o life dele */
         if(e.kind==="crab"&&(e.hp||1)>1)crackGrayCrab(e);
+        else if(e.kind==="gator"&&(e.hp||1)>1)crackGator(e);
         else defeatEnemy(e,false);
         hero.vy=input.jump?-900:-620;hero.jumping=true;hero.grounded=false;
       }else if(e.kind==="crab"){
@@ -2228,7 +2247,9 @@ function update(dt){
            do heroi; ele so morre com sandalhada ou coco */
         hurt(e.x+e.w/2,false);if(state!=="playing")return;
       }else if(hero.vy>147&&hero.y+hero.h-e.y<48){
-        defeatEnemy(e,false);hero.vy=input.jump?-900:-620;hero.jumping=true;
+        if(e.kind==="gator"&&(e.hp||1)>1)crackGator(e);
+        else defeatEnemy(e,false);
+        hero.vy=input.jump?-900:-620;hero.jumping=true;
       }else{hurt(e.x+e.w/2,false);if(state!=="playing")return}
     }
   }
@@ -6258,83 +6279,210 @@ function drawFonteNova6(){
     rr(cx+off*w-27,topY+74,54,baseY-topY-112,9);ctx.fill();outline(3.6);
     ctx.fillStyle="#ffd32a";circ(cx+off*w,topY+112,13);ctx.fill();outline(2.8);
   });
-  /* placa da arena */
-  ctx.fillStyle="#083763";rr(cx-196,baseY-58,392,46,14);ctx.fill();outline(4);
-  ctx.fillStyle="#ffffff";ctx.font="700 30px Fredoka, sans-serif";
+}
+function drawFonteNovaSign6(){
+  /* letreiro da arena na PARTE SUPERIOR do estádio, logo abaixo
+     da cobertura branca: desenhado depois das árvores do fundo
+     para o nome ler inteiro, sem cobrir o HUD nem o jogo */
+  var cx=W*0.60-((cam*0.045)%170),w=Math.min(1060,W*0.94);
+  var signW=Math.min(520,w*0.54),signY=492-252+76;
+  ctx.save();ctx.globalAlpha=0.35;fillEll(cx,signY+62,signW*0.52,10,"#083763");ctx.restore();
+  ctx.fillStyle=vgrad(signY,signY+56,[[0,"#0b4a86"],[1,"#083763"]]);
+  rr(cx-signW/2,signY,signW,56,16);ctx.fill();outline(4.4);
+  ctx.strokeStyle="#ffd32a";ctx.lineWidth=3;
+  rr(cx-signW/2+7,signY+7,signW-14,42,11);ctx.stroke();
+  ctx.fillStyle="#ffffff";ctx.font="700 35px Fredoka, sans-serif";
   ctx.textAlign="center";ctx.textBaseline="middle";
-  ctx.fillText("ARENA FONTE NOVA",cx,baseY-34);ctx.textAlign="left";
+  ctx.fillText("ARENA FONTE NOVA",cx,signY+29,signW-36);ctx.textAlign="left";
 }
 function drawOrixa6(x,idx){
-  /* estátua de orixá dentro da água, como cenário respeitoso:
-     vestido rodado colorido, torso, braços e coroa/ferramenta */
-  var sx=x-cam;if(sx<-240||sx>W+240)return;
-  var palettes=[
-    ["#f43f4e","#ffd32a","#ffffff"],["#19a8e0","#ffffff","#ffd32a"],
-    ["#ffffff","#c3d0da","#19a8e0"],["#ffd32a","#ff9f1a","#f43f4e"],
-    ["#2ee6a8","#ffffff","#ffd32a"],["#a855f7","#ffd32a","#ffffff"],
-    ["#ff8fb8","#ffffff","#19a8e0"],["#5c748c","#d7e6f2","#ffd32a"]];
-  var pal=palettes[idx%palettes.length];
+  /* estátuas dos orixás dentro da água do Dique, como nas fotos
+     do Alair: cenário respeitoso ao fundo, nunca inimigo nem
+     chefão. Cada uma com a SUA roupa, cor e ferramenta:
+     Oxalá de branco com opaxorô, Iemanjá azul com abebé prateado,
+     Oxum dourada com abebé de ouro, Iansã vermelha com eruexim,
+     Ogum azul-marinho de túnica e espada, Oxóssi verde de arco e
+     flecha, Xangô vermelho/branco com oxé (machado duplo) e
+     Nanã roxa com ibiri. */
+  var sx=x-cam;if(sx<-260||sx>W+260)return;
+  var cfgs=[
+    {main:"#ffffff",accent:"#c3d0da",light:"#eef3f6",robe:"dress",tool:"opaxoro",skin:"#6d3f1c"},
+    {main:"#19a8e0",accent:"#d7e6f2",light:"#8fe3fb",robe:"dress",tool:"abebePrata",skin:"#8d5524"},
+    {main:"#ffd32a",accent:"#ff9f1a",light:"#ffe98a",robe:"dress",tool:"abebeOuro",skin:"#5c3418"},
+    {main:"#f43f4e",accent:"#ffd32a",light:"#ff8a7a",robe:"dress",tool:"eruexim",skin:"#6d3f1c"},
+    {main:"#1d4e89",accent:"#57c75e",light:"#2e7fc2",robe:"tunic",tool:"espada",skin:"#5c3418"},
+    {main:"#1e9e57",accent:"#19a8e0",light:"#57c96e",robe:"tunic",tool:"arco",skin:"#8d5524"},
+    {main:"#d92b3a",accent:"#ffffff",light:"#ff7a6b",robe:"tunic",tool:"oxe",skin:"#6d3f1c"},
+    {main:"#8b5cf6",accent:"#e9d5ff",light:"#c4b5fd",robe:"dress",tool:"ibiri",skin:"#5c3418"}];
+  var cfg=cfgs[idx%cfgs.length],skin=cfg.skin,i;
   var baseY=GY+16,bob=Math.sin(elapsed*1.6+idx*1.7)*2;
   ctx.save();ctx.globalAlpha=0.3;fillEll(sx,baseY+8,86,13,"#035d5a");ctx.restore();
   ctx.save();ctx.translate(sx,baseY+bob);
   /* reflexo colorido na água */
-  ctx.save();ctx.globalAlpha=0.28;ctx.fillStyle=pal[0];
+  ctx.save();ctx.globalAlpha=0.28;ctx.fillStyle=cfg.main;
   ell(0,22,58,10);ctx.fill();ctx.restore();
-  /* vestido rodado em camadas */
-  ctx.fillStyle=vgrad(-168,0,[[0,pal[1]],[0.45,pal[0]],[1,pal[0]]]);
-  ctx.beginPath();ctx.moveTo(-20,-166);
-  ctx.quadraticCurveTo(-58,-92,-72,-6);
-  ctx.quadraticCurveTo(0,12,72,-6);
-  ctx.quadraticCurveTo(58,-92,20,-166);
-  ctx.closePath();ctx.fill();outline(4.2);
-  ctx.save();
-  ctx.beginPath();ctx.moveTo(-20,-166);
-  ctx.quadraticCurveTo(-58,-92,-72,-6);
-  ctx.quadraticCurveTo(0,12,72,-6);
-  ctx.quadraticCurveTo(58,-92,20,-166);
-  ctx.closePath();ctx.clip();
-  for(var i=-3;i<=3;i++){
-    ctx.strokeStyle=i%2?"rgba(255,255,255,0.55)":"rgba(0,0,0,0.18)";
-    ctx.lineWidth=6;ctx.beginPath();
-    ctx.moveTo(i*8,-162);ctx.quadraticCurveTo(i*17,-86,i*21,-4);ctx.stroke();
+  if(cfg.robe==="dress"){
+    /* vestido rodado em camadas, na cor de cada uma */
+    ctx.fillStyle=vgrad(-168,0,[[0,cfg.light],[0.45,cfg.main],[1,cfg.main]]);
+    ctx.beginPath();ctx.moveTo(-20,-166);
+    ctx.quadraticCurveTo(-58,-92,-72,-6);
+    ctx.quadraticCurveTo(0,12,72,-6);
+    ctx.quadraticCurveTo(58,-92,20,-166);
+    ctx.closePath();ctx.fill();outline(4.2);
+    ctx.save();
+    ctx.beginPath();ctx.moveTo(-20,-166);
+    ctx.quadraticCurveTo(-58,-92,-72,-6);
+    ctx.quadraticCurveTo(0,12,72,-6);
+    ctx.quadraticCurveTo(58,-92,20,-166);
+    ctx.closePath();ctx.clip();
+    for(i=-3;i<=3;i++){
+      ctx.strokeStyle=i%2?"rgba(255,255,255,0.55)":"rgba(0,0,0,0.16)";
+      ctx.lineWidth=6;ctx.beginPath();
+      ctx.moveTo(i*8,-162);ctx.quadraticCurveTo(i*17,-86,i*21,-4);ctx.stroke();
+    }
+    ctx.fillStyle=cfg.accent;ctx.globalAlpha=0.9;
+    for(i=0;i<7;i++){circ(-48+i*16,-34-(i%2)*22,6.5);ctx.fill();}
+    ctx.globalAlpha=1;ctx.restore();
+    ctx.fillStyle=cfg.accent;ell(0,-8,72,13);ctx.fill();outline(3.6);
+    /* torso e faixa atravessada */
+    ctx.fillStyle=vgrad(-216,-160,[[0,cfg.light],[1,cfg.main]]);
+    rr(-27,-218,54,60,17);ctx.fill();outline(4);
+    ctx.strokeStyle=cfg.accent;ctx.lineWidth=10;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-24,-210);ctx.lineTo(24,-168);ctx.stroke();
+  }else{
+    /* túnica e calça (Ogum, Oxóssi, Xangô), cada um na sua cor */
+    ctx.fillStyle=vgrad(-112,0,[[0,cfg.light],[1,cfg.main]]);
+    rr(-36,-116,30,112,10);ctx.fill();outline(3.8);
+    rr(6,-116,30,112,10);ctx.fill();outline(3.8);
+    ctx.fillStyle=cfg.accent;rr(-36,-26,30,12,5);ctx.fill();outline(3);
+    rr(6,-26,30,12,5);ctx.fill();outline(3);
+    ctx.fillStyle=vgrad(-220,-104,[[0,cfg.light],[0.5,cfg.main],[1,cfg.main]]);
+    ctx.beginPath();ctx.moveTo(-30,-218);
+    ctx.quadraticCurveTo(-46,-150,-42,-104);
+    ctx.quadraticCurveTo(0,-90,42,-104);
+    ctx.quadraticCurveTo(46,-150,30,-218);
+    ctx.quadraticCurveTo(0,-232,-30,-218);
+    ctx.closePath();ctx.fill();outline(4.2);
+    /* faixa e cinto */
+    ctx.strokeStyle=cfg.accent;ctx.lineWidth=11;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-26,-212);ctx.lineTo(26,-156);ctx.stroke();
+    ctx.fillStyle=cfg.accent;rr(-40,-122,80,15,7);ctx.fill();outline(3.2);
+    ctx.fillStyle="#ffd32a";circ(0,-114,8);ctx.fill();outline(2.8);
   }
-  ctx.fillStyle=pal[2];ctx.globalAlpha=0.85;
-  for(i=0;i<7;i++)circ(-48+i*16,-34-(i%2)*22,6.5),ctx.fill();
-  ctx.globalAlpha=1;ctx.restore();
-  ctx.fillStyle=pal[1];ell(0,-8,72,13);ctx.fill();outline(3.6);
-  /* torso e faixa */
-  ctx.fillStyle=vgrad(-216,-160,[[0,pal[2]],[1,pal[0]]]);
-  rr(-27,-218,54,60,17);ctx.fill();outline(4);
-  ctx.strokeStyle=pal[1];ctx.lineWidth=10;ctx.lineCap="round";
-  ctx.beginPath();ctx.moveTo(-24,-210);ctx.lineTo(24,-168);ctx.stroke();
-  /* braços levantados/segurando ferramenta */
-  var skin=["#6d3f1c","#8d5524","#5c3418"][idx%3];
+  /* braços levantados segurando a ferramenta */
   strokePath([[-24,-204],[-56,-238],[-66,-276]],15,skin);
   strokePath([[24,-204],[54,-232],[76,-252]],15,skin);
   fillEll(-67,-280,10,10,skin);circ(-67,-280,10);outline(3.2);
   fillEll(78,-255,10,10,skin);circ(78,-255,10);outline(3.2);
-  /* ferramenta dourada (espelho/leque/arco estilizado) */
-  ctx.strokeStyle="#e8a71c";ctx.lineWidth=6;ctx.lineCap="round";
-  ctx.beginPath();ctx.arc(88,-276,24,-1.2,1.5);ctx.stroke();
-  ctx.fillStyle=pal[1];circ(88,-276,13);ctx.fill();outline(3.2);
-  strokePath([[-67,-280],[-82,-322]],6,"#e8a71c");
-  drawStarShape(-84,-330,13,idx);
-  /* cabeça serena e coroa/turbante */
+  /* ferramenta própria de cada estátua */
+  if(cfg.tool==="opaxoro"){
+    /* cajado alto branco/prateado com argolas e pombinha no topo */
+    strokePath([[-67,-176],[-74,-344]],7,"#d7e6f2");
+    for(i=0;i<3;i++){ctx.strokeStyle="#93aecd";ctx.lineWidth=4;
+      ell(-72,-300-i*18,13,6);ctx.stroke();}
+    ctx.fillStyle="#ffffff";ell(-74,-356,17,11);ctx.fill();outline(3.2);
+    ctx.beginPath();ctx.moveTo(-88,-360);ctx.quadraticCurveTo(-104,-380,-92,-368);
+    ctx.quadraticCurveTo(-84,-358,-88,-360);ctx.closePath();ctx.fill();outline(3);
+    fillEll(-62,-360,3,3.6,INK);
+  }else if(cfg.tool==="abebePrata"||cfg.tool==="abebeOuro"){
+    /* leque-espelho redondo: prateado (Iemanjá) ou dourado (Oxum) */
+    var metal=cfg.tool==="abebeOuro"?"#e8a71c":"#c3d0da";
+    strokePath([[78,-255],[92,-282]],7,metal);
+    ctx.fillStyle=rgrad(84,-308,4,34,[[0,"#ffffff"],[0.55,metal],[1,metal]]);
+    circ(96,-306,27);ctx.fill();outline(3.8);
+    ctx.fillStyle=cfg.tool==="abebeOuro"?"#fff3c4":"#e8fbff";
+    circ(96,-306,18);ctx.fill();outline(2.8);
+    fillEll(88,-314,6,9,"rgba(255,255,255,0.85)");
+    ctx.fillStyle=metal;
+    for(i=-1;i<=1;i++){ctx.beginPath();
+      ctx.moveTo(96+i*16-6,-330);ctx.lineTo(96+i*16,-346);ctx.lineTo(96+i*16+6,-330);
+      ctx.closePath();ctx.fill();outline(2.6);}
+  }else if(cfg.tool==="eruexim"){
+    /* rabo de cavalo sagrado de Iansã, fios esvoaçantes */
+    strokePath([[78,-255],[90,-286]],7,"#7c4520");
+    for(i=0;i<6;i++){
+      ctx.strokeStyle=i%2?"#5c3418":"#8a4b21";ctx.lineWidth=5;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(90,-286);
+      ctx.quadraticCurveTo(112+i*4,-252+i*3,104+i*7,-206+i*6);ctx.stroke();
+    }
+    ctx.fillStyle="#ffd32a";circ(90,-288,8);ctx.fill();outline(2.8);
+  }else if(cfg.tool==="espada"){
+    /* espada de Ogum erguida */
+    strokePath([[78,-255],[88,-272]],8,"#5c3418");
+    ctx.strokeStyle="#e8a71c";ctx.lineWidth=7;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(76,-282);ctx.lineTo(102,-266);ctx.stroke();
+    ctx.fillStyle=vgrad(-348,-272,[[0,"#ffffff"],[1,"#93aecd"]]);
+    ctx.beginPath();ctx.moveTo(84,-276);ctx.lineTo(112,-348);ctx.lineTo(122,-344);
+    ctx.lineTo(96,-268);ctx.closePath();ctx.fill();outline(3.2);
+  }else if(cfg.tool==="arco"){
+    /* arco e flecha (ofá) de Oxóssi */
+    ctx.strokeStyle="#7c4520";ctx.lineWidth=7;ctx.lineCap="round";
+    ctx.beginPath();ctx.arc(-78,-264,52,-1.25,1.25);ctx.stroke();
+    var ax1=-78+Math.cos(-1.25)*52,ay1=-264+Math.sin(-1.25)*52;
+    var ax2=-78+Math.cos(1.25)*52,ay2=-264+Math.sin(1.25)*52;
+    ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(ax1,ay1);ctx.lineTo(-52,-264);ctx.lineTo(ax2,ay2);ctx.stroke();
+    strokePath([[-52,-264],[-118,-264]],5,"#e8a862");
+    ctx.fillStyle="#d7e6f2";ctx.beginPath();
+    ctx.moveTo(-118,-264);ctx.lineTo(-136,-272);ctx.lineTo(-136,-256);
+    ctx.closePath();ctx.fill();outline(2.8);
+    ctx.fillStyle="#2ee6a8";ctx.beginPath();
+    ctx.moveTo(-56,-264);ctx.lineTo(-40,-278);ctx.lineTo(-38,-264);ctx.lineTo(-40,-250);
+    ctx.closePath();ctx.fill();outline(2.6);
+  }else if(cfg.tool==="oxe"){
+    /* oxé de Xangô: machado de duas lâminas */
+    strokePath([[78,-216],[84,-322]],8,"#7c4520");
+    ctx.fillStyle=vgrad(-336,-292,[[0,"#ffffff"],[1,"#93aecd"]]);
+    ctx.beginPath();ctx.moveTo(84,-322);
+    ctx.quadraticCurveTo(48,-340,44,-306);
+    ctx.quadraticCurveTo(64,-292,84,-300);ctx.closePath();ctx.fill();outline(3.4);
+    ctx.beginPath();ctx.moveTo(84,-322);
+    ctx.quadraticCurveTo(120,-340,124,-306);
+    ctx.quadraticCurveTo(104,-292,84,-300);ctx.closePath();ctx.fill();outline(3.4);
+    ctx.fillStyle="#ffd32a";circ(84,-316,9);ctx.fill();outline(3);
+  }else if(cfg.tool==="ibiri"){
+    /* ibiri de Nanã: cajado com feixe de palha */
+    strokePath([[-67,-190],[-72,-320]],7,"#7c4520");
+    for(i=0;i<7;i++){
+      ctx.strokeStyle=i%2?"#c9a86a":"#a8843f";ctx.lineWidth=4.4;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(-72,-318);
+      ctx.quadraticCurveTo(-88+i*6,-288,-92+i*7,-252+(i%3)*8);ctx.stroke();
+    }
+    ctx.fillStyle="#8b5cf6";ell(-72,-322,15,10);ctx.fill();outline(3);
+  }
+  /* cabeça serena */
   ctx.fillStyle=rgrad(-8,-252,4,34,[[0,"#a9713d"],[1,skin]]);
   circ(0,-240,27);ctx.fill();outline(4.2);
-  ctx.fillStyle=pal[0];
+  /* adereço de cabeça próprio: coroa, turbante, capacete, pena */
+  ctx.fillStyle=cfg.main;
   ctx.beginPath();ctx.arc(0,-252,29,Math.PI,0);ctx.closePath();ctx.fill();outline(3.8);
-  ctx.fillStyle=pal[1];rr(-30,-258,60,13,6);ctx.fill();outline(3);
-  circ(0,-282,10);ctx.fillStyle=pal[1];ctx.fill();outline(3);
+  ctx.fillStyle=cfg.accent;rr(-30,-258,60,13,6);ctx.fill();outline(3);
+  if(cfg.tool==="abebePrata"||cfg.tool==="abebeOuro"||cfg.tool==="oxe"){
+    ctx.fillStyle=cfg.tool==="abebePrata"?"#d7e6f2":"#ffd32a";
+    for(i=-1;i<=1;i++){ctx.beginPath();
+      ctx.moveTo(i*18-8,-272);ctx.lineTo(i*18,-294-Math.abs(i)*-4);ctx.lineTo(i*18+8,-272);
+      ctx.closePath();ctx.fill();outline(2.8);}
+  }else if(cfg.tool==="arco"){
+    ctx.fillStyle="#2ee6a8";ctx.beginPath();
+    ctx.moveTo(16,-274);ctx.quadraticCurveTo(44,-306,34,-330);
+    ctx.quadraticCurveTo(18,-306,8,-282);ctx.closePath();ctx.fill();outline(3);
+  }else if(cfg.tool==="espada"){
+    ctx.fillStyle="#93aecd";rr(-32,-262,64,10,5);ctx.fill();outline(3);
+    circ(0,-284,8);ctx.fillStyle="#57c75e";ctx.fill();outline(2.8);
+  }else if(cfg.tool==="ibiri"){
+    circ(14,-278,12);ctx.fillStyle="#c4b5fd";ctx.fill();outline(3.2);
+  }else{
+    circ(0,-282,10);ctx.fillStyle=cfg.accent;ctx.fill();outline(3);
+  }
   fillEll(-9,-240,3.6,4.6,INK);fillEll(10,-240,3.6,4.6,INK);
   ctx.strokeStyle=INK;ctx.lineWidth=3.2;ctx.lineCap="round";
   ctx.beginPath();ctx.arc(1,-228,8,Math.PI*0.15,Math.PI*0.85);ctx.stroke();
   fillEll(-17,-230,6,4,"rgba(255,150,170,0.65)");
   fillEll(19,-230,6,4,"rgba(255,150,170,0.65)");
-  /* colares de contas */
+  /* colares de contas nas cores de cada uma */
   for(i=0;i<7;i++){
     var a=Math.PI*(0.18+i*0.107);
-    fillEll(Math.cos(a)*24,-222+Math.sin(a)*17,4.6,4.6,i%2?pal[1]:"#ffffff");
+    fillEll(Math.cos(a)*24,-222+Math.sin(a)*17,4.6,4.6,i%2?cfg.accent:"#ffffff");
   }
   ctx.restore();
 }
@@ -6448,6 +6596,7 @@ function drawBackground6(){
     else drawPessoa4(px,540,0.58,i*5+2,"walk",dir);
   }
   ctx.restore();
+  drawFonteNovaSign6(); /* nome no alto do estádio, por cima das árvores do fundo */
   /* água do dique (base; o brilho vai no drawGround6) */
   ctx.fillStyle=vgrad(536,H,[[0,"#1db6a6"],[0.35,"#0d9e9e"],[0.72,"#0783a8"],[1,"#035d7a"]]);
   ctx.fillRect(0,536,W,H-536);
@@ -6620,7 +6769,17 @@ function drawAquatic6(e){
   ctx.save();ctx.globalAlpha=alpha;
   var open=e.state==="warn"||e.state==="dash"||e.fly>0;
   drawGatorShape6(x,cy+8,0.78,e.dir,open?1:0.25,false);
+  if(e.alive&&(e.hp||2)<=1){
+    /* couro trincado depois do 1º golpe: falta mais um */
+    strokePath([[x-42,cy-16],[x-16,cy-4],[x-26,cy+12],[x+2,cy+20]],3.6,"rgba(20,60,30,0.85)");
+    strokePath([[x+18,cy-18],[x+30,cy-2],[x+20,cy+14]],3.2,"rgba(20,60,30,0.75)");
+    strokePath([[x-16,cy-4],[x+8,cy+2]],2.8,"rgba(20,60,30,0.6)");
+  }
   ctx.restore();
+  if(e.alive&&e.dizzy>0)for(var ds=0;ds<3;ds++){
+    var da=elapsed*5+ds*2.1;
+    drawStarShape(x+e.dir*50+Math.cos(da)*34,cy-56+Math.sin(da)*8,9,da);
+  }
 }
 function drawBossGator6(){
   if(!boss||state==="won")return;
