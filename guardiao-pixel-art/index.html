@@ -105,7 +105,7 @@
 
   <div class="stage">
     <canvas id="game" width="1280" height="720" role="img"
-      aria-label="Fase 1 do Guardião da Praia em gráfico HD: o Guardião careca, de óculos retangulares, regata branca com estampa tropical, pochete transversal, bermuda azul, chinelo azul e tatuagem tribal no braço, corre pelo calçadão de guarda-sóis em frente ao quiosque Coco Gelado e aos coqueiros, pula em plataformas, quebra blocos dourados, pega conchas, enfrenta caranguejos, gaivotas e tartarugas rolantes e luta com a Gaivota Rainha no fim."></canvas>
+      aria-label="Fase 1 do Guardião da Praia em gráfico HD: o Guardião careca, de óculos retangulares, regata branca com estampa tropical, pochete transversal, bermuda azul, chinelo azul e tatuagem tribal no braço, corre pela areia com grama e pedras do calçadão de guarda-sóis, em frente ao quiosque Coco Gelado e aos coqueiros, com o mar, a montanha verde e a cidade ao fundo, pula em plataformas, quebra blocos dourados, pega conchas, enfrenta caranguejos, gaivotas e tartarugas rolantes e luta com a Gaivota Rainha no fim."></canvas>
     <div class="overlay" id="overlay" role="dialog" aria-live="polite">
       <div class="overlay-card">
         <h2 id="overlayTitle">Você conseguiu!</h2>
@@ -1382,6 +1382,89 @@ function drawBackground(){
   for(i=0;i<4;i++){var gx=pxSnap(((i*390+elapsed*26-cam*0.28)%(W+140)+(W+140))%(W+140)-60),gy=118+i*34+Math.sin(elapsed*2.6+i)*6,fl=Math.sin(elapsed*8+i*2)*6;
     ctx.beginPath();ctx.moveTo(gx-18,gy+fl);ctx.quadraticCurveTo(gx-6,gy-7,gx,gy);ctx.quadraticCurveTo(gx+7,gy-7,gx+19,gy+fl);ctx.stroke();}
 
+  if(level===1){
+  /* cenário da prévia aprovada: montanha verde grande ao fundo,
+     cidade de prédios brancos na encosta e na orla, atrás do mar.
+     Parallax bem lento: a montanha acompanha a fase inteira */
+  var mx=pxSnap(W*0.54-Math.min(cam,9000)*0.028);
+  /* morros distantes dos lados */
+  ctx.fillStyle=vgrad(250,420,[[0,"#57c98a"],[1,"#2a9e68"]]);
+  ctx.beginPath();ctx.moveTo(mx-760,420);
+  ctx.quadraticCurveTo(mx-560,268,mx-360,352);
+  ctx.quadraticCurveTo(mx-250,398,mx-150,420);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(mx+170,420);
+  ctx.quadraticCurveTo(mx+430,292,mx+640,368);
+  ctx.quadraticCurveTo(mx+760,404,mx+860,420);ctx.closePath();ctx.fill();
+  /* a montanha */
+  ctx.fillStyle=vgrad(88,420,[[0,"#2f9e5f"],[0.45,"#1e7a4a"],[1,"#145c38"]]);
+  ctx.beginPath();ctx.moveTo(mx-452,420);
+  ctx.quadraticCurveTo(mx-300,300,mx-128,168);
+  ctx.quadraticCurveTo(mx-52,104,mx,92);
+  ctx.quadraticCurveTo(mx+64,106,mx+140,176);
+  ctx.quadraticCurveTo(mx+306,302,mx+452,420);
+  ctx.closePath();ctx.fill();
+  /* luz do lado esquerdo e sombra do direito */
+  ctx.save();ctx.globalAlpha=0.32;ctx.fillStyle="#8fe6a8";
+  ctx.beginPath();ctx.moveTo(mx-452,420);
+  ctx.quadraticCurveTo(mx-300,300,mx-128,168);
+  ctx.quadraticCurveTo(mx-52,104,mx,92);
+  ctx.quadraticCurveTo(mx-60,240,mx-120,420);ctx.closePath();ctx.fill();ctx.restore();
+  ctx.save();ctx.globalAlpha=0.3;ctx.fillStyle="#0b3d26";
+  ctx.beginPath();ctx.moveTo(mx,92);
+  ctx.quadraticCurveTo(mx+64,106,mx+140,176);
+  ctx.quadraticCurveTo(mx+306,302,mx+452,420);
+  ctx.lineTo(mx+150,420);ctx.quadraticCurveTo(mx+70,250,mx,92);
+  ctx.closePath();ctx.fill();ctx.restore();
+  /* paredão de pedra no meio da encosta, igual ao da prévia */
+  ctx.fillStyle=vgrad(150,360,[[0,"#9a8a76"],[1,"#6e5f4c"]]);
+  ctx.beginPath();ctx.moveTo(mx-38,158);
+  ctx.quadraticCurveTo(mx+30,150,mx+74,196);
+  ctx.quadraticCurveTo(mx+96,272,mx+58,348);
+  ctx.quadraticCurveTo(mx+6,322,mx-30,352);
+  ctx.quadraticCurveTo(mx-64,262,mx-38,158);ctx.closePath();ctx.fill();
+  ctx.save();ctx.globalAlpha=0.5;
+  for(i=0;i<9;i++){var rxx=mx-30+i*13;
+    strokePath([[rxx,190+hash(i*3)*40],[rxx+8-hash(i)*16,270+hash(i*7)*60]],3.4,"#57493a");}
+  ctx.restore();
+  /* mata: pontinhos de árvore pela encosta */
+  for(i=0;i<130;i++){
+    var ty=128+hash(i*11+3)*272;
+    var half=34+(ty-92)/328*398;
+    var tx2=mx+(hash(i*17+5)-0.5)*2*half*0.94;
+    ctx.save();ctx.globalAlpha=0.5+hash(i)*0.5;
+    fillEll(tx2,ty,7+hash(i*3)*11,5+hash(i*7)*7,i%3?"#1e9e57":"#35cf72");
+    ctx.restore();
+  }
+  /* topo verdinho */
+  fillEll(mx,96,52,20,"#2ecc71");
+  fillEll(mx-16,88,30,14,"#35cf72");
+  /* casinhas brancas subindo a encosta esquerda */
+  for(i=0;i<14;i++){
+    var hx2=mx-330+hash(i*13)*300,hy2=300+hash(i*19)*86;
+    var hw2=20+hash(i*7)*18,hh2=15+hash(i*23)*16;
+    ctx.fillStyle=i%3?"#ffffff":"#ffe9c9";
+    ctx.fillRect(hx2,hy2-hh2,hw2,hh2);
+    ctx.fillStyle="#c65a3a";
+    ctx.beginPath();ctx.moveTo(hx2-3,hy2-hh2);ctx.lineTo(hx2+hw2/2,hy2-hh2-9);
+    ctx.lineTo(hx2+hw2+3,hy2-hh2);ctx.closePath();ctx.fill();
+  }
+  /* cidade na orla: prédios brancos e de vidro azul na base */
+  for(i=0;i<19;i++){
+    var bx2=mx-470+i*52+hash(i*29)*14;
+    var bh=44+hash(i*31)*86+(i>12?26:0),bw=32+hash(i*37)*16;
+    var glass=i%4===2;
+    ctx.fillStyle=glass?vgrad(414-bh,414,[[0,"#bdeaff"],[1,"#4fa8d8"]])
+                       :vgrad(414-bh,414,[[0,"#ffffff"],[1,"#d8e2ea"]]);
+    rr(bx2,414-bh,bw,bh,3);ctx.fill();
+    ctx.fillStyle=glass?"rgba(255,255,255,0.75)":"#9fc6dd";
+    for(var wy2=414-bh+9;wy2<404;wy2+=13)
+      for(var wx2=bx2+6;wx2<bx2+bw-7;wx2+=11)
+        if(hash(wx2*3+wy2)>0.3)ctx.fillRect(wx2,wy2,6,7);
+    ctx.fillStyle="rgba(23,58,94,0.35)";ctx.fillRect(bx2,414-bh,bw,4);
+  }
+  /* faixa de areia da orla distante */
+  ctx.fillStyle="#ffe6a3";ctx.fillRect(0,402,W,14);
+  }else{
   /* ilha distante com farol */
   var ix=pxSnap(((-100-cam*0.3)%(W+620)+(W+620))%(W+620)-320);
   ctx.fillStyle=vgrad(300,478,[[0,"#3fbf72"],[1,"#177a55"]]);
@@ -1392,6 +1475,8 @@ function drawBackground(){
   ctx.fillStyle="#f43f4e";ctx.fillRect(ix+278,326,34,18);ctx.fillRect(ix+278,362,34,18);
   ctx.fillStyle="#173a5e";ctx.beginPath();ctx.moveTo(ix+270,302);ctx.lineTo(ix+295,272);ctx.lineTo(ix+320,302);ctx.closePath();ctx.fill();
   fillEll(ix+295,306,9,9,"#ffe45e");
+
+  }
 
   /* mar brilhante */
   ctx.fillStyle=vgrad(398,606,[[0,"#19b8e8"],[0.35,"#079bd8"],[0.75,"#047fc2"],[1,"#036aa8"]]);
@@ -1662,7 +1747,7 @@ function drawQuiosque(x,scale,label){
     fillEll(lx-2*u,ly+6*u,2*u,2.6*u,"rgba(255,255,255,0.85)");}
 }
 
-function drawUmbrella(x){
+function drawUmbrella(x,variant){
   var sx=x-cam;if(sx<-240||sx>W+240)return;
   softShadow(sx,GY+8,130,0.2);
   /* toalha */
@@ -1687,7 +1772,7 @@ function drawUmbrella(x){
     var p0=[cx4+Math.cos(a0)*168,cy4+Math.sin(a0)*84];
     var p1=[cx4+Math.cos(a1)*168,cy4+Math.sin(a1)*84];
     var pm=[cx4+Math.cos((a0+a1)/2)*176,cy4+Math.sin((a0+a1)/2)*90];
-    ctx.fillStyle=seg%2?"#ffd32a":"#ff7a1a";
+    ctx.fillStyle=variant?(seg%2?"#ffffff":"#f43f4e"):(seg%2?"#ffd32a":"#ff7a1a");
     ctx.beginPath();ctx.moveTo(cx4,cy4-6);
     ctx.quadraticCurveTo((cx4+p0[0])/2,(cy4-6+p0[1])/2-14,p0[0],p0[1]);
     ctx.quadraticCurveTo(pm[0],pm[1],p1[0],p1[1]);
@@ -3028,21 +3113,71 @@ function drawDecor(){
      coqueiros, guarda-sóis, castelo de areia e salva-vidas —
      arena da Gaivota Rainha limpa, sem decoração atrapalhando */
   var spots=[
-    ["palm",96],["quiosque",330,"COCO GELADO"],["palm",1050],["umbrella",1500],
+    ["palm",96],["quiosque",330,"COCO GELADO"],["umbrella",850],["palm",1050],["umbrella",1500],["palm",1900],
     ["castle",2050],["palm",2900],["quiosque",3350,"AÇAÍ"],["umbrella",4050],
     ["palm",4650],["lifeguard",5200],["umbrella",5900],["palm",6500],
     ["quiosque",7000,"COCO GELADO"],["castle",7900],["palm",8550],
     ["umbrella",9150],["lifeguard",9750],["palm",10350],["quiosque",10750,"SORVETE"],
-    ["palm",11400],["castle",12300],["umbrella",13100],["palm",13280]
+    ["palm",11400],["umbrella",11850],["castle",12300],["umbrella",13100],["palm",13280]
   ];
   for(var i=0;i<spots.length;i++){
     var kind=spots[i][0],x=spots[i][1];
     if(x>ARENA_X-500)continue;
     if(kind==="palm")drawPalm(x,GY+4,300+(i%3)*22,i%2?-62:60,0.95+(i%3)*0.04);
     else if(kind==="quiosque")drawQuiosque(x,i===1?1:0.86,spots[i][2]);
-    else if(kind==="umbrella")drawUmbrella(x);
+    else if(kind==="umbrella")drawUmbrella(x,i%2===0);
     else if(kind==="castle")drawSandCastle(x);
     else if(kind==="lifeguard")drawLifeguard(x);
+  }
+}
+
+function drawSandDetails(){
+  /* chão da prévia aprovada: tufos de grama, pedras, florzinhas,
+     conchas e estrela-do-mar espalhados pela areia da Fase 1,
+     sempre abaixo dos pés do herói, sem atrapalhar o jogo */
+  var start=Math.floor(cam/170)*170;
+  for(var wx=start;wx<cam+W+170;wx+=170){
+    var idx=Math.round(wx/170),sx=wx-cam+hash(idx*3)*90;
+    if(wx>PUDDLE.x-40&&wx<PUDDLE.x+PUDDLE.w+40)continue;
+    var gy=GY+30+hash(idx*7)*62;
+    /* tufo de grama */
+    for(var b=-3;b<=3;b++){
+      var bh=20+hash(idx+b*13)*20-Math.abs(b)*3;
+      var sway=Math.sin(elapsed*1.8+idx+b)*2.4;
+      strokePath([[sx+b*6,gy],[sx+b*10+sway,gy-bh]],4.4,
+        (b+idx)%2?"#1e9e57":"#35cf72");
+    }
+    if(idx%3===0){ /* pedra cinza com musgo */
+      var rx=sx+64,ry=GY+44+hash(idx*11)*48;
+      ctx.fillStyle=vgrad(ry-20,ry+12,[[0,"#c3ccd4"],[1,"#7d8a96"]]);
+      ell(rx,ry,34+hash(idx)*16,17);ctx.fill();outline(3);
+      fillEll(rx-10,ry-12,16,6,"#2ecc71");
+      fillEll(rx-14,ry-6,13,5,"rgba(255,255,255,0.65)");
+    }
+    if(idx%4===1){ /* florzinhas rosas no tufo */
+      for(var f=0;f<4;f++){
+        var fx=sx-16+f*11,fy=gy-14-hash(idx+f*7)*14;
+        fillEll(fx,fy,5.5,5.5,f%2?"#ff6b9d":"#ffd32a");
+        fillEll(fx,fy,2.2,2.2,"#ffffff");
+      }
+    }
+    if(idx%5===2){ /* estrela-do-mar laranja na areia */
+      var ex2=sx+30,ey2=GY+58+hash(idx*17)*40;
+      ctx.save();ctx.translate(ex2,ey2);ctx.rotate(hash(idx)*1.2);
+      ctx.fillStyle="#ff8a3d";ctx.beginPath();
+      for(var a=0;a<10;a++){var ang=-Math.PI/2+a*Math.PI/5,rad=a%2?7:17;
+        var px3=Math.cos(ang)*rad,py3=Math.sin(ang)*rad*0.72;
+        if(a===0)ctx.moveTo(px3,py3);else ctx.lineTo(px3,py3);}
+      ctx.closePath();ctx.fill();outline(2.6);
+      fillEll(0,0,3.4,3.4,"#ffd9a8");ctx.restore();
+    }
+    if(idx%4===3){ /* conchinha rosa */
+      var cx3=sx-44,cy3=GY+40+hash(idx*19)*52;
+      ctx.fillStyle=vgrad(cy3-12,cy3+10,[[0,"#ffd9e8"],[1,"#ff9ec4"]]);
+      ctx.beginPath();ctx.arc(cx3,cy3,13,Math.PI,0);ctx.closePath();ctx.fill();outline(2.6);
+      for(var r2=-2;r2<=2;r2++)
+        strokePath([[cx3,cy3],[cx3+r2*5.5,cy3-11+Math.abs(r2)*2]],2.2,"rgba(190,80,120,0.55)");
+    }
   }
 }
 function drawPickups(){
@@ -3497,7 +3632,7 @@ function draw(){
   drawBackground();
   if(level===1)drawDecor();
   drawGrounds();
-  if(level===1){drawCalcadao();drawPuddle()}
+  if(level===1){drawCalcadao();drawPuddle();drawSandDetails()}
   drawCheckpointFlag();
   drawPlatformsAndBlocks();
   drawPickups();
