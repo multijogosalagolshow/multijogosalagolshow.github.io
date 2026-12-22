@@ -235,15 +235,53 @@
     color: #123a66; background: #fff; outline: none; min-height: 52px;
   }
   .panel input[type="text"]:focus { border-color: #1d6fb8; }
-  #rankList { margin: 12px auto 2px; max-width: 380px; text-align: left; }
-  #rankList .row {
-    display: flex; gap: 10px; align-items: center; background: rgba(255,255,255,.75);
+  .rankList { margin: 10px auto 2px; max-width: 430px; text-align: left; }
+  .rankList .row {
+    display: flex; gap: 8px; align-items: center; background: rgba(255,255,255,.75);
     border: 2px solid #b8dcf5; border-radius: 12px; padding: 5px 12px; margin: 5px 0;
     font-weight: 900; font-size: 15.5px;
   }
-  #rankList .pos { font-family: "Baloo 2", sans-serif; font-size: 18px; width: 34px; flex: none; }
-  #rankList .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #rankList .sc { font-family: "Baloo 2", sans-serif; color: #14509e; }
+  .rankList .row.new { background: #ffe9a8; border-color: #f77f00; box-shadow: 0 0 0 3px rgba(247,127,0,.35); }
+  .rankList .pos { font-family: "Baloo 2", sans-serif; font-size: 18px; width: 36px; flex: none; }
+  .rankList .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: uppercase; letter-spacing: .04em; }
+  .rankList .nm .dt { display: block; font-size: 11px; font-weight: 800; color: #5b7a99; letter-spacing: 0; }
+  .rankList .coll { flex: none; font-size: 13.5px; color: #7a4a00; white-space: nowrap; }
+  .rankList .sc { font-family: "Baloo 2", sans-serif; color: #14509e; flex: none; white-space: nowrap; }
+  .panel .rankTitle { font-family: "Baloo 2", sans-serif; font-size: 21px; color: #14509e; margin: 14px 0 2px; }
+  .panel .rankScore { font-size: 16px; }
+  .panel input[type="text"].arcade {
+    text-transform: uppercase; letter-spacing: .16em; font-size: 25px; min-height: 58px;
+    width: min(320px, 88%); border-color: #f77f00; background: #fff8e6;
+  }
+  .panel .btns.sticky {
+    position: sticky; bottom: -22px; z-index: 2; margin: 14px -26px -22px; padding: 12px 16px 16px;
+    background: linear-gradient(180deg, rgba(216,239,255,0), #d8efff 38%);
+  }
+  #menuRankBtn {
+    margin-top: 14px; border: 3px solid rgba(255,255,255,.85); border-radius: 999px; color: #5a3400;
+    min-height: 54px; padding: 10px 34px; font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 23px;
+    background: linear-gradient(180deg, #ffd93b, #f7a800); text-shadow: 0 1px 0 rgba(255,255,255,.6);
+    box-shadow: 0 6px 0 rgba(120,70,0,.55), 0 12px 22px rgba(10,40,80,.35);
+  }
+  #menuRankBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(120,70,0,.55); }
+  .rankChips { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; max-width: 430px; margin: 10px auto 2px; }
+  .rankChip {
+    min-height: 50px; border-radius: 14px; border: 3px solid #7fc4ee; background: #fff; color: #14509e;
+    font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 20px; padding: 6px 0;
+  }
+  .rankChip.sel { background: linear-gradient(180deg, #ffd93b, #f7a800); border-color: #b86a00; color: #5a3400; }
+  @media (max-height: 520px) {
+    .panel { padding: 14px 18px; }
+    .panel .trophy { font-size: 34px; }
+    .panel h2 { font-size: clamp(26px, 6vh, 34px); }
+    .panel p { font-size: 15px; }
+    .panel .stat { font-size: 19px; padding: 6px 14px; }
+    .panel .big-btn { min-height: 52px; font-size: 24px; padding: 10px 26px; }
+    .panel .btns.sticky { bottom: -14px; margin: 10px -18px -14px; padding: 10px 12px 12px; }
+    .rankList .row { padding: 3px 10px; margin: 3px 0; font-size: 14px; }
+    .rankChip { min-height: 46px; }
+    #menuRankBtn { min-height: 48px; font-size: 20px; margin-top: 10px; padding: 7px 28px; }
+  }
 
   /* ---------- Cartão de historinha (início de cada fase) ---------- */
   #storyOverlay {
@@ -335,6 +373,7 @@
     <h1>O Guardião<br><span class="gold">Capítulo 5: Espaço</span></h1>
     <div class="choose">Escolha a fase:</div>
     <div id="levelGrid"></div>
+    <button id="menuRankBtn" type="button">🏆 Ranking</button>
   </div>
 
   <div id="overlay" class="hidden"><div class="panel" id="panel"></div></div>
@@ -1317,7 +1356,7 @@ function defeatEnemy(e) {
   updateHUD();
 }
 function showMenu() {
-  mode = 'menu'; bossStarted = false; boss = null;
+  mode = 'menu'; bossStarted = false; boss = null; pendingPhaseRank = null;
   $('menu').classList.remove('hidden');
   $('hud').classList.add('hidden');
   $('controls').classList.add('hidden');
@@ -1342,6 +1381,7 @@ function buildMenuButtons() {
   });
 }
 function startLevel(i) {
+  pendingPhaseRank = null;
   levelIdx = i;
   buildLevel(i);
   mode = 'story';   /* pausa no cartão da historinha até tocar em JOGAR */
@@ -1440,8 +1480,8 @@ function startBossFight() {
 }
 function showOverlay(html) { $('panel').innerHTML = html; $('overlay').classList.remove('hidden'); }
 function statsHTML() {
-  return '<div class="stats"><div class="stat">🪙 ' + player.coins + '</div>' +
-         '<div class="stat">★ ' + player.stars + '</div>' +
+  return '<div class="stats"><div class="stat">⭐ ' + player.coins + '</div>' +
+         '<div class="stat">💎 ' + player.stars + '</div>' +
          '<div class="stat">♥ ' + Math.max(0, player.hearts) + '</div></div>';
 }
 function levelScore() { return player.coins * 10 + player.stars * 100 + Math.max(0, player.hearts) * 50 + 500; }
@@ -1452,6 +1492,7 @@ function winLevel() {
   completed.add(levelIdx);
   const sc = levelScore();
   if (!bestScore[levelIdx] || sc > bestScore[levelIdx]) bestScore[levelIdx] = sc;
+  preparePhaseRanking(levelIdx, sc);   // Top 10 da fase (também ao rejogar depois de zerar)
   sfx('win');
   if (!wasAllDone && completed.size >= 12) { showFinal(); return; }
   mode = 'win';
@@ -1463,12 +1504,14 @@ function winLevel() {
     '<p>O ' + cfg().boss + ' caiu. O universo agradece, Guardião!</p>' +
     (last ? '<p>Faltam ' + missing + (missing === 1 ? ' fase' : ' fases') + ' para fechar O Guardião — Capítulo 5: Espaço.</p>' : '') +
     statsHTML() +
-    '<div class="btns">' +
+    phaseRankSectionHTML() +
+    '<div class="btns sticky">' +
     (!last ? '<button class="big-btn green" id="ovNext" type="button">Próxima fase ▶</button>' : '') +
     '<button class="big-btn brown" id="ovMenu" type="button">☰ Fases</button></div>'
   );
-  if (!last) $('ovNext').addEventListener('click', () => startLevel(levelIdx + 1));
-  $('ovMenu').addEventListener('click', showMenu);
+  bindPhaseRankSection();
+  if (!last) $('ovNext').addEventListener('click', () => { autoSavePendingPhaseRanking(); startLevel(levelIdx + 1); });
+  $('ovMenu').addEventListener('click', () => { autoSavePendingPhaseRanking(); showMenu(); });
 }
 function loseLevel() {
   if (mode === 'menu' || mode === 'dead') return;
@@ -1544,7 +1587,7 @@ function restartBoss() {
     ? 'Revanche com ' + heartsOnRetry() + ' corações' + (specialOutfit ? ' e poder ilimitado!' : '!')
     : 'Revanche! ' + cfg().boss + ' com a vida cheia!', 2000);
 }
-/* Ranking geral dos 10 melhores — nome só ao completar as 12 fases */
+/* Ranking geral dos 10 melhores — nome só ao completar as 12 fases (preservado) */
 const RANK_KEY = 'guardiaoEspacoRankingV1';
 function loadRanking() {
   try { return JSON.parse(localStorage.getItem(RANK_KEY) || '[]'); } catch (e) { return []; }
@@ -1552,18 +1595,172 @@ function loadRanking() {
 function saveRanking(list) {
   try { localStorage.setItem(RANK_KEY, JSON.stringify(list.slice(0, 10))); } catch (e) {}
 }
+function escapeRankName(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 function rankingHTML(list, highlight) {
   if (!list.length) return '<p>Ainda ninguém zerou O Guardião — Capítulo 5: Espaço. Seja o primeiro!</p>';
   const medals = ['🥇', '🥈', '🥉'];
-  let h = '<div id="rankList">';
+  let h = '<div class="rankList">';
   list.slice(0, 10).forEach((r, i) => {
     h += '<div class="row"' + (i === highlight ? ' style="background:#ffe9a8;border-color:#f77f00"' : '') + '>' +
       '<span class="pos">' + (medals[i] || (i + 1) + 'º') + '</span>' +
-      '<span class="nm">' + String(r.name).replace(/[<>&"]/g, '') + '</span>' +
+      '<span class="nm">' + escapeRankName(r.name) + '</span>' +
       '<span class="sc">' + r.score + ' pts</span></div>';
   });
   return h + '</div>';
 }
+
+/* ==== Ranking Top 10 por fase (Capítulo 5) — só neste aparelho, sem online ====
+   Pontuação da fase = levelScore() que já existia:
+   ⭐ estrelas (player.coins) × 10 + 💎 cristais (player.stars) × 100
+   + corações restantes × 50 + 500 por vencer o chefão.
+   Uma chave de localStorage por fase + uma chave com o último nome usado. */
+const PHASE_RANK_NAME_KEY = 'guardiaoCap5RankingNomeV1';
+function phaseRankKey(idx) { return 'guardiaoCap5Fase' + (idx + 1) + 'RankingV1'; }
+let pendingPhaseRank = null;   // vitória aguardando salvar no Top 10 da fase
+let rankMenuPhase = 0;
+function loadPhaseRanking(idx) {
+  try {
+    const list = JSON.parse(localStorage.getItem(phaseRankKey(idx)) || '[]');
+    if (!Array.isArray(list)) return [];
+    return list.filter(r => r && isFinite(r.score)).sort((a, b) => b.score - a.score).slice(0, 10);
+  } catch (e) { return []; }
+}
+function savePhaseRanking(idx, list) {
+  try { localStorage.setItem(phaseRankKey(idx), JSON.stringify(list.slice(0, 10))); } catch (e) {}
+}
+function lastRankName() {
+  try {
+    const n = (localStorage.getItem(PHASE_RANK_NAME_KEY) || '').trim();
+    if (n) return n.slice(0, 12);
+  } catch (e) {}
+  const g = loadRanking();   // aproveita o nome do ranking geral, se já tiver
+  if (g.length && g[0].name) return String(g[0].name).trim().slice(0, 12);
+  return '';
+}
+function rememberRankName(name) {
+  try { localStorage.setItem(PHASE_RANK_NAME_KEY, String(name || '').trim()); } catch (e) {}
+}
+/* Entra no Top 10 se a lista tem menos de 10 ou se bate o 10º colocado. */
+function preparePhaseRanking(idx, score) {
+  const list = loadPhaseRanking(idx);
+  pendingPhaseRank = {
+    idx, score, coins: player.coins, stars: player.stars,
+    hearts: Math.max(0, player.hearts),
+    qualifies: list.length < 10 || score > list[list.length - 1].score,
+    saved: false, entryId: null
+  };
+  return pendingPhaseRank;
+}
+function savePendingPhaseRanking(rawName) {
+  const p = pendingPhaseRank;
+  if (!p || p.saved || !p.qualifies) return null;
+  const name = (String(rawName == null ? '' : rawName).trim() || lastRankName() || 'Guardião').slice(0, 12);
+  const entry = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    name, score: p.score, coins: p.coins, stars: p.stars, hearts: p.hearts,
+    date: new Date().toISOString()
+  };
+  const list = loadPhaseRanking(p.idx);
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score);
+  const kept = list.slice(0, 10);
+  savePhaseRanking(p.idx, kept);
+  p.saved = true; p.entryId = entry.id;
+  rememberRankName(name);
+  return { list: kept, pos: kept.findIndex(r => r.id === entry.id), entry };
+}
+/* Sair da tela de vitória sem tocar em Salvar não perde a entrada:
+   salva com o nome que estiver na caixinha (ou o último nome). */
+function autoSavePendingPhaseRanking() {
+  const p = pendingPhaseRank;
+  if (!p || p.saved || !p.qualifies) return;
+  const input = $('phaseRankName');
+  savePendingPhaseRanking(input ? input.value : '');
+}
+function phaseRankDate(r) {
+  const d = new Date(r.date);
+  return isNaN(d) ? '' : d.toLocaleDateString('pt-BR');
+}
+function phaseRankingHTML(idx, highlightId) {
+  const list = loadPhaseRanking(idx);
+  if (!list.length)
+    return '<p>Ainda ninguém entrou no Top 10 da Fase ' + (idx + 1) + '. Vença a fase e seja o primeiro! 🏆</p>';
+  const medals = ['🥇', '🥈', '🥉'];
+  let h = '<div class="rankList">';
+  list.forEach((r, i) => {
+    h += '<div class="row' + (highlightId && r.id === highlightId ? ' new' : '') + '">' +
+      '<span class="pos">' + (medals[i] || (i + 1) + 'º') + '</span>' +
+      '<span class="nm">' + escapeRankName(r.name) +
+        (phaseRankDate(r) ? '<small class="dt">' + phaseRankDate(r) + '</small>' : '') + '</span>' +
+      '<span class="coll">⭐' + (r.coins || 0) + ' 💎' + (r.stars || 0) + '</span>' +
+      '<span class="sc">' + r.score + ' pts</span></div>';
+  });
+  return h + '</div>';
+}
+/* Seção do Top 10 da fase na tela de vitória / tela final.
+   Caixinha de nome (até 12 letras, estilo fliperama) só se entrar no Top 10. */
+function phaseRankSectionHTML() {
+  const p = pendingPhaseRank;
+  if (!p) return '';
+  let h = '<div id="phaseRankArea">' +
+    '<p class="rankTitle">🏆 Top 10 da Fase ' + (p.idx + 1) + ' — ' + escapeRankName(LEVELS[p.idx].name) + '</p>' +
+    '<p class="rankScore">Sua pontuação: <strong>' + p.score + ' pts</strong> · ⭐' + p.coins + ' · 💎' + p.stars + '</p>';
+  if (p.qualifies && !p.saved) {
+    h += '<p>🎉 Você entrou para o Top 10 da fase! Escreva seu nome ou apelido:</p>' +
+      '<input type="text" class="arcade" id="phaseRankName" maxlength="12" placeholder="SEU NOME" ' +
+      'autocomplete="off" value="' + escapeRankName(lastRankName()) + '">' +
+      '<div class="btns"><button class="big-btn green" id="phaseRankSave" type="button">Salvar no Top 10</button></div>';
+  } else if (!p.qualifies) {
+    h += '<p>Dessa vez não entrou no Top 10 da fase — tenta de novo, herói! 💪</p>';
+  }
+  return h + '<div id="phaseRankTable">' + phaseRankingHTML(p.idx, p.entryId) + '</div></div>';
+}
+function bindPhaseRankSection() {
+  const btn = $('phaseRankSave');
+  if (!btn) return;
+  const save = () => {
+    const input = $('phaseRankName');
+    const res = savePendingPhaseRanking(input ? input.value : '');
+    if (!res) return;
+    sfx('star');
+    const area = $('phaseRankArea');
+    if (area) area.innerHTML =
+      '<p class="rankTitle">🏆 Top 10 da Fase ' + (pendingPhaseRank.idx + 1) + ' — ' +
+        escapeRankName(LEVELS[pendingPhaseRank.idx].name) + '</p>' +
+      '<p class="rankScore">🎉 ' + (res.pos >= 0 ? 'Você ficou em ' + (res.pos + 1) + 'º lugar' : 'Salvo') +
+        ' com <strong>' + pendingPhaseRank.score + ' pts</strong>!</p>' +
+      phaseRankingHTML(pendingPhaseRank.idx, pendingPhaseRank.entryId);
+  };
+  btn.addEventListener('click', save);
+  const input = $('phaseRankName');
+  if (input) input.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });
+}
+/* Visão do botão 🏆 Ranking do menu: Top 10 das 12 fases + ranking geral. */
+function showRankingMenu(idx) {
+  rankMenuPhase = (typeof idx === 'number') ? idx : levelIdx;
+  const chips = LEVELS.map((c, i) =>
+    '<button type="button" class="rankChip' + (i === rankMenuPhase ? ' sel' : '') +
+    '" data-phase="' + i + '" aria-label="Ranking da Fase ' + (i + 1) + '">' + (i + 1) + '</button>').join('');
+  showOverlay(
+    '<div class="trophy">🏆</div>' +
+    '<h2>Ranking</h2>' +
+    '<p>Top 10 de cada fase — toque no número da fase:</p>' +
+    '<div class="rankChips">' + chips + '</div>' +
+    '<p class="rankTitle">Fase ' + (rankMenuPhase + 1) + ' — ' + escapeRankName(LEVELS[rankMenuPhase].name) + '</p>' +
+    phaseRankingHTML(rankMenuPhase, null) +
+    '<p class="rankTitle">🏅 Ranking geral — quem zerou o jogo</p>' +
+    rankingHTML(loadRanking(), -1) +
+    '<div class="btns sticky"><button class="big-btn brown" id="rankBack" type="button">← Voltar</button></div>'
+  );
+  document.querySelectorAll('.rankChip').forEach(b =>
+    b.addEventListener('click', () => { ensureAudio(); showRankingMenu(+b.dataset.phase); }));
+  $('rankBack').addEventListener('click', () => $('overlay').classList.add('hidden'));
+  $('panel').scrollTop = 0;
+}
+/* ==== fim do ranking por fase ==== */
 function showFinal() {
   mode = 'final';
   const score = totalScore();
@@ -1576,18 +1773,27 @@ function showFinal() {
     'Da areia da praia até o fim do universo, o Guardião protegeu todo mundo. ' +
     'O troféu de <strong>Guardião Supremo</strong> é seu, herói! 🎉⭐🎉</p>' +
     '<div class="stats"><div class="stat">⭐ ' + score + ' pontos</div></div>' +
+    phaseRankSectionHTML() +
     (rankSaved
       ? '<p><strong>🏅 Ranking dos 10 melhores</strong></p>' + rankingHTML(loadRanking(), -1)
       : '<p>Escreva seu nome para entrar no ranking dos 10 melhores:</p>' +
-        '<input type="text" id="rankName" maxlength="18" placeholder="Seu nome, herói" autocomplete="off">' +
+        '<input type="text" id="rankName" maxlength="18" placeholder="Seu nome, herói" autocomplete="off" value="' + escapeRankName(lastRankName()) + '">' +
         '<div class="btns"><button class="big-btn green" id="ovSave" type="button">Salvar no ranking</button></div>' +
         '<div id="rankArea"></div>') +
-    '<div class="btns"><button class="big-btn brown" id="ovMenu" type="button">☰ Fases</button></div>'
+    '<div class="btns sticky"><button class="big-btn brown" id="ovMenu" type="button">☰ Fases</button></div>'
   );
-  $('ovMenu').addEventListener('click', showMenu);
+  bindPhaseRankSection();
+  $('ovMenu').addEventListener('click', () => { autoSavePendingPhaseRanking(); showMenu(); });
   if (!rankSaved) {
     const save = () => {
       const name = ($('rankName').value || '').trim() || 'Guardião';
+      rememberRankName(name);
+      if (pendingPhaseRank && !pendingPhaseRank.saved && pendingPhaseRank.qualifies) {
+        const phaseInput = $('phaseRankName');
+        savePendingPhaseRanking(phaseInput && phaseInput.value.trim() ? phaseInput.value : name.slice(0, 12));
+        const area = $('phaseRankArea');
+        if (area) area.outerHTML = phaseRankSectionHTML();
+      }
       const list = loadRanking();
       list.push({ name, score });
       list.sort((a, b) => b.score - a.score);
@@ -1626,8 +1832,10 @@ $('soundBtn').addEventListener('click', () => {
 });
 $('restartBtn').addEventListener('click', () => { ensureAudio(); startLevel(levelIdx); });
 $('menuBtn').addEventListener('click', () => { ensureAudio(); showMenu(); });
+$('menuRankBtn').addEventListener('click', () => { ensureAudio(); showRankingMenu(levelIdx); });
 
 window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;   // digitando o nome no ranking
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (mode === 'story' && (k === 'enter' || k === ' ')) { e.preventDefault(); playFromStory(); return; }
@@ -8983,7 +9191,9 @@ window.GS = { startLevel, playFromStory, STORIES, BOSS_TALK, startBossIntro, sta
               get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry(),
                 flyT: player.flyT, flying: player.flying, gliding: player.gliding }; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },
-              get enemyShots() { return enemyShots; }, get sandalShots() { return sandalShots; }, get levelIdx() { return levelIdx; } };
+              get enemyShots() { return enemyShots; }, get sandalShots() { return sandalShots; }, get levelIdx() { return levelIdx; },
+              loadPhaseRanking, phaseRankKey, showRankingMenu, winLevel,
+              get pendingPhaseRank() { return pendingPhaseRank; } };
 
 
 
