@@ -1238,10 +1238,12 @@ function damageBoss(amount){
    floater(boss.x+boss.w/2,boss.y-24,'💫');
    if(!boss.hintedDizzy){boss.hintedDizzy=true;
      toast(boss.kind==='peixeboi'?'💫 Ele ficou tonto! Espera ele se recuperar para arpoar de novo!':'💫 Ele ficou tonto! Espera ele se recuperar para acertar a estrela de novo!',2.2);}}
- if(boss.kind==='eremita'){ /* tomou o golpe: para o ataque, fica tonto com
-    estrelinhas e não apanha de novo até se recuperar */
-   boss.state='dizzy';boss.stateT=1.7;boss.warn=0;boss.rot=0;
-   boss.nextAtk=boss.nextAtk==='areia'?'rolar':'areia';sfx('turtleDizzy');}
+ if(boss.kind==='eremita'){ /* tomou o golpe: fica tonto rapidinho com
+    estrelinhas, invulnerável, e já vira rolando para cima do herói;
+    só volta a apanhar depois que a rolagem parar */
+   boss.state='dizzy';boss.stateT=.85;boss.recover=.85;boss.invuln=.85;
+   boss.warn=0;boss.rot=0;boss.retaliate=true;boss.needAtk=true;boss.needAtkT=6;
+   sfx('turtleDizzy');floater(boss.x+boss.w/2,boss.y-24,'💫');}
  if(boss.kind==='peixe'&&levelIdx===1){ /* tomou o golpe: cancela o
     aviso e fica tonto no vão; depois recomeça com aviso inteiro
     (se estava pulando, termina o pulo primeiro) */
@@ -2264,6 +2266,9 @@ function update(dt){
         sem receber dano, até se recuperar */
      var arenaFloor=CASTLE_ARENA_Y,bcx2=boss.x+boss.w/2,pcx2=p.x+19;
      boss.stateT-=dt;
+     if(boss.retaliate){ /* tonto, aviso e rolagem de revide: sem dano encadeado */
+       boss.needAtk=true;boss.needAtkT=Math.max(boss.needAtkT,1);
+       boss.invuln=Math.max(boss.invuln,.06);}
      if(boss.state==='idle'){
        boss.warn=0;boss.face=pcx2>=bcx2?1:-1;boss.dir=boss.face;
        var distE=pcx2-bcx2;
@@ -2306,14 +2311,27 @@ function update(dt){
          vx:-boss.dir*(50+Math.random()*110),vy:-(40+Math.random()*100),
          life:.5,color:Math.random()<.5?'#e7c98a':'#d9a441',r:3+Math.random()*4});
        if(boss.x<=125||boss.x>=645)boss.stateT=Math.min(boss.stateT,.01);
-       if(boss.stateT<=0){ /* parou: tonto com estrelinhas, sem apanhar */
+       if(boss.stateT<=0&&boss.retaliate){ /* revide acabou: parou e fica
+          vulnerável por uma janela clara para o próximo golpe */
+         boss.retaliate=false;boss.needAtk=false;boss.recover=0;boss.invuln=0;
+         boss.state='idle';boss.stateT=1.6;boss.rot=0;boss.nextAtk='areia';
+         boss.face=pcx2>=bcx2?1:-1;boss.dir=boss.face;sfx('turtleDizzy');
+         floater(bcx2,boss.y-24,'💫');burst(bcx2,boss.y+10,'#fde047',12);
+         if(!boss.hintedVuln){boss.hintedVuln=true;toast('💫 Ele parou de rolar! Acerte ele agora!',2.2);}}
+       else if(boss.stateT<=0){ /* parou: tonto com estrelinhas, sem apanhar */
          boss.state='dizzy';boss.stateT=2.0;boss.recover=2.0;boss.invuln=2.0;
          boss.rot=0;boss.nextAtk='areia';sfx('turtleDizzy');
          floater(bcx2,boss.y-24,'💫');burst(bcx2,boss.y+10,'#fde047',12);
          if(!boss.hintedDizzy){boss.hintedDizzy=true;toast('💫 Ele ficou tonto! Espera ele se recuperar para acertar de novo!',2.2);}}
      }else if(boss.state==='dizzy'){
        boss.warn=0;boss.y=arenaFloor-150;boss.invuln=Math.max(boss.invuln,.06);
-       if(boss.stateT<=0){boss.state='idle';boss.stateT=1.25;boss.recover=0;
+       if(boss.stateT<=0&&boss.retaliate){ /* apanhou: já vira rolando para
+          cima do herói, com aviso justo antes (treme recolhido, som e seta) */
+         boss.state='warnRoll';boss.stateT=.9;boss.warn=.9;boss.recover=0;
+         boss.dir=pcx2>=bcx2?1:-1;boss.face=boss.dir;sfx('turtleWarn');
+         bossSound(lvl,true);
+         if(!boss.hintedRoll){boss.hintedRoll=true;toast('🐚 Ele vai rolar na concha-castelo! Pule por cima dele!',2.2);}}
+       else if(boss.stateT<=0){boss.state='idle';boss.stateT=1.25;boss.recover=0;
          boss.needAtk=false;boss.invuln=0;boss.face=pcx2>=bcx2?1:-1;}
      }
      boss.x=clamp(boss.x,125,645);boss.baseX=boss.x;boss.baseY=boss.y;
