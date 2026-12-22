@@ -478,7 +478,7 @@
   <div id="menu">
     <h1>O Guardião<br><span class="gold chapter">Capítulo 3: Sertão</span></h1>
     <div class="choose">Escolha a fase:</div>
-    <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas — direto, cruzado e gancho que empurra!</div>
+    <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!</div>
     <div id="levelGrid"></div>
     <button class="menu-rank-btn" id="menuRankBtn" type="button">🏆 Ranking</button>
   </div>
@@ -2215,8 +2215,27 @@ function startEnemyKnock(e, dir) {
   e.knockDir = dir || 1; e.knockV = KNOCK_V;
 }
 function hitEnemy(e, dmg, dir, punchStep) {
-  const finisher = punchStep === 2;   // gancho, o 3º soco do combo
   if (e.dead || e.state === 'squash' || e.state === 'knockDead') return;
+  /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
+     no lugar, 2º mantém no combo (forte trinca aqui, -1 de vida) e
+     só o 3º em diante mata quem tem 1 de vida — comum só morre no
+     gancho, que empurra. Parou, ele se recupera e a contagem zera.
+     Sandalhada, poder e pisão continuam como sempre. */
+  const isPunch = punchStep !== undefined;
+  if (isPunch) {
+    if (!(e.comboHoldT > 0)) e.comboHits = 0;
+    e.comboHits = (e.comboHits || 0) + 1;
+    e.comboHoldT = 0.85;
+    if (e.comboHits < 3 && !(e.comboHits === 2 && e.hp > 1)) {
+      e.flash = 0.22; e.hitT = 0.38; sfx('hit');
+      burst(e.x + e.w / 2, e.y + e.h / 2, '#ffd93b', 10, 3.2);
+      floater(e.x + e.w / 2, e.y - 16, e.comboHits === 1 ? '💫 tonto! continua o combo!' : '💫 agora o gancho!', '#ffe45e');
+      e.state = 'patrol'; e.t = Math.max(e.t || 0, 0.5);
+      moveEnemyKnock(e, (dir || 1) * 8);
+      return;
+    }
+  }
+  const finisher = punchStep === 2 || (isPunch && e.comboHits >= 3);   // gancho / 3º soco no mesmo inimigo
   e.hp -= dmg; e.flash = finisher ? 0.3 : 0.22; e.hitT = finisher ? 0.5 : 0.38; sfx('hit');
   burst(e.x + e.w / 2, e.y + e.h / 2, '#ffd93b', finisher ? 16 : 10, finisher ? 4 : 3.2);
   if (e.hp > 0) { sfx('dizzy'); floater(e.x + e.w / 2, e.y - 16, '♥'.repeat(e.hp), '#ff6b8a'); }
@@ -2504,6 +2523,8 @@ function updateEnemies(dt) {
     }
     e.flash = Math.max(0, e.flash - dt);
     e.hitT = Math.max(0, (e.hitT || 0) - dt);
+    const comboHeld = e.comboHoldT > 0 && !(e.knockT > 0);
+    if (comboHeld) { e.comboHoldT -= dt; if (e.comboHoldT <= 0) e.comboHits = 0; }
     if (e.knockT > 0) {
       /* deslize do gancho: desacelera, levanta poeira e para no limite
          justo (buraco/parede/plataforma). Enquanto voa para trás não
@@ -2534,7 +2555,8 @@ function updateEnemies(dt) {
     e.t -= dt;
     const facePlayer = dist > 0 ? 1 : -1;
 
-    if (e.state === 'stun') { if (e.t <= 0) e.state = 'patrol'; }
+    if (comboHeld) { /* tonto no combo: segurado, sem andar nem atacar */ }
+    else if (e.state === 'stun') { if (e.t <= 0) e.state = 'patrol'; }
     else if (d.beh === 'walker') {
       e.dir = e.x < e.baseX - 130 ? 1 : (e.x > e.baseX + 130 ? -1 : e.dir);
       e.x += e.dir * 1.15;
@@ -2674,10 +2696,10 @@ function updateEnemies(dt) {
       if (d.beh !== 'hop') e.y = e.plat.y - e.h;
     }
     /* contato com o herói: pisar machuca o bicho, encostar machuca o herói */
-    if (mode === 'playing' && !player.dead && overlap(player, e)) {
+    if (mode === 'playing' && !player.dead && e.state !== 'squash' && overlap(player, e)) {
       const stomp = player.vy > 2.5 && (player.y + player.h) - e.y < 30;
       if (stomp) { stompEnemy(e); player.vy = keys.jump ? -12 : -10; player.stompT = 0.45; }
-      else hurtPlayer(cx);
+      else if (!comboHeld) hurtPlayer(cx);   // tonto no combo não machuca encostando
     }
   });
 }

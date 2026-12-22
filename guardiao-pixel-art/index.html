@@ -240,7 +240,7 @@
       <div class="menu-card">
         <h1>O Guardião 2 em HD</h1>
         <p>Escolha a fase:</p>
-        <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas — direto, cruzado e gancho que empurra!</div>
+        <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!</div>
         <div class="menu-stars" id="menuStars">⭐ Estrelas: 0/70</div>
         <button class="ranking-menu-btn" id="rankingBtn" type="button">🏆 Ranking</button>
         <div class="level-grid">
@@ -2238,6 +2238,24 @@ function enemyHasSupport(x,feet,w){
     if(cx>o.x+6&&cx<o.x+o.w-6&&Math.abs(o.y-feet)<=34)return true}
   return false;
 }
+function comboHoldPunch(e){
+  /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
+     no lugar, 2º mantém no combo (forte trinca aqui, -1 de vida) e
+     só o 3º em diante mata quem tem 1 de vida — comum só morre no
+     gancho, que empurra/voa. Parou, ele se recupera e a contagem
+     zera. Retorna true quando o soco só segurou (sem dano).
+     Casca dura/espinhos/tartaruga nem chegam aqui (imunidades
+     acima); sandalhada, poder e pisão continuam como sempre. */
+  if(!(e.comboHoldT>0))e.comboHits=0;
+  e.comboHits=(e.comboHits||0)+1;
+  e.comboHoldT=0.85;e.warn=0;
+  if(e.comboHits<3&&!(e.comboHits===2&&(e.hp||1)>1)){
+    burst(e.x+e.w/2,e.y+e.h/2,["#ffd32a","#ffffff"],10,190,460);
+    floater(e.x+e.w/2,e.y-24,e.comboHits===1?"💫 tonto! continua o combo!":"💫 agora o gancho!","#ffd32a");
+    return true;
+  }
+  return false;
+}
 function comboKnockback(e){
   /* 3º soco do combo (gancho) em inimigo comum que SOBREVIVEU
      ao golpe (ex.: forte de 2 golpes trincado): empurra para
@@ -3235,16 +3253,17 @@ function update(dt){
             burst(e.x+e.w/2,e.y+14,["#d7e6f2","#ffffff"],10,150,420);
             floater(e.x+e.w/2,e.y-22,"espinhos! sandália ou búzio!","#d7e6f2");}
         }
+        else if(comboHoldPunch(e)){/* segurou tonto no combo, sem dano ainda */}
         else if(e.kind==="gator"&&(e.hp||1)>1)crackGator(e);
         else if((e.kind==="siri"||e.kind==="garca")&&(e.hp||1)>1)crackRio(e);
         else if(e.kind==="cavalo"&&(e.hp||1)>1)crackCavalo(e);
         else if(e.kind==="jacare10"&&(e.hp||1)>1)crackGator(e);
         else if(e.kind==="aranha"&&(e.hp||1)>1)crackAranha(e);
         else if((e.kind==="morcego"||e.kind==="cockroach"||e.kind==="moreia")&&(e.hp||1)>1){if(e.kind==="morcego")crackMorcego(e);else if(e.kind==="moreia")crackMoreia(e);else crackBarata(e);}
-        else defeatEnemy(e,true,comboStage);
+        else defeatEnemy(e,true,e.comboHits>=3?3:comboStage);
         /* gancho em quem sobreviveu trincado: empurrão para trás.
            Imune ao soco (hp não caiu) não é empurrado. */
-        if(comboStage===3&&e.alive&&(e.hp||1)<hpBeforePunch)comboKnockback(e);}}
+        if((comboStage===3||e.comboHits>=3)&&e.alive&&(e.hp||1)<hpBeforePunch)comboKnockback(e);}}
     if(boss&&bossActive&&overlap(fist,boss))damageBoss();
   }
   /* sandalhada: chinelo azul gira, acerta de longe e volta; carrega 4s */
@@ -3605,6 +3624,11 @@ function update(dt){
       e.kbLeft-=kbStep;
       if(Math.random()<0.7)dust(e.x+e.w/2,e.y+e.h,1);
     }
+    if(e.comboHoldT>0){ /* tonto no combo de soco: segurado no lugar */
+      if(!(e.kbLeft>0)){e.comboHoldT-=dt;if(e.comboHoldT<=0)e.comboHits=0;}
+      e.warn=0;
+      if(Math.random()<dt*7)burst(e.x+e.w/2+(Math.random()-0.5)*50,e.y+8,["#ffd32a","#ffffff"],1,90,340);
+      continue}
     if(level===13&&e.dizzy>0){e.dizzy-=dt;e.warn=0;
       if(Math.random()<0.4)burst(e.x+e.w/2+(Math.random()-0.5)*50,e.y+8,["#ffd32a","#ffffff"],1,90,340);
       continue}

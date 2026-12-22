@@ -936,7 +936,7 @@
         <p class="subtitle">Escolha a fase:</p>
         <button id="menuRankBtn" type="button" aria-label="Ver o ranking Top 10 de cada fase">🏆 Ranking</button>
       </div>
-      <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas — direto, cruzado e gancho que empurra!</div>
+      <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!</div>
       <div class="level-btns">
         <button class="level-btn hills" id="level1Btn" type="button">▶ Fase 1<small>🌿 Colinas Verdes</small></button>
         <button class="level-btn cave" id="level2Btn" type="button">▶ Fase 2<small>💎 Caverna de Cristais</small></button>
@@ -4135,8 +4135,26 @@ function defeatEnemy(e, label) {
   burst(e.x, cy, ["#ffd93b", "#fff3b0", "#ff8fab", "#7bf1a8"], 22, 3.9, 0.14, ["star", "circle"]);
   floater(e.x, cy - 32, label || "Boa, herói!", "#ffffff");
 }
-function hitEnemy(e, strongHit, label) {
+function hitEnemy(e, strongHit, label, punchStep) {
   if (e.squashT > 0 || e.knockOut) return;
+  /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
+     no lugar, 2º mantém no combo (forte de 2 golpes trinca aqui) e
+     só o 3º em diante mata quem tem 1 de vida — inimigo comum só
+     morre no gancho. Parou, ele se recupera e a contagem zera.
+     Soco Forte (poder), sandalhada, poder e pisão não mudam. */
+  if (punchStep !== undefined && !strongHit) {
+    if (!(e.comboHoldT > 0)) e.comboHits = 0;
+    e.comboHits = (e.comboHits || 0) + 1;
+    e.comboHoldT = 0.85;
+    e.windup = 0;
+    e.attackCd = Math.max(e.attackCd || 0, 1.0);
+    if (e.comboHits < 3 && !(e.comboHits === 2 && e.hp > 1)) {
+      sfx("stomp");
+      burst(e.x, e.y - 52, ["#ffd93b", "#fff3b0"], 10, 3.2, 0.14, ["star"]);
+      floater(e.x, e.y - 92, e.comboHits === 1 ? "💫 Tonto! Continua o combo!" : "💫 Agora o gancho!", "#ffe45e");
+      return;
+    }
+  }
   if (e.hp > 1 && !strongHit) {
     e.hp--;
     sfx("stomp");
@@ -10407,10 +10425,10 @@ function update(dt) {
           /* gancho: mesmo dano de sempre, mas empurra para trás.
              Quem morre voa tonto e some; quem sobrevive perde 1 de
              vida igual ao soco comum e desliza para trás. */
-          if (!e.knockOut) hitEnemy(e, powers.strong > 0, "Gancho! 👊💥");
+          if (!e.knockOut) hitEnemy(e, powers.strong > 0, "Gancho! 👊💥", player.punchStep);
           else sfx("stomp");
         } else {
-          hitEnemy(e, powers.strong > 0, powers.strong > 0 ? "Soco forte! 👊" : "Boa, herói!");
+          hitEnemy(e, powers.strong > 0, powers.strong > 0 ? "Soco forte! 👊" : "Boa, herói!", player.punchStep);
           if (!e.alive) sfx("stomp");
         }
       }
@@ -10744,6 +10762,12 @@ function update(dt) {
       continue;
     }
     if (updateEnemyKnock(e, dt)) continue; /* voando/deslizando pelo gancho: sem atacar nem machucar */
+    if (e.comboHoldT > 0) { /* tonto no combo de soco: segurado no lugar */
+      e.comboHoldT -= dt;
+      if (e.comboHoldT <= 0) e.comboHits = 0;
+      e.windup = 0;
+      continue;
+    }
     e.phase += dt * 9.5;
     var pcxE = player.x + player.w / 2;
     var distE = Math.abs(e.x - pcxE);

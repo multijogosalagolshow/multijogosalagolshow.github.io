@@ -202,7 +202,7 @@ body.in-menu #fightHint{display:none!important}
 <div class="overlay show" id="menu">
   <h1 class="title">O <span class="amarelo">Guardião</span></h1>
   <div class="subtitle">Capítulo 1: Praia</div>
-  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco (aperte 3x seguidas: combo direto, cruzado e gancho!) • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
+  <div class="choose">Escolha a fase:</div><div class="keys-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra! • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
   <button class="big-btn btn-orange" id="menuRankBtn" type="button" style="width:auto;padding:9px 24px;margin-top:10px;min-height:46px">🏆 Ranking</button>
   <div id="menuRank" class="card" style="display:none;margin-top:12px">
     <h2 id="menuRankTitle" style="font-size:26px">⭐ Top 10 da Fase 1</h2>
@@ -1513,6 +1513,28 @@ function damageEnemy(e,viaStomp,source){
    burst(e.x+31,e.y+16,'#fde047',12);burst(e.x+31,GROUND_Y-6,'#e7c98a',10);
    floater(e.x+31,e.y-16,'💫');return;
  }
+ /* COMBO DE SOCO no mesmo inimigo: o 1º soco só deixa tonto e
+    segurado no lugar (dizzyT: parado, sem atirar nem machucar),
+    o 2º mantém ele no combo (quem é forte trinca aqui, perdendo
+    1 de vida) e só o 3º soco em diante tira vida de quem tem 1 —
+    ou seja, inimigo comum só morre no gancho. Parou de socar, o
+    atordoamento acaba, ele se recupera e a contagem zera.
+    Sandalhada, poder e pisão continuam matando como sempre;
+    rosa/tartaruga já saíram nas imunidades acima. O caranguejo
+    preto mantém a regra dele (tonto invulnerável entre golpes),
+    por isso a janela dele é maior. */
+ if(source==='punch'){
+   if(!(e.comboWindowT>0))e.comboHits=0;
+   e.comboHits=(e.comboHits||0)+1;
+   e.comboWindowT=e.type==='carvaozinho'?2:0.85;
+   e.dizzyT=Math.max(e.dizzyT||0,0.85);e.warn=0;
+   e.shootT=Math.max(e.shootT||0,1.0);
+   if(e.comboHits<3&&!(e.comboHits===2&&e.hp>1)){
+     sfx('hit');burst(e.x+23,e.y+20,'#fff',8);
+     floater(e.x+23,e.y-20,e.comboHits===1?'💫 tonto! Continua o combo!':'💫 agora o gancho!');
+     return;
+   }
+ }
  if(superStomp)e.hp=1; /* pisão do super: um golpe só, seja quem for */
  e.hp--;sfx('hit');burst(e.x+23,e.y+20,'#fff',8);
  if(e.hp>0){ /* caranguejo cinza (2 golpes) e caranguejo preto da
@@ -1780,7 +1802,7 @@ function update(dt){
    enemies.forEach(function(e){
      if(!e.alive||!overlap(fist,e))return;
      damageEnemy(e,false,'punch');
-     if(step===2){
+     if(step===2||(e.comboHits>=3&&!e.alive)){
        if(e.alive)knockbackEnemy(e,p.face);
        else{ /* morreu no gancho: as partículas voam para trás
                 mostrando a força do empurrão */
@@ -1988,6 +2010,7 @@ function update(dt){
  /* inimigos */
  enemies.forEach(function(e){
    if(!e.alive)return;
+   if(e.comboWindowT>0){e.comboWindowT-=dt;if(e.comboWindowT<=0)e.comboHits=0;}
    if(e.dizzyT>0){ /* caranguejo cinza trincado: tonto, parado e sem
       atirar nem machucar; o segundo golpe (pisão, soco, sandália
       ou poder) mata ele */

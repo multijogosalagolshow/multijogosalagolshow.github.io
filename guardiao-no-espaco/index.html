@@ -381,7 +381,7 @@
   <div id="menu">
     <h1>O Guardião<br><span class="gold">Capítulo 5: Espaço</span></h1>
     <div class="choose">Escolha a fase:</div>
-    <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas — direto, cruzado e gancho que empurra!</div>
+    <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!</div>
     <div id="levelGrid"></div>
     <button id="menuRankBtn" type="button">🏆 Ranking</button>
   </div>
@@ -2352,10 +2352,36 @@ function pushEnemySafe(e, amount, dir) {
 function hitEnemy(e, dmg, dir, opts) {
   if (e.dead || e.state === 'squash') return;
   opts = opts || {};
+  /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
+     no lugar, 2º mantém no combo (forte trinca aqui, -1 de vida) e
+     só o 3º em diante mata quem tem 1 de vida — comum só morre no
+     gancho, que empurra. Parou, ele se recupera e a contagem zera.
+     Sandalhada, poder e pisão continuam como sempre. */
+  if (opts.punch) {
+    if (!(e.comboHoldT > 0)) e.comboHits = 0;
+    e.comboHits = (e.comboHits || 0) + 1;
+    e.comboHoldT = 0.85;
+    if (e.comboHits >= 3) opts.finisher = true;
+    if (e.comboHits < 3 && !(e.comboHits === 2 && e.hp > 1)) {
+      e.flash = 0.22; e.hitT = 0.38; sfx('hit');
+      burst(e.x + e.w / 2, e.y + e.h / 2, '#ffd93b', 10, 3.2);
+      floater(e.x + e.w / 2, e.y - 16, e.comboHits === 1 ? '💫 tonto! continua o combo!' : '💫 agora o gancho!', '#ffe45e');
+      e.state = 'patrol'; e.t = Math.max(e.t || 0, 0.5);
+      pushEnemySafe(e, 8, dir || 1);
+      return;
+    }
+  }
   e.hp -= dmg; e.flash = 0.22; e.hitT = 0.38; sfx('hit');
   burst(e.x + e.w / 2, e.y + e.h / 2, '#ffd93b', 10, 3.2);
   if (e.hp > 0) { sfx('dizzy'); floater(e.x + e.w / 2, e.y - 16, '♥'.repeat(e.hp), '#ff6b8a'); }
-  if (e.hp <= 0) {
+  if (e.hp <= 0 && opts.finisher) {
+    /* gancho que mata: voa para trás deslizando tonto e só então
+       some com as moedas e conta para a roupa especial */
+    e.state = 'squash'; e.t = 0.5; e.hp = 0; e.flash = 0;
+    e.kbVx = (dir || 1) * 8; e.kbT = 0.28;
+    floater(e.x + e.w / 2, e.y - 20, '💥 Gancho!', '#ffd93b');
+    shake = Math.max(shake, 3); sfx('dizzy');
+  } else if (e.hp <= 0) {
     e.dead = true; e.kbT = 0; e.kbVx = 0; player.coins += 2;
     burst(e.x + e.w / 2, e.y + e.h / 2, '#fff3b0', 16, 4);
     floater(e.x + e.w / 2, e.y - 8, '+2 ⭐', '#ffd93b');
@@ -2678,6 +2704,15 @@ function updateEnemies(dt) {
   enemies.forEach(e => {
     if (e.dead) return;
     if (e.state === 'squash') {
+      if (e.kbT > 0) {   // voando para trás pelo gancho, parando no limite justo
+        e.kbT -= dt;
+        const kbDir = e.kbVx > 0 ? 1 : -1;
+        let move = e.kbVx;
+        while (Math.abs(move) > 0.6 && !enemySpotSafe(e, e.x + move, kbDir)) move /= 2;
+        if (Math.abs(move) > 0.6) e.x += move; else e.kbT = 0;
+        e.kbVx *= 0.90;
+        if (e.kbT <= 0) e.kbVx = 0;
+      }
       e.t -= dt;
       if (e.t <= 0) {
         e.dead = true; player.coins += 2;
@@ -2691,6 +2726,8 @@ function updateEnemies(dt) {
     }
     e.flash = Math.max(0, e.flash - dt);
     e.hitT = Math.max(0, (e.hitT || 0) - dt);
+    const comboHeld = e.comboHoldT > 0 && !(e.kbT > 0);
+    if (comboHeld) { e.comboHoldT -= dt; if (e.comboHoldT <= 0) e.comboHits = 0; }
     const d = KIND[e.kind];
     const cx = e.x + e.w / 2;
     const dist = px - cx, adist = Math.abs(dist);
@@ -2709,6 +2746,7 @@ function updateEnemies(dt) {
       e.kbVx *= 0.90;
       if (e.kbT <= 0) e.kbVx = 0;
     }
+    else if (comboHeld) { /* tonto no combo: segurado, sem andar nem atacar */ }
     else if (e.state === 'stun') { if (e.t <= 0) e.state = 'patrol'; }
     else if (d.beh === 'walker') {
       e.dir = e.x < e.baseX - 130 ? 1 : (e.x > e.baseX + 130 ? -1 : e.dir);
@@ -2856,10 +2894,10 @@ function updateEnemies(dt) {
       if (d.beh !== 'hop') e.y = e.plat.y - e.h;
     }
     /* contato com o herói: pisar machuca o bicho, encostar machuca o herói */
-    if (mode === 'playing' && !player.dead && overlap(player, e)) {
+    if (mode === 'playing' && !player.dead && e.state !== 'squash' && overlap(player, e)) {
       const stomp = player.vy > 2.5 && (player.y + player.h) - e.y < 30;
       if (stomp) { stompEnemy(e); player.vy = keys.jump ? -12 : -10; player.stompT = 0.45; }
-      else hurtPlayer(cx);
+      else if (!comboHeld) hurtPlayer(cx);   // tonto no combo não machuca encostando
     }
   });
 }
