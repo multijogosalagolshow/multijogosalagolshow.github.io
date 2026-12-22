@@ -443,7 +443,8 @@ function drawBossScene(){
  var bs=boss.kind==='tubarao'?1.35:(boss.kind==='peixeboi'?1.45:(boss.kind==='eremita'?1.15:1.8));
  ctx.save();ctx.translate(412,122);ctx.scale(-1,1);ctx.translate(-412,-122);
  drawCreature(boss.kind,412,122,bs,.6,0,0,
-   (boss.kind==='cachorrao'||boss.kind==='eremita')?'idle':undefined);
+   (boss.kind==='cachorrao'||boss.kind==='eremita')?'idle':
+   (['gaivota','peixe','macaco','nuvem'].indexOf(boss.kind)>=0?'boss':undefined));
  ctx.restore();
  if(boss.kind!=='carvao'&&boss.kind!=='eremita'&&boss.kind!=='tubarao'&&boss.kind!=='peixeboi')
    emoji('⭐',412,34,34);
@@ -5974,7 +5975,30 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    ctx.beginPath();ctx.moveTo(-6,-4);ctx.quadraticCurveTo(-44,-30-flap,-58,-8-flap);ctx.quadraticCurveTo(-30,4,-6,6);ctx.closePath();ctx.fill();
    ctx.beginPath();ctx.moveTo(6,-6);ctx.quadraticCurveTo(34,-38-flap,52,-22-flap);ctx.quadraticCurveTo(30,2,6,4);ctx.closePath();ctx.fill();
    circ(28,-10,15,bodyC);
-   ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.moveTo(41,-12);ctx.lineTo(58,-7);ctx.lineTo(41,-2);ctx.closePath();ctx.fill();
+   if(kind==='gaivota'&&variant==='boss'){
+     /* Gaivota Bicuda (chefã): crista dourada e bico maior e curvado,
+        só visual — tamanho, rasante e colisão continuam os mesmos */
+     ctx.fillStyle='#f59e0b';
+     [[16,-24,-6],[26,-29,2],[36,-25,10]].forEach(function(cr){
+       ctx.beginPath();ctx.moveTo(cr[0]-6,-18);
+       ctx.quadraticCurveTo(cr[0]+cr[2],cr[1]-14,cr[0]+7,-17);
+       ctx.quadraticCurveTo(cr[0],-12,cr[0]-6,-18);ctx.closePath();ctx.fill();});
+     ctx.fillStyle='#fbbf24';circ(26,-24,4.5,'#fbbf24');
+     var beakG=ctx.createLinearGradient(40,-14,74,4);
+     beakG.addColorStop(0,'#fbbf24');beakG.addColorStop(1,'#ea580c');
+     ctx.fillStyle=beakG;ctx.beginPath();
+     ctx.moveTo(40,-15);
+     ctx.quadraticCurveTo(62,-16,74,-6);
+     ctx.quadraticCurveTo(76,2,66,5);
+     ctx.quadraticCurveTo(70,-1,58,1);
+     ctx.quadraticCurveTo(48,3,40,1);
+     ctx.closePath();ctx.fill();
+     ctx.strokeStyle='rgba(154,52,18,.75)';ctx.lineWidth=2.4;ctx.stroke();
+     ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2.2;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(45,-11);ctx.quadraticCurveTo(60,-12,69,-6);ctx.stroke();
+   }else{
+     ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.moveTo(41,-12);ctx.lineTo(58,-7);ctx.lineTo(41,-2);ctx.closePath();ctx.fill();
+   }
    circ(31,-13,3.4,'#111');ctx.strokeStyle='#334155';ctx.lineWidth=3;
    if(warn>0){ /* gosma branca se formando: aviso do que vem aí */
      ell(-2,30+Math.sin(t*16)*2,9,12,'#ffffff');
@@ -5985,9 +6009,52 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    ctx.beginPath();ctx.moveTo(22,-22);ctx.lineTo(36,-19);ctx.stroke();
    if(kind==='pombo'){ctx.fillStyle='#0ea5e9';ell(20,2,10,12,'#38bdf8');}
  }else if(kind==='peixe'||kind==='peixinho'){
+   var bossFish=kind==='peixe'&&variant==='boss';
+   if(bossFish){
+     /* Peixe Pula-Pula (chefão): barbatanas maiores listradas e brilho
+        dourado nas escamas, só visual — salto e vida iguais */
+     ctx.fillStyle='#ea580c';
+     ctx.beginPath();ctx.moveTo(-26,0);
+     ctx.quadraticCurveTo(-52,-30+wob,-64,-34+wob);
+     ctx.quadraticCurveTo(-56,-6+wob,-60,26+wob);
+     ctx.quadraticCurveTo(-42,22,-26,8);ctx.closePath();ctx.fill();
+     ctx.save();ctx.clip();
+     ctx.strokeStyle='#fde047';ctx.lineWidth=5;ctx.lineCap='round';
+     for(var fs=0;fs<4;fs++){ctx.beginPath();
+       ctx.moveTo(-62+fs*3,-30+fs*15+wob);ctx.lineTo(-34,-18+fs*13+wob);ctx.stroke();}
+     ctx.restore();
+     ctx.fillStyle='#f97316';
+     ctx.beginPath();ctx.moveTo(-8,-15);
+     ctx.quadraticCurveTo(2,-44,20,-40);
+     ctx.quadraticCurveTo(30,-28,24,-15);
+     ctx.quadraticCurveTo(6,-9,-8,-15);ctx.closePath();ctx.fill();
+     ctx.save();ctx.clip();
+     ctx.strokeStyle='#fde047';ctx.lineWidth=4.4;ctx.lineCap='round';
+     for(var ds2=0;ds2<4;ds2++){ctx.beginPath();
+       ctx.moveTo(-4+ds2*8,-16);ctx.lineTo(2+ds2*7,-40);ctx.stroke();}
+     ctx.restore();
+   }
    ell(0,0,32,19,'#fb923c');ell(6,7,22,11,'#ffedd5');
-   ctx.fillStyle='#ea580c';ctx.beginPath();ctx.moveTo(-28,0);ctx.lineTo(-50,-18+wob);ctx.lineTo(-48,18+wob);ctx.closePath();ctx.fill();
-   ctx.beginPath();ctx.moveTo(-2,-16);ctx.quadraticCurveTo(8,-34,22,-18);ctx.closePath();ctx.fill();
+   if(!bossFish){
+     ctx.fillStyle='#ea580c';ctx.beginPath();ctx.moveTo(-28,0);ctx.lineTo(-50,-18+wob);ctx.lineTo(-48,18+wob);ctx.closePath();ctx.fill();
+     ctx.beginPath();ctx.moveTo(-2,-16);ctx.quadraticCurveTo(8,-34,22,-18);ctx.closePath();ctx.fill();
+   }else{
+     /* nadadeira lateral maior, listrada, batendo */
+     ctx.save();ctx.translate(-2,9);ctx.rotate(Math.sin(t*7)*.4);
+     ctx.fillStyle='#f97316';ctx.beginPath();
+     ctx.moveTo(0,0);ctx.quadraticCurveTo(-24,4,-30,20);
+     ctx.quadraticCurveTo(-12,24,4,12);ctx.closePath();ctx.fill();
+     ctx.strokeStyle='#fde047';ctx.lineWidth=3.6;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-4,5);ctx.lineTo(-24,17);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(2,10);ctx.lineTo(-14,21);ctx.stroke();
+     ctx.restore();
+     /* brilho dourado nas escamas */
+     ctx.strokeStyle='rgba(253,224,71,.95)';ctx.lineWidth=2.6;ctx.lineCap='round';
+     [[-16,-8],[-4,-11],[8,-9],[-18,4],[-6,2],[6,4]].forEach(function(sc2){
+       ctx.beginPath();ctx.arc(sc2[0],sc2[1],6.5,-.9,1.1);ctx.stroke();});
+     drawSparkleShape(-12,-16,6,'#fde047');
+     drawSparkleShape(12,10,5,'#fff7cc');
+   }
    circ(17,-5,5,'#fff');circ(18,-5,2.8,'#111');
    ctx.strokeStyle='#9a3412';ctx.lineWidth=3;ctx.beginPath();ctx.arc(26,4,6,-.6,1.2);ctx.stroke();
    ctx.strokeStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.arc(4,0,13,-1,1);ctx.stroke();
@@ -6029,7 +6096,37 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
      ctx.save();ctx.translate(37,-54+Math.sin(t*14)*3);ctx.scale(.74,.74);
      drawCoconutShot();ctx.restore();
    }
-   if(kind==='macaco')emoji('🏴‍☠️',0,-54,32);
+   if(kind==='macaco'){
+     /* Capitão Macaco (chefão): tapa-olho e chapéu de pirata preto com
+        caveirinha, acompanhando a cabeça — só visual, sem cobrir o rosto */
+     ctx.strokeStyle='#171412';ctx.lineWidth=4.4;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-19,-34);ctx.lineTo(19,-15);ctx.stroke();
+     circ(8,-24,8.6,'#171412');
+     circ(5.4,-27,2.4,'rgba(255,255,255,.5)');
+     ctx.save();ctx.translate(0,-39);ctx.rotate(Math.sin(t*3.2)*.05);
+     ctx.fillStyle='#1c1917';
+     ctx.beginPath();ctx.moveTo(-31,4);
+     ctx.quadraticCurveTo(-30,-13,-12,-15);
+     ctx.lineTo(12,-15);ctx.quadraticCurveTo(30,-13,31,4);
+     ctx.quadraticCurveTo(15,11,0,9);
+     ctx.quadraticCurveTo(-15,11,-31,4);ctx.closePath();ctx.fill();
+     ctx.strokeStyle='rgba(250,204,21,.9)';ctx.lineWidth=2.6;ctx.stroke();
+     ell(0,-13,19,12,'#292524');
+     ell(-6,-19,9,4.6,'rgba(255,255,255,.28)');
+     /* caveirinha branca com ossinhos cruzados */
+     ctx.strokeStyle='#f8fafc';ctx.lineWidth=3;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-11,1);ctx.lineTo(11,-11);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(11,1);ctx.lineTo(-11,-11);ctx.stroke();
+     circ(0,-8,8,'#f8fafc');
+     rr(-4.6,-3.4,9.2,5.4,2);ctx.fillStyle='#f8fafc';ctx.fill();
+     circ(-3,-9,2.1,'#171412');circ(3,-9,2.1,'#171412');
+     ctx.fillStyle='#171412';ctx.beginPath();
+     ctx.moveTo(0,-6.4);ctx.lineTo(-1.7,-3.8);ctx.lineTo(1.7,-3.8);ctx.closePath();ctx.fill();
+     ctx.strokeStyle='#171412';ctx.lineWidth=1.6;
+     ctx.beginPath();ctx.moveTo(-2.4,-1.4);ctx.lineTo(-2.4,1.4);
+     ctx.moveTo(0,-1.4);ctx.lineTo(0,1.4);ctx.moveTo(2.4,-1.4);ctx.lineTo(2.4,1.4);ctx.stroke();
+     ctx.restore();
+   }
  }else if(kind==='coco'){circ(0,6,24,'#92400e');circ(-8,-2,4,'#451a03');circ(8,-2,4,'#451a03');circ(0,8,4,'#451a03');
    ctx.strokeStyle='#15803d';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(0,-16);ctx.quadraticCurveTo(10,-30,22,-28);ctx.stroke();
  }else if(kind==='ventania'){
@@ -6212,6 +6309,26 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    ctx.moveTo(6+lx,26);ctx.lineTo(-8+lx,58);ctx.lineTo(3+lx,58);ctx.lineTo(-6+lx,88);ctx.lineTo(18+lx,50);ctx.lineTo(7+lx,50);ctx.closePath();ctx.fill();
    ctx.strokeStyle='rgba(147,197,253,.85)';ctx.lineWidth=3.5;ctx.lineCap='round';
    for(var rn2=-2;rn2<=2;rn2++){if(rn2===0)continue;ctx.beginPath();ctx.moveTo(rn2*22,30);ctx.lineTo(rn2*22-6,52);ctx.stroke();}
+   if(kind==='nuvem'&&variant==='boss'){
+     /* Nuvem Carregada (chefona): duas faíscas douradas decorativas
+        saindo dos lados, menores e mais claras que o raio de ataque
+        central, para não confundir com o golpe dela */
+     [-1,1].forEach(function(sd){
+       var flick=.82+Math.sin(t*13+sd*2.4)*.18;
+       ctx.save();ctx.translate(sd*74,-6+Math.sin(t*6+sd)*4);
+       ctx.scale(sd*flick,flick);ctx.globalAlpha=.92;
+       ctx.shadowColor='rgba(250,204,21,.95)';ctx.shadowBlur=PERF.low?0:14;
+       ctx.fillStyle='#fde047';ctx.beginPath();
+       ctx.moveTo(2,-26);ctx.lineTo(-13,2);ctx.lineTo(-2,2);
+       ctx.lineTo(-10,28);ctx.lineTo(15,-6);ctx.lineTo(3,-6);
+       ctx.closePath();ctx.fill();
+       ctx.shadowBlur=0;
+       ctx.strokeStyle='rgba(180,83,9,.85)';ctx.lineWidth=2.2;ctx.stroke();
+       ctx.restore();
+     });
+     drawSparkleShape(-62,-38+Math.sin(t*8)*3,6.5,'#fde047');
+     drawSparkleShape(62,-34+Math.cos(t*7)*3,6,'#fff7cc');
+   }
  }else if(kind==='peixeboi'){
    /* peixe-boi gigante e fofo: corpo redondo, focinho, bochecha
       rosada, nadadeiras e poses claras de aviso para cada ataque */
@@ -7207,7 +7324,7 @@ function render(){
      });
      ctx.save();ctx.translate(bcx,bcy);ctx.rotate((boss.rot||0)*faceB);ctx.scale(faceB,1);
      ctx.translate(-bcx,-bcy);
-     drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,boss.warn);
+     drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,boss.warn,'boss');
      ctx.restore();
      if(boss.y>GROUND_Y-142){ /* onda da frente cobrindo a metade de baixo */
        ell(bcx,GROUND_Y-24,86,15,'rgba(14,165,233,.52)');
@@ -7279,7 +7396,8 @@ function render(){
      if(boss.kind==='tubarao'||boss.kind==='peixeboi')ctx.rotate((boss.rot||0)*faceB);
      ctx.scale(faceB,1);ctx.translate(-bcx,-bcy);
      drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,boss.warn,
-       (boss.kind==='tubarao'||boss.kind==='peixeboi')?boss.state:undefined);
+       (boss.kind==='tubarao'||boss.kind==='peixeboi')?boss.state:
+       (['gaivota','macaco','nuvem'].indexOf(boss.kind)>=0?'boss':undefined));
      ctx.restore();
    }
    if(bossDizzy){
