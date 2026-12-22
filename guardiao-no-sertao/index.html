@@ -243,6 +243,11 @@
     font-size: clamp(26px, 6vw, 40px); line-height: 1.05;
     text-shadow: 0 3px 0 #9a4a12, 0 6px 0 rgba(122,58,10,.55), 0 10px 26px rgba(60,30,0,.5);
   }
+  #bossSubtitle {
+    font-family: "Baloo 2", sans-serif; font-weight: 800; color: #ffe3b3; text-align: center;
+    font-size: clamp(17px, 4vw, 24px); line-height: 1.1; margin-top: 2px;
+    text-shadow: 0 2px 0 #9a4a12, 0 4px 14px rgba(60,30,0,.55);
+  }
   #bossPanel {
     pointer-events: auto; width: min(680px, 100%);
     background: linear-gradient(180deg, rgba(255,247,230,.97), rgba(255,227,179,.97));
@@ -358,7 +363,7 @@
   </div>
 
   <div id="bossCard" class="hidden" role="dialog" aria-modal="true" aria-labelledby="bossTitle" aria-describedby="bossLines">
-    <div id="bossTitle">⚔ Chefão</div>
+    <div><div id="bossTitle">⚔ Chefão</div><div id="bossSubtitle" class="hidden"></div></div>
     <div id="bossPanel">
       <div id="bossLines"></div>
       <button class="big-btn" id="bossFight" type="button">⚔ LUTAR</button>
@@ -2430,6 +2435,10 @@ function spawnBoss(isRematch) {
     $('bossBar').classList.add('hidden');
     $('controls').classList.add('hidden');
     $('bossTitle').textContent = '⚔ ' + c.boss;
+    /* subtítulo da ficha: Bagrão é o rei do açude; jogo dos copinhos é só do Espantalho */
+    const bossSub = { bagre: 'rei do açude', espantalho: 'jogo dos copinhos' }[c.kind] || '';
+    $('bossSubtitle').textContent = bossSub;
+    $('bossSubtitle').classList.toggle('hidden', !bossSub);
     $('bossPanel').style.borderColor = c.btn[1];
     $('bossFight').style.background =
       'linear-gradient(180deg,' + c.btn[0] + ',' + c.btn[1] + ')';
@@ -5652,10 +5661,25 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     /* orelhas e chifres */
     ell(28, -92, 12, 6, patch, 2.8);
     if (kind === 'bode') {
-      ctx.beginPath(); ctx.arc(34, -104, 17, 2.6, 6.4);
-      ctx.strokeStyle = '#c9b08a'; ctx.lineWidth = 9; ctx.stroke();
-      ctx.beginPath(); ctx.arc(52, -106, 15, 2.9, 6.6);
-      ctx.strokeStyle = '#d9c09a'; ctx.lineWidth = 8; ctx.stroke();
+      if (angry) {
+        /* chefão: chifres dourados maiores e mais enrolados */
+        [[32, -104, 20, '#d99a16'], [52, -106, 18, '#ffc61a']].forEach(H => {
+          ctx.beginPath(); ctx.arc(H[0], H[1], H[2], 2.4, 8.2);
+          ctx.strokeStyle = H[3]; ctx.lineWidth = 9.5; ctx.stroke();
+          ctx.beginPath(); ctx.arc(H[0], H[1], H[2] - 8, 2.8, 8.6);
+          ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 3.4; ctx.stroke();
+        });
+        /* chocalho dourado no pescoço */
+        line(28, -66, 44, -52, '#c1440e', 7);
+        circ(38, -46, 10, '#ffc61a', 3.2);
+        circ(38, -43, 3.4, '#8a5200');
+        ell(34, -51, 3.6, 2.6, 'rgba(255,255,255,.9)');
+      } else {
+        ctx.beginPath(); ctx.arc(34, -104, 17, 2.6, 6.4);
+        ctx.strokeStyle = '#c9b08a'; ctx.lineWidth = 9; ctx.stroke();
+        ctx.beginPath(); ctx.arc(52, -106, 15, 2.9, 6.6);
+        ctx.strokeStyle = '#d9c09a'; ctx.lineWidth = 8; ctx.stroke();
+      }
       poly([[52, -58], [62, -58], [57, -36]], '#b8a888', 2.6);   // barbinha do bode
       ell(44, -102, 15, 8, '#fff');
     } else {
@@ -5683,8 +5707,20 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     });
     ell(0, -28, 46, 21, body, 3.8);
     ell(6, -19, 34, 12, belly);
-    for (let i = 0; i < 6; i++)
-      poly([[-34 + i * 13, -44], [-28 + i * 13, -58], [-21 + i * 13, -44]], '#f4841a', 2.4);
+    if (angry && kind === 'calango') {
+      /* chefão: listras laranjas nas costas */
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath(); ctx.arc(-26 + i * 17, -30, 13, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.strokeStyle = '#f4841a'; ctx.lineWidth = 6; ctx.stroke();
+      }
+      /* crista dorsal vermelha e dourada maior */
+      for (let i = 0; i < 6; i++)
+        poly([[-37 + i * 14, -42], [-30 + i * 14, -65], [-21 + i * 14, -42]],
+             i % 2 ? '#ffc61a' : '#e63946', 2.8);
+    } else {
+      for (let i = 0; i < 6; i++)
+        poly([[-34 + i * 13, -44], [-28 + i * 13, -58], [-21 + i * 13, -44]], '#f4841a', 2.4);
+    }
     ell(46, -38, 22, 16, body, 3.8);
     ell(60, -31, 13, 8.4, belly, 2.8);
     circ(64, -34, 2.6, '#2a4a1a');
@@ -5726,7 +5762,8 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
       line(12 - run * 0.7, -3, 18 - run * 0.7 + t * 0.7, -1.6, '#f4a41a', 3.4);
     });
     /* rabo */
-    const tailCols = rooster ? ['#1593c9', '#1e9e4a', '#274b8f'] : ['#e8d8bc', '#d9c8a8', '#fff7ea'];
+    const tailCols = rooster && angry ? ['#ffc61a', '#f4a41a', '#ffe066']
+      : rooster ? ['#1593c9', '#1e9e4a', '#274b8f'] : ['#e8d8bc', '#d9c8a8', '#fff7ea'];
     tailCols.forEach((tc, i) => {
       ctx.beginPath(); ctx.moveTo(-30, -52);
       ctx.quadraticCurveTo(-58, -86 + i * 12, -66, -58 + i * 16);
@@ -5752,10 +5789,18 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     const hy = -78 + peck * (rooster ? 13 : 12);
     ell(hx, hy, 19, 18, body, 3.8);
     poly([[hx + 14, hy - 2], [hx + 36, hy + 4], [hx + 14, hy + 10]], '#ffb703', 3);
-    circ(hx - 4, hy - 18, rooster ? 10 : 7, '#e63946', 3);
-    circ(hx + 8, hy - 20, rooster ? 9 : 6, '#e63946', 3);
-    circ(hx - 15, hy - 15, rooster ? 8 : 5.4, '#e63946', 3);
-    if (rooster) ell(hx + 10, hy + 16, 7.4, 11, '#e63946', 3);
+    const crestBig = rooster && angry ? 1.45 : 1;
+    circ(hx - 4, hy - 18 * crestBig, (rooster ? 10 : 7) * crestBig, '#e63946', 3);
+    circ(hx + 8, hy - 20 * crestBig, (rooster ? 9 : 6) * crestBig, '#e63946', 3);
+    circ(hx - 15, hy - 15 * crestBig, (rooster ? 8 : 5.4) * crestBig, '#e63946', 3);
+    if (rooster) ell(hx + 10, hy + 16, angry ? 11 : 7.4, angry ? 16 : 11, '#e63946', 3);
+    if (rooster && angry) {
+      /* espora brilhante nas patas do chefão */
+      [[-10 + run * 0.7], [12 - run * 0.7]].forEach(L => {
+        poly([[L[0] - 4, -8], [L[0] - 18, -13], [L[0] - 3, -2]], '#ffd93b', 2.6);
+        circ(L[0] - 17, -13, 2.6, '#fff3b0');
+      });
+    }
     eyePair(hx, hy - 2, 7.4, 5.2, angry);
   }
   else if (kind === 'bagre') {
@@ -5763,16 +5808,27 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ctx.beginPath(); ctx.moveTo(-38, -46);
     ctx.quadraticCurveTo(-66, -72 + Math.sin(time * 8) * 6, -62, -46);
     ctx.quadraticCurveTo(-66, -20, -38, -46);
-    ctx.fillStyle = '#3f5a68'; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    ctx.fillStyle = angry ? '#d99a16' : '#3f5a68'; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
     ell(0, -46, 50, 32, body, 3.8);
     ell(8, -34, 36, 18, '#d9e6e2');
-    poly([[-8, -74], [12, -96], [24, -72]], '#3f5a68', 3.2);
-    ell(-2, -48, 20, 13, '#7a9aaa', 3);
+    /* chefão: barbatanas douradas */
+    poly([[-8, -74], [12, angry ? -99 : -96], [24, -72]], angry ? '#ffc61a' : '#3f5a68', 3.2);
+    ell(-2, -48, 20, 13, angry ? '#ffd93b' : '#7a9aaa', 3);
+    if (angry) { ell(-8, -54, 7, 4, 'rgba(255,255,255,.85)'); circ(14, -88, 3, '#fff3b0'); }
     /* bigodes de bagre */
     [-1, 1].forEach(d => {
       ctx.beginPath(); ctx.moveTo(42, -40 + d * 6);
-      ctx.quadraticCurveTo(72, -34 + d * 14, 88, -22 + d * 18 + Math.sin(time * 6 + d) * 4);
-      ctx.strokeStyle = '#2e4450'; ctx.lineWidth = 4.4; ctx.stroke();
+      if (angry) {
+        /* chefão: bigodes bem mais longos */
+        ctx.quadraticCurveTo(82, -36 + d * 18, 108, -18 + d * 22 + Math.sin(time * 6 + d) * 5);
+        ctx.strokeStyle = '#2e4450'; ctx.lineWidth = 5.2; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(42, -36 + d * 8);
+        ctx.quadraticCurveTo(74, -22 + d * 15, 96, -6 + d * 18 + Math.sin(time * 6 + d + 1) * 4);
+        ctx.lineWidth = 4; ctx.stroke();
+      } else {
+        ctx.quadraticCurveTo(72, -34 + d * 14, 88, -22 + d * 18 + Math.sin(time * 6 + d) * 4);
+        ctx.strokeStyle = '#2e4450'; ctx.lineWidth = 4.4; ctx.stroke();
+      }
     });
     ell(40, -40, 17, 12, '#e8f0ee', 3.2);
     ctx.beginPath(); ctx.arc(42, -44, 10, 0.3, Math.PI - 0.4);
@@ -5801,12 +5857,29 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
       line(bx, by + 3, bx, -26, 'rgba(70,45,20,.65)', 3.4);
     }
     ell(0, -24, 52, 9, '#8a6a44', 3.2);
+    if (angry) {
+      /* chefão: detalhes dourados nas placas do casco */
+      for (let i = 0; i < 5; i++) {
+        const gx = -36 + i * 18;
+        const gy = -26 - Math.sqrt(Math.max(0, 1 - (gx / 52) * (gx / 52))) * 30;
+        starShape(gx, gy + 12, 6.4, '#ffd93b');
+        circ(gx, gy + 24, 2.8, '#ffc61a');
+      }
+    }
     /* cabecinha e orelhas */
     ell(52, -30, 19, 15, '#c49a6a', 3.6);
     ell(62, -24, 10, 7.4, '#e8c8a0', 2.8);
     circ(66, -26, 2.8, '#4a2c10');
     poly([[40, -42], [36, -66], [50, -46]], '#c49a6a', 3);
     poly([[54, -44], [56, -68], [64, -46]], '#b08a5e', 3);
+    if (angry) {
+      /* faixa de poeira/pedra na testa do chefão */
+      ctx.save(); ctx.translate(50, -44); ctx.rotate(-0.16);
+      rr(-17, -6, 34, 12, 6); ctx.fillStyle = '#a8845e'; ctx.fill();
+      ctx.lineWidth = 2.8; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      circ(-9, 0, 3.6, '#8a6a44', 2); circ(2, -1, 4.2, '#c49a6a', 2); circ(12, 1, 3.2, '#7a5a34', 2);
+      ctx.restore();
+    }
     eyePair(50, -36, 7.4, 5.2, angry);
     ctx.beginPath(); ctx.moveTo(-50, -26);
     ctx.quadraticCurveTo(-78, -18, -88, -6);
@@ -5823,6 +5896,12 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ell(0, -36, 46, 33, body, 3.8);
     ell(8, -26, 32, 21, '#f2eec0');
     circ(-20, -52, 7, '#3a8a3a'); circ(2, -60, 6, '#3a8a3a'); circ(-34, -36, 5.4, '#3a8a3a');
+    if (angry) {
+      /* chefão: manchas roxas e douradas nas costas */
+      circ(-26, -46, 8, '#8a4a9a'); circ(-6, -56, 6.4, '#ffc61a');
+      circ(-38, -30, 6, '#ffc61a'); circ(14, -52, 5.4, '#8a4a9a');
+      circ(-14, -34, 5, '#8a4a9a'); circ(-30, -58, 4.6, '#ffd93b');
+    }
     /* olhos no topo */
     circ(-14, -70, 13, body, 3.4); circ(18, -70, 13, body, 3.4);
     circ(-14, -71, 9.4, '#fff', 2.8); circ(18, -71, 9.4, '#fff', 2.8);
@@ -5837,6 +5916,15 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ell(-30, -40, 8.4, 5.4, 'rgba(255,140,140,.6)');
     ell(38, -42, 8.4, 5.4, 'rgba(255,140,140,.6)');
     if (o.state === 'warn') { ell(30, -38, 13, 10, '#ff9eb5', 3); }  // papo enchendo
+    if (angry) {
+      /* coroa de gotas de chuva no topo da cabeça */
+      [[-22, -92, 9], [-8, -100, 11], [7, -102, 12], [21, -94, 9]].forEach(D => {
+        poly([[D[0], D[1] - D[2]], [D[0] + D[2] * 0.72, D[1] + D[2] * 0.5],
+              [D[0] - D[2] * 0.72, D[1] + D[2] * 0.5]], '#4cc9f0', 2.6);
+        circ(D[0], D[1] + D[2] * 0.28, D[2] * 0.62, '#4cc9f0', 2.4);
+        circ(D[0] - D[2] * 0.24, D[1] + D[2] * 0.12, 2, 'rgba(255,255,255,.9)');
+      });
+    }
   }
   else if (kind === 'coruja' || kind === 'corujaMini' || kind === 'corujinha') {
     const body = '#8a5a8a';
@@ -5865,6 +5953,24 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     poly([[-7, -72], [7, -72], [0, -60]], '#ffb703', 2.8);
     poly([[-30, -100], [-36, -122], [-16, -106]], body, 3.2);
     poly([[30, -100], [36, -122], [16, -106]], body, 3.2);
+    if (angry && kind === 'coruja') {
+      /* chefã: óculos redondos de leitura */
+      [-15, 15].forEach(ex => {
+        ctx.beginPath(); ctx.arc(ex, -84, 15.5, 0, 6.283);
+        ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 4; ctx.stroke();
+      });
+      line(-1, -86, 1, -86, '#3a2410', 4);
+      line(-30, -88, -38, -96, '#3a2410', 3.6);
+      line(30, -88, 38, -96, '#3a2410', 3.6);
+      /* chapéu de formatura (capelo) */
+      ctx.save(); ctx.translate(0, -116); ctx.rotate(-0.07);
+      poly([[-42, 0], [0, -13], [42, 0], [0, 13]], '#23232b', 3.4);
+      ctx.beginPath(); ctx.ellipse(0, 8, 24, 13, 0, 0, Math.PI); ctx.closePath();
+      ctx.fillStyle = '#34344a'; ctx.fill(); ctx.lineWidth = 3.2; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      line(30, 4, 34, 26, '#ffc61a', 4);
+      circ(34, 30, 5.4, '#ffc61a', 2.6);
+      ctx.restore();
+    }
     line(-13, -12, -13, -3, '#f4a41a', 5.4); line(13, -12, 13, -3, '#f4a41a', 5.4);
     [-6, 0, 6].forEach(t => {
       line(-13, -3, -13 + t, -1, '#f4a41a', 3.2);
@@ -6102,9 +6208,39 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
   }
   else if (kind === 'espantalho') {
     drawPersonFigure({ shirt: '#7a9a4a', pants: '#5a6e8a', hat: 'palha', skin: '#e8c48a', strawArms: true, plaid: true, angry });
+    if (angry) {
+      /* chefão: chapéu de palha maior com fita vermelha */
+      ell(0, -124, 52, 12, '#e0c46a', 3.6);
+      ctx.beginPath(); ctx.ellipse(0, -125, 27, 21, 0, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = '#ecd28a'; ctx.fill(); ctx.lineWidth = 3.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      line(-27, -128, 27, -128, '#e63946', 8);
+      poly([[24, -128], [40, -118], [27, -112]], '#e63946', 2.8);
+      /* gravata borboleta colorida de apresentador de festa junina */
+      poly([[-4, -90], [-26, -100], [-26, -79]], '#1593c9', 3);
+      poly([[4, -90], [26, -100], [26, -79]], '#f4841a', 3);
+      circ(0, -90, 6.4, '#e63946', 2.8);
+      circ(-16, -90, 3, '#ffd93b'); circ(16, -90, 3, '#ffd93b');
+    }
   }
   else if (kind === 'cangaceiro') {
     drawPersonFigure({ shirt: '#8a7a4a', pants: '#6e5a34', hat: 'cangaceiro', cartucheira: true, gun: true, aim: o.state === 'warn' || o.state === 'idle', mustache: true, angry });
+    if (angry) {
+      /* chefão: lenço vermelho no pescoço */
+      poly([[-17, -94], [17, -94], [5, -75], [-6, -75]], '#d62839', 3.2);
+      ell(0, -93, 20, 7, '#e63946', 2.8);
+      /* chapéu de couro maior com duas estrelas douradas */
+      ell(0, -124, 46, 13, '#8a4f1e', 3.6);
+      ctx.beginPath(); ctx.ellipse(0, -125, 28, 23, 0, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = '#9a5a28'; ctx.fill(); ctx.lineWidth = 3.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      poly([[-46, -124], [-52, -146], [-32, -132]], '#8a4f1e', 3.2);
+      poly([[46, -124], [52, -146], [32, -132]], '#8a4f1e', 3.2);
+      starShape(-14, -134, 8.4, '#ffd93b');
+      starShape(14, -134, 8.4, '#ffd93b');
+      /* tapa-olho */
+      line(-16, -122, 18, -104, '#23232b', 5);
+      circ(10, -110, 9.4, '#23232b', 2.8);
+      circ(7, -113, 2.6, 'rgba(255,255,255,.75)');
+    }
   }
   else if (kind === 'sanfoneiro') {
     drawPersonFigure({ shirt: '#d62839', pants: '#274b8f', hat: 'vaqueiro', accordion: true,
@@ -6238,6 +6374,22 @@ function drawTatuHead(cx, topY, dir, o) {
     line(bx, by + 4, bx, 60, 'rgba(70,45,20,.65)', 3.6);
   }
   ell(0, 64, 96, 11, '#8a6a44', 3.4);
+  /* detalhes dourados nas placas do casco do chefão */
+  for (let i = 0; i < 6; i++) {
+    const gx = -70 + i * 28;
+    const gy = 62 - Math.sqrt(Math.max(0, 1 - (gx / 96) * (gx / 96))) * 52;
+    starShape(gx, gy + 16, 8, '#ffd93b');
+    circ(gx, gy + 34, 3.4, '#ffc61a');
+  }
+  /* faixa de poeira/pedra na testa */
+  ctx.save(); ctx.translate(6, 58); ctx.rotate(-0.05);
+  rr(-62, -11, 124, 22, 11); ctx.fillStyle = '#a8845e'; ctx.fill();
+  ctx.lineWidth = 3.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
+  [[-42, 7], [-16, 9], [12, 8], [40, 6]].forEach(R => {
+    circ(R[0], 0, R[1], '#c49a6a', 2.6);
+    circ(R[0] - 3, -3, 2.4, 'rgba(255,240,210,.9)');
+  });
+  ctx.restore();
   /* focinho comprido */
   ell(62, 116, 44, 29, '#e8c8a0', 4);
   ell(96, 108, 17, 13, '#d9a878', 3.4);
@@ -6301,7 +6453,7 @@ function drawBoss() {
     if (b.armored) {
       /* corpo INTEIRO, gigante, casco duro brilhando */
       drawCreature('tatu', cx, GROUND_Y + (1 - b.riseP) * 196, 316, 218, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: true, state: b.state, ph: b.ph, flash: b.flash });
       if (b.state === 'powerwarn') warnMark(cx, GROUND_Y - 196 * b.riseP - 52, 1.3);
       if (b.state === 'powerwarn' || b.state === 'power') {
         ctx.globalAlpha = 0.16 + Math.sin(time * 10) * 0.07;
@@ -6757,7 +6909,7 @@ function drawBoss() {
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, VIEW_W, BAGRE_WATER_Y + 3); ctx.clip();
       drawCreature('bagre', cx, b.y + b.h, b.w, b.h, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: true, state: b.state, ph: b.ph, flash: b.flash });
       ctx.restore();
       /* pedras e jangada na frente: ele nada atrás delas, nunca em cima da terra */
       solids.forEach(s => { if (s.arenaRock || s.raft) drawPlatform(s, cfg()); });
@@ -6768,7 +6920,7 @@ function drawBoss() {
       ctx.rotate(clamp(b.vy * 0.024, -0.36, 0.44) * b.dir);
       ctx.translate(-cx, -(b.y + b.h / 2));
       drawCreature('bagre', cx, b.y + b.h, b.w, b.h, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: true, state: b.state, ph: b.ph, flash: b.flash });
       ctx.restore();
     }
     /* alvo do pulo: onde ele vai tentar pegar o herói */
