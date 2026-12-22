@@ -227,7 +227,7 @@ var LEVELS=[
 {name:"Castelo de Areia Gigante",icon:"🏰",boss:"Eremita Casca-Dura",bossKind:"eremita",mode:"subida",power:"🐚",powerName:"Concha",enemies:["gaivota","peixinho"],sky:["#079be8","#b8ecff"],sea:"#06b6d4",ground:"#f5d08a",ground2:"#c98f2e",accent:"#db2777",decor:"castelo",accessory:"concha",notes:[392,330,262,392],atk:[220,180]},
 {name:"Jet Ski",icon:"🚤",boss:"Água-viva Choquinho",bossKind:"aguaviva",mode:"veiculo",power:"🔱",powerName:"Arpão",enemies:["pedra","peixinho"],sky:["#0284c7","#8fe3f7"],sea:"#0369a1",ground:"#0284c7",ground2:"#075985",accent:"#e11d48",decor:"jetski",vehicle:"jetski",notes:[523,659,880,659],atk:[1100,1500]},
 {name:"Mergulho e Tartaruguinhas",icon:"🐢",boss:"Polvo Abraçador",bossKind:"polvo",mode:"agua",power:"🔱",powerName:"Arpão",enemies:["lixo","peixinho"],sky:["#075985","#0ea5e9"],sea:"#075985",ground:"#e7c98a",ground2:"#a98a4b",accent:"#7c3aed",decor:"fundo",accessory:"mergulho",notes:[262,330,262,196],atk:[400,300]},
-{name:"Golfinho e Peixe-boi",icon:"🐬",boss:"Peixe-boi Gigante",bossKind:"peixeboi",mode:"veiculo",power:"🔱",powerName:"Arpão",enemies:[],sky:["#38bdf8","#fef9c3"],sea:"#0284c7",ground:"#0ea5e9",ground2:"#0369a1",accent:"#0891b2",decor:"maraberto",vehicle:"barco",notes:[392,523,659,784],atk:[523,659]},
+{name:"Golfinho e Peixe-boi",icon:"🐬",boss:"Peixe-boi Gigante",bossKind:"peixeboi",mode:"veiculo",power:"🔱",powerName:"Arpão",enemies:[],sky:["#38bdf8","#fef9c3"],sea:"#0284c7",ground:"#0ea5e9",ground2:"#0369a1",accent:"#0891b2",decor:"maraberto",vehicle:"barco",notes:[392,523,659,784],atk:[180,130]},
 {name:"Pipa Gigante na Tempestade",icon:"🪁",boss:"Nuvem Carregada",bossKind:"nuvem",mode:"veiculo",vehicle:"pipa",power:"🔦",powerName:"Lamparina",enemies:[],sky:["#334155","#64748b"],sea:"#1e3a5f",ground:"#78716c",ground2:"#44403c",accent:"#facc15",decor:"farol",accessory:"capa",notes:[98,98,147,98],atk:[1600,200]},
 {name:"Surfe e Tubarão",icon:"🏄",boss:"Tubarão",bossKind:"tubarao",mode:"veiculo",power:"⭐",powerName:"Estrela",enemies:[],sky:["#f97316","#fde68a"],sea:"#0e7490",ground:"#0891b2",ground2:"#155e75",accent:"#f43f5e",decor:"pordosol",vehicle:"prancha",notes:[196,147,196,98],atk:[220,160]},
 {name:"Papai Noel na Praia",icon:"🎅",boss:"Seu Carvão",bossKind:"carvao",mode:"terra",power:"💦",powerName:"Água",enemies:["carvaozinho","caranguejo"],sky:["#172f7a","#38bdf8"],sea:"#155e75",ground:"#f6d78a",ground2:"#d9a441",accent:"#dc2626",decor:"natal",accessory:"gorro",notes:[262,262,330,262],atk:[300,220]}];
@@ -683,9 +683,9 @@ function startLevel(idx){
   [3,11,20,29,38].forEach(function(bi3){
     var bpl=platforms[bi3];
     var outsideRight=(bpl.x+bpl.w/2)>=470;
-    var stepX=outsideRight?bpl.x+bpl.w+8:bpl.x-62;
+    var stepX=clamp(outsideRight?bpl.x+bpl.w+8:bpl.x-62,45,855);
     blocks.push({x:stepX,y:bpl.y-54,w:54,h:54,broken:false,bump:0,kind:'question'});
-    if(bi3===20)blocks.push({x:outsideRight?stepX+62:stepX-62,y:bpl.y-54,w:54,h:54,broken:false,bump:0,kind:'stone'});
+    if(bi3===20)blocks.push({x:clamp(outsideRight?stepX+62:stepX-62,45,855),y:bpl.y-54,w:54,h:54,broken:false,bump:0,kind:'stone'});
   });
   [4,10,16,28,34,40].forEach(function(ei3,k3){
     var epl=platforms[ei3],ebx=epl.x+epl.w/2-23;
@@ -1417,7 +1417,7 @@ function update(dt){
  if(levelIdx===8)p.y=clamp(p.y,288,GROUND_Y-p.h-6);
  if(levelIdx===9)p.y=clamp(p.y,64,GROUND_Y-150);
  if(levelIdx===10){p.y=clamp(p.y,272,GROUND_Y-p.h-8);
-   if(!bossActive&&winTimer<0)p.vx=Math.max(p.vx,205); /* a onda leva para frente */}
+   if(!bossActive&&winTimer<0)p.vx=Math.max(p.vx,120); /* a onda leva para frente, mas dá para frear com ← e esquivar */}
  p.onGround=false;
  if(levelIdx!==1&&levelIdx!==8&&levelIdx!==9&&levelIdx!==10&&lvl.mode!=='agua'&&p.y+p.h>=GROUND_Y){p.y=GROUND_Y-p.h;p.vy=0;p.onGround=true;}
  if(p.vy>=0)platforms.forEach(function(pl){
@@ -1503,7 +1503,7 @@ function update(dt){
  if(pressed.sandal&&p.sandalCd<=0&&winTimer<0){
    p.sandalCd=SANDAL_CD;p.sandalT=.34;sfx('sandal');
    var sandalX=p.x+19+p.face*32,sandalY=p.y+p.h-18;
-   shots.push({x:sandalX,y:sandalY,startY:sandalY,laneY:levelIdx===5?(bossActive?CASTLE_ARENA_Y-38:p.y+p.h-24):GROUND_Y-38,
+   shots.push({x:sandalX,y:sandalY,startY:sandalY,laneY:levelIdx===5?(bossActive?CASTLE_ARENA_Y-38:p.y+p.h-24):((levelIdx>=6&&levelIdx<=10)?p.y+p.h-24:GROUND_Y-38),
      vx:p.face*560,vy:0,kind:'sandal',icon:'🩴',life:2.2,age:0,
      spin:p.face>0?-.5:Math.PI+.5,dir:p.face,returning:false,hitDone:false,
      trail:[],trailT:0,sparkT:0});
