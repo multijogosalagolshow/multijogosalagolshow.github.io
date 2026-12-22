@@ -1505,10 +1505,10 @@ function buildLevel12(){
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
       atkT:0.55+rand()*0.35,hitDone:false,gooDone:false});}
   plat12(1500,165,310,"wood",true);
-  plat12(3900,300,340,"wood",true); /* toldo alto: sobe no trampolim */
+  plat12(3800,280,340,"wood",true); /* toldo alto: sobe no trampolim */
   plat12(6600,175,330,"stone",true);
   plat12(9200,165,320,"wood",true);
-  plat12(11800,300,340,"wood",false);
+  plat12(11700,280,340,"wood",false); /* toldo alto: sobe no trampolim */
   plat12(14000,165,320,"wood",true);
   /* trampolins da feira */
   [3350,7350,11250].forEach(function(tx){
@@ -1655,7 +1655,7 @@ function buildLevel14(){
 function newHero(x,y){
   return {x:x,y:(y==null?GY:y)-85,w:51,h:85,vx:0,vy:0,facing:1,grounded:true,coyote:0,jumpBuffer:0,
     jumping:false,runPhase:0,punch:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,
-    invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,flyT:3,flying:false,gliding:false,slipT:0,slipDir:1,berimbauT:0,apitoT:0,remoT:0,floresT:0,buzioT:0,lanternaT:0,campainhaT:0,pandeiroT:0,dendeT:0,flashT:0,fitinhaT:0,rowPhase:0};
+    invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,trampT:0,flyT:3,flying:false,gliding:false,slipT:0,slipDir:1,berimbauT:0,apitoT:0,remoT:0,floresT:0,buzioT:0,lanternaT:0,campainhaT:0,pandeiroT:0,dendeT:0,flashT:0,fitinhaT:0,rowPhase:0};
 }
 function resetGame(lv){
   if(lv)level=lv;
@@ -2723,7 +2723,7 @@ function update(dt){
   /* movimento suave igual ao original: velocidade alvo de
      265 (x4/3 = 353; na poça, 42% disso) com aproximação
      exponencial, mais rápida no chão que no ar */
-  var MAX=(hero.inPuddle?148:353);
+  var MAX=(hero.inPuddle?148:(hero.trampT>0&&!hero.grounded?500:353));
   hero.skid=false;
   if(dir!==0){
     hero.facing=dir;
@@ -2777,6 +2777,7 @@ function update(dt){
   if(hero.dendeT>0)hero.dendeT-=dt;
   if(hero.flashT>0)hero.flashT-=dt;
   if(hero.fitinhaT>0)hero.fitinhaT-=dt;
+  if(hero.trampT>0)hero.trampT-=dt;
   if(level===6&&hero.grounded&&Math.abs(hero.vx)>40&&winTimer<0){
     hero.rowPhase+=Math.abs(hero.vx)*dt*0.022;
     if(Math.random()<0.55)burst(hero.x+26-hero.facing*64,WATER_Y+4,["#bdf1ff","#ffffff"],2,110,380);
@@ -2938,7 +2939,7 @@ function update(dt){
   if(hero.vy>=0)for(i=0;i<platforms.length;i++){var pl=platforms[i];
     if(hero.x+hero.w>pl.x+5&&hero.x<pl.x+pl.w-5&&prevBottom<=pl.y+(pl.type==="stair"?50:13)&&hero.y+hero.h>=pl.y){
       if(pl.type==="trampolim"&&winTimer<0){
-        hero.y=pl.y-hero.h;hero.vy=-1280;hero.grounded=false;hero.jumping=true;
+        hero.y=pl.y-hero.h;hero.vy=-1420;hero.grounded=false;hero.jumping=false;hero.trampT=1.1;
         hero.squash=-0.2;sfx.jump();sfx.sandal();
         floater(hero.x+26,hero.y-26,"trampolim!","#ffd32a");
         burst(hero.x+26,pl.y,["#ffd32a","#ffffff","#f43f4e"],14,190,460);
