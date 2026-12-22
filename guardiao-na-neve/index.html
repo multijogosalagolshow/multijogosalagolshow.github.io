@@ -6097,6 +6097,14 @@ function drawPersonFigure(o) {
   const dance = o.dance ? Math.sin(time * 7) * 7 : 0;
   const cav = o.cavaleiro;
   ctx.lineCap = 'round';
+  if (o.cape) { /* capa vermelha de mágico atrás do corpo */
+    const sway = Math.sin(time * 4) * 4;
+    poly([[-18, -88], [-46 - sway, -20], [-34, -4], [-8, -30]], '#c81e3a', 3.4);
+    poly([[18, -88], [44 + sway, -24], [30, -6], [8, -30]], '#e63946', 3.4);
+    poly([[-18, -88], [18, -88], [10, -34], [-10, -34]], '#a4132e');
+    starShape(-30 - sway * 0.5, -34, 7, '#ffd93b');
+    starShape(28 + sway * 0.5, -40, 6, '#ffd93b');
+  }
   /* pernas e botas */
   line(-8, -46, -14 + dance, -6, o.pants, 15);
   line(9, -46, 15 - dance, -6, o.pants, 15);
@@ -6154,6 +6162,15 @@ function drawPersonFigure(o) {
   ell(13, -100, 6.4, 4.6, 'rgba(255,140,90,.5)');
   ell(-13, -100, 6.4, 4.6, 'rgba(255,140,90,.45)');
   eyePair(2, -110, 8, 5.2, o.angry);
+  if (o.glasses) { /* óculos redondos */
+    ctx.strokeStyle = '#26303c'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.arc(-6, -110, 11, 0, 6.283); ctx.stroke();
+    ctx.beginPath(); ctx.arc(13, -110, 11, 0, 6.283); ctx.stroke();
+    line(5, -112, 2, -112, '#26303c', 3.4);
+    line(-17, -112, -21, -114, '#26303c', 3.2);
+    line(24, -112, 21, -114, '#26303c', 3.2);
+    line(-12, -116, -6, -106, 'rgba(255,255,255,.75)', 2.8);
+  }
   ctx.beginPath(); ctx.arc(3, -99, 8, 0.3, Math.PI - 0.6);
   ctx.strokeStyle = '#5b2d08'; ctx.lineWidth = 3.2; ctx.stroke();
   if (cav) {
@@ -6271,6 +6288,60 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     circ(36, -38, 7.4, '#ffd93b', 2.8);
     circ(36, -36, 2.4, '#a8741a');
   }
+  else if (kind === 'calango' && o.boss) {
+    /* ÁGUIA DA NEVE, chefona do Teleférico: águia majestosa branca e
+       azul-gelo, asas grandes abertas, garras douradas, bico curvo
+       amarelo e crista de cristal. Só o desenho muda: tamanho, colisão,
+       vida, ataques e avisos são os de sempre. */
+    const flap = Math.sin(time * 6 + ph * 2) * 0.14 + (o.state === 'warn' ? -0.16 : 0);
+    ctx.translate(0, bob - 4);
+    /* cauda de penas azul-gelo */
+    [-24, -12, 0, 12].forEach((tx, i) => {
+      poly([[tx - 7, -26], [tx - 16 - i * 2, 2], [tx + 4, -20]], i % 2 ? '#a8dcf5' : '#dff4ff', 2.8);
+    });
+    /* asas grandes abertas, penas em camadas */
+    [-1, 1].forEach(sd => {
+      ctx.save(); ctx.translate(sd * 18, -66); ctx.rotate(sd * (0.18 + flap));
+      poly([[0, 0], [sd * 52, -46], [sd * 60, -20], [sd * 46, -14], [sd * 54, 4], [sd * 34, 6],
+            [sd * 38, 22], [sd * 16, 20], [0, 28]], '#dff4ff', 3.6);
+      poly([[0, 0], [sd * 38, -32], [sd * 42, -12], [sd * 27, -2], [sd * 31, 12], [sd * 11, 14], [0, 20]],
+           '#a8dcf5');
+      poly([[0, -2], [sd * 24, -22], [sd * 26, -6], [sd * 10, 5], [0, 11]], '#ffffff');
+      /* pontas das penas primárias */
+      line(sd * 46, -14, sd * 58, -22, '#7fc4ee', 4);
+      line(sd * 34, 6, sd * 52, 2, '#7fc4ee', 4);
+      line(sd * 16, 20, sd * 36, 20, '#7fc4ee', 4);
+      ctx.restore();
+    });
+    /* corpo branco com peito azul-gelo */
+    ell(0, -48, 30, 40, '#ffffff', 4);
+    ell(4, -38, 20, 29, '#dff4ff');
+    for (let i = 0; i < 6; i++)
+      ell(-12 + (i % 3) * 13, -56 + Math.floor(i / 3) * 17, 6.4, 4.6, 'rgba(127,196,238,.55)');
+    /* pernas e garras douradas */
+    [-14, 16].forEach(lx => {
+      line(lx, -16, lx + 2, -4, '#f4a41a', 8);
+      [-8, 0, 9].forEach(tx =>
+        poly([[lx + tx - 3, -5], [lx + tx + 6, -1], [lx + tx - 4, 1]], '#ffb703', 2.4));
+    });
+    /* cabeça majestosa */
+    ell(16, -84, 23, 20, '#ffffff', 3.8);
+    ell(8, -92, 15, 9, '#dff4ff');
+    /* crista de cristal no topo */
+    poly([[2, -98], [-4, -124], [10, -104]], '#bfeaff', 2.8);
+    poly([[14, -102], [14, -132], [24, -104]], '#dff4ff', 2.8);
+    poly([[24, -100], [34, -122], [34, -96]], '#a8dcf5', 2.8);
+    starShape(14, -118, 6, '#ffffff');
+    /* bico curvo amarelo */
+    poly([[32, -90], [58, -82], [48, -70], [34, -74]], '#ffb703', 3.2);
+    poly([[48, -70], [58, -82], [44, -62]], '#f4841a', 2.8);
+    ell(40, -84, 7, 4, 'rgba(255,255,255,.75)');
+    /* olho feroz com sobrancelha */
+    circ(22, -86, 5.6, '#22344f');
+    circ(24, -88, 2, '#fff');
+    line(12, -96, 30, -91, '#7fc4ee', 5);
+    ell(4, -76, 7, 4.6, 'rgba(255,150,180,.45)');
+  }
   else if (kind === 'calango' || kind === 'lagarto') {
     /* COELHO da neve (branco ou bege): o golpe dele é jogar CENOURA */
     const body = kind === 'calango' ? '#ffffff' : '#f2e4d0';
@@ -6348,18 +6419,24 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     /* cachecol */
     ell(0, -70, 28, 11, '#d62839', 3.4);
     poly([[16, -64], [30, -34 + Math.sin(time * 5) * 3], [12, -30]], '#d62839', 3);
-    circ(0, -44, 5, '#22344f'); circ(0, -26, 5, '#22344f');
+    if (o.boss) { /* botões dourados na barriga do Bonecão */
+      circ(0, -44, 6.4, '#ffb703', 2.8); circ(-2, -46, 2, 'rgba(255,255,255,.9)');
+      circ(0, -26, 6.4, '#ffb703', 2.8); circ(-2, -28, 2, 'rgba(255,255,255,.9)');
+    } else { circ(0, -44, 5, '#22344f'); circ(0, -26, 5, '#22344f'); }
     /* braços de galho, um montando a bola de neve */
     line(-34, -52, -66, -84, '#7a4e26', 7);
     line(-66, -84, -78, -96, '#7a4e26', 4.4);
     line(-66, -84, -56, -100, '#7a4e26', 4.4);
     if (o.state === 'warn') {
       line(34, -52, 58, -92, '#7a4e26', 7);
+      if (o.boss) circ(59, -95, 10, '#e63946', 3);   // luva vermelha segurando a bola
       snowballHand(62, -104);
     } else {
       line(34, -52, 64, -70, '#7a4e26', 7);
       line(64, -70, 76, -82, '#7a4e26', 4.4);
+      if (o.boss) circ(77, -84, 10.4, '#e63946', 3); // luva vermelha na ponta do galho
     }
+    if (o.boss) circ(-72, -95, 10.4, '#e63946', 3);  // luva vermelha do outro galho
   }
   else if (kind === 'galinha' || kind === 'galinhaMilho' || kind === 'pintinho') {
     /* PINGUIM jogando bola de neve (filhote cinzento no pintinho) */
@@ -6404,6 +6481,13 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ctx.lineWidth = 2.6; ctx.strokeStyle = OUTLINE; ctx.stroke();
     line(62.5, -48, 62.5, -33, 'rgba(90,60,30,.7)', 2.4);
     eyePair(44, -68, 10, 6, angry);
+    if (o.boss) { /* capacete amarelo de construtor do Castor da Represa */
+      ctx.beginPath(); ctx.ellipse(40, -78, 27, 19, 0, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = '#ffc61a'; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      rr(31, -99, 18, 12, 5); ctx.fillStyle = '#ffb703'; ctx.fill(); ctx.stroke();
+      ell(40, -77, 32, 6.4, '#ffb703', 3);
+      ell(28, -88, 9, 5, 'rgba(255,255,255,.85)');
+    }
     line(30, -36, 48, -22, '#7a5230', 11);
     ell(52, -20, 10, 6.4, '#5a3d24', 2.6);
   }
@@ -6422,6 +6506,15 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ell(26, -62, 26, 10, '#e63946', 3.4);
     poly([[44, -56], [58, -30], [40, -28]], '#e63946', 3);
     ell(-24, -82, 30, 12, 'rgba(255,255,255,.85)');
+    if (o.boss) { /* óculos de esqui coloridos na testa do Pinguim Deslizante */
+      line(8, -100, 66, -98, '#e63946', 7);
+      rr(16, -110, 26, 17, 8); ctx.fillStyle = '#4cc9f0'; ctx.fill();
+      ctx.lineWidth = 3.4; ctx.strokeStyle = '#e63946'; ctx.stroke();
+      rr(44, -110, 26, 17, 8); ctx.fillStyle = '#ffb703'; ctx.fill(); ctx.stroke();
+      line(42, -102, 44, -102, '#e63946', 5);
+      line(21, -106, 31, -97, 'rgba(255,255,255,.9)', 3.4);
+      line(49, -106, 59, -97, 'rgba(255,255,255,.9)', 3.4);
+    }
   }
   else if (kind === 'sapo' || kind === 'caranguejo') {
     /* FOCA pulando, com bola no focinho */
@@ -6431,6 +6524,12 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ell(8, -24, 34, 18, '#eef6fc');
     ell(-6, -52, 30, 13, 'rgba(255,255,255,.8)');
     ell(42, -56, 23, 20, '#a8bfd2', 3.8);
+    if (o.boss) { /* gorro azul da Foca do Iglu */
+      ctx.beginPath(); ctx.ellipse(38, -70, 22, 15, -0.14, Math.PI, 0); ctx.closePath();
+      ctx.fillStyle = '#2a6fc9'; ctx.fill(); ctx.lineWidth = 3.2; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ell(38, -69, 23, 6.4, '#4cc9f0', 2.8);
+      circ(24, -84, 7, '#ffffff', 2.6);
+    }
     ell(60, -48, 15, 11, '#eef6fc', 3);
     circ(72, -52, 5.4, '#22344f', 2.2);
     eyePair(46, -62, 9, 6, angry);
@@ -6441,9 +6540,19 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ell(-24, -8, 17, 7.4, '#8aa4ba', 3);
     if (o.boss || o.state === 'warn' || mini) {
       const by = -92 + Math.sin(time * 5 + ph) * 4;
-      circ(58, by, 17, '#e63946', 3.4);
-      ctx.beginPath(); ctx.arc(58, by, 17, -0.7, 1.8);
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.stroke();
+      if (o.boss) { /* bola listrada azul, amarelo e vermelho da Foca do Iglu */
+        circ(58, by, 17, '#ffb703', 3.4);
+        ctx.save();
+        ctx.beginPath(); ctx.arc(58, by, 16, 0, 6.283); ctx.clip();
+        ctx.fillStyle = '#2a6fc9'; ctx.fillRect(41, by - 17, 12, 34);
+        ctx.fillStyle = '#e63946'; ctx.fillRect(63, by - 17, 12, 34);
+        ctx.restore();
+        circ(58, by, 17, 'rgba(0,0,0,0)', 3.4);
+      } else {
+        circ(58, by, 17, '#e63946', 3.4);
+        ctx.beginPath(); ctx.arc(58, by, 17, -0.7, 1.8);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.stroke();
+      }
       ell(51, by - 7, 5.4, 4, 'rgba(255,255,255,.9)');
     }
   }
@@ -6705,7 +6814,7 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
   }
   else if (kind === 'espantalho') {
     drawPersonFigure({ shirt: '#2e9e57', pants: '#a8323e', hatCol: '#2e9e57',
-      strawArms: true, angry });
+      strawArms: true, angry, cape: !!o.boss, glasses: !!o.boss });
   }
   else if (kind === 'cangaceiro') {
     drawPersonFigure({ shirt: '#a8dcf5', pants: '#5a7a9a', cavaleiro: true,
@@ -6847,6 +6956,14 @@ function drawTatuHead(cx, topY, dir, o) {
   }
   poly([[14, 72], [52, 80], [14, 88]], '#f4841a', 3.4);
   ell(-24, 84, 12, 7.4, 'rgba(255,150,130,.55)');
+  /* óculos de esqui coloridos na testa */
+  line(-38, 34, 66, 32, '#e63946', 9);
+  rr(-26, 20, 34, 22, 10); ctx.fillStyle = '#4cc9f0'; ctx.fill();
+  ctx.lineWidth = 4.4; ctx.strokeStyle = '#e63946'; ctx.stroke();
+  rr(12, 20, 34, 22, 10); ctx.fillStyle = '#ffb703'; ctx.fill(); ctx.stroke();
+  line(8, 30, 12, 30, '#e63946', 6);
+  line(-19, 25, -6, 37, 'rgba(255,255,255,.9)', 4.4);
+  line(19, 25, 32, 37, 'rgba(255,255,255,.9)', 4.4);
   /* cachecol vermelho */
   ell(2, 118, 58, 16, '#d62839', 4);
   poly([[38, 126], [56, 168], [30, 170]], '#d62839', 3.4);
@@ -6898,7 +7015,7 @@ function drawBoss() {
     if (b.armored) {
       /* corpo INTEIRO, gigante, casco duro brilhando */
       drawCreature('tatu', cx, GROUND_Y + (1 - b.riseP) * 196, 316, 218, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: true, state: b.state, ph: b.ph, flash: b.flash });
       if (b.state === 'powerwarn') warnMark(cx, GROUND_Y - 196 * b.riseP - 52, 1.3);
       if (b.state === 'powerwarn' || b.state === 'power') {
         ctx.globalAlpha = 0.16 + Math.sin(time * 10) * 0.07;
@@ -7411,7 +7528,7 @@ function drawBoss() {
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, VIEW_W, BAGRE_WATER_Y + 3); ctx.clip();
       drawCreature('bagre', cx, b.y + b.h, b.w, b.h, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: true, state: b.state, ph: b.ph, flash: b.flash });
       ctx.restore();
       /* pedras e jangada na frente: ele nada atrás delas, nunca em cima da terra */
       solids.forEach(s => { if (s.arenaRock || s.raft) drawPlatform(s, cfg()); });
@@ -7422,7 +7539,7 @@ function drawBoss() {
       ctx.rotate(clamp(b.vy * 0.024, -0.36, 0.44) * b.dir);
       ctx.translate(-cx, -(b.y + b.h / 2));
       drawCreature('bagre', cx, b.y + b.h, b.w, b.h, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: true, state: b.state, ph: b.ph, flash: b.flash });
       ctx.restore();
     }
     /* alvo do pulo: onde ele vai tentar pegar o herói */
