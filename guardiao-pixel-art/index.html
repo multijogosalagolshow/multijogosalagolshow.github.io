@@ -10013,7 +10013,12 @@ function drawVehicle9(){
     ctx.quadraticCurveTo(98,6,92,-22);
     ctx.quadraticCurveTo(40,-40,-30,-38);
     ctx.quadraticCurveTo(-78,-36,-92,-16);ctx.closePath();ctx.fill();outline(4.4);
-    ctx.fillStyle="#1e90ff";rr(-58,-52,116,26,12);ctx.fill();outline(3.8);
+    /* banco com encosto: o herói vai SENTADO no pedalinho */
+    ctx.fillStyle=vgrad(-104,-40,[[0,"#2ea3ff"],[1,"#1473d6"]]);
+    rr(-52,-102,30,62,13);ctx.fill();outline(3.8);
+    ctx.fillStyle="rgba(255,255,255,.35)";rr(-47,-97,9,48,4);ctx.fill();
+    ctx.fillStyle="#1e90ff";rr(-58,-56,104,28,12);ctx.fill();outline(3.8);
+    ctx.fillStyle="#ffd32a";rr(-58,-56,104,8,4);ctx.fill();
     /* cabeça do pato na frente */
     ctx.fillStyle=vgrad(-118,-44,[[0,"#ffe95e"],[1,"#ffb52e"]]);
     ell(74,-76,34,36);ctx.fill();outline(4.2);
@@ -10023,13 +10028,19 @@ function drawVehicle9(){
     fillEll(80,-88,7,8.5,"#1c2733");fillEll(83,-91,2.4,2.8,"#ffffff");
     fillEll(58,-72,8,6,"rgba(255,150,170,0.85)");
     /* asa e rabinho */
-    ctx.fillStyle="#f7bd2e";ell(-6,-24,40,17);ctx.fill();outline(3.6);
+    ctx.fillStyle="#f7bd2e";ell(-34,-16,30,12);ctx.fill();outline(3.6); /* asa atrás, pernas pedalando aparecem */
     ctx.beginPath();ctx.moveTo(-88,-30);ctx.lineTo(-118,-58);ctx.lineTo(-104,-22);ctx.closePath();
     ctx.fillStyle="#ffd93b";ctx.fill();outline(3.8);
-    /* pedais girando */
+    /* guidão na frente do banco, para as mãos do herói sentado */
+    strokePath([[42,-46],[48,-80]],7,"#3d4754");
+    strokePath([[30,-82],[62,-82]],8,"#3d4754");
+    fillEll(30,-82,7,7,"#e7548c");fillEll(62,-82,7,7,"#e7548c");
+    /* pedais girando embaixo dos pés do herói */
     var pa=elapsed*(Math.abs(hero.vx)>28?9:2);
-    strokePath([[0,-34],[Math.cos(pa)*20,-34+Math.sin(pa)*14]],6,"#3d4754");
-    strokePath([[0,-34],[-Math.cos(pa)*20,-34-Math.sin(pa)*14]],6,"#3d4754");
+    strokePath([[18,-30],[18+Math.cos(pa)*17,-30+Math.sin(pa)*11]],6,"#3d4754");
+    strokePath([[18,-30],[18-Math.cos(pa)*17,-30-Math.sin(pa)*11]],6,"#3d4754");
+    fillEll(18+Math.cos(pa)*17,-30+Math.sin(pa)*11,10,5,"#1c2733");
+    fillEll(18-Math.cos(pa)*17,-30-Math.sin(pa)*11,10,5,"#1c2733");
   }
   ctx.restore();
 }
@@ -10037,7 +10048,7 @@ function drawExplorerSuit9(){
   if(level!==9||!specialSuit||menuOpen)return;
   var cx=hero.x-cam+hero.w/2,feet=hero.y+hero.h;
   var mounted9=!(hero.x+26>=8400&&hero.x+26<WORLD_W-1400);
-  ctx.save();ctx.translate(cx,feet-(mounted9?46:0));ctx.scale(hero.facing,1);
+  ctx.save();ctx.translate(cx-(mounted9?0:10*hero.facing),feet-(mounted9?46:0));ctx.scale(hero.facing,1);
   /* mochila de explorador */
   ctx.fillStyle=vgrad(-108,-44,[[0,"#2e7a4a"],[1,"#17452f"]]);
   rr(-46,-108,30,62,12);ctx.fill();outline(3.8);
@@ -10834,13 +10845,16 @@ function drawHero(){
   var suit=specialSuit,diving=false,sliding=false;
   /* Fase 9 nas dunas (e na margem do chefão): herói MONTADO no burrinho,
      sentado na sela — na lagoa ele vai no pedalinho de pato */
-  var mounted9=level===9&&state!=="won"&&!menuOpen&&!(hero.x+26>=8400&&hero.x+26<WORLD_W-1400);
-  var vehicle=mounted9?'burro':null;
+  var lagoon9=level===9&&state!=="won"&&!menuOpen&&hero.x+26>=8400&&hero.x+26<WORLD_W-1400;
+  var mounted9=level===9&&state!=="won"&&!menuOpen&&!lagoon9;
+  var vehicle=mounted9?'burro':(lagoon9?'pato':null);
   var sandalExt=hero.sandalT>0?Math.sin((.34-Math.min(.34,hero.sandalT))/.34*Math.PI):0;
   var bob=walking?Math.abs(Math.sin(walkPhase))*4.6:Math.sin(elapsed*2.4)*1.7;
   var lean=(walking?.04:.015)-punchExt*.04+(rising?-.03:(airborne?.05:0))-(hero.skid?.16:0);
   ctx.save();
-  ctx.translate(cx,feet-bob-(mounted9?46:0)); /* sentado na sela do burrinho */
+  /* burrinho: sentado na sela (46 acima); pedalinho: sentado no banco,
+     um pouco para trás, quadril no assento e pés nos pedais */
+  ctx.translate(cx-(vehicle==='pato'?10*hero.facing:0),feet-(vehicle==='pato'?bob*0.35:bob)-(mounted9?46:0));
   ctx.scale(hero.facing*1.04*(1+hero.squash*.4),1.04*(1-hero.squash*.55));
   ctx.rotate(lean);
   var SKIN = "#eda26f", SKIN_D = "#cf7f4a", SKIN_L = "#ffc08a";
@@ -10978,6 +10992,12 @@ function drawHero(){
       kneeX = hipX + 3; kneeY = hipY + 27 + kickPh * 5;
       footX = hipX + 1; footY = -2 + kickPh * 13;
       lift = Math.max(0, kickPh);
+    } else if (vehicle === 'pato') {
+      /* sentado pedalando: coxa para frente, pé girando no pedal */
+      var pa9 = elapsed * (walking ? 9 : 2) + (front ? 0 : Math.PI);
+      kneeX = hipX + 31; kneeY = hipY + 6 + Math.sin(pa9) * 4;
+      footX = 28 + Math.cos(pa9) * 17; footY = -30 + Math.sin(pa9) * 11;
+      lift = 0.3;
     } else if (vehicle === 'jetski') {
       /* sentado pilotando: joelho dobrado para frente, pé no apoio */
       kneeX = hipX + 32; kneeY = -34; footX = hipX + 15; footY = -12;
@@ -11196,6 +11216,9 @@ function drawHero(){
   } else if (vehicle === 'burro') {
     /* mão de trás segurando a rédea do burrinho */
     bElX = -2; bElY = -70; bHandX = 30; bHandY = -56;
+  } else if (vehicle === 'pato') {
+    /* mão de trás no guidão do pedalinho */
+    bElX = 8; bElY = -68; bHandX = 40; bHandY = -80;
   } else if (vehicle === 'jetski') {
     bElX = -2; bElY = -72; bHandX = 40; bHandY = -70;
   } else if (sliding) {
@@ -11441,6 +11464,9 @@ function drawHero(){
   } else if (vehicle === 'burro') {
     /* mão da frente também na rédea, na frente da sela */
     fElX = 40; fElY = -76; fHandX = 48; fHandY = -58;
+  } else if (vehicle === 'pato') {
+    /* mão da frente no guidão do pedalinho */
+    fElX = 42; fElY = -72; fHandX = 62; fHandY = -82;
   } else if (vehicle === 'jetski') {
     fElX = 38; fElY = -78; fHandX = 54; fHandY = -72;
   } else if (sliding) {
