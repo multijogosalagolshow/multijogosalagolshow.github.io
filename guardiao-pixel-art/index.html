@@ -9960,8 +9960,9 @@ function drawVehicle9(){
   if(!hero.grounded)ctx.rotate(clamp(hero.vy/2600,-0.16,0.2)); /* burrinho/pedalinho pula junto */
   var bounce=hero.grounded&&Math.abs(hero.vx)>28?Math.abs(Math.sin(hero.runPhase))*4:Math.sin(elapsed*2.4)*2;
   if(!lagoon){
-    /* burrinho das dunas */
-    ctx.translate(0,-bounce);
+    /* burrinho das dunas, um pouco adiantado para a cabeça
+       aparecer na frente do herói montado */
+    ctx.translate(16,-bounce);
     softShadow(0,8,86,0.26);
     var sw=hero.grounded&&Math.abs(hero.vx)>28?Math.sin(hero.runPhase)*16:0;
     [[-46,1],[-26,-1],[34,-1],[52,1]].forEach(function(L){
@@ -9992,6 +9993,16 @@ function drawVehicle9(){
     ctx.beginPath();ctx.moveTo(-62,-66);
     ctx.quadraticCurveTo(-84,-34+Math.sin(elapsed*4)*6,-76,-6);ctx.stroke();
     fillEll(-76,-4,8,11,"#4c3f33");
+    /* rédea: da mão do herói (sentado na sela) até a cabeça do burrinho */
+    ctx.strokeStyle="#6d4520";ctx.lineWidth=4.6;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(30,-104);
+    ctx.quadraticCurveTo(72,-96,90,-80);ctx.stroke();
+    ctx.strokeStyle="#8a5a2e";ctx.lineWidth=3.4;
+    ctx.beginPath();ctx.moveTo(22,-102);
+    ctx.quadraticCurveTo(66,-90,88,-76);ctx.stroke();
+    /* cabresto no focinho */
+    ctx.strokeStyle="#6d4520";ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(84,-88);ctx.quadraticCurveTo(96,-80,104,-62);ctx.stroke();
   }else{
     /* pedalinho de pato amarelo */
     ctx.translate(0,Math.sin(elapsed*2.6)*3);
@@ -10025,7 +10036,8 @@ function drawVehicle9(){
 function drawExplorerSuit9(){
   if(level!==9||!specialSuit||menuOpen)return;
   var cx=hero.x-cam+hero.w/2,feet=hero.y+hero.h;
-  ctx.save();ctx.translate(cx,feet);ctx.scale(hero.facing,1);
+  var mounted9=!(hero.x+26>=8400&&hero.x+26<WORLD_W-1400);
+  ctx.save();ctx.translate(cx,feet-(mounted9?46:0));ctx.scale(hero.facing,1);
   /* mochila de explorador */
   ctx.fillStyle=vgrad(-108,-44,[[0,"#2e7a4a"],[1,"#17452f"]]);
   rr(-46,-108,30,62,12);ctx.fill();outline(3.8);
@@ -10819,12 +10831,16 @@ function drawHero(){
   var punchExt=punching?Math.sin((.22-Math.min(.22,hero.punch))/.22*Math.PI):0;
   var swing=walking?Math.sin(walkPhase):0;
   var time=elapsed;
-  var suit=specialSuit,diving=false,vehicle=null,sliding=false;
+  var suit=specialSuit,diving=false,sliding=false;
+  /* Fase 9 nas dunas (e na margem do chefão): herói MONTADO no burrinho,
+     sentado na sela — na lagoa ele vai no pedalinho de pato */
+  var mounted9=level===9&&state!=="won"&&!menuOpen&&!(hero.x+26>=8400&&hero.x+26<WORLD_W-1400);
+  var vehicle=mounted9?'burro':null;
   var sandalExt=hero.sandalT>0?Math.sin((.34-Math.min(.34,hero.sandalT))/.34*Math.PI):0;
   var bob=walking?Math.abs(Math.sin(walkPhase))*4.6:Math.sin(elapsed*2.4)*1.7;
   var lean=(walking?.04:.015)-punchExt*.04+(rising?-.03:(airborne?.05:0))-(hero.skid?.16:0);
   ctx.save();
-  ctx.translate(cx,feet-bob);
+  ctx.translate(cx,feet-bob-(mounted9?46:0)); /* sentado na sela do burrinho */
   ctx.scale(hero.facing*1.04*(1+hero.squash*.4),1.04*(1-hero.squash*.55));
   ctx.rotate(lean);
   var SKIN = "#eda26f", SKIN_D = "#cf7f4a", SKIN_L = "#ffc08a";
@@ -10949,6 +10965,13 @@ function drawHero(){
       kneeX = hipX + 14 + sandalExt * 16; kneeY = hipY + 18 - sandalExt * 12;
       footX = hipX + 14 + sandalExt * 34; footY = -4 - sandalExt * 30;
       lift = sandalExt;
+    } else if (vehicle === 'burro') {
+      /* montado: joelhos dobrados para frente, pés pendurados
+         dos lados do burrinho, balançando no trote */
+      var trot = walking ? Math.sin(walkPhase + (front ? 0 : Math.PI)) * 3.5 : 0;
+      kneeX = hipX + 24; kneeY = hipY + 18;
+      footX = hipX + (front ? 20 : 14); footY = (front ? -4 : -1) + trot;
+      lift = 0.35;
     } else if (diving) {
       /* pernas esticadas atrás, batendo as nadadeiras alternadas */
       var kickPh = Math.sin(time * 9 + (front ? 0 : Math.PI));
@@ -11170,6 +11193,9 @@ function drawHero(){
     bElX = bShX - 6; bElY = bShY + 20; bHandX = -12; bHandY = -74;
   } else if (diving) {
     bElX = bShX - 12; bElY = bShY + 24; bHandX = bShX - 4; bHandY = bShY + 46;
+  } else if (vehicle === 'burro') {
+    /* mão de trás segurando a rédea do burrinho */
+    bElX = -2; bElY = -70; bHandX = 30; bHandY = -56;
   } else if (vehicle === 'jetski') {
     bElX = -2; bElY = -72; bHandX = 40; bHandY = -70;
   } else if (sliding) {
@@ -11412,6 +11438,9 @@ function drawHero(){
     var strokePh = Math.sin(time * 4.4);
     fElX = fShX + 24; fElY = fShY + 8 + strokePh * 7;
     fHandX = fShX + 46; fHandY = fShY - 4 + strokePh * 13;
+  } else if (vehicle === 'burro') {
+    /* mão da frente também na rédea, na frente da sela */
+    fElX = 40; fElY = -76; fHandX = 48; fHandY = -58;
   } else if (vehicle === 'jetski') {
     fElX = 38; fElY = -78; fHandX = 54; fHandY = -72;
   } else if (sliding) {
@@ -12752,7 +12781,7 @@ function draw(){
 
 var startParams=new URLSearchParams(window.location.search);
 var startFase=parseInt(startParams.get("fase")||"1",10);
-if(startFase>=1&&startFase<=8&&startParams.get("fase")){
+if(startFase>=1&&startFase<=9&&startParams.get("fase")){
   hideMenu();resetGame(startFase); /* abre com a historinha da fase */
   var startX=parseFloat(startParams.get("x")||"0");
   if(startX>160){ /* link direto para o meio da fase: sem cartão */
