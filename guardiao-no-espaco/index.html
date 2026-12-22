@@ -2942,7 +2942,7 @@ function hitBoss(dmg, lasso, source) {
   if (bossGuarded()) { bossGuardClang(); return false; }
   /* Cangaceiro Rei: o duelo é nos alvos — bater nele direto não adianta */
   if (boss.kind === 'cangaceiro' && source !== 'target') {
-    bossClang('🛡️ Acerte os escudos de gelo!');
+    bossClang('🛡️ Acerte os escudos de energia!');
     return;
   }
   /* Lobo Rei: só perde vida batendo nos obstáculos da perseguição */
@@ -2952,7 +2952,7 @@ function hitBoss(dmg, lasso, source) {
   }
   /* Morcego do Gelo: só perde vida quando o herói repete a sequência inteira */
   if (boss.kind === 'sanfoneiro' && source !== 'dance') {
-    bossClang('🦇 Repete o eco nos cristais!');
+    bossClang('🛰️ Repete o eco nos painéis!');
     return;
   }
   /* Coruja Sabida: só perde vida quando o herói acerta a resposta */
@@ -3364,7 +3364,7 @@ function cangSpawnWave(b) {
     x: sp.x, baseY: sp.baseY, kind: sp.kind, hit: false, pop: -i * 0.35, ph: i * 2.1,
   }));
   if (player.ammo < 6) { player.ammo = 6; updateHUD(); }   // peixeira não falta no duelo
-  floater(8800, 168, '🛡️ Acerte os escudos de gelo!', '#ffd93b');
+  floater(8800, 168, '🛡️ Acerte os escudos de energia!', '#ffd93b');
   tone(880, .1, 'triangle', .15); tone(1175, .13, 'triangle', .15, null, .1);
 }
 function cangBreakTarget(t) {
@@ -7821,14 +7821,21 @@ function drawBoss() {
         ctx.fillStyle = cols[1]; ctx.fill(); ctx.lineWidth = 3; ctx.stroke();
         rr(x - 42 + shakeX, GROUND_Y - 102, 84, 82, 9);
         ctx.fillStyle = cols[1]; ctx.fill(); ctx.stroke();
-        /* janelinha redonda e guirlanda */
+        /* janelinha redonda e círculo metálico espacial */
         circ(x + shakeX, GROUND_Y - 149, 21, '#dff4ff', 3.4);
         line(x + shakeX, GROUND_Y - 170, x + shakeX, GROUND_Y - 128, cols[1], 4);
         line(x - 21 + shakeX, GROUND_Y - 149, x + 21 + shakeX, GROUND_Y - 149, cols[1], 4);
-        ctx.beginPath(); ctx.arc(x + shakeX, GROUND_Y - 66, 17, 0, 6.283);
-        ctx.strokeStyle = '#257a50'; ctx.lineWidth = 9; ctx.stroke();
-        circ(x - 13 + shakeX, GROUND_Y - 78, 4.4, '#e63946');
-        circ(x + 14 + shakeX, GROUND_Y - 56, 4.4, '#ffb703');
+        circ(x + shakeX, GROUND_Y - 66, 19, '#31435c', 3.2);
+        ctx.beginPath(); ctx.arc(x + shakeX, GROUND_Y - 66, 16.5, 0, 6.283);
+        ctx.strokeStyle = '#cfd8dc'; ctx.lineWidth = 7; ctx.stroke();
+        ctx.beginPath(); ctx.arc(x + shakeX, GROUND_Y - 66, 16.5, -2.4, -0.7);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.stroke();
+        for (let gi = 0; gi < 8; gi++) {
+          const ga = gi * Math.PI / 4 + 0.39;
+          circ(x + shakeX + Math.cos(ga) * 16.5, GROUND_Y - 66 + Math.sin(ga) * 16.5, 2.6, '#8a97a5', 1.4);
+        }
+        starShape(x + shakeX, GROUND_Y - 66, 10.5, '#ffd93b', 0.2);
+        circ(x + shakeX, GROUND_Y - 66, 3.4, '#4cc9f0', 1.8);
         circ(x + 44 + shakeX, GROUND_Y - 98, 8, '#ffd93b', 3);
         if (b.state === 'choose') {
           const pulse = 1 + Math.sin(time * 6 + di * 1.6) * 0.07;
@@ -7919,7 +7926,7 @@ function drawBoss() {
       ctx.save();
       ctx.translate(x, base); ctx.scale(ease, ease); ctx.rotate(Math.sin(time * 2.6 + t.ph) * 0.035);
       ctx.shadowColor = 'rgba(255,217,59,.85)'; ctx.shadowBlur = glowBlur(14);
-      /* escudo de gelo bem grande, com brilho para mirar */
+      /* escudo de energia bem grande, com brilho para mirar */
       poly([[-26, -72], [26, -72], [26, -34], [0, 0], [-26, -34]], '#bfeaff', 4);
       poly([[-18, -64], [18, -64], [18, -36], [0, -10], [-18, -36]],
            t.kind === 'garrafa' ? '#4cc9f0' : '#7a5aa8', 3);
@@ -7937,7 +7944,7 @@ function drawBoss() {
     /* etiquetinha do duelo com o contador de alvos */
     const label = bossGuarded() ? '⭐ Espera ele atacar!' :
       (b.state === 'warn' ? '⚠️ Desvia!' :
-      '🛡️ Acerte os escudos de gelo! ' + b.targetsHit + '/' + b.maxHp);
+      '🛡️ Acerte os escudos de energia! ' + b.targetsHit + '/' + b.maxHp);
     const lx = 8800 - camX;
     rr(lx - 168, 104, 336, 46, 14);
     ctx.fillStyle = '#fff7ea'; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = '#9a4a12'; ctx.stroke();
@@ -8139,12 +8146,12 @@ function drawBoss() {
         if (i < done) starShape(px2, 168, 6.4, '#ffffff');
       }
     }
-    const label = b.state === 'show' ? '🦇 Escuta o eco dos cristais…'
-      : b.state === 'input' ? '🎵 Sua vez! Bate nos cristais na ordem!'
-      : b.state === 'wrong' ? '💔 Ops! Não era esse cristal…'
+    const label = b.state === 'show' ? '🛰️ Escuta o eco dos painéis…'
+      : b.state === 'input' ? '🎵 Sua vez! Bate nos painéis na ordem!'
+      : b.state === 'wrong' ? '💔 Ops! Não era esse painel…'
       : b.state === 'waveWarn' || b.state === 'wave' ? '🔊 Onda de som! Desvia!'
-      : b.state === 'dizzy' ? '🎉 Eco completo! Morcego tonto!'
-      : '🦇 Jogo do eco do Morcego do Gelo';
+      : b.state === 'dizzy' ? '🎉 Eco completo! Computador tonto!'
+      : '🛰️ Jogo do eco do Computador Maluco';
     const lx = 8760 - camX;
     const lw = Math.max(360, label.length * 12.4);
     rr(lx - lw / 2, 96, lw, 46, 14);
