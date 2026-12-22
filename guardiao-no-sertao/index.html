@@ -964,8 +964,10 @@ function registerEnemyDefeated(e) {
 function awardSpecialOutfit(force) {
   if (specialOutfit || levelEnemyTotal <= 0 || levelEnemiesDefeated < levelEnemyTotal) return;
   if (player.dead || mode === 'menu' || mode === 'win' || mode === 'dead' ||
-      mode === 'celebrate' || mode === 'final' || mode === 'outfit') return;
-  if (bossStarted && !force) return;
+      mode === 'celebrate' || mode === 'final' || mode === 'outfit' ||
+      mode === 'bossIntro') return;
+  /* derrotou todos os inimigos da fase: veste mesmo já na arena,
+     durante o início da luta contra o chefão */
   specialOutfit = true;
   player.flyT = FLY_MAX; player.flying = false; player.gliding = false; player.flewAir = false;
   player.maxHearts = heartCapacity();
@@ -1115,11 +1117,13 @@ function levelScore() { return player.coins * 10 + player.stars * 100 + Math.max
 function totalScore() { return Object.values(bestScore).reduce((a, b) => a + b, 0); }
 
 function winLevel() {
+  const wasAllDone = completed.size >= 12;
   completed.add(levelIdx);
   const sc = levelScore();
   if (!bestScore[levelIdx] || sc > bestScore[levelIdx]) bestScore[levelIdx] = sc;
   sfx('win');
-  if (completed.size >= 12) { showFinal(); return; }
+  /* tela final só na primeira zerada: depois, rejogar fase mostra a vitória dela */
+  if (!wasAllDone && completed.size >= 12) { showFinal(); return; }
   mode = 'win';
   const last = levelIdx === 11;
   const missing = 12 - completed.size;
@@ -1393,7 +1397,9 @@ function sandalBossObjects() {
 function sandalBossBodyBox() {
   if (!boss || !bossStarted || boss.dead || boss.state === 'enter') return null;
   if (SANDAL_BOSS_OBJECTS.indexOf(boss.kind) >= 0) return null;
-  if (boss.kind === 'bagre' && boss.state !== 'leap') return null;  /* mergulhado: espera ele pular */
+  /* Bagrão: mira no salto e já no aviso de borbulhas, para a sandália
+     chegar quando ele sair da água; mergulhado sem aviso, não mira */
+  if (boss.kind === 'bagre' && boss.state !== 'leap' && boss.state !== 'warn') return null;
   const bb = bossBox();
   if (bb.x < -1000) return null;   /* Tatu-Bola escondido no buraco */
   return bb;
@@ -2451,7 +2457,9 @@ function dismissBossIntro() {
   $('controls').classList.remove('hidden');
   $('bossBar').classList.remove('hidden');
   $('bossFight').blur();
-  toast('⚔ ' + cfg().boss + '! ' + (BOSS_HINT[cfg().kind] || ''), 2600);
+  awardSpecialOutfit(false);   // matou todos antes da arena: veste ao começar a luta
+  if (mode !== 'outfit')
+    toast('⚔ ' + cfg().boss + '! ' + (BOSS_HINT[cfg().kind] || ''), 2600);
   updateHUD(); resize();
 }
 function bossBox() {
