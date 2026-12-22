@@ -25362,5 +25362,205 @@ window.__guardiao = {
   get cameraY() { return cameraY; }
 };
 </script>
+
+
+
+
+<!-- GUARDIAO_GAMEPAD_V1: controle Xbox/PlayStation/generico (Gamepad API) -->
+<style>
+#guardiao-gamepad-toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%) translateY(16px);z-index:2147483600;
+background:rgba(10,16,32,.92);color:#fff;border:2px solid rgba(255,217,59,.9);border-radius:999px;padding:8px 18px;
+font:700 14px Arial,Helvetica,sans-serif;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;
+max-width:94vw;text-align:center;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+#guardiao-gamepad-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.guardiao-gamepad-focus{outline:4px solid #ffd93b !important;outline-offset:2px !important;
+box-shadow:0 0 0 6px rgba(255,217,59,.35),0 6px 18px rgba(0,0,0,.45) !important}
+.gamepad-hint{display:block;margin-top:4px}
+</style>
+<script>
+(function(){
+'use strict';
+if(window.__guardiaoGamepadV1)return;window.__guardiaoGamepadV1=true;
+var toast=null,toastTimer=0;
+function showToast(msg,ms){
+  if(!toast){toast=document.createElement('div');toast.id='guardiao-gamepad-toast';
+    toast.setAttribute('role','status');document.body.appendChild(toast);}
+  toast.textContent=msg;toast.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.classList.remove('show');},ms||3200);
+}
+var HINT='🎮 Controle: analógico/setinhas anda • A ou ✕ pula • X ou □ soco • Y ou △ sandalhada • B ou ○ e gatilhos poder • Start confirma • Select volta';
+function ensureHint(){
+  try{
+    if(document.querySelector('.gamepad-hint'))return;
+    var s=document.createElement('span');s.className='gamepad-hint';s.textContent=HINT;
+    s.style.cssText='font-size:13px;font-weight:700;text-align:center;opacity:.92;padding:2px 8px';
+    var host=document.querySelector('.controles');
+    if(host){host.appendChild(s);return;}
+    var stars=document.getElementById('menuStars');
+    if(stars&&stars.parentNode){stars.parentNode.insertBefore(s,stars.nextSibling);return;}
+    var kh=document.querySelector('.keys-hint');
+    if(kh&&kh.closest&&kh.closest('#menu,#startScreen')){kh.appendChild(s);return;}
+    var anchor=document.querySelector('.choose')||document.querySelector('.subtitle');
+    if(anchor&&anchor.parentNode){anchor.parentNode.insertBefore(s,anchor.nextSibling);return;}
+    var menu=document.getElementById('menu')||document.getElementById('startScreen');
+    if(menu)menu.appendChild(s);
+  }catch(e){}
+}
+ensureHint();setInterval(ensureHint,2500);
+
+/* acoes -> tecla equivalente (mesmas acoes do teclado: setas, Espaco, Z, X, C) */
+var KEY={left:['ArrowLeft','ArrowLeft'],right:['ArrowRight','ArrowRight'],
+ up:['ArrowUp','ArrowUp'],down:['ArrowDown','ArrowDown'],
+ jump:[' ','Space'],punch:['z','KeyZ'],sandal:['x','KeyX'],power:['c','KeyC'],
+ start:['Enter','Enter'],back:['Escape','Escape']};
+var dispatched={};
+function send(action,down){
+  if(!!dispatched[action]===down)return;dispatched[action]=down;
+  var k=KEY[action];if(!k)return;
+  try{window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',
+    {key:k[0],code:k[1],bubbles:true,cancelable:true}));}catch(e){}
+}
+function releaseAll(){for(var a in dispatched)if(dispatched[a])send(a,false);}
+
+/* ---------- navegacao nos menus (botoes/links visiveis fora do HUD e do toque) ---------- */
+var EXCLUDE={btnLeft:1,btnRight:1,btnJump:1,btnPunch:1,btnSandal:1,btnPower:1,btnCoco:1,
+ soundBtn:1,restartBtn:1,menuBtn:1,sandalBtn:1,punchBtn:1,jumpBtn:1,powerBtn:1,'voltar-capitulos':1,'voltar-inicio':1};
+function visible(el){
+  if(!el||el.disabled)return false;
+  var r=el.getBoundingClientRect();
+  if(r.width<4||r.height<4)return false;
+  var s=getComputedStyle(el);
+  if(s.display==='none'||s.visibility==='hidden'||s.opacity==='0')return false;
+  /* centro dentro da tela (descarta painel escondido fora da viewport) */
+  var cx=r.left+r.width/2,cy=r.top+r.height/2;
+  if(cx<-20||cy<-20||cx>innerWidth+20||cy>innerHeight+20)return false;
+  return true;
+}
+function navItems(){
+  var out=[],els=document.querySelectorAll('button,a[href]');
+  for(var i=0;i<els.length;i++){var el=els[i];
+    if(EXCLUDE[el.id])continue;
+    if(el.classList&&el.classList.contains('pad-btn'))continue;
+    if(el.closest&&el.closest('#controls,#padMove,#padAct,#hud,.touch-controls'))continue;
+    if(visible(el))out.push(el);}
+  return out;
+}
+function setFocus(el){
+  var old=document.querySelectorAll('.guardiao-gamepad-focus');
+  for(var i=0;i<old.length;i++)old[i].classList.remove('guardiao-gamepad-focus');
+  if(el){el.classList.add('guardiao-gamepad-focus');
+    try{el.focus({preventScroll:true});}catch(e){try{el.focus();}catch(e2){}}}
+}
+function currentFocus(items){
+  var a=document.activeElement;
+  if(a&&items.indexOf(a)>=0)return a;
+  var f=document.querySelector('.guardiao-gamepad-focus');
+  if(f&&items.indexOf(f)>=0)return f;
+  return null;
+}
+function primaryItem(items){
+  var ids=['storyPlayBtn','storyPlay','storyBtn','bossFightBtn','bossFight','bossIntroBtn','nextBtn','level1Btn'];
+  for(var d=0;d<ids.length;d++)for(var i=0;i<items.length;i++)if(items[i].id===ids[d])return items[i];
+  var words=['jogar','lutar','proxima','próxima','continuar','comecar','começar','fase 1','salvar','confirmar'];
+  for(var w=0;w<words.length;w++)for(var j=0;j<items.length;j++){
+    var tx=(items[j].textContent||'').toLowerCase();
+    if(tx.indexOf('ranking')>=0)continue;
+    if(tx.indexOf(words[w])>=0)return items[j];}
+  for(var k=0;k<items.length;k++)
+    if((items[k].textContent||'').toLowerCase().indexOf('ranking')<0)return items[k];
+  return items[0]||null;
+}
+function activate(el){
+  if(!el)return;
+  try{el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:1,pointerType:'mouse'}));}catch(e){}
+  try{el.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,cancelable:true,pointerId:1,pointerType:'mouse'}));}catch(e){}
+  el.click();
+}
+function moveFocus(dir,items){
+  var cur=currentFocus(items);
+  if(!cur){setFocus(primaryItem(items));return;}
+  var r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  var best=null,bestScore=1e18;
+  for(var i=0;i<items.length;i++){var el=items[i];if(el===cur)continue;
+    var q=el.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2;
+    var dx=x-cx,dy=y-cy,main,side;
+    if(dir==='left'){if(dx>-8)continue;main=-dx;side=Math.abs(dy);}
+    else if(dir==='right'){if(dx<8)continue;main=dx;side=Math.abs(dy);}
+    else if(dir==='up'){if(dy>-8)continue;main=-dy;side=Math.abs(dx);}
+    else{if(dy<8)continue;main=dy;side=Math.abs(dx);}
+    var score=main+side*2.2;
+    if(score<bestScore){bestScore=score;best=el;}}
+  if(best)setFocus(best);
+}
+
+/* ---------- leitura do controle ---------- */
+var prev={},dirHeldSince=0,lastNav=0,wasNav=false,connected=false,blocked={};
+function btn(g,i){return !!(g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>0.45));}
+function readActions(g){
+  var ax=g.axes&&g.axes.length>0?g.axes[0]:0, ay=g.axes&&g.axes.length>1?g.axes[1]:0;
+  return {
+    left:btn(g,14)||ax<-0.35, right:btn(g,15)||ax>0.35,
+    up:btn(g,12)||ay<-0.55, down:btn(g,13)||ay>0.55,
+    jump:btn(g,0), punch:btn(g,2), sandal:btn(g,3),
+    power:btn(g,1)||btn(g,4)||btn(g,5)||btn(g,6)||btn(g,7),
+    start:btn(g,9), back:btn(g,8)
+  };
+}
+function edge(act,name){return act[name]&&!prev[name];}
+function poll(now){
+  requestAnimationFrame(poll);
+  var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
+  var g=null;for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){g=pads[i];break;}
+  if(!g){if(connected){connected=false;releaseAll();prev={};}return;}
+  if(!connected){connected=true;ensureHint();
+    showToast('🎮 Controle conectado! A/✕ pula • X/□ soco • Y/△ sandalhada • B/○ poder');}
+  var act=readActions(g);
+  var items=navItems();
+  var nav=items.length>0;
+  if(nav){
+    releaseAll();
+    var dir=act.left?'left':act.right?'right':act.up?'up':act.down?'down':null;
+    var prevDir=prev.left?'left':prev.right?'right':prev.up?'up':prev.down?'down':null;
+    if(dir&&dir!==prevDir){moveFocus(dir,items);dirHeldSince=now;lastNav=now;}
+    else if(dir&&now-dirHeldSince>380&&now-lastNav>160){moveFocus(dir,items);lastNav=now;}
+    if(!wasNav&&!currentFocus(items))setFocus(primaryItem(items));
+    if(edge(act,'jump')){
+      var f=currentFocus(items)||primaryItem(items);
+      if(f){blocked.jump=true;activate(f);}
+    }
+    if(edge(act,'start')){
+      var p=currentFocus(items)||primaryItem(items);
+      if(p)activate(p);else{send('start',true);send('start',false);}
+    }
+    if(edge(act,'back')){
+      var backBtn=null;
+      for(var j=0;j<items.length;j++){
+        var t=(items[j].textContent||'').toLowerCase();
+        if(t.indexOf('voltar')>=0||t.indexOf('menu')>=0){backBtn=items[j];break;}}
+      if(backBtn)activate(backBtn);
+      else{send('back',true);send('back',false);}
+    }
+  }else{
+    if(wasNav)setFocus(null);
+    var names=['left','right','up','down','jump','punch','sandal','power'];
+    for(var n=0;n<names.length;n++){
+      if(blocked[names[n]]&&!act[names[n]])blocked[names[n]]=false;
+      send(names[n],!!act[names[n]]&&!blocked[names[n]]);}
+    if(edge(act,'start')){send('start',true);send('start',false);}
+    if(edge(act,'back')){send('back',true);send('back',false);}
+  }
+  wasNav=nav;prev=act;
+}
+window.addEventListener('gamepadconnected',function(){
+  ensureHint();
+  showToast('🎮 Controle conectado! A/✕ pula • X/□ soco • Y/△ sandalhada • B/○ poder');
+});
+window.addEventListener('gamepaddisconnected',function(){
+  releaseAll();prev={};connected=false;showToast('🎮 Controle desconectado',2200);
+});
+requestAnimationFrame(poll);
+})();
+</script>
+
 </body>
 </html>
