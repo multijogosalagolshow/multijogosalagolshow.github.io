@@ -11327,7 +11327,31 @@ function drawBatShape(x, y, scale2, dir, phase, king, dizzy, mouthOpen) {
     ctx.strokeStyle = "rgba(196,181,253,.5)"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(8, -4); ctx.quadraticCurveTo(32, -20, 56, -20); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(10, 4); ctx.quadraticCurveTo(28, 0, 40, 9); ctx.stroke();
+    if (king) {
+      /* detalhe exclusivo do Morcegão: cristais brilhantes nas pontas das asas */
+      drawCrystalShape(59, -16, 21, 6.5, "rgba(125,211,252,.98)", "rgba(37,99,235,.98)", 0.5);
+      drawCrystalShape(53, 9, 15, 5, "rgba(196,181,253,.98)", "rgba(124,58,237,.98)", 0.85);
+      drawCrystalShape(39, 16, 11, 4, "rgba(165,243,252,.95)", "rgba(8,145,178,.95)", 0.65);
+      if (Math.sin(timeSec * 4 + wi * 2.4) > 0.35) drawSparkle(60, -30, 6.5, "#bae6fd");
+    }
     ctx.restore();
+  }
+  if (king) {
+    /* detalhe exclusivo do Morcegão: capa roxa atras do corpinho */
+    var capeG = ctx.createLinearGradient(0, -16, 0, 38);
+    capeG.addColorStop(0, "#7c3aed"); capeG.addColorStop(1, "#3b0764");
+    ctx.fillStyle = capeG;
+    ctx.beginPath();
+    ctx.moveTo(-17, -15);
+    ctx.quadraticCurveTo(-36, 4, -31, 34);
+    ctx.quadraticCurveTo(-22, 27, -15, 36);
+    ctx.quadraticCurveTo(-7, 28, 0, 37);
+    ctx.quadraticCurveTo(7, 28, 15, 36);
+    ctx.quadraticCurveTo(22, 27, 31, 34);
+    ctx.quadraticCurveTo(36, 4, 17, -15);
+    ctx.quadraticCurveTo(0, -8, -17, -15);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(46,16,101,.9)"; ctx.lineWidth = 2.4; ctx.stroke();
   }
   /* corpinho redondinho */
   var bg = ctx.createRadialGradient(-6, -12, 4, 0, 0, 30);
@@ -11339,6 +11363,20 @@ function drawBatShape(x, y, scale2, dir, phase, king, dizzy, mouthOpen) {
   ellipse(0, 0, 23, 25); ctx.stroke();
   ctx.fillStyle = "rgba(237,233,254,.9)";
   ellipse(0, 11, 13, 12); ctx.fill();
+  if (king) {
+    /* gola roxa do Morcegão, com geminha de cristal no meio */
+    ctx.fillStyle = "#581c87";
+    ctx.beginPath();
+    ctx.moveTo(-20, 5);
+    ctx.lineTo(-14, 18); ctx.lineTo(-8, 9);
+    ctx.lineTo(-2, 20); ctx.lineTo(4, 10);
+    ctx.lineTo(10, 19); ctx.lineTo(16, 8);
+    ctx.lineTo(20, 5);
+    ctx.quadraticCurveTo(0, 13, -20, 5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(46,16,101,.95)"; ctx.lineWidth = 2; ctx.stroke();
+    drawCrystalShape(0, 25, 9, 4.2, "rgba(125,211,252,.98)", "rgba(37,99,235,.98)", 0);
+  }
   /* orelhas pontudas com interior rosa */
   for (var ei = 0; ei < 2; ei++) {
     var es = ei === 0 ? -1 : 1;
@@ -17254,7 +17292,10 @@ function drawGatorBoss() {
   ctx.quadraticCurveTo(-150, -8, -228, 26);
   ctx.quadraticCurveTo(-140, 34, 0, 42);
   ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#166534";
+  /* detalhe exclusivo do Jacaré Bocão: espinhos dourados brilhantes */
+  var tailSpikeG = ctx.createLinearGradient(0, -40, 0, 0);
+  tailSpikeG.addColorStop(0, "#fde68a"); tailSpikeG.addColorStop(0.55, "#f59e0b"); tailSpikeG.addColorStop(1, "#b45309");
+  ctx.fillStyle = tailSpikeG;
   for (var tpi = 0; tpi < 5; tpi++) {
     var tpx = -34 - tpi * 38;
     ctx.beginPath();
@@ -17301,16 +17342,21 @@ function drawGatorBoss() {
   ctx.quadraticCurveTo(-60, 44, 44, 40);
   ctx.quadraticCurveTo(84, 38, 96, 34);
   ctx.fill();
-  /* placas das costas */
-  ctx.fillStyle = "#166534";
+  /* placas das costas: espinhos em dourado brilhante, so o chefão */
   for (var pi = 0; pi < 7; pi++) {
     var px3 = -150 + pi * 38;
     var py3 = -66 + Math.abs(pi - 3) * 5;
+    var spikeG = ctx.createLinearGradient(px3, py3 - 22, px3, py3 + 16);
+    spikeG.addColorStop(0, "#fef3c7"); spikeG.addColorStop(0.45, "#fbbf24"); spikeG.addColorStop(1, "#b45309");
+    ctx.fillStyle = spikeG;
     ctx.beginPath();
     ctx.moveTo(px3, py3 + 16);
-    ctx.lineTo(px3 + 17, py3 - 20);
+    ctx.lineTo(px3 + 17, py3 - 22);
     ctx.lineTo(px3 + 35, py3 + 15);
     ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(146,64,14,.85)"; ctx.lineWidth = 2.2; ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(px3 + 14, py3 + 8); ctx.lineTo(px3 + 17, py3 - 15); ctx.stroke();
   }
   ctx.fillStyle = "rgba(20,83,45,.45)";
   ellipse(-72, -22, 34, 17); ctx.fill();
@@ -17377,6 +17423,11 @@ function drawGatorBoss() {
   }
   ctx.fillStyle = "#14532d";
   ellipse(214, -18, 6, 4.6); ctx.fill();
+  /* sobrancelha grossa e marcada do Jacaré Bocão, acima do olho */
+  ctx.strokeStyle = "#052e16"; ctx.lineWidth = 16; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(72, -72); ctx.lineTo(130, -57); ctx.stroke();
+  ctx.strokeStyle = "rgba(74,222,128,.55)"; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(79, -74); ctx.lineTo(123, -61); ctx.stroke();
   /* olho (espiral quando tonto) */
   if (boss.dizzy > 0 || boss.defeated) {
     ctx.strokeStyle = "#14532d"; ctx.lineWidth = 4;
@@ -17393,8 +17444,6 @@ function drawGatorBoss() {
     ellipse(102, -42, 14, 14); ctx.stroke();
     ctx.fillStyle = "#1c1410"; ellipse(97, -42, 5.4, 8); ctx.fill();
     ctx.fillStyle = "#ffffff"; ellipse(94, -48, 2.6, 2.6); ctx.fill();
-    ctx.strokeStyle = "#14532d"; ctx.lineWidth = 6; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(82, -62); ctx.lineTo(120, -52); ctx.stroke();
   }
   ctx.restore();
   if (boss.dizzy > 0 || boss.defeated) {
@@ -19290,11 +19339,20 @@ function drawSpiderBoss() {
       ctx.moveTo(hipX, hipY - 2);
       ctx.quadraticCurveTo(kneeX, kneeY - 2, footX, footY - 2);
       ctx.stroke();
-      /* listrinhas nas pernas */
-      ctx.strokeStyle = "rgba(240,171,252,.75)"; ctx.lineWidth = 4;
+      /* detalhe exclusivo da Aranha Gigante: listras douradas nas pernas */
+      ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.moveTo(lerp(hipX, kneeX, 0.55), lerp(hipY, kneeY, 0.55));
-      ctx.lineTo(lerp(hipX, kneeX, 0.68), lerp(hipY, kneeY, 0.68));
+      ctx.moveTo(lerp(hipX, kneeX, 0.42), lerp(hipY, kneeY, 0.42));
+      ctx.lineTo(lerp(hipX, kneeX, 0.56), lerp(hipY, kneeY, 0.56));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(lerp(kneeX, footX, 0.3), lerp(kneeY, footY, 0.3));
+      ctx.lineTo(lerp(kneeX, footX, 0.44), lerp(kneeY, footY, 0.44));
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(254,243,199,.9)"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(lerp(hipX, kneeX, 0.47), lerp(hipY, kneeY, 0.47));
+      ctx.lineTo(lerp(hipX, kneeX, 0.53), lerp(hipY, kneeY, 0.53));
       ctx.stroke();
       ctx.fillStyle = "#2a1850";
       ellipse(footX, footY, 8, 7); ctx.fill();
@@ -19309,6 +19367,20 @@ function drawSpiderBoss() {
   ellipse(-38, 8, 10, 14); ctx.fill();
   ellipse(38, 8, 10, 14); ctx.fill();
   ellipse(0, 30, 13, 10); ctx.fill();
+  /* desenho de estrela dourada com cristal no meio das costas, so a chefã */
+  drawStar(0, 0, 31, "#fbbf24", "#b45309");
+  drawStar(0, 0, 21, "#fde68a", "rgba(180,83,9,.65)");
+  ctx.save();
+  ctx.translate(0, 1);
+  var backCrystal = ctx.createLinearGradient(0, -13, 0, 13);
+  backCrystal.addColorStop(0, "#ecfeff"); backCrystal.addColorStop(0.5, "#67e8f9"); backCrystal.addColorStop(1, "#0284c7");
+  ctx.fillStyle = backCrystal;
+  ctx.beginPath();
+  ctx.moveTo(0, -14); ctx.lineTo(9, 0); ctx.lineTo(0, 14); ctx.lineTo(-9, 0);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.restore();
+  if (Math.sin(timeSec * 4.2) > 0.3) drawSparkle(24, -24, 9, "#fde68a");
   /* barriga exposta brilhando: hora da lâmina de folha */
   if (exposed) {
     var bg2 = ctx.createRadialGradient(0, 52, 6, 0, 52, 74);
@@ -21013,6 +21085,40 @@ function drawAntShape(x, y, dir, scale2, phase, liftRock, queen, tired, dizzy) {
   ctx.fillStyle = "#92400e";
   ellipse(6, -104 + antDroop + antWave, 6, 6); ctx.fill();
   ellipse(64, -106 + antDroop - antWave, 6, 6); ctx.fill();
+  if (queen) {
+    /* detalhe exclusivo da Formigona: coroa dourada entre as antenas */
+    ctx.save();
+    ctx.translate(38, -72);
+    ctx.rotate(Math.sin(phase * 1.7) * 0.045);
+    var crownG = ctx.createLinearGradient(0, -30, 0, 4);
+    crownG.addColorStop(0, "#fef3c7"); crownG.addColorStop(0.5, "#fbbf24"); crownG.addColorStop(1, "#b45309");
+    ctx.fillStyle = crownG;
+    ctx.beginPath();
+    ctx.moveTo(-23, 2);
+    ctx.lineTo(-25, -20); ctx.lineTo(-12, -8);
+    ctx.lineTo(0, -29); ctx.lineTo(12, -8);
+    ctx.lineTo(25, -20); ctx.lineTo(23, 2);
+    ctx.quadraticCurveTo(0, 8, -23, 2);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(146,64,14,.9)"; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.fillStyle = "#fde68a";
+    ellipse(-25, -23, 5, 5); ctx.fill();
+    ellipse(0, -32, 5.6, 5.6); ctx.fill();
+    ellipse(25, -23, 5, 5); ctx.fill();
+    ctx.strokeStyle = "rgba(146,64,14,.8)"; ctx.lineWidth = 1.8;
+    ellipse(-25, -23, 5, 5); ctx.stroke();
+    ellipse(0, -32, 5.6, 5.6); ctx.stroke();
+    ellipse(25, -23, 5, 5); ctx.stroke();
+    ctx.fillStyle = "#dc2626"; ellipse(-13, -3, 4.2, 4.2); ctx.fill();
+    ctx.fillStyle = "#2563eb"; ellipse(0, -5, 5, 5); ctx.fill();
+    ctx.fillStyle = "#059669"; ellipse(13, -3, 4.2, 4.2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ellipse(-14.4, -4.6, 1.5, 1.5); ctx.fill();
+    ellipse(-1.8, -6.8, 1.7, 1.7); ctx.fill();
+    ellipse(11.6, -4.6, 1.5, 1.5); ctx.fill();
+    ctx.restore();
+    if (Math.sin(timeSec * 4.4) > 0.35) drawSparkle(62, -104, 7, "#fde68a");
+  }
   /* olho */
   if (dizzy) {
     ctx.strokeStyle = "#26221f"; ctx.lineWidth = 3.6;
