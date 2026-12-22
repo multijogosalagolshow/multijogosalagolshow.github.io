@@ -3271,8 +3271,36 @@ function update(dt){
     if(hero.sandalCd>0)floater(hero.x+26,hero.y-24,"sandalhada em "+Math.ceil(hero.sandalCd)+"s","#bdf1ff");
     else{
       hero.sandalCd=4;hero.sandalT=0.34;sfx.sandal();
-      shots.push({kind:"sandal",x:hero.x+26+hero.facing*42,y:hero.y+hero.h-24,
-        vx:hero.facing*(boss&&bossActive?620:747),vy:(boss&&bossActive?-520:0),
+      /* SANDALHADA PARA TODOS: sai na altura atual do herói (inclusive
+         em cima de plataforma, sem descer para o chão) e mira no
+         inimigo comum mais perto, no ar ou no chão — gaivota, pombo,
+         morcego, peixe pulando, caranguejo, jacaré, espinhos, todos.
+         Sem alvo, voa reta na altura do herói e volta. Tartaruga
+         (casco duro, só pisão) e peixe mergulhado esperando não são
+         alvo; chefão no ar também é mirado, com o dano de sempre
+         (apanha, fica tonto, avisa e revida invulnerável). */
+      var sandalY=hero.y+hero.h-24,sBest=null,sBestKind=null,sBestScore=1200;
+      for(var si=0;si<enemies.length;si++){var se=enemies[si];
+        if(!se.alive||se.squash>0||se.fly>0||se.kind==="turtle")continue;
+        if(se.kind==="fish"&&se.state==="wait")continue;
+        var sdx=(se.x+se.w/2)-(hero.x+26),sdy=(se.y+se.h/2)-sandalY;
+        var sScore=Math.abs(sdx)+Math.abs(sdy)*0.55+(sdx*hero.facing<-30?250:0);
+        if(sScore<sBestScore){sBestScore=sScore;sBest=se;sBestKind="enemy";}
+      }
+      if(boss&&bossActive){
+        var bdx=(boss.x+boss.w/2)-(hero.x+26),bdy=(boss.y+boss.h/2)-sandalY;
+        var bScore=Math.abs(bdx)+Math.abs(bdy)*0.55+(bdx*hero.facing<-30?250:0)-60;
+        if(bScore<sBestScore){sBestScore=bScore;sBest=boss;sBestKind="boss";}
+      }
+      var sVx=hero.facing*747,sVy=0;
+      if(sBest){
+        var tdx=(sBest.x+sBest.w/2)-(hero.x+26+hero.facing*42),tdy=(sBest.y+sBest.h/2)-sandalY;
+        var td=Math.max(1,Math.hypot(tdx,tdy));
+        sVx=tdx/td*747;sVy=tdy/td*747;
+        if(tdx!==0)hero.facing=tdx<0?-1:1;
+      }
+      shots.push({kind:"sandal",x:hero.x+26+hero.facing*42,y:sandalY,
+        vx:sVx,vy:sVy,target:sBest,targetKind:sBestKind,
         life:2.2,age:0,returning:false,hitDone:false,spin:0});
     }
   }
@@ -3549,7 +3577,20 @@ function update(dt){
   /* tiros do herói */
   for(i=shots.length-1;i>=0;i--){s=shots[i];s.age+=dt;s.life-=dt;s.spin+=dt*14;
     if(s.kind==="sandal"){
-      if(!s.returning&&s.age>0.52)s.returning=true;
+      /* com alvo, acompanha o inimigo no ar ou no chão sem cair
+         para o chão antes; sem alvo, reta na altura do herói */
+      var sTgt=null;
+      if(!s.returning){
+        if(s.targetKind==="boss"&&boss&&bossActive)sTgt={x:boss.x+boss.w/2,y:boss.y+boss.h/2};
+        else if(s.targetKind==="enemy"&&s.target&&s.target.alive&&s.target.squash<=0&&s.target.fly<=0)sTgt={x:s.target.x+s.target.w/2,y:s.target.y+s.target.h/2};
+        if(sTgt){
+          var sdx2=sTgt.x-s.x,sdy2=sTgt.y-s.y,sd2=Math.max(1,Math.hypot(sdx2,sdy2));
+          var steer=Math.min(1,dt*5.5);
+          s.vx+=(sdx2/sd2*747-s.vx)*steer;
+          s.vy+=(sdy2/sd2*747-s.vy)*steer;
+        }
+      }
+      if(!s.returning&&s.age>(sTgt?1.5:0.65))s.returning=true;
       if(s.returning){
         var tx=hero.x+26,ty=hero.y+hero.h-24;
         var dx=tx-s.x,dy=ty-s.y,dist=Math.sqrt(dx*dx+dy*dy)||1;

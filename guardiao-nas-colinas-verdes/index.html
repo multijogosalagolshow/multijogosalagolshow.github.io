@@ -74,7 +74,7 @@
   .pad-btn.sandal { background: rgba(2,132,199,.55); font-size: 11.5px; }
   .pad-btn.sandal.pressed { background: rgba(14,165,233,.9); }
   /* carregamento da sandalhada: depois do golpe o botao fica escuro e
-     vai enchendo de azul de baixo para cima em 4 segundos; quando
+     vai enchendo de azul de baixo para cima em 6,5 segundos; quando
      enche ate o topo, da um pulinho avisando que ja pode usar */
   #btnSandal { position: relative; overflow: hidden; }
   #btnSandal .glyph, #btnSandal .pad-label { position: relative; z-index: 1; }
@@ -2922,7 +2922,7 @@ var bossIntroSeen = false, pendingBossStart = null;
 var currentLevel = 1; /* 1 Colinas | 2 Caverna | 3 Cachoeira | 4 Grande Rio | 5 Lago | 6 Floresta à Noite | 7 Copa das Árvores | 8 Voo sobre a Floresta | 9 Montanha do Castelo | 10 Jardim Labirinto | 11 Masmorras do Castelo | 12 Corredores do Castelo (final) */
 var level, player, particles, floaters, rewards, projectiles, enemyShots, powers;
 var sandalShots = []; /* sandálias voadoras girando (igual à Praia) */
-var SANDAL_RECHARGE = 4; /* segundos de carregamento da sandalhada entre um golpe e outro (pedido do jogador: ela estava roubada) */
+var SANDAL_RECHARGE = 6.5; /* segundos de carregamento da sandalhada entre um golpe e outro (pedido do jogador: ela estava roubada) */
 var cameraY = 0; /* Fase 9: câmera subindo a montanha */
 var boss, checkpoint, bossLift = 0;
 var hearts, ringCount, coinCount, cameraX, timeSec, toastTimer, hurtFreeze;
@@ -3121,6 +3121,11 @@ function resetGame(levelNum, keepHeartBonuses) {
   };
   particles = []; floaters = []; rewards = []; projectiles = []; enemyShots = []; sandalShots = [];
   powers = { strong: 0, double: 0, shield: false, coconuts: 0, wing: 0, fire: 0, lantern: 0, water: 0, wave: 0, net: 0, fast: 0, harpoon: 0, dolphin: 0, oxyExtra: 0, firefly: 0, leaf: 0, fruit: 0, wind: 0, golden: 0, pickaxe: 0, boot: 0, perfume: 0, garlic: 0, light: 0 };
+  /* balanceamento: comeca a fase com 4 cargas do poder principal */
+  var startMain = { 1: "coconuts", 2: "fire", 3: "water", 4: "wave", 5: "harpoon",
+                    6: "firefly", 7: "leaf", 8: "fruit", 9: "pickaxe", 10: "water",
+                    11: "garlic", 12: "light" }[currentLevel];
+  if (startMain) powers[startMain] = 4;
   /* bandeira de checkpoint no meio da fase */
   checkpoint = { x: currentLevel === 2 ? 3050 : (currentLevel === 3 ? 3920 :
       (currentLevel === 4 ? 4250 : (currentLevel === 5 ? 4700 :
@@ -3971,23 +3976,23 @@ function collectItem(kind, x, y) {
       floater(x, y - 26, "+1 moeda", "#ffd93b");
     }
   } else if (kind === "fire") {
-    powers.fire += 6; sfx("power");
+    powers.fire = Math.min(10, powers.fire + 6); sfx("power");
     floater(x, y - 30, "🔥 +6 bolas de fogo!", "#fb923c");
     burst(x, y, ["#fb923c", "#f43f5e", "#ffd93b", "#fff3b0"], 22, 3.8, 0.08, ["star", "circle"]);
   } else if (kind === "water") {
-    powers.water += 6; sfx("power");
+    powers.water = Math.min(10, powers.water + 6); sfx("power");
     floater(x, y - 30, currentLevel === 10 ? "💧 Regador cheio: +6 jatos!" : "💧 +6 jatos de água!", "#7dd3fc");
     burst(x, y, ["#38bdf8", "#7dd3fc", "#bae6fd", "#ffffff"], 22, 3.8, 0.08, ["star", "circle"]);
   } else if (kind === "wave") {
-    powers.wave += 6; sfx("power");
+    powers.wave = Math.min(10, powers.wave + 6); sfx("power");
     floater(x, y - 30, "🌊 Remo de ouro: +6 ondas!", "#5eead4");
     burst(x, y, ["#2dd4bf", "#7dd3fc", "#bae6fd", "#ffffff"], 22, 3.8, 0.08, ["star", "circle"]);
   } else if (kind === "net") {
-    powers.net += 3; sfx("power");
+    powers.net = Math.min(10, powers.net + 3); sfx("power");
     floater(x, y - 30, "🕸️ +3 redes de pesca!", "#fbbf24");
     burst(x, y, ["#fbbf24", "#fff3b0", "#ffffff"], 20, 3.6, 0.08, ["star", "circle"]);
   } else if (kind === "harpoon") {
-    powers.harpoon += 6; sfx("power");
+    powers.harpoon = Math.min(10, powers.harpoon + 6); sfx("power");
     floater(x, y - 30, "🔱 Arpão de bolhas: +6!", "#7dd3fc");
     burst(x, y, ["#38bdf8", "#bae6fd", "#ffffff"], 22, 3.8, -0.04, ["star", "circle"]);
   } else if (kind === "dolphin") {
@@ -4005,19 +4010,19 @@ function collectItem(kind, x, y) {
     floater(x, y - 30, currentLevel === 5 ? "🦶 Nadadeira veloz!" : "🛶 Canoa veloz!", "#5eead4");
     burst(x, y, ["#2dd4bf", "#ffffff", "#bae6fd"], 22, 4, 0.06, ["star", "circle"]);
   } else if (kind === "firefly") {
-    powers.firefly += 6; sfx("firefly");
+    powers.firefly = Math.min(10, powers.firefly + 6); sfx("firefly");
     floater(x, y - 30, "✨ +6 pós de vagalume!", "#bef264");
     burst(x, y, ["#bef264", "#fde68a", "#ffffff"], 22, 3.8, 0.04, ["star", "circle"]);
   } else if (kind === "leaf") {
-    powers.leaf += 6; sfx("leafblade");
+    powers.leaf = Math.min(10, powers.leaf + 6); sfx("leafblade");
     floater(x, y - 30, "🍃 Tesoura de folha: +6 lâminas!", "#86efac");
     burst(x, y, ["#4ade80", "#bbf7d0", "#fde68a"], 22, 3.8, 0.06, ["star", "circle"]);
   } else if (kind === "fruit") {
-    powers.fruit += 6; sfx("power");
+    powers.fruit = Math.min(10, powers.fruit + 6); sfx("power");
     floater(x, y - 30, "🍎 +6 frutas bomba!", "#fda4af");
     burst(x, y, ["#f43f5e", "#fb923c", "#fde68a", "#ffffff"], 22, 3.8, 0.08, ["star", "circle"]);
   } else if (kind === "wind") {
-    powers.wind += 3; sfx("windgust");
+    powers.wind = Math.min(10, powers.wind + 3); sfx("windgust");
     floater(x, y - 30, "💨 +3 ventos fortes!", "#bae6fd");
     burst(x, y, ["#bae6fd", "#ffffff", "#7dd3fc"], 22, 3.8, 0.02, ["star", "circle"]);
   } else if (kind === "golden") {
@@ -4025,7 +4030,7 @@ function collectItem(kind, x, y) {
     floater(x, y - 30, "🌟 Asa-delta dourada! Folha verde com brilho de ouro!", "#fde68a");
     burst(x, y, ["#ffd93b", "#fff3b0", "#4ade80", "#ffffff"], 26, 4.2, 0.04, ["star", "circle"]);
   } else if (kind === "pickaxe") {
-    powers.pickaxe += 6; sfx("pickaxe");
+    powers.pickaxe = Math.min(10, powers.pickaxe + 6); sfx("pickaxe");
     floater(x, y - 30, "⛏️ +6 pedrinhas da picareta!", "#e7e5e4");
     burst(x, y, ["#e7e5e4", "#a8a29e", "#fde68a", "#ffffff"], 22, 3.8, 0.14, ["star", "rect"]);
   } else if (kind === "boot") {
@@ -4037,11 +4042,11 @@ function collectItem(kind, x, y) {
     floater(x, y - 30, "🌸 Perfume de flor! As abelhinhas fogem!", "#f9a8d4");
     burst(x, y, ["#f9a8d4", "#f472b6", "#ffffff", "#fde68a"], 24, 3.8, 0.03, ["star", "circle"]);
   } else if (kind === "light") {
-    powers.light += 6; sfx("light");
+    powers.light = Math.min(10, powers.light + 6); sfx("light");
     floater(x, y - 30, "⚔️✨ Espada de madeira: +6 ondas de luz!", "#fde68a");
     burst(x, y, ["#fef9c3", "#fde68a", "#ffffff"], 22, 3.8, 0.05, ["star", "circle"]);
   } else if (kind === "garlic") {
-    powers.garlic += 6; sfx("garlic");
+    powers.garlic = Math.min(10, powers.garlic + 6); sfx("garlic");
     floater(x, y - 30, "🧄 +6 alhos! Morto-vivo detesta!", "#d9f99d");
     burst(x, y, ["#d9f99d", "#ffffff", "#a3e635"], 22, 3.8, 0.06, ["star", "circle"]);
   } else if (kind === "lantern") {
@@ -4065,7 +4070,7 @@ function collectItem(kind, x, y) {
       currentLevel === 11 ? "#cbd5e1" : (currentLevel === 10 ? "#f9a8d4" : (currentLevel === 9 ? "#e7e5e4" : (currentLevel >= 6 ? "#86efac" : ((currentLevel >= 3) ? "#7dd3fc" : (currentLevel === 2 ? "#c4b5fd" : "#ffe45e"))))));
     burst(x, y, ["#ffd93b", "#fff3b0", "#fff"], 20, 3.8, 0.08, ["star", "circle"]);
   } else if (kind === "coconut") {
-    powers.coconuts += 3; sfx("power");
+    powers.coconuts = Math.min(10, powers.coconuts + 3); sfx("power");
     toast("🥥 Coco Bomba ×3! Joga com o botão Coco ou a tecla C. Explode em estrelinhas!", 3.4);
     floater(x, y - 30, "🥥 +3 cocos!", "#fbbf24");
     burst(x, y, ["#fbbf24", "#fff3b0", "#a16207"], 18, 3.6, 0.12, ["star", "circle"]);
@@ -4418,7 +4423,7 @@ function sandalHitbox() {
 /* ---------- sandália voadora, igual à do Guardião da Praia ----------
    Botão Sandalhada / tecla X em TODAS as fases: o chinelo azul sai do
    pé do herói girando, acerta o inimigo de longe e volta para a mão
-   dele. Não gasta poder nenhum, mas tem carregamento de 4 segundos
+   dele. Não gasta poder nenhum, mas tem carregamento de 6,5 segundos
    entre um golpe e outro (o botão vai enchendo até liberar): os poderes próprios de cada fase
    (botão C, rede do rio, vento do céu) continuam como estavam, e a
    roupa especial segue com o poder ilimitado. No chefão, a sandália
@@ -4514,13 +4519,13 @@ function throwSandal() {
     ? player.y + 26 : player.y + player.h - 20;
   /* mira no inimigo (ou no chefão) mais perto na frente, para a
      sandália acertar de longe mesmo em quem voa ou nada */
-  var best = null, bestKind = null, bestScore = 740;
+  var best = null, bestKind = null, bestScore = 1150;
   function consider(kind, e) {
     if (!sandalTargetAlive(kind, e)) return;
     var c = sandalTargetCenter(kind, e);
     var dx = c.x - pcx, dy = c.y - sy;
-    if (dx * dir < -30) return;
-    var score = Math.abs(dx) + Math.abs(dy) * 0.55;
+    /* todos os inimigos, no ar e no chão; atrás só perde a preferência */
+    var score = Math.abs(dx) + Math.abs(dy) * 0.55 + (dx * dir < -30 ? 250 : 0);
     if (score < bestScore) { bestScore = score; best = e; bestKind = kind; }
   }
   var i;
@@ -4662,7 +4667,7 @@ function sandalShotHit(s) {
     }
   }
   if (sandalHitBoss(s)) return true;
-  if (s.age > 0.06 && level.blocks) for (i = 0; i < level.blocks.length; i++) {
+  if (s.age > 0.06 && !s.targetKind && level.blocks) for (i = 0; i < level.blocks.length; i++) {   // mirando, passa por cima da plataforma
     var b = level.blocks[i];
     if (b.alive && rectsOverlap(box, b)) { tryBreakBlock(b); return true; }
   }
@@ -4720,7 +4725,7 @@ function updateSandalShots(dt) {
         s.vy += (dy / d * 9.6 - s.vy) * steer;
       }
       s.x += s.vx * f; s.y += s.vy * f;
-      if (s.age >= 0.85) s.returning = true;
+      if (s.age >= (s.targetKind ? 1.6 : 0.85)) s.returning = true;
       else if (sandalShotHit(s)) { s.hitDone = true; s.returning = true; }
     } else {
       /* volta mirando a mão do herói, acelerando, até ser pega */
@@ -5626,7 +5631,7 @@ function showWinScreen() {
 function updateBoss(dt) {
   /* levanta a cena para herói e chefão ficarem visíveis acima do painel */
   bossLift = lerp(bossLift, viewH > 600 ? 112 : 80, Math.min(1, dt * 3.5));
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   boss.laugh = Math.max(0, boss.laugh - dt);
   player.walkPhase *= 0.85;
   player.dizzyTimer = Math.max(0, player.dizzyTimer - dt);
@@ -5701,6 +5706,7 @@ function startBatBoss() {
 }
 function hitBatBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.3;
   updateBatBossBar();
@@ -5726,7 +5732,7 @@ function hitBatBoss(fx, fy) {
 function updateBatBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   if (boss.defeated) {
     /* desce rodopiando até o chão, tonto, e abre a tela de vitória */
     boss.y = Math.min(GROUND_Y - 46, boss.y + 2.4 * f);
@@ -5821,6 +5827,7 @@ function startFrogBoss() {
 }
 function hitFrogBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.4;
   boss.mouthOpen = 0;
@@ -5849,7 +5856,7 @@ function hitFrogBoss(fx, fy) {
 function updateFrogBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   if (boss.defeated) {
     boss.mouthOpen = Math.max(0, boss.mouthOpen - dt * 2);
@@ -5983,6 +5990,7 @@ function jaguarVulnerable() {
 }
 function hitJaguarBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.jagT = Math.max(boss.jagT, 1.15);
@@ -6023,7 +6031,7 @@ function jaguarLeapTo(tx, ty, warnTime) {
 function updateJaguarBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.09; /* mais rápida no fim */
   if (boss.defeated) {
@@ -6172,6 +6180,7 @@ function spiderVulnerable() {
 }
 function hitSpiderBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.spiT = Math.max(boss.spiT, 1.1);
@@ -6205,7 +6214,7 @@ function hitSpiderBoss(fx, fy) {
 function updateSpiderBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.1; /* mais rápida no fim */
   if (boss.defeated) {
@@ -6355,6 +6364,7 @@ function beeQueenVulnerable() {
 }
 function hitBeeQueenBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.beeT = Math.max(boss.beeT, 1.15);
@@ -6388,7 +6398,7 @@ function hitBeeQueenBoss(fx, fy) {
 function updateBeeQueenBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 10;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.1; /* mais rápida no fim */
   if (boss.defeated) {
@@ -6542,6 +6552,7 @@ function vampireVulnerable() {
 }
 function hitVampireBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.vamT = Math.max(boss.vamT, 1.15);
@@ -6575,7 +6586,7 @@ function hitVampireBoss(fx, fy) {
 function updateVampireBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.1; /* mais rápido no fim */
   if (boss.defeated) {
@@ -6737,6 +6748,7 @@ function cyclopsEyePos() {
 }
 function hitCyclopsBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.cycT = Math.max(boss.cycT, 1.2);
@@ -6772,7 +6784,7 @@ function hitCyclopsBoss(fx, fy) {
 function updateCyclopsBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.09; /* mais rápido no fim */
   /* blocos da arena recarregam a onda de luz */
@@ -6967,6 +6979,7 @@ function startEagleBoss() {
 }
 function hitEagleBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.eagT = Math.max(boss.eagT, 1.1);
@@ -7001,7 +7014,7 @@ function hitEagleBoss(fx, fy) {
 function updateEagleBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.09; /* mais rápida no fim */
   if (boss.defeated) {
@@ -7175,6 +7188,7 @@ function startAntQueenBoss() {
 }
 function hitAntQueenBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   boss.antT = Math.max(boss.antT, 1.1);
@@ -7209,7 +7223,7 @@ function hitAntQueenBoss(fx, fy) {
 function updateAntQueenBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   var speedUp = (boss.maxHp - boss.hp) * 0.09; /* mais rápida no fim */
   if (boss.defeated) {
@@ -7384,6 +7398,7 @@ function startEelBoss() {
 }
 function hitEelBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
   updateBatBossBar();
@@ -7421,7 +7436,7 @@ function shockPlayer(fromX, msg) {
 function updateEelBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 9;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2;
   var centerY = player.laneY + 32;
   var speedUp = 1 - (boss.maxHp - boss.hp) * 0.07;
@@ -7722,7 +7737,7 @@ function updateRiver(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0 && player.netCooldown <= 0) {
-      player.sandalCooldown = SANDAL_RECHARGE;
+      player.sandalCooldown = specialSuit ? 0 : SANDAL_RECHARGE;
       player.netCooldown = 0.5; player.sandalTimer = 0.3;
       throwSandal();
       if (powers.net > 0) {
@@ -8169,7 +8184,7 @@ function updateSky(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0) {
-      player.sandalCooldown = SANDAL_RECHARGE;
+      player.sandalCooldown = specialSuit ? 0 : SANDAL_RECHARGE;
       throwSandal();
       if (powers.wind > 0) {
         if (!specialSuit) powers.wind--; updateHUD(); sfx("windgust");
@@ -8243,7 +8258,7 @@ function updateSky(dt) {
     var fdx2 = fp.x - pcx, fdy2 = fp.y - pcy;
     if (fdx2 * fdx2 + fdy2 * fdy2 < 68 * 68) {
       fp.taken = true; fp.respawn = 6;
-      powers.fruit += 3; updateHUD(); sfx("power");
+      powers.fruit = Math.min(10, powers.fruit + 3); updateHUD(); sfx("power");
       floater(fp.x, fp.y - 44, "🍎 +3 frutas bomba!", "#fda4af");
       burst(fp.x, fp.y, ["#f43f5e", "#fde68a", "#ffffff"], 18, 3.4, 0.08, ["star", "circle"]);
     }
@@ -8591,7 +8606,7 @@ function updateMountain(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0) {
-      player.sandalCooldown = SANDAL_RECHARGE; player.sandalTimer = 0.34;
+      player.sandalCooldown = specialSuit ? 0 : SANDAL_RECHARGE; player.sandalTimer = 0.34;
       sfx("sandal");
       throwSandal();
     }
@@ -8692,7 +8707,7 @@ function updateMountain(dt) {
     var sdx2 = sp.x - pcx, sdy2 = sp.y - pcy;
     if (sdx2 * sdx2 + sdy2 * sdy2 < 62 * 62) {
       sp.taken = true; sp.respawn = 6;
-      powers.pickaxe += 3; updateHUD(); sfx("pickaxe");
+      powers.pickaxe = Math.min(10, powers.pickaxe + 3); updateHUD(); sfx("pickaxe");
       floater(sp.x, sp.y - 44, "⛏️ +3 pedrinhas!", "#e7e5e4");
       burst(sp.x, sp.y, ["#e7e5e4", "#fde68a", "#ffffff"], 16, 3.2, 0.14, ["star", "rect"]);
     }
@@ -9101,6 +9116,7 @@ function startGatorBoss() {
 }
 function hitGatorBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
+  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.3;
   updateBatBossBar();
@@ -9139,7 +9155,7 @@ function hitGatorBoss(fx, fy) {
 function updateGatorBoss(dt) {
   var f = dt * 60;
   boss.phase += dt * 7;
-  boss.dizzy = Math.max(0, boss.dizzy - dt);
+  boss.dizzy = Math.max(0, boss.dizzy - dt); boss.invulnT = Math.max(0, (boss.invulnT || 0) - dt);
   var pcx = player.x + player.w / 2, pcy = player.y + player.h / 2;
   var ab = lakeArenaBounds();
   var speedUp = 1 - (boss.maxHp - boss.hp) * 0.06;
@@ -9444,7 +9460,7 @@ function updateLake(dt) {
     if (!player.oxyRescue) {
       player.vy = Math.min(player.vy + 2.2, 3.8);
       if (player.sandalCooldown <= 0) {
-        player.sandalCooldown = SANDAL_RECHARGE; player.sandalTimer = 0.34;
+        player.sandalCooldown = specialSuit ? 0 : SANDAL_RECHARGE; player.sandalTimer = 0.34;
         throwSandal();
       }
     }
@@ -10031,7 +10047,7 @@ function update(dt) {
   if (sandalQueued) {
     sandalQueued = false;
     if (player.sandalCooldown <= 0) {
-      player.sandalTimer = 0.34; player.sandalCooldown = SANDAL_RECHARGE; player.sandalId++;
+      player.sandalTimer = 0.34; player.sandalCooldown = specialSuit ? 0 : SANDAL_RECHARGE; player.sandalId++;
       sfx("sandal");
       throwSandal();
       var shb0 = sandalHitbox();
@@ -11500,7 +11516,7 @@ function update(dt) {
     var fcdx = fc.x - (player.x + player.w / 2), fcdy = fc.y - (player.y + player.h / 2);
     if (fcdx * fcdx + fcdy * fcdy < 54 * 54) {
       fc.taken = true; fc.respawn = 6;
-      powers.fire += 3; updateHUD(); sfx("crystal");
+      powers.fire = Math.min(10, powers.fire + 3); updateHUD(); sfx("crystal");
       floater(fc.x, fc.y - 44, "🔥 Cristal de fogo: +3!", "#fb923c");
       burst(fc.x, fc.y, ["#fb923c", "#ffd93b", "#fff3b0"], 20, 3.6, 0.08, ["star", "circle"]);
     }
@@ -11518,7 +11534,7 @@ function update(dt) {
     var ftdx = ft.x - (player.x + player.w / 2), ftdy = ft.y - (player.y + player.h / 2);
     if (ftdx * ftdx + ftdy * ftdy < 56 * 56) {
       ft.taken = true; ft.respawn = 6;
-      powers.water += 3; updateHUD(); sfx("splash"); sfx("power");
+      powers.water = Math.min(10, powers.water + 3); updateHUD(); sfx("splash"); sfx("power");
       floater(ft.x, ft.y - 48, "💧 Fonte: +3 jatos de água!", "#7dd3fc");
       burst(ft.x, ft.y, ["#38bdf8", "#7dd3fc", "#ffffff"], 20, 3.6, 0.1, ["star", "circle"]);
     }
@@ -11534,7 +11550,7 @@ function update(dt) {
       var fpdx = fp.x - (player.x + player.w / 2), fpdy = fp.y - (player.y + player.h / 2);
       if (fpdx * fpdx + fpdy * fpdy < 56 * 56) {
         fp.taken = true; fp.respawn = 6;
-        powers.firefly += 3; updateHUD(); sfx("firefly");
+        powers.firefly = Math.min(10, powers.firefly + 3); updateHUD(); sfx("firefly");
         floater(fp.x, fp.y - 48, "✨ Vagalumes: +3 pós!", "#bef264");
         burst(fp.x, fp.y, ["#bef264", "#fde68a", "#ffffff"], 20, 3.6, 0.04, ["star", "circle"]);
       }
@@ -11551,7 +11567,7 @@ function update(dt) {
       var lpdx = lp.x - (player.x + player.w / 2), lpdy = lp.y - (player.y + player.h / 2);
       if (lpdx * lpdx + lpdy * lpdy < 56 * 56) {
         lp.taken = true; lp.respawn = 6;
-        powers.leaf += 3; updateHUD(); sfx("leafblade");
+        powers.leaf = Math.min(10, powers.leaf + 3); updateHUD(); sfx("leafblade");
         floater(lp.x, lp.y - 48, "🍃 Folhas: +3 lâminas!", "#86efac");
         burst(lp.x, lp.y, ["#4ade80", "#bbf7d0", "#ffffff"], 20, 3.6, 0.06, ["star", "circle"]);
       }
@@ -12140,6 +12156,17 @@ function drawBatEnemy(e) {
     ctx.fillText("♪", x + e.dir * 52, noteY);
     ctx.restore();
   }
+}
+
+function drawBossInvulnBlink() {
+  /* chefao invulneravel 1,2s apos dano: pisca branco rapidinho */
+  if (!boss || !boss.active || boss.defeated || !(boss.invulnT > 0)) return;
+  if (Math.floor(boss.invulnT * 14) % 2 === 0) return;
+  var bx = boss.x - cameraX, by = boss.y - 60;
+  ctx.save();
+  ctx.globalAlpha = 0.45; ctx.fillStyle = "#ffffff";
+  ctx.beginPath(); ctx.ellipse(bx, by, 95, 85, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
 }
 function drawBatBoss() {
   var x = boss.x - cameraX;
@@ -18222,7 +18249,7 @@ function renderLake() {
     else drawPowerIcon(r.kind, r.x - cameraX, r.y);
   }
   for (i = 0; i < level.lakeEnemies.length; i++) drawLakeEnemy(level.lakeEnemies[i]);
-  drawGatorBoss();
+  drawGatorBoss(); drawBossInvulnBlink();
   /* arpões de bolhas e bolhas de lama */
   for (i = 0; i < projectiles.length; i++) {
     var pr = projectiles[i], prx = pr.x - cameraX;
@@ -18344,7 +18371,7 @@ function renderRiver() {
     else drawPowerIcon(r.kind, r.x - cameraX, r.y);
   }
   for (i = 0; i < level.piranhas.length; i++) drawPiranha(level.piranhas[i]);
-  drawEelBoss();
+  drawEelBoss(); drawBossInvulnBlink();
   /* ondas e redes voando */
   for (i = 0; i < projectiles.length; i++) {
     var pr = projectiles[i], prx = pr.x - cameraX;
@@ -19364,7 +19391,7 @@ function renderNight() {
     endSquash(e, sqN);
   }
   drawEnemyShots();
-  drawJaguarBoss();
+  drawJaguarBoss(); drawBossInvulnBlink();
   drawHero();
   drawParticles();
   ctx.restore();
@@ -20217,7 +20244,7 @@ function renderCanopy() {
     endSquash(e, sqC);
   }
   drawEnemyShots();
-  drawSpiderBoss();
+  drawSpiderBoss(); drawBossInvulnBlink();
   drawHero();
   drawParticles();
   ctx.restore();
@@ -21259,7 +21286,7 @@ function renderSky() {
     }
     ctx.restore();
   }
-  drawEagleBoss();
+  drawEagleBoss(); drawBossInvulnBlink();
   drawGliderHero();
   drawParticles();
   ctx.restore();
@@ -22041,7 +22068,7 @@ function renderMountain() {
     ctx.restore();
     if (Math.sin(timeSec * 14 + i) > 0.2) drawSparkle(c.x - cameraX + 16, c.y - 16, 8, "#e7e5e4");
   }
-  if (boss.active || player.y < -2900) drawAntQueenBoss();
+  if (boss.active || player.y < -2900) { drawAntQueenBoss(); drawBossInvulnBlink(); }
   drawHero();
   /* picareta na mão do herói */
   if (powers.pickaxe > 0) {
@@ -22872,7 +22899,7 @@ function renderGarden() {
     endSquash(e, sqG);
   }
   drawEnemyShots();
-  drawBeeQueenBoss();
+  drawBeeQueenBoss(); drawBossInvulnBlink();
   drawHero();
   drawGardenButterflies();
   drawParticles();
@@ -23853,7 +23880,7 @@ function renderDungeon() {
     endSquash(e, sqD);
   }
   drawEnemyShots();
-  drawVampireBoss();
+  drawVampireBoss(); drawBossInvulnBlink();
   drawHero();
   drawDungeonAxes();
   drawParticles();
@@ -25023,7 +25050,7 @@ function renderCastle() {
       drawBarrelShape(bar.x - cameraX, bar.y, bar.rot);
     }
   }
-  drawCyclopsBoss();
+  drawCyclopsBoss(); drawBossInvulnBlink();
   drawHero();
   drawParticles();
   ctx.restore();
@@ -25304,7 +25331,7 @@ function renderScene() {
   }
   for (i = 0; i < level.fish.length; i++) drawFish(level.fish[i]);
   drawEnemyShots();
-  drawBoss();
+  drawBoss(); drawBossInvulnBlink();
 
   drawHero();
   drawParticles();
@@ -25407,7 +25434,7 @@ function renderFalls() {
   }
   for (i = 0; i < level.fish.length; i++) drawFish(level.fish[i]);
   drawEnemyShots();
-  drawFrogBoss();
+  drawFrogBoss(); drawBossInvulnBlink();
   drawHero();
   drawParticles();
   ctx.restore();
@@ -25482,7 +25509,7 @@ function renderCave() {
   }
   for (i = 0; i < level.fish.length; i++) drawFish(level.fish[i]);
   drawEnemyShots();
-  drawBatBoss();
+  drawBatBoss(); drawBossInvulnBlink();
   drawHero();
   drawParticles();
   ctx.restore();

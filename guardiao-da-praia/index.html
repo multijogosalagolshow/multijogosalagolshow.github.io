@@ -202,7 +202,7 @@ body.in-menu #fightHint{display:none!important}
 <div class="overlay show" id="menu">
   <h1 class="title">O <span class="amarelo">Guardião</span></h1>
   <div class="subtitle">Capítulo 1: Praia</div>
-  <div class="choose">Escolha a fase:</div><div class="keys-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra! • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
+  <div class="choose">Escolha a fase:</div><div class="keys-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra! • X sandalhada (carrega 6,5s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
   <button class="big-btn btn-orange" id="menuRankBtn" type="button" style="width:auto;padding:9px 24px;margin-top:10px;min-height:46px">🏆 Ranking</button>
   <div id="menuRank" class="card" style="display:none;margin-top:12px">
     <h2 id="menuRankTitle" style="font-size:26px">⭐ Top 10 da Fase 1</h2>
@@ -381,7 +381,7 @@ function bossSound(l,attack){if(!soundOn)return;ensureAudio();if(!audioCtx)retur
 var state='menu',levelIdx=0,lvl=LEVELS[0],time=0,camX=0,camY=0,shake=0;
 var CASTLE_ARENA_Y=-4044,CASTLE_MID_Y=-1740; /* Fase 6: topo e meio do castelo */
 var player,enemies=[],pickups=[],blocks=[],platforms=[],shots=[],eshots=[],particles=[],floaters=[];
-var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=6,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false;
+var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false;
 var dog=null,umbrellasGot=0,dogHint=false,score=0,recordSaved=false,lastRecordId=0;
 var coinsTotal=0,coinsGot=0,allCoins=false,coinsBonusLevels={};
 var heartBonus=false,heartBonusLevels={};
@@ -412,8 +412,8 @@ function enemyDefeated(e){
 }
 var keys={left:false,right:false,jump:false,down:false,punch:false,sandal:false,power:false},pressed={};
 /* sandalhada forte demais: depois de cada golpe ela carrega
-   4 segundos antes de poder usar de novo (botão enchendo) */
-var SANDAL_CD=4,sandalWasCharging=false,sandalHintT=0;
+   6,5 segundos antes de poder usar de novo (botão enchendo) */
+var SANDAL_CD=6.5,sandalWasCharging=false,sandalHintT=0;
 /* voo curto da roupa especial: até 3s subindo com a capa aberta
    segurando pular no ar; soltar desce devagar e pousar recarrega.
    Só nas fases a pé: veículo, mergulho e pipa ficam como estão */
@@ -563,7 +563,7 @@ document.getElementById('bossIntroOverlay').addEventListener('pointerdown',funct
 function startLevel(idx){
  if(typeof savePendingPhaseRecord==='function')savePendingPhaseRecord(true); /* recorde da fase pendente entra com o nome da caixinha ao avançar/rejogar */
  levelIdx=idx;lvl=LEVELS[idx];WORLD_W=LEVEL_W[idx];ensureAudio();var rand=rng(1234+idx*777);
- shells=0;stars=0;powerAmmo=6;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
+ shells=0;stars=0;powerAmmo=4;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
  shots=[];eshots=[];particles=[];floaters=[];helperTimer=2;puddleHint=false;lastEnemyShotAt=-9;
  player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,comboT:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
  platforms=[];pickups=[];blocks=[];enemies=[];
@@ -1149,7 +1149,7 @@ function respawnAtBoss(){
  document.getElementById('loseOverlay').classList.remove('show');
  state='play';winTimer=-1;diedAtBoss=false;
  shots=[];eshots=[];floaters=[];
- powerAmmo=Math.max(powerAmmo,(levelIdx===8||levelIdx===10)?8:6);
+ powerAmmo=Math.max(powerAmmo,4);
  if(levelIdx===1){player.x=WORLD_W-980;player.y=428-64;player.safeX=WORLD_W-980;player.safeY=428-64;}
  else if(levelIdx===5){player.x=170;player.y=CASTLE_ARENA_Y-64;player.safeX=170;player.safeY=CASTLE_ARENA_Y-64;}
  else if(levelIdx===7){player.x=WORLD_W-880;player.y=225;}
@@ -1817,15 +1817,43 @@ function update(dt){
  }
  /* sandalhada: chinelo azul sai do pé do herói, gira voando
     na altura dos inimigos rasteiros e volta para a mão dele;
-    depois do golpe, 4 segundos carregando até liberar de novo */
+    depois do golpe, 6,5 segundos carregando até liberar de novo */
  if(pressed.sandal&&p.sandalCd>0&&winTimer<0&&time-sandalHintT>.7){
    sandalHintT=time;floater(p.x+19,p.y-14,'🩴⏳ '+Math.ceil(p.sandalCd)+'s');}
  if(pressed.sandal&&p.sandalCd<=0&&winTimer<0){
-   p.sandalCd=SANDAL_CD;p.sandalT=.34;sfx('sandal');
+   p.sandalCd=specialSuit?0:SANDAL_CD;p.sandalT=.34;sfx('sandal');
+   /* SANDALHADA PARA TODOS: sai na altura atual do herói (inclusive
+      em cima de plataforma, sem descer para o chão) e mira no
+      inimigo comum mais perto, no ar ou no chão — gaivota, pombo,
+      peixinho, caranguejo rosa/cinza/preto, todos. Sem alvo, voa
+      reta na altura do herói e volta. Tartaruga (casco duro, só
+      pisão) e obstáculos hp99 não são alvo; Peixe-boi e Tubarão
+      mantêm a luta especial deles (arpão/estrela), sem sandália. */
    var sandalX=p.x+19+p.face*32,sandalY=p.y+p.h-18;
-   shots.push({x:sandalX,y:sandalY,startY:sandalY,laneY:levelIdx===5?(bossActive?CASTLE_ARENA_Y-38:p.y+p.h-24):((levelIdx>=6&&levelIdx<=10)?p.y+p.h-24:GROUND_Y-38),
-     vx:p.face*560,vy:0,kind:'sandal',icon:'🩴',life:2.2,age:0,
+   var sBest=null,sBestKind=null,sBestScore=1150;
+   enemies.forEach(function(e){
+     if(!e.alive||e.hp>50||(e.type==='tartaruga'))return;
+     var sdx=(e.x+e.w/2)-(p.x+19),sdy=(e.y+e.h/2)-sandalY;
+     var sScore=Math.abs(sdx)+Math.abs(sdy)*0.55+(sdx*p.face<-30?250:0);
+     if(sScore<sBestScore){sBestScore=sScore;sBest=e;sBestKind='enemy';}
+   });
+   if(boss&&bossActive&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')){
+     var bdx=(boss.x+boss.w/2)-(p.x+19),bdy=(boss.y+boss.h/2)-sandalY;
+     var bScore=Math.abs(bdx)+Math.abs(bdy)*0.55+(bdx*p.face<-30?250:0)-60;
+     if(bScore<sBestScore){sBestScore=bScore;sBest=boss;sBestKind='boss';}
+   }
+   var sVx=p.face*560,sVy=0;
+   if(sBest){
+     var tdx=(sBest.x+sBest.w/2)-sandalX,tdy=(sBest.y+sBest.h/2)-sandalY;
+     var td=Math.max(1,Math.hypot(tdx,tdy));
+     sVx=tdx/td*560;sVy=tdy/td*560;
+     if(tdx!==0)p.face=tdx<0?-1:1;
+     sandalX=p.x+19+p.face*32;
+   }
+   shots.push({x:sandalX,y:sandalY,startY:sandalY,
+     vx:sVx,vy:sVy,kind:'sandal',icon:'🩴',life:2.2,age:0,
      spin:p.face>0?-.5:Math.PI+.5,dir:p.face,returning:false,hitDone:false,
+     target:sBest,targetKind:sBestKind,
      trail:[],trailT:0,sparkT:0});
    burst(sandalX,sandalY,'#bae6fd',7);burst(sandalX,sandalY,'#fde047',5);
  }
@@ -1939,14 +1967,22 @@ function update(dt){
          vx:-s.vx*.14,vy:-26-Math.random()*36,life:.42,
          color:Math.random()<.5?'#fde047':'#ffffff',r:2.4+Math.random()*2.4});}
      if(!s.returning){
-       s.x+=s.vx*dt;
-       var outP=Math.min(1,s.age/.8),dropP=Math.min(1,s.age/.24);
-       var dropE=1-(1-dropP)*(1-dropP);
-       s.y=s.startY+(s.laneY-s.startY)*dropE-Math.sin(outP*Math.PI)*20;
-       if(s.age>=.8)s.returning=true;
+       /* com alvo, acompanha o inimigo no ar ou no chão sem cair
+          para o chão antes; sem alvo, reta na altura do herói */
+       var sTgt=null;
+       if(s.targetKind==='boss'&&boss&&bossActive)sTgt={x:boss.x+boss.w/2,y:boss.y+boss.h/2};
+       else if(s.targetKind==='enemy'&&s.target&&s.target.alive)sTgt={x:s.target.x+s.target.w/2,y:s.target.y+s.target.h/2};
+       if(sTgt){
+         var sdx2=sTgt.x-s.x,sdy2=sTgt.y-s.y,sd2=Math.max(1,Math.hypot(sdx2,sdy2));
+         var steer=Math.min(1,dt*5.5);
+         s.vx+=(sdx2/sd2*560-s.vx)*steer;
+         s.vy+=(sdy2/sd2*560-s.vy)*steer;
+       }
+       s.x+=s.vx*dt;s.y+=s.vy*dt;
+       if(s.age>=(sTgt?1.6:.8))s.returning=true;
        if(!s.hitDone){
          var sBox={x:s.x-34,y:s.y-30,w:68,h:60},sHit=false;
-         blocks.forEach(function(b){if(overlap(sBox,b)){breakBlock(b);sHit=true;}});
+         if(!s.targetKind)blocks.forEach(function(b){if(overlap(sBox,b)){breakBlock(b);sHit=true;}}); /* mirando, passa por cima da plataforma */
          enemies.forEach(function(e){if(e.alive&&overlap(sBox,e)&&!(e.type==='tartaruga'&&e.state==='flipped')){
            if(e.hp>50)sfx('hit');else damageEnemy(e,false,'sandal');sHit=true;}});
          if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')&&winTimer<0&&overlap(sBox,boss)){damageBoss(1);sHit=true;}
@@ -2326,7 +2362,7 @@ function update(dt){
          floater(pk.x,pk.y-18,'❤️ '+maxHearts()+' corações!');
          toast('❤️ Coração extra da fase! Agora tem '+maxHearts()+' corações e renasce sempre com '+maxHearts()+' nessa fase!',3.6);}
        else{p.hp=Math.min(maxHearts(),p.hp+1);floater(pk.x,pk.y-18,'❤️ '+p.hp+'/'+maxHearts()+' corações');}}
-     else if(pk.kind==='power'){powerAmmo+=4;sfx('power');floater(pk.x,pk.y-18,lvl.power+' +4');}
+     else if(pk.kind==='power'){powerAmmo=Math.min(10,powerAmmo+4);sfx('power');floater(pk.x,pk.y-18,lvl.power+' +4');}
      else if(pk.kind==='guardasol'){umbrellasGot++;shells+=3;addScore(100);sfx('checkpoint');floater(pk.x,pk.y-20,'🌂 '+umbrellasGot+'/5 🐚+3');burst(pk.x,pk.y,'#facc15',12);
        if(umbrellasGot>=5)toast('🌂 Todos os guarda-sóis recuperados! Falta o Grande Dourado 🌂✨',2.6);}
      else if(pk.kind==='ossinho'){shells+=3;addScore(30);sfx('coin');floater(pk.x,pk.y-18,'🦴 +30');}
@@ -2336,7 +2372,7 @@ function update(dt){
  blocks.forEach(function(b){b.bump=Math.max(0,b.bump-dt);});
  /* chefão: movimento e ataques com aviso */
  if(boss&&winTimer<0){
-   boss.t+=dt;boss.flash=Math.max(0,boss.flash-dt);
+   boss.t+=dt;boss.flash=Math.max(0,boss.flash-dt);if(boss.invuln>0)boss.flash=Math.floor(boss.invuln*14)%2?.3:0;/* pisca branco invulneravel */
    boss.recover=Math.max(0,(boss.recover||0)-dt);
    if(boss.needAtk){boss.needAtkT-=dt;if(boss.needAtkT<=0)boss.needAtk=false;}
    if(boss.recover>0||boss.needAtk)boss.invuln=Math.max(boss.invuln,.06);
@@ -8043,7 +8079,7 @@ function render(){
  }
  ctx.globalAlpha=1;if(portrait)ctx.restore();camX=rawCamX;camY=rawCamY;
 }
-/* botão da sandalhada enchendo durante os 4s de carregamento:
+/* botão da sandalhada enchendo durante os 6,5s de carregamento:
    preenchimento subindo, contagem regressiva e brilho ao liberar */
 var sandalBtnEl=document.getElementById('sandalBtn'),
     sandalFillEl=document.getElementById('sandalFill'),

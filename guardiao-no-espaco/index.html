@@ -113,7 +113,7 @@
   .ctl .lb { font-size: 13px; margin-top: 1px; letter-spacing: -.02em; white-space: nowrap; line-height: 1.05; }
   #btnSandal .lb { font-size: 10.5px; letter-spacing: -.03em; }
   /* carregamento da sandalhada: o botão vai enchendo de azul de baixo
-     para cima durante os 4s de recarga; cheio = pode usar de novo */
+     para cima durante os 6,5s de recarga; cheio = pode usar de novo */
   #btnSandal { position: relative; overflow: hidden; }
   #btnSandal .charge {
     position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
@@ -646,7 +646,7 @@ let soundOn = true;
 
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
-  onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 14,
+  onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 4,
   invuln: 0, punchT: 0, punchStep: 0, punchComboT: 0, punchBuf: 0,
   sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
   coyote: 0, jumpBuf: 0, runPhase: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y,
@@ -654,8 +654,8 @@ const player = {
 };
 const keys = { left:false, right:false, jump:false };
 /* Sandalhada com carregamento: ela era forte demais no spam, então cada
-   golpe trava o botão por 4 segundos enquanto ele enche de novo. */
-const SANDAL_CD = 4;
+   golpe trava o botão por 6,5 segundos enquanto ele enche de novo. */
+const SANDAL_CD = 6.5;
 let sandalBtnKey = '';
 function updateSandalButton(force) {
   const cd = Math.max(0, player.sandalCd || 0);
@@ -867,7 +867,7 @@ function addEnemy(kind, x, plat) {
 function placePlayerStart() {
   Object.assign(player, {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
-    coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, punchStep: 0, punchComboT: 0, punchBuf: 0,
+    coins: 0, stars: 0, ammo: 4, invuln: 0, punchT: 0, punchStep: 0, punchComboT: 0, punchBuf: 0,
     sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y, groundPlat: null, lastSafePlat: null,
     flyT: FLY_MAX, flying: false, gliding: false, capeUsed: false,
@@ -1549,7 +1549,7 @@ function respawnRetry() {
   $('overlay').classList.add('hidden');
   player.hearts = player.maxHearts = heartsOnRetry();
   player.dead = false; player.vx = 0; player.vy = 0; player.invuln = 2;
-  player.ammo = Math.max(player.ammo, 10);
+  player.ammo = Math.max(player.ammo, 4);
   player.x = checkpointOn ? CHECKPOINT_X + 30 : 120;
   player.y = GROUND_Y - player.h;
   /* inimigo perto do ponto de volta some para não nascer apanhando;
@@ -1576,7 +1576,7 @@ function restartBoss() {
   $('overlay').classList.add('hidden');
   player.hearts = player.maxHearts = heartsOnRetry();
   player.dead = false; player.vx = 0; player.vy = 0; player.invuln = 2;
-  player.ammo = Math.max(player.ammo, 14);
+  player.ammo = Math.max(player.ammo, 4);
   if (cfg().kind === 'bagre' && bagreRaft) {
     /* revanche direto na arena: herói de volta na jangadinha */
     player.x = bagreRaft.baseX + bagreRaft.w / 2 - player.w / 2;
@@ -1945,10 +1945,11 @@ function pressSandal() {
     }
     sfx('clang'); return;
   }
-  player.sandalT = 0.32; player.sandalCd = SANDAL_CD; sfx('sandal');
+  player.sandalT = 0.32; player.sandalCd = specialOutfit ? 0 : SANDAL_CD; sfx('sandal');
   updateSandalButton(true);
   const hb = sandalBox();
-  enemies.forEach(e => { if (!e.dead && overlap(hb, e)) hitEnemy(e, 1, player.dir); });
+  const meleeHit = [];
+  enemies.forEach(e => { if (!e.dead && overlap(hb, e)) { meleeHit.push(e); hitEnemy(e, 1, player.dir); } });
   if (boss && bossStarted && boss.kind === 'sanfoneiro') {
     const ci = ECO_CRYSTALS.findIndex(c => overlap(hb, ecoCrystalBox(c)));
     if (ci >= 0) { ecoHitCrystal(ci); return; }
@@ -1960,13 +1961,13 @@ function pressSandal() {
   }
   if (boss && bossStarted && overlap(hb, bossBox()) && !boss.flying) hitBoss(1, false, 'sandal');
   burst(player.x + player.w / 2 + player.dir * 44, player.y + player.h - 8, '#ffffff', 6, 2.6);
-  throwSandal();   /* e o chinelo azul sai voando, igual ao Guardião da Praia */
+  throwSandal(meleeHit);   /* e o chinelo azul sai voando, igual ao Guardião da Praia */
 }
 
 /* ---------- Poder da sandália, igual ao Guardião da Praia ----------
    Botão Sandalhada / tecla X em TODAS as fases: o chinelo azul sai
    girando com rastro, acerta o inimigo de longe e volta para a mão
-   do herói. Não gasta poder nenhum, mas tem carregamento de 4s entre
+   do herói. Não gasta poder nenhum, mas tem carregamento de 6,5s entre
    golpes (o botão enche mostrando quando libera) e a roupa especial segue com o
    poder ilimitado. No chefão, só machuca na hora certa da luta
    (hitBoss cuida disso: fora da hora bate, faz clang e volta com
@@ -1975,10 +1976,10 @@ function pressSandal() {
    Plaquinha do quiz (coruja) e porta do esconde-esconde (espantalho)
    ficam FORA da mira automática: quem escolhe a resposta/porta é o
    jogador, acertando manualmente — a sandália não decide sozinha. */
-function sandalTargets() {
+function sandalTargets(meleeHit) {
   const list = [];
   enemies.forEach(e => {
-    if (!e.dead && e.state !== 'squash')
+    if (!e.dead && e.state !== 'squash' && !(meleeHit && meleeHit.includes(e)))
       list.push({ kind: 'enemy', ref: e, cx: e.x + e.w / 2, cy: e.y + e.h / 2 });
   });
   if (boss && bossStarted && !boss.dead && boss.state !== 'enter') {
@@ -2009,7 +2010,7 @@ function sandalTargetCenter(t) {
   if (t.kind === 'boss') { const bb = bossBox(); return { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 }; }
   return { x: t.cx, y: t.cy };
 }
-function throwSandal() {
+function throwSandal(meleeHit) {
   if (mode !== 'playing' || sandalShots.length >= 3) return;
   const pcx = player.x + player.w / 2;
   let dir = player.dir < 0 ? -1 : 1;
@@ -2017,11 +2018,11 @@ function throwSandal() {
     dir = (boss.x + boss.w / 2) < pcx ? -1 : 1; player.dir = dir;
   }
   const sx = pcx + dir * 36, sy = player.y + player.h - 20;
-  let best = null, bestScore = 760;
-  sandalTargets().forEach(t => {
+  let best = null, bestScore = 1150;
+  sandalTargets(meleeHit).forEach(t => {
     const dx = t.cx - pcx, dy = t.cy - sy;
-    if (dx * dir < -30) return;
-    const score = Math.abs(dx) + Math.abs(dy) * 0.55 - (t.bonus || 0);
+    /* todos os inimigos, no ar e no chão; atrás só perde a preferência */
+    const score = Math.abs(dx) + Math.abs(dy) * 0.55 - (t.bonus || 0) + (dx * dir < -30 ? 250 : 0);
     if (score < bestScore) { bestScore = score; best = t; }
   });
   let vx = dir * 9.6, vy = 0;
@@ -2032,7 +2033,7 @@ function throwSandal() {
     if (dx !== 0) player.dir = dx < 0 ? -1 : 1;
   }
   sandalShots.push({ x: sx, y: sy, vx, vy, dir, spin: dir > 0 ? -0.5 : Math.PI + 0.5,
-    age: 0, returning: false, target: best, trail: [], trailT: 0, sparkT: 0 });
+    age: 0, returning: false, target: best, ignore: meleeHit || [], trail: [], trailT: 0, sparkT: 0 });
   sfx('sandalThrow');
   burst(sx, sy, '#bae6fd', 6, 2.6); burst(sx, sy, '#ffd93b', 5, 2.4);
 }
@@ -2045,7 +2046,7 @@ function sandalShotHit(s) {
     return true;
   };
   for (const e of enemies) {
-    if (!e.dead && e.state !== 'squash' && overlap(box, e)) {
+    if (!e.dead && e.state !== 'squash' && !(s.age < 0.3 && s.ignore && s.ignore.includes(e)) && overlap(box, e)) {
       landed(); hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
       floater(e.x + e.w / 2, e.y - 18, 'Sandalhada voadora! 🩴💥', '#bae6fd');
       return true;
@@ -2079,7 +2080,7 @@ function sandalShotHit(s) {
     }
     if (overlap(box, bossBox())) { landed(); hitBoss(1, false, 'sandal'); return true; }
   }
-  if (s.age > 0.06) for (const b of blocks) {
+  if (s.age > 0.06 && !s.target) for (const b of blocks) {   // mirando inimigo/chefão, passa por cima da plataforma
     if (!b.broken && !(player.onGround && player.groundPlat === b) && overlap(box, b)) {
       if (b.kind === 'q') { landed(); breakBlock(b); }
       else { b.bump = 0.18; sfx('clang'); burst(b.x + 27, b.y + 27, '#cfd8dc', 5, 2.4); }
@@ -2124,7 +2125,7 @@ function updateSandalShots(dt) {
         s.vy += (dy / d * 9.6 - s.vy) * steer;
       }
       s.x += s.vx; s.y += s.vy;
-      if (s.age >= 0.85) s.returning = true;
+      if (s.age >= (s.target ? 1.6 : 0.85)) s.returning = true;
       else if (sandalShotHit(s)) s.returning = true;
     } else {
       const catchX = player.x + player.w / 2 + (player.dir < 0 ? -12 : 12);
@@ -2259,7 +2260,7 @@ function breakBlock(b) {
   else if (b.content === '?star') { player.stars += 1; floater(cx, cy, '💎 +1', '#bfeaff'); sfx('star'); }
   else if (b.content === '?heart') {
     gainHeart(cx, cy);
-  } else { player.ammo += 6; floater(cx, cy, cfg().pIcon + ' +6', '#fff'); sfx('power'); }
+  } else { player.ammo = Math.min(10, player.ammo + 6); floater(cx, cy, cfg().pIcon + ' +6', '#fff'); sfx('power'); }
   updateHUD();
 }
 function burst(x, y, color, n, sp) {
@@ -2440,7 +2441,7 @@ function collectCheck() {
       if (p.kind === 'heart') {
         gainHeart(p.x, p.y - 30);
       } else {
-        player.ammo += 6; floater(p.x, p.y - 30, cfg().pIcon + ' +6', '#fff'); sfx('power');
+        player.ammo = Math.min(10, player.ammo + 6); floater(p.x, p.y - 30, cfg().pIcon + ' +6', '#fff'); sfx('power');
       }
       updateHUD();
     }
@@ -3284,6 +3285,7 @@ function bossAttackDone() {
 }
 function hitBoss(dmg, lasso, source) {
   if (!boss || boss.dead || boss.state === 'enter') return false;
+  if (boss.invulnT > 0) return false; /* invulneravel 1,2s piscando branco */
   if (bossGuarded()) { bossGuardClang(); return false; }
   /* Cangaceiro Rei: o duelo é nos alvos — bater nele direto não adianta */
   if (boss.kind === 'cangaceiro' && source !== 'target') {
@@ -3327,7 +3329,7 @@ function hitBoss(dmg, lasso, source) {
     return;
   }
   const revengeMove = (b.state === 'warn' && b.next) ? b.next : null;   // interrompeu o aviso? ele manda esse golpe
-  b.hp -= dmg; b.flash = 0.2; b.powerGuard = 3.4; bossSfx('hurt'); sfx('hit');
+  b.hp -= dmg; b.flash = 0.2; b.invulnT = 1.2; b.powerGuard = 3.4; bossSfx('hurt'); sfx('hit');
   burst(b.x + b.w / 2, b.y + b.h / 2, '#ffd93b', 16, 4.4);
   updateHUD();
   if (b.hp <= 0) {
@@ -4597,6 +4599,7 @@ function updateBoss(dt) {
   ensureBossPowerPickup();   // poder baixo na luta: recarga aparece na arena
   const b = boss;
   b.flash = Math.max(0, b.flash - dt);
+  if (b.invulnT > 0) { b.invulnT = Math.max(0, b.invulnT - dt); b.flash = Math.floor(b.invulnT * 14) % 2 ? 0.22 : 0; } /* pisca branco */
   b.clangT = Math.max(0, b.clangT - dt);
   b.powerGuard = Math.max(0, (b.powerGuard || 0) - dt);
   b.ph += dt;

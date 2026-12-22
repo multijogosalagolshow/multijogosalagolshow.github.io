@@ -107,7 +107,7 @@
   .ctl .ic { font-size: 30px; line-height: 1; }
   .ctl .lb { font-size: 13px; margin-top: 1px; letter-spacing: -.02em; white-space: nowrap; line-height: 1.05; }
   #btnSandal .lb { font-size: 11.5px; }
-  /* Recarga da sandalhada (4s): o azul sobe enchendo o botão; cheio = pronta */
+  /* Recarga da sandalhada (6,5s): o azul sobe enchendo o botão; cheio = pronta */
   #btnSandal { position: relative; overflow: hidden; isolation: isolate; }
   #btnSandal::before {
     content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 100%; z-index: 0;
@@ -469,7 +469,7 @@
     </div>
     <div class="pad" id="padAct">
       <button class="ctl med" id="btnPower" type="button" aria-label="Poder"><span class="ic" id="powerBtnIcon">🍎</span><span class="lb">Poder</span></button>
-      <button class="ctl med" id="btnSandal" type="button" aria-label="Jogar a sandália voadora nos inimigos de longe (recarrega em 4 segundos)"><span class="ic">🩴</span><span class="lb">Sandalhada</span></button>
+      <button class="ctl med" id="btnSandal" type="button" aria-label="Jogar a sandália voadora nos inimigos de longe (recarrega em 6,5 segundos)"><span class="ic">🩴</span><span class="lb">Sandalhada</span></button>
       <button class="ctl med" id="btnPunch" type="button" aria-label="Soco"><span class="ic">✊</span><span class="lb">Soco</span></button>
       <button class="ctl big" id="btnJump" type="button" aria-label="Pular"><span class="ic">⬆</span><span class="lb">Pular</span></button>
     </div>
@@ -711,7 +711,7 @@ let soundOn = true;
 
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
-  onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 14,
+  onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 4,
   invuln: 0, punchT: 0, punchStep: 0, punchNext: 0, punchDur: 0.22, punchBuf: 0, punchComboUntil: -1,
   sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
   coyote: 0, jumpBuf: 0, runPhase: 0, dead: false, lastSafeX: 120,
@@ -1068,7 +1068,7 @@ function buildLevel(idx) {
   /* Jogador */
   Object.assign(player, {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
-    coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, punchStep: 0, punchNext: 0, punchDur: 0.22,
+    coins: 0, stars: 0, ammo: 4, invuln: 0, punchT: 0, punchStep: 0, punchNext: 0, punchDur: 0.22,
     punchBuf: 0, punchComboUntil: -1, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120,
     flyT: FLY_MAX, flying: false, gliding: false, flewAir: false,
@@ -1538,7 +1538,7 @@ function respawnRetry() {
   $('overlay').classList.add('hidden');
   player.hearts = respawnHeartCount(); player.maxHearts = respawnHeartCount();
   player.dead = false; player.vx = 0; player.vy = 0; player.invuln = 2;
-  player.ammo = Math.max(player.ammo, 10);
+  player.ammo = Math.max(player.ammo, 4);
   player.x = checkpointOn ? CHECKPOINT_X + 30 : 120;
   player.y = GROUND_Y - player.h;
   enemies.forEach(e => {
@@ -1561,7 +1561,7 @@ function restartBoss() {
   $('overlay').classList.add('hidden');
   player.hearts = respawnHeartCount(); player.maxHearts = respawnHeartCount();
   player.dead = false; player.vx = 0; player.vy = 0; player.invuln = 2;
-  player.ammo = Math.max(player.ammo, 14);
+  player.ammo = Math.max(player.ammo, 4);
   if (cfg().kind === 'bagre' && bagreRaft) {
     /* revanche direto na arena: herói de volta na jangadinha */
     player.x = bagreRaft.baseX + bagreRaft.w / 2 - player.w / 2;
@@ -1824,7 +1824,7 @@ function pressPunch() {
    Balanceamento: depois de cada arremesso ela recarrega por 4
    segundos (botão enchendo de azul + barrinha sobre a cabeça do
    herói), para não ficar roubada jogando sem parar de longe. */
-const SANDAL_COOLDOWN = 4;   /* segundos de carregamento entre sandalhadas */
+const SANDAL_COOLDOWN = 6.5;   /* segundos de carregamento entre sandalhadas */
 const SANDAL_BOSS_OBJECTS = ['espantalho', 'cangaceiro', 'coruja', 'sanfoneiro'];
 function sandalBossObjects() {
   if (!boss || !bossStarted || boss.dead) return [];
@@ -1887,11 +1887,11 @@ function pressSandal() {
   const sx = pcx + dir * 36, sy = player.y + player.h - 20;
   /* mira no inimigo (ou no alvo/chefão) mais perto na frente, para a
      sandália acertar de longe mesmo em quem voa ou fica em plataforma */
-  let best = null, bestScore = 740;
+  let best = null, bestScore = 1150;
   const consider = (kind, obj, box) => {
     const dx = box.x + box.w / 2 - pcx, dy = box.y + box.h / 2 - sy;
-    if (dx * dir < -30) return;
-    const score = Math.abs(dx) + Math.abs(dy) * 0.55;
+    /* todos os inimigos, no ar e no chão; atrás só perde a preferência */
+    const score = Math.abs(dx) + Math.abs(dy) * 0.55 + (dx * dir < -30 ? 250 : 0);
     if (score < bestScore) { bestScore = score; best = { kind, obj, box }; }
   };
     enemies.forEach(e => { if (!e.dead && e.state !== 'squash' && e.state !== 'knockDead') consider('enemy', e, e); });
@@ -1906,7 +1906,7 @@ function pressSandal() {
       if (dx !== 0) player.dir = dx < 0 ? -1 : 1;
     }
   }
-  player.sandalT = 0.34; player.sandalCd = SANDAL_COOLDOWN; sfx('sandalThrow'); updateSandalButton();
+  player.sandalT = 0.34; player.sandalCd = specialOutfit ? 0 : SANDAL_COOLDOWN; sfx('sandalThrow'); updateSandalButton();
   sandalShots.push({
     x: sx, y: sy, vx, vy, dir, spin: dir > 0 ? -0.5 : Math.PI + 0.5, age: 0,
     returning: false, hitDone: false, target: best, trail: [], trailT: 0, sparkT: 0,
@@ -1944,7 +1944,7 @@ function sandalShotHit(s) {
   }
   const bb = sandalBossBodyBox();
   if (bb && overlap(box, bb)) { landed(); hitBoss(1, false, 'sandal'); return true; }
-  if (s.age > 0.06) for (const b of blocks) {
+  if (s.age > 0.06 && !s.target) for (const b of blocks) {   // mirando inimigo/chefão, passa por cima da plataforma
     if (!b.broken && overlap(box, b)) {
       if (b.kind === 'q') breakBlock(b);
       else { b.bump = 0.18; sfx('clang'); burst(b.x + 27, b.y + 27, '#cfd8dc', 5, 2.4); }
@@ -2125,7 +2125,7 @@ function breakBlock(b) {
     else { player.coins += 10; floater(cx, cy, '+10 🪙', '#ffd93b'); }
     sfx('heart');
   } else if (specialOutfit) { floater(cx, cy, '⚡ ∞', '#4cc9f0'); sfx('power'); }
-  else { player.ammo += 6; floater(cx, cy, cfg().pIcon + ' +6', '#fff'); sfx('power'); }
+  else { player.ammo = Math.min(10, player.ammo + 6); floater(cx, cy, cfg().pIcon + ' +6', '#fff'); sfx('power'); }
   updateHUD();
 }
 function burst(x, y, color, n, sp) {
@@ -2309,7 +2309,7 @@ function collectCheck() {
       } else if (specialOutfit) {
         floater(p.x, p.y - 30, '⚡ ∞', '#4cc9f0'); sfx('power');
       } else {
-        player.ammo += 6; floater(p.x, p.y - 30, cfg().pIcon + ' +6', '#fff'); sfx('power');
+        player.ammo = Math.min(10, player.ammo + 6); floater(p.x, p.y - 30, cfg().pIcon + ' +6', '#fff'); sfx('power');
       }
       updateHUD();
     }
@@ -3063,6 +3063,7 @@ function bossAttackDone() {
 }
 function hitBoss(dmg, lasso, source) {
   if (!boss || boss.dead || boss.state === 'enter') return false;
+  if (boss.invulnT > 0) return false; /* invulneravel 1,2s piscando branco */
   if (bossGuarded()) { bossGuardClang(); return false; }
   /* Cangaceiro Mira-Boa: o duelo é nos alvos — bater nele direto não adianta */
   if (boss.kind === 'cangaceiro' && source !== 'target') {
@@ -3101,7 +3102,7 @@ function hitBoss(dmg, lasso, source) {
     return;
   }
   const revengeMove = (b.state === 'warn' && b.next) ? b.next : null;   // interrompeu o aviso? ele manda esse golpe
-  b.hp -= dmg; b.flash = 0.2; b.powerGuard = 3.4; bossSfx('hurt'); sfx('hit');
+  b.hp -= dmg; b.flash = 0.2; b.invulnT = 1.2; b.powerGuard = 3.4; bossSfx('hurt'); sfx('hit');
   burst(b.x + b.w / 2, b.y + b.h / 2, '#ffd93b', 16, 4.4);
   updateHUD();
   if (b.hp <= 0) {
@@ -4210,6 +4211,7 @@ function updateBoss(dt) {
   if (!boss || mode === 'bossIntro') return;   // apresentação: chefão parado
   const b = boss;
   b.flash = Math.max(0, b.flash - dt);
+  if (b.invulnT > 0) { b.invulnT = Math.max(0, b.invulnT - dt); b.flash = Math.floor(b.invulnT * 14) % 2 ? 0.22 : 0; } /* pisca branco */
   b.clangT = Math.max(0, b.clangT - dt);
   b.powerGuard = Math.max(0, (b.powerGuard || 0) - dt);
   b.ph += dt;
@@ -6063,7 +6065,7 @@ function drawPlayer() {
     ctx.fillStyle = '#ffe3e3'; ctx.fillText(flyTxt, cx, by - 12);
   }
   if (mode === 'playing' && p.sandalCd > 0) {
-    /* barrinha de carregamento da sandalhada sobre a cabeça: enche em 4s */
+    /* barrinha de carregamento da sandalhada sobre a cabeça: enche em 6,5s */
     const charge = clamp(1 - p.sandalCd / SANDAL_COOLDOWN, 0, 1);
     const bw = 56, bx = cx - bw / 2, by = feetY - 130;
     rr(bx - 2, by - 2, bw + 4, 11, 6);
