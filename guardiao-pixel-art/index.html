@@ -534,7 +534,9 @@ var sfx={
   jump:function(){tone(380,720,0.16,"sine",0.09)},
   shell:function(n){var f=880+(n%8)*80;tone(f,f*1.5,0.12,"sine",0.08);tone(f*2,f*2,0.08,"sine",0.03,0.03)},
   stomp:function(){tone(430,90,0.16,"triangle",0.11)},
-  punch:function(){tone(760,190,0.09,"sawtooth",0.045)},
+  punch:function(n){var f=n===3?520:n===2?660:760;
+    tone(f,150,0.09,"sawtooth",0.045);
+    if(n===3)tone(180,70,0.14,"square",0.07,0.02)},
   bump:function(){tone(170,115,0.1,"triangle",0.08)},
   blockBreak:function(){tone(220,70,0.2,"square",0.08);tone(880,1320,0.14,"triangle",0.07,0.05)},
   power:function(){tone(660,660,0.1,"triangle",0.08);tone(880,880,0.1,"triangle",0.08,0.09);tone(1320,1320,0.16,"triangle",0.08,0.18)},
@@ -1759,7 +1761,7 @@ function buildLevel14(){
 
 function newHero(x,y){
   return {x:x,y:(y==null?GY:y)-85,w:51,h:85,vx:0,vy:0,facing:1,grounded:true,coyote:0,jumpBuffer:0,
-    jumping:false,runPhase:0,punch:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,
+    jumping:false,runPhase:0,punch:0,punchCd:0,punchStage:1,punchDur:0.2,comboStage:0,comboT:0,sandalCd:0,sandalT:0,powerCd:0,
     invincible:0,squash:0,skid:false,inPuddle:false,splashT:0,trampT:0,flyT:3,flying:false,gliding:false,slipT:0,slipDir:1,berimbauT:0,apitoT:0,remoT:0,floresT:0,buzioT:0,lanternaT:0,campainhaT:0,pandeiroT:0,dendeT:0,flashT:0,fitinhaT:0,rowPhase:0};
 }
 function resetGame(lv){
@@ -2222,13 +2224,54 @@ function checkSuit(){
   if(enemies.some(function(e){return e.alive}))return;
   grantSuit("enemies");
 }
-function defeatEnemy(e,byPunch){
+function enemyHasSupport(x,feet,w){
+  /* apoio firme embaixo do centro do inimigo: chão, plataforma
+     ou caixa com o topo na altura dos pés dele */
+  var cx=x+w/2,lists=[grounds,platforms,blocks],li,oi,o;
+  for(li=0;li<lists.length;li++)for(oi=0;oi<lists[li].length;oi++){o=lists[li][oi];
+    if(cx>o.x+6&&cx<o.x+o.w-6&&Math.abs(o.y-feet)<=34)return true}
+  return false;
+}
+function comboKnockback(e){
+  /* 3º soco do combo (gancho) em inimigo comum que SOBREVIVEU
+     ao golpe (ex.: forte de 2 golpes trincado): empurra para
+     trás até 110px, deslizando. O empurrão é justo: para antes
+     de caixa/parede, da borda do mundo/arena e da beirada do
+     chão/plataforma onde ele está — nunca joga o bicho no
+     abismo nem dentro de bloco. Quem o soco não afeta (casca
+     dura, espinhos, tartaruga) nem entra aqui: o dano dele
+     continua sendo só sandalhada/poder, como sempre. */
+  if(!e.alive||e.fly>0||e.squash>0)return;
+  var dir=hero.facing,feet=e.y+e.h,want=110,safe=0,d,nx,bi,blocked;
+  var supported=enemyHasSupport(e.x,feet,e.w);
+  for(d=10;d<=want;d+=10){
+    nx=e.x+dir*d;
+    if(nx<36||nx+e.w>WORLD_W-36)break;
+    if(bossActive&&boss&&level===13&&
+       (nx<boss.arenaLeft+24||nx+e.w>boss.arenaRight-24))break;
+    blocked=false;
+    for(bi=0;bi<blocks.length;bi++)
+      if(overlap({x:nx+4,y:e.y+6,w:e.w-8,h:e.h-10},blocks[bi])){blocked=true;break}
+    if(blocked)break;
+    if(supported&&!enemyHasSupport(nx,feet,e.w))break;
+    safe=d;
+  }
+  if(safe<24)return; /* encostado na parede/beirada: não empurra */
+  e.kbLeft=safe;e.kbDir=dir;e.kbT=0.24;
+  shake=Math.max(shake,0.16);
+  burst(e.x+e.w/2,e.y+e.h/2,["#ffd32a","#ffffff"],12,200,460);
+  dust(e.x+e.w/2-dir*e.w/2,feet,5);
+}
+function defeatEnemy(e,byPunch,comboStage){
   /* bicho que morre some de vez: achata com estrelinhas (pisão) ou
      voa girando (soco/sandália/coco), desvanece e não fica corpo
-     parado na fase — o desenho só dura o tempo dessa animação */
+     parado na fase — o desenho só dura o tempo dessa animação.
+     No 3º soco do combo ele voa mais longe para trás (knockback
+     visível); o dano continua o mesmo de um soco comum. */
   e.alive=false;shake=Math.max(shake,0.1);sfx.stomp();
   shellCount+=2;score+=30;floater(e.x+e.w/2,e.y-16,"+2 conchas","#ff8fb8");
-  if(byPunch){e.fly=0.75;e.vx=hero.facing*560;e.vy=-580}else e.squash=0.55;
+  if(byPunch&&comboStage===3){e.fly=0.85;e.vx=hero.facing*800;e.vy=-640;shake=Math.max(shake,0.18)}
+  else if(byPunch){e.fly=0.75;e.vx=hero.facing*560;e.vy=-580}else e.squash=0.55;
   if(e.kind==="gull")burst(e.x+37,e.y+22,["#ffffff","#d7e6f2","#ffd32a"],16,160,420);
   else burst(e.x+38,e.y+24,["#ff4757","#ff9f1a","#ffffff","#ffd32a"],16,190);
   checkSuit();
@@ -3124,6 +3167,7 @@ function update(dt){
   if(hero.y<40){hero.y=40;if(hero.vy<0)hero.vy=0}
 
   hero.punchCd-=dt;hero.powerCd-=dt;hero.sandalCd-=dt;
+  if(hero.comboT>0)hero.comboT-=dt;
   if(hero.punch>0)hero.punch-=dt;
   if(hero.sandalT>0)hero.sandalT-=dt;
   if(hero.berimbauT>0)hero.berimbauT-=dt;
@@ -3142,12 +3186,31 @@ function update(dt){
     hero.rowPhase+=Math.abs(hero.vx)*dt*0.022;
     if(Math.random()<0.55)burst(hero.x+26-hero.facing*64,WATER_Y+4,["#bdf1ff","#ffffff"],2,110,380);
   }
-  if(input.punchPressed&&hero.punchCd<=0&&winTimer<0){
-    hero.punch=0.22;hero.punchCd=0.36;sfx.punch();
+  /* combo de soco: apertar soco repetido (Z, toque ou botão do
+     controle, todos disparam punchPressed) faz direto → cruzado
+     → gancho, cada um com animação própria. Sem recarga: cada
+     aperto sai na hora e pode interromper a animação anterior.
+     A janela para encadear é de 0,65s após o último soco; passou
+     disso, volta ao direto. Depois do gancho, o próximo aperto
+     recomeça o combo. Dano de cada soco = soco comum de sempre
+     (1 golpe; forte de 2 golpes trinca no 1º e cai no 2º, casca
+     dura/espinhos continuam imunes ao soco) e os três quebram
+     blocos/caixas igual. O 3º empurra o inimigo comum para trás
+     (comboKnockback / voo mais longe ao derrotar). Chefão: o
+     damageBoss continua com a invulnerabilidade do ciclo
+     apanha → tonto → aviso → ataque, então o combo acerta no
+     máximo 1 dano por janela vulnerável, igual a um soco só. */
+  if(input.punchPressed&&winTimer<0){
+    var comboStage=hero.comboT>0?(hero.comboStage%3)+1:1;
+    hero.comboStage=comboStage;hero.comboT=0.65;
+    hero.punchStage=comboStage;
+    hero.punchDur=comboStage===3?0.26:0.2;
+    hero.punch=hero.punchDur;hero.punchCd=0;sfx.punch(comboStage);
     var fist={x:hero.facing>0?hero.x+hero.w-8:hero.x-70,y:hero.y-40,w:78,h:130};
     for(i=0;i<blocks.length;i++)if(overlap(fist,blocks[i]))breakBlock(blocks[i]);
     for(i=0;i<enemies.length;i++){e=enemies[i];
       if(e.alive&&e.squash<=0&&e.fly<=0&&overlap(fist,e)){
+        var hpBeforePunch=e.hp||1;
         if(e.kind==="turtle")turtleHit(e,false);
         else if(e.kind==="crab"){
           /* casca dura: soco nao mata, so sandalhada ou coco */
@@ -3172,7 +3235,10 @@ function update(dt){
         else if(e.kind==="jacare10"&&(e.hp||1)>1)crackGator(e);
         else if(e.kind==="aranha"&&(e.hp||1)>1)crackAranha(e);
         else if((e.kind==="morcego"||e.kind==="cockroach"||e.kind==="moreia")&&(e.hp||1)>1){if(e.kind==="morcego")crackMorcego(e);else if(e.kind==="moreia")crackMoreia(e);else crackBarata(e);}
-        else defeatEnemy(e,true);}}
+        else defeatEnemy(e,true,comboStage);
+        /* gancho em quem sobreviveu trincado: empurrão para trás.
+           Imune ao soco (hp não caiu) não é empurrado. */
+        if(comboStage===3&&e.alive&&(e.hp||1)<hpBeforePunch)comboKnockback(e);}}
     if(boss&&bossActive&&overlap(fist,boss))damageBoss();
   }
   /* sandalhada: chinelo azul gira, acerta de longe e volta; carrega 4s */
@@ -3522,6 +3588,17 @@ function update(dt){
     if(e.squash>0){e.squash-=dt;if(e.squash<=0)e.alive=false;continue}
     if(e.fly>0){e.fly-=dt;e.vy+=1800*dt;e.x+=e.vx*dt;e.y+=e.vy*dt;if(e.fly<=0)e.alive=false;continue}
     if(!e.alive)continue;
+    if(e.kbLeft>0){
+      /* deslize do gancho: anda junto o x e o baseX, para a
+         patrulha dele continuar do lugar novo sem teleportar
+         de volta; a distância já foi limitada no acerto */
+      e.kbT-=dt;
+      var kbStep=e.kbT<=0?e.kbLeft:Math.min(e.kbLeft,620*dt);
+      e.x+=e.kbDir*kbStep;
+      if(e.baseX!=null)e.baseX+=e.kbDir*kbStep;
+      e.kbLeft-=kbStep;
+      if(Math.random()<0.7)dust(e.x+e.w/2,e.y+e.h,1);
+    }
     if(level===13&&e.dizzy>0){e.dizzy-=dt;e.warn=0;
       if(Math.random()<0.4)burst(e.x+e.w/2+(Math.random()-0.5)*50,e.y+8,["#ffd32a","#ffffff"],1,90,340);
       continue}
@@ -16139,7 +16216,9 @@ function drawHero(){
   var walking=hero.grounded&&Math.abs(hero.vx)>28,walkPhase=hero.runPhase;
   var airborne=!hero.grounded,rising=airborne&&hero.vy<-40;
   var punching=hero.punch>0;
-  var punchExt=punching?Math.sin((.22-Math.min(.22,hero.punch))/.22*Math.PI):0;
+  var punchStage=hero.punchStage||1;
+  var punchDur=hero.punchDur||0.2;
+  var punchExt=punching?Math.sin((punchDur-Math.min(punchDur,hero.punch))/punchDur*Math.PI):0;
   /* vestindo a roupa especial: giro com pulinho e braço para
      cima, igual em todas as fases (suitFx vem do grantSuit) */
   var suitP=suitFx>0?clamp(1-suitFx/2.6,0,1):1;
@@ -16157,7 +16236,9 @@ function drawHero(){
   var vehicle=bike10?'bike':mounted9?'burro':(lagoon9?'pato':null);
   var sandalExt=hero.sandalT>0?Math.sin((.34-Math.min(.34,hero.sandalT))/.34*Math.PI):0;
   var bob=walking?Math.abs(Math.sin(walkPhase))*4.6:Math.sin(elapsed*2.4)*1.7;
-  var lean=(walking?.04:.015)-punchExt*.04+(rising?-.03:(airborne?.05:0))-(hero.skid?.16:0);
+  /* tronco acompanha o combo: direto/cruzado inclinam para
+     frente, gancho arqueia um pouquinho para trás ao subir */
+  var lean=(walking?.04:.015)+(punching?punchExt*(punchStage===2?.075:punchStage===1?.045:-.025):-punchExt*.04)+(rising?-.03:(airborne?.05:0))-(hero.skid?.16:0);
   ctx.save();
   /* burrinho: sentado na sela (46 acima); pedalinho: sentado no banco,
      um pouco para trás, quadril no assento e pés nos pedais */
@@ -16524,8 +16605,18 @@ function drawHero(){
   /* braço de trás, mais escuro, atrás do tronco */
   var bShX = -23, bShY = -93, bElX, bElY, bHandX, bHandY;
   if (punching) {
-    /* guarda: punho de trás levantado na frente do peito */
-    bElX = bShX - 6; bElY = bShY + 20; bHandX = -12; bHandY = -74;
+    /* guarda do combo, sempre abaixo do queixo (rosto livre):
+       direto = punho na frente do peito; cruzado = braço de trás
+       puxado para trás dando força; gancho = guarda baixa */
+    if (punchStage === 2) {
+      bElX = bShX - 10 - punchExt * 4; bElY = bShY + 22;
+      bHandX = -12 - punchExt * 14; bHandY = -74 + punchExt * 8;
+    } else if (punchStage === 3) {
+      bElX = bShX - 7; bElY = bShY + 24;
+      bHandX = -12 - punchExt * 2; bHandY = -74 + punchExt * 16;
+    } else {
+      bElX = bShX - 6; bElY = bShY + 20; bHandX = -12; bHandY = -74;
+    }
   } else if (diving) {
     bElX = bShX - 12; bElY = bShY + 24; bHandX = bShX - 4; bHandY = bShY + 46;
   } else if (vehicle === 'burro') {
@@ -16765,14 +16856,30 @@ function drawHero(){
   /* ---------- braço da frente (tatuado) ---------- */
   var fShX = 23, fShY = -93, fElX, fElY, fHandX, fHandY;
   if (punching) {
-    /* soco que sai para frente e sobe até o punho no alto, como no estudo */
-    var pAng = 1.28 - punchExt * 2.66;
-    var pReach = 50 + punchExt * 9;
-    fHandX = fShX + Math.cos(pAng) * pReach;
-    fHandY = fShY + Math.sin(pAng) * pReach;
-    var bend = (1 - punchExt) * 9;
-    fElX = (fShX + fHandX) / 2 + Math.sin(pAng) * bend + 2;
-    fElY = (fShY + fHandY) / 2 - Math.cos(pAng) * bend;
+    /* combo de 3 socos no braço da frente (tatuado), punho sempre
+       longe do rosto (face vai até x≈33; o punho estendido fica
+       em x≈58-68, na altura do peito/queixo):
+       1 direto: reto para frente, braço quase esticado;
+       2 cruzado: sai atravessado na frente do peito e varre
+         em arco até a frente, cotovelo aberto para baixo;
+       3 gancho: sai de baixo, perto da cintura, e sobe em arco
+         até a altura do queixo, cotovelo dobrado embaixo. */
+    if (punchStage === 2) {
+      fHandX = -4 + punchExt * 70;
+      fHandY = -78 - punchExt * 10 - Math.sin(punchExt * Math.PI) * 4;
+      fElX = 6 + punchExt * 30;
+      fElY = -58 - punchExt * 14;
+    } else if (punchStage === 3) {
+      fHandX = 30 + punchExt * 28;
+      fHandY = -50 - punchExt * punchExt * 64;
+      fElX = 24 + punchExt * 12;
+      fElY = -38 - punchExt * 34;
+    } else {
+      fHandX = 34 + punchExt * 34;
+      fHandY = -84 - punchExt * 3;
+      fElX = 28 + punchExt * 18;
+      fElY = -70 - punchExt * 8;
+    }
   } else if (diving) {
     /* braço da frente esticado nadando, com braçada suave */
     var strokePh = Math.sin(time * 4.4);
@@ -16822,7 +16929,7 @@ function drawHero(){
   }
 
   /* punho (dourado e brilhando com o Soco Forte) */
-  var fistR = punching ? 11 : 9;
+  var fistR = punching ? (punchStage === 3 ? 12.5 : 11) : 9;
   if (punching) {
     var glowR = fistR + 14 + Math.sin(time * 7) * 3.4;
     var fg = ctx.createRadialGradient(fHandX, fHandY, 3, fHandX, fHandY, glowR);
@@ -16844,11 +16951,22 @@ function drawHero(){
     ellipsePath(fHandX - fistR * 0.34, fHandY - fistR * 0.3, 2.2, 2.2); ctx.fill();
   }
   if (punching && punchExt > 0.45) {
+    /* linhas de velocidade na direção de cada soco: direto
+       horizontais atrás do punho, cruzado diagonais varrendo,
+       gancho verticais embaixo do punho que sobe */
     ctx.strokeStyle = "rgba(255,214,64,.95)"; ctx.lineWidth = 3.6;
     for (var li = -1; li <= 1; li++) {
       ctx.beginPath();
-      ctx.moveTo(fHandX + li * 10, fHandY - 13);
-      ctx.lineTo(fHandX + li * 15, fHandY - 26 - punchExt * 8);
+      if (punchStage === 3) {
+        ctx.moveTo(fHandX + li * 10, fHandY + 14);
+        ctx.lineTo(fHandX + li * 15, fHandY + 28 + punchExt * 8);
+      } else if (punchStage === 2) {
+        ctx.moveTo(fHandX - 14, fHandY + li * 11 - 6);
+        ctx.lineTo(fHandX - 32 - punchExt * 8, fHandY + li * 15 + 6);
+      } else {
+        ctx.moveTo(fHandX - 15, fHandY + li * 10);
+        ctx.lineTo(fHandX - 33 - punchExt * 10, fHandY + li * 10);
+      }
       ctx.stroke();
     }
     drawSparkleShape(fHandX + 15, fHandY - 17, 10, "#fff3b0");
@@ -16856,7 +16974,8 @@ function drawHero(){
   }
 
   /* ---------- cabeça grande de desenho, rosto da capa, três quartos ---------- */
-  var headTilt = punching ? -0.07 : (walking ? Math.sin(walkPhase * 2) * 0.02 : 0);
+  var headTilt = punching ? punchExt * (punchStage === 2 ? 0.06 : punchStage === 1 ? 0.03 : -0.08)
+    : (walking ? Math.sin(walkPhase * 2) * 0.02 : 0);
   ctx.save();
   ctx.translate(2, -104); ctx.rotate(headTilt); ctx.translate(-2, 104);
   /* pescoço curto e forte */

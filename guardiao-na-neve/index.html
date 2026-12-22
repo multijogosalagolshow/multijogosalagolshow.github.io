@@ -610,6 +610,18 @@ let soundOn = true;
 /* carregamento da sandalhada: depois de cada golpe, 4 segundos sem
    poder usar de novo (o botão vai enchendo até liberar) */
 const SANDAL_CD = 4;
+/* Combo de soco: apertar soco repetido faz direto -> cruzado -> gancho,
+   sem recarga. Cada soco pode sair 0,15s depois do anterior (a animação
+   de recuperação é cortada pelo próximo, igual a jogo de luta) e a janela
+   para continuar a sequência é de 0,65s contados da largada do soco
+   anterior; passou disso, volta para o direto. Depois do gancho, o
+   próximo soco já recomeça o combo, sem espera extra. Dano de cada soco
+   continua 1, igual ao soco comum de antes. */
+const PUNCH_DUR = [0.22, 0.24, 0.30];   // direto, cruzado, gancho
+const PUNCH_NEXT = 0.15;
+const PUNCH_COMBO_WINDOW = 0.65;
+const PUNCH_KNOCK = 66;                 // empurrão do gancho (px), com limite seguro
+const PUNCH_KNOCK_T = 0.24;             // tempo deslizando para trás
 /* voo curto da roupa especial: segurar o pular no ar sobe voando com a
    capa aberta por até 3 segundos; soltar (ou acabar o voo) desce
    RÁPIDO, normal, sem planagem/descida devagar (igual ao HD), e
@@ -618,7 +630,8 @@ const FLY_MAX = 3;
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
   onGround: false, hearts: 3, maxHearts: 3, coins: 0, stars: 0, ammo: 14,
-  invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
+  invuln: 0, punchT: 0, punchStep: 0, punchChain: 0, punchComboT: 0, punchDur: PUNCH_DUR[0],
+  sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0, hurtT: 0, stompT: 0,
   coyote: 0, jumpBuf: 0, runPhase: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y,
   flyT: FLY_MAX, flying: false, gliding: false, capeOn: false,
   groundPlat: null,
@@ -778,6 +791,7 @@ function addEnemy(kind, x, plat) {
     baseX: x, baseY: y,
     hp: d.hp, dir: -1, vx: 0, vy: 0, state: 'patrol', t: hash(x * 3) * 2,
     ph: hash(x * 7) * 6.28, dead: false, flash: 0, warned: false,
+    kbT: 0, kbVx: 0, kbLeft: 0, kbDir: 1,
   };
   enemies.push(e);
   return e;
@@ -868,7 +882,8 @@ function buildRioGelado() {
 function placePlayerStart() {
   Object.assign(player, {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
-    coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
+    coins: 0, stars: 0, ammo: 14, invuln: 0, punchT: 0, punchStep: 0, punchChain: 0, punchComboT: 0,
+    punchDur: PUNCH_DUR[0], sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120, lastSafeY: GROUND_Y, groundPlat: null,
     flyT: FLY_MAX, flying: false, gliding: false, capeOn: false,
   });
@@ -1139,6 +1154,7 @@ function unlockSpecialOutfit() {
   player.maxHearts = heartCap();
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   player.powerCd = 0;
+  player.punchT = 0; player.punchChain = 0; player.punchComboT = 0;
   player.flyT = FLY_MAX; player.flying = false; player.gliding = false; player.capeOn = false;
   player.invuln = Math.max(player.invuln, OUTFIT_SHOW_DUR + 0.8);
   outfitShowT = OUTFIT_SHOW_DUR;
@@ -1235,6 +1251,7 @@ function beginPlay() {
   $('story').classList.add('hidden');
   keys.left = keys.right = keys.jump = false;
   player.jumpBuf = 0;
+  player.punchT = 0; player.punchChain = 0; player.punchComboT = 0;
   mode = 'playing';
   $('controls').classList.remove('hidden');
   resize();
@@ -1635,8 +1652,17 @@ function sandalBox() {  // mesmo alcance da sandalhada das Colinas
   return { x: player.dir > 0 ? cx - 4 : cx - 72, y: feet - 36, w: 76, h: 38 };
 }
 function pressPunch() {
-  if (mode !== 'playing' || outfitShowT > 0 || player.punchT > 0.12) return;
-  player.punchT = 0.3; sfx('punch');
+  if (mode !== 'playing' || outfitShowT > 0 || player.punchT > player.punchDur - PUNCH_NEXT) return;
+  /* direto -> cruzado -> gancho; janela vencida ou combo fechado volta ao direto */
+  const step = player.punchComboT > 0 ? player.punchChain % 3 : 0;
+  player.punchStep = step;
+  player.punchChain = step + 1;
+  player.punchComboT = PUNCH_COMBO_WINDOW;
+  player.punchDur = PUNCH_DUR[step];
+  player.punchT = player.punchDur;
+  sfx('punch');
+  if (step === 1) tone(195, .08, 'sine', .18, 98);
+  else if (step === 2) { noiseHit(.12, .3, 650); tone(112, .13, 'sine', .28, 56); }
   const hb = punchBox();
   blocks.forEach(b => {
     if (!b.broken && overlap(hb, b)) {
@@ -1646,7 +1672,10 @@ function pressPunch() {
   });
   enemies.forEach(e => {
     if (e.dead || KIND[e.kind].low) return;   // rasteiro é com a sandalhada
-    if (overlap(hb, e)) hitEnemy(e, 1, player.dir);
+    /* dano 1 em cada soco; direto/cruzado empurram os 26px de sempre e
+       o gancho empurra deslizando até 66px, sempre parando antes de
+       parede, buraco, borda de plataforma ou portão da arena */
+    if (overlap(hb, e)) hitEnemy(e, 1, player.dir, step === 2 ? PUNCH_KNOCK : 26, step === 2);
   });
   if (boss && bossStarted && boss.kind === 'cangaceiro') {
     const tgt = boss.targets.find(t => !t.hit && overlap(hb, cangTargetBox(t)));
@@ -1975,8 +2004,39 @@ function stompEnemy(e) {
   sfx('stomp'); shake = Math.max(shake, 3);
   burst(e.x + e.w / 2, e.y + e.h - 6, '#ffffff', 10, 3);
 }
-function hitEnemy(e, dmg, dir) {
+/* Para onde o inimigo pode ser empurrado sem injustiça: no máximo a
+   distância pedida e parando antes de parede/bloco, buraco/água,
+   borda da plataforma onde ele está, limite do mundo e portão da
+   arena. Se já estiver encostado no limite, não empurra nada. */
+function safeKnockX(e, dir, dist) {
+  const d = dir > 0 ? 1 : -1;
+  let target = clamp(e.x + d * dist, 8, WORLD_W - e.w - 8);
+  if (e.plat) target = clamp(target, e.plat.x + 4, e.plat.x + e.plat.w - e.w - 4);
+  if (e.swimMin != null) target = clamp(target, e.swimMin, e.swimMax);
+  else if (KIND[e.kind].beh === 'water') target = e.x;   // na água, fica no vão dele
+  if (d > 0 && e.x < ARENA_X) target = Math.min(target, ARENA_X - e.w - 6);
+  if (d < 0 && e.x + e.w > ARENA_X) target = Math.max(target, ARENA_X + 6);
+  const beh = KIND[e.kind].beh, feet = e.y + e.h;
+  if (!e.plat && beh !== 'fly' && beh !== 'water' &&
+      (beh === 'hop' || (feet > GROUND_Y - 14 && feet < GROUND_Y + 14))) {
+    pits.forEach(pit => {
+      /* buraco à frente: para antes da borda; já parcialmente sobre ele:
+         não empurra mais para dentro */
+      if (d > 0 && e.x < pit.x + pit.w) target = Math.min(target, Math.max(e.x, pit.x - e.w - 2));
+      if (d < 0 && e.x + e.w > pit.x) target = Math.max(target, Math.min(e.x, pit.x + pit.w + 2));
+    });
+  }
+  const top = e.y + 4, bottom = e.y + e.h - 4;
+  solids.concat(blocks).forEach(s => {
+    if (s.disabled || s.broken || s.y >= bottom || s.y + s.h <= top) return;
+    if (d > 0 && s.x >= e.x + e.w - 2) target = Math.min(target, s.x - e.w - 2);
+    else if (d < 0 && s.x + s.w <= e.x + 2) target = Math.max(target, s.x + s.w + 2);
+  });
+  return d > 0 ? Math.max(e.x, target) : Math.min(e.x, target);
+}
+function hitEnemy(e, dmg, dir, knockDist, knockSlide) {
   if (e.dead || e.state === 'squash') return;
+  e.kbT = 0; e.kbLeft = 0;   // golpe novo cancela o deslize anterior: sem empurrão acumulado
   e.hp -= dmg; e.flash = 0.22; e.hitT = 0.38; sfx('hit');
   burst(e.x + e.w / 2, e.y + e.h / 2, '#ffd93b', 10, 3.2);
   if (e.hp > 0) { sfx('dizzy'); floater(e.x + e.w / 2, e.y - 16, '♥'.repeat(e.hp), '#ff6b8a'); }
@@ -1987,7 +2047,16 @@ function hitEnemy(e, dmg, dir) {
     sfx('coin'); updateHUD();
     defeatEnemy(e);
   } else {
-    e.x += (dir || 1) * 26;
+    if (knockDist != null) {
+      const target = safeKnockX(e, dir || 1, knockDist);
+      const slide = Math.abs(target - e.x);
+      if (knockSlide && slide > 1) {
+        e.kbT = PUNCH_KNOCK_T;
+        e.kbVx = (target - e.x) / PUNCH_KNOCK_T;
+        e.kbLeft = slide;
+        e.kbDir = dir > 0 ? 1 : -1;
+      } else e.x = target;
+    } else e.x += (dir || 1) * 26;   // sandalhada/poder: empurrão de sempre
     if (KIND[e.kind].beh !== 'fly') e.state = 'stun', e.t = 0.55;
   }
 }
@@ -2059,6 +2128,10 @@ function updatePlayer(dt) {
   const p = player;
   p.invuln = Math.max(0, p.invuln - dt);
   p.punchT = Math.max(0, p.punchT - dt);
+  if (p.punchComboT > 0) {
+    p.punchComboT = Math.max(0, p.punchComboT - dt);
+    if (p.punchComboT === 0) p.punchChain = 0;   // demorou: próximo soco é direto de novo
+  }
   p.sandalT = Math.max(0, p.sandalT - dt);
   if (p.sandalCd > 0) {
     p.sandalCd = Math.max(0, p.sandalCd - dt);
@@ -2250,13 +2323,33 @@ function updateEnemies(dt) {
     e.flash = Math.max(0, e.flash - dt);
     e.hitT = Math.max(0, (e.hitT || 0) - dt);
     const d = KIND[e.kind];
-    const cx = e.x + e.w / 2;
+    let cx = e.x + e.w / 2;
     const dist = px - cx, adist = Math.abs(dist);
     if (adist > 820) return;                       // longe: dorme (economia de celular)
-    e.t -= dt;
+    /* gancho do combo: desliza para trás até o ponto seguro já calculado,
+       levantando nevinha; o comportamento normal pausa só nesse deslize */
+    const knocked = e.kbT > 0;
+    if (knocked) {
+      const stepPx = Math.min(e.kbLeft, Math.abs(e.kbVx) * dt);
+      e.x += (e.kbVx > 0 ? stepPx : -stepPx);
+      e.kbLeft -= stepPx;
+      e.kbT = Math.max(0, e.kbT - dt);
+      if (e.kbLeft <= 0.01) e.kbT = 0;
+      if (d.beh === 'hop') {
+        const floorY = e.plat ? e.plat.y : GROUND_Y;
+        e.vy += 0.7; e.y += e.vy;
+        if (e.y >= floorY - e.h) { e.y = floorY - e.h; e.vy = 0; }
+      }
+      if (particles.length < particleCap && Math.random() < 0.75)
+        particles.push({ x: e.x + e.w / 2 - e.kbDir * e.w / 3, y: e.y + e.h - 4,
+          vx: -e.kbDir * 1.2, vy: -0.7, life: 0.35, t: 0, color: '#ffffff', r: 3, grav: 0.05 });
+      cx = e.x + e.w / 2;
+    }
+    if (!(knocked && d.beh === 'fly')) e.t -= dt;   // voador não perde o aviso no deslize
     const facePlayer = dist > 0 ? 1 : -1;
 
-    if (e.state === 'stun') { if (e.t <= 0) e.state = 'patrol'; }
+    if (knocked) { if (e.state === 'stun' && e.t <= 0) e.state = 'patrol'; }
+    else if (e.state === 'stun') { if (e.t <= 0) e.state = 'patrol'; }
     else if (d.beh === 'walker') {
       e.dir = e.x < e.baseX - 130 ? 1 : (e.x > e.baseX + 130 ? -1 : e.dir);
       e.x += e.dir * 1.15;
@@ -2732,6 +2825,7 @@ function beginBossFight() {
   $('bossIntro').classList.add('hidden');
   keys.left = keys.right = keys.jump = false;
   player.jumpBuf = 0;
+  player.punchT = 0; player.punchChain = 0; player.punchComboT = 0;
   player.invuln = Math.max(player.invuln, 1);   // respiro para se preparar
   enemyShots = [];   // tiro de inimigo de antes do portão não acerta na luta
   mode = 'playing';
@@ -5496,12 +5590,16 @@ function drawHero(px, py, opts) {
   const outfit = !!opts.outfit;   // roupa especial MAG (logo do canal)
   const phase = opts.phase || 0;
   const punching = punchT > 0, throwing = throwT > 0;
-  const punchExt = punching ? Math.sin(clamp((0.3 - punchT) / 0.3, 0, 1) * Math.PI) : 0;
+  const punchStep = opts.punchStep | 0;              // 0 direto, 1 cruzado, 2 gancho
+  const punchDur = opts.punchDur || 0.3;
+  const punchExt = punching ? Math.sin(clamp((punchDur - punchT) / punchDur, 0, 1) * Math.PI) : 0;
   const sandalExt = sandalT > 0 ? Math.sin(clamp((0.32 - sandalT) / 0.32, 0, 1) * Math.PI) : 0;
   const throwExt = throwing ? Math.sin(clamp((0.34 - throwT) / 0.34, 0, 1) * Math.PI) : 0;
   const swing = walking ? Math.sin(phase) : 0;
-  const bob = walking ? Math.abs(Math.sin(phase)) * 3.6 : Math.sin(time * 2.4) * 1.3;
-  const lean = (walking ? 0.04 : 0.015) - punchExt * 0.04 - sandalExt * 0.08 - throwExt * 0.05 +
+  const punchBob = punching ? (punchStep === 2 ? -2 + punchExt * 6 : punchStep === 1 ? punchExt * 1.5 : 0) : 0;
+  const bob = (walking ? Math.abs(Math.sin(phase)) * 3.6 : Math.sin(time * 2.4) * 1.3) + punchBob;
+  const punchLean = punching ? [0.055, -0.045, 0.025][punchStep] * punchExt : 0;
+  const lean = (walking ? 0.04 : 0.015) + punchLean - sandalExt * 0.08 - throwExt * 0.05 +
                (airborne ? ((opts.vy || 0) < -2 ? -0.03 : 0.05) : 0) + (hurt ? -0.09 : 0);
 
   ctx.save();
@@ -5796,10 +5894,18 @@ function drawHero(px, py, opts) {
     if (flick !== 2) bolt(-38, -30 + Math.cos(time * 10) * 4, 0.8, 1);
   }
 
-  /* braço de trás, mais escuro, atrás do tronco (Colinas) */
+  /* braço de trás, mais escuro, atrás do tronco (Colinas). No cruzado
+     do combo ele é o braço do golpe: atravessa o peito por cima do
+     tronco, com o punho na altura do ombro, sem cobrir o rosto. */
   const bShX = -21, bShY = -93;
+  const crossPunch = punching && punchStep === 1;
   let bElX, bElY, bHandX, bHandY;
-  if (punching || throwing) {
+  if (crossPunch) {
+    bHandX = lerp(-12, 62, punchExt);
+    bHandY = lerp(-74, -88, punchExt) - Math.sin(punchExt * Math.PI) * 4;
+    bElX = lerp(-27, 10, punchExt);
+    bElY = lerp(-73, -72, punchExt);
+  } else if (punching || throwing) {
     bElX = bShX - 6; bElY = bShY + 20; bHandX = -12; bHandY = -74;
   } else if (airborne) {
     bElX = bShX - 13; bElY = bShY + 10; bHandX = bShX - 20; bHandY = bShY - 8;
@@ -5808,14 +5914,16 @@ function drawHero(px, py, opts) {
     bElX = bShX - 5 + bSwing * 6; bElY = bShY + 21;
     bHandX = bShX - 6 + bSwing * 13; bHandY = bShY + 41 - Math.abs(swing) * 4;
   }
-  limb(bShX, bShY, bElX, bElY, bHandX, bHandY, 17.5, 14, 11.5, outfit ? '#d8dee6' : '#1d4e9e');
-  sleeve(bShX, bShY, bElX, bElY, 16.5, true);
-  fist(bHandX, bHandY + 2, 9.2, outfit ? SKIN : '#1d4e9e');   // luva sem dedos: dedos de fora
-  if (outfit) {
-    ctx.fillStyle = '#14181f';
-    ell2(bHandX - 2.8, bHandY + 2.9, 4.6, 6.1); ctx.fill();
-    ctx.strokeStyle = OUT; ctx.lineWidth = 2.2;
-    ell2(bHandX - 2.8, bHandY + 2.9, 4.6, 6.1); ctx.stroke();
+  if (!crossPunch) {
+    limb(bShX, bShY, bElX, bElY, bHandX, bHandY, 17.5, 14, 11.5, outfit ? '#d8dee6' : '#1d4e9e');
+    sleeve(bShX, bShY, bElX, bElY, 16.5, true);
+    fist(bHandX, bHandY + 2, 9.2, outfit ? SKIN : '#1d4e9e');   // luva sem dedos: dedos de fora
+    if (outfit) {
+      ctx.fillStyle = '#14181f';
+      ell2(bHandX - 2.8, bHandY + 2.9, 4.6, 6.1); ctx.fill();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2.2;
+      ell2(bHandX - 2.8, bHandY + 2.9, 4.6, 6.1); ctx.stroke();
+    }
   }
 
   /* perna de trás, depois a da frente */
@@ -5982,17 +6090,50 @@ function drawHero(px, py, opts) {
   ctx.restore();
   }
 
+  /* cruzado: braço de trás atravessando o peito, por cima do tronco */
+  if (crossPunch) {
+    limb(bShX, bShY, bElX, bElY, bHandX, bHandY, 17.5, 14, 11.5, outfit ? '#d8dee6' : '#1d4e9e');
+    sleeve(bShX, bShY, bElX, bElY, 16.5, true);
+    if (punchExt > 0.45) {
+      ctx.strokeStyle = 'rgba(255,214,64,.95)'; ctx.lineWidth = 3.6;
+      for (let li = -1; li <= 1; li++) {
+        ctx.beginPath();
+        ctx.moveTo(bHandX - 16, bHandY + li * 11);
+        ctx.quadraticCurveTo(bHandX - 34, bHandY + li * 15, bHandX - 46, bHandY + li * 20);
+        ctx.stroke();
+      }
+      starShape(bHandX + 15, bHandY - 15, 8, '#fff3b0');
+      starShape(bHandX - 12, bHandY + 19, 5.6, '#ffe066');
+    }
+    fist(bHandX, bHandY, 12, outfit ? SKIN : '#1d4e9e');
+    if (outfit) {
+      ctx.fillStyle = '#14181f';
+      ell2(bHandX - 3.6, bHandY + 1.2, 6, 7.9); ctx.fill();
+      ctx.strokeStyle = OUT; ctx.lineWidth = 2.2;
+      ell2(bHandX - 3.6, bHandY + 1.2, 6, 7.9); ctx.stroke();
+    }
+  }
+
   /* ---------- braço da frente, tatuado (Colinas) ---------- */
   const fShX = 21, fShY = -93;
   let fElX, fElY, fHandX, fHandY;
-  if (punching) {
-    const pAng = 1.28 - punchExt * 2.66;
-    const pReach = 50 + punchExt * 9;
-    fHandX = fShX + Math.cos(pAng) * pReach;
-    fHandY = fShY + Math.sin(pAng) * pReach;
-    const bend = (1 - punchExt) * 9;
-    fElX = (fShX + fHandX) / 2 + Math.sin(pAng) * bend + 2;
-    fElY = (fShY + fHandY) / 2 - Math.cos(pAng) * bend;
+  if (punching && punchStep === 0) {
+    /* direto: punho reto para frente, na altura do ombro */
+    fHandX = lerp(34, 80, punchExt);
+    fHandY = lerp(-76, -90, punchExt);
+    fElX = lerp(31, 54, punchExt);
+    fElY = lerp(-70, -82, punchExt);
+  } else if (crossPunch) {
+    /* cruzado: braço da frente fica em guarda, junto ao peito */
+    fHandX = 32; fHandY = -70 - punchExt * 4;
+    fElX = 36; fElY = -60;
+  } else if (punching) {
+    /* gancho: punho sobe em arco, de baixo para cima, longe do rosto */
+    const t = punchExt, u = 1 - t;
+    fHandX = u * u * 34 + 2 * u * t * 62 + t * t * 66;
+    fHandY = u * u * -58 + 2 * u * t * -52 + t * t * -96;
+    fElX = lerp(30, 42, punchExt);
+    fElY = lerp(-48, -72, punchExt);
   } else if (throwing) {
     /* arremesso do poder: braço gira por cima e solta para frente */
     const tAng = -2.2 + throwExt * 2.5;
@@ -6017,7 +6158,7 @@ function drawHero(px, py, opts) {
   }
   sleeve(fShX, fShY, fElX, fElY, 20, false);
   /* punho, com brilho no soco e no poder */
-  const fistR = punching ? 12 : 10;
+  const fistR = punching && !crossPunch ? 12 : 10;
   if (throwing && throwExt > 0.3) {
     const glowR = fistR + 13 + Math.sin(time * 9) * 3;
     const fg = ctx.createRadialGradient(fHandX, fHandY, 3, fHandX, fHandY, glowR);
@@ -6033,20 +6174,33 @@ function drawHero(px, py, opts) {
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.2;
     ell2(fHandX - fistR * 0.3, fHandY + fistR * 0.1, fistR * 0.5, fistR * 0.66); ctx.stroke();
   }
-  if (punching && punchExt > 0.45) {
+  if (punching && !crossPunch && punchExt > 0.45) {
     ctx.strokeStyle = 'rgba(255,214,64,.95)'; ctx.lineWidth = 3.6;
-    for (let li = -1; li <= 1; li++) {
-      ctx.beginPath();
-      ctx.moveTo(fHandX + li * 10, fHandY - 13);
-      ctx.lineTo(fHandX + li * 15, fHandY - 26 - punchExt * 8);
-      ctx.stroke();
+    if (punchStep === 0) {
+      /* direto: risquinhos horizontais atrás do punho */
+      for (let li = -1; li <= 1; li++) {
+        ctx.beginPath();
+        ctx.moveTo(fHandX - 15, fHandY + li * 11);
+        ctx.lineTo(fHandX - 34 - punchExt * 10, fHandY + li * 14);
+        ctx.stroke();
+      }
+      starShape(fHandX + 16, fHandY - 14, 8, '#fff3b0');
+    } else {
+      /* gancho: risquinhos verticais embaixo do punho que subiu */
+      for (let li = -1; li <= 1; li++) {
+        ctx.beginPath();
+        ctx.moveTo(fHandX + li * 11, fHandY + 15);
+        ctx.lineTo(fHandX + li * 15, fHandY + 34 + punchExt * 10);
+        ctx.stroke();
+      }
+      starShape(fHandX + 16, fHandY - 13, 8.6, '#fff3b0');
+      starShape(fHandX - 14, fHandY - 18, 5.6, '#ffe066');
     }
-    starShape(fHandX + 15, fHandY - 17, 8, '#fff3b0');
-    starShape(fHandX - 13, fHandY - 21, 5.6, '#ffe066');
   }
 
   /* ---------- cabeça grande de desenho, rosto da capa, três quartos (Colinas) ---------- */
-  const headTilt = punching ? -0.07 : (walking ? Math.sin(phase * 2) * 0.02 : 0);
+  const headTilt = punching ? [-0.03, 0.06, -0.09][punchStep] * punchExt
+    : (walking ? Math.sin(phase * 2) * 0.02 : 0);
   ctx.save();
   ctx.translate(2, -104); ctx.rotate(headTilt); ctx.translate(-2, 104);
   /* pescoço forte */
@@ -6285,7 +6439,8 @@ function drawPlayer() {
   }
   drawHero(cx, feetY, {
     dir: p.dir, running: p.onGround && Math.abs(p.vx) > 0.7, airborne: !p.onGround,
-    punch: p.punchT, sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
+    punch: p.punchT, punchStep: p.punchStep, punchDur: p.punchDur,
+    sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
     hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, ski: !!c.ski,
     outfit: specialOutfit, flying: p.flying, gliding: p.gliding,
   });

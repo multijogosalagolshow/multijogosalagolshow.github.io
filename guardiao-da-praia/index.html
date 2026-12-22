@@ -202,7 +202,7 @@ body.in-menu #fightHint{display:none!important}
 <div class="overlay show" id="menu">
   <h1 class="title">O <span class="amarelo">Guardião</span></h1>
   <div class="subtitle">Capítulo 1: Praia</div>
-  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
+  <div class="choose">Escolha a fase:</div><div class="keys-hint">⌨️ Z soco (aperte 3x seguidas: combo direto, cruzado e gancho!) • X sandalhada (carrega 4s) • C poder</div><div class="keys-hint">⚔️ Derrote TODOS antes do chefão: ⚡ ROUPA ESPECIAL + voo curto segurando pular!</div><div id="levelGrid"></div>
   <button class="big-btn btn-orange" id="menuRankBtn" type="button" style="width:auto;padding:9px 24px;margin-top:10px;min-height:46px">🏆 Ranking</button>
   <div id="menuRank" class="card" style="display:none;margin-top:12px">
     <h2 id="menuRankTitle" style="font-size:26px">⭐ Top 10 da Fase 1</h2>
@@ -565,7 +565,7 @@ function startLevel(idx){
  levelIdx=idx;lvl=LEVELS[idx];WORLD_W=LEVEL_W[idx];ensureAudio();var rand=rng(1234+idx*777);
  shells=0;stars=0;powerAmmo=6;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
  shots=[];eshots=[];particles=[];floaters=[];helperTimer=2;puddleHint=false;lastEnemyShotAt=-9;
- player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
+ player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,comboT:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
  platforms=[];pickups=[];blocks=[];enemies=[];
  var px=520,step=0;
  while(px<WORLD_W-980){
@@ -1158,7 +1158,7 @@ function respawnAtBoss(){
  else if(levelIdx===10){player.x=WORLD_W-880;player.y=GROUND_Y-150;}
  else{player.x=WORLD_W-880;player.y=GROUND_Y-64;}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;
- player.onGround=true;player.punchT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
+ player.onGround=true;player.punchT=0;player.punchStep=0;player.comboT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
@@ -1180,7 +1180,7 @@ function respawnAtCheckpoint(){
  else{player.x=checkpointX;
    player.y=levelIdx===7?225:(levelIdx===9?210:(levelIdx===8?GROUND_Y-130:(levelIdx===10?GROUND_Y-150:GROUND_Y-64)));}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;player.onGround=true;
- player.punchT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
+ player.punchT=0;player.punchStep=0;player.comboT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
@@ -1548,6 +1548,59 @@ function breakBlock(b){
  else pickups.push({x:bcx,y:b.y-16,kind:'power',taken:false,bob:0,vy:-160});
  return true;
 }
+/* empurrão do 3º soco do combo (gancho): o inimigo comum desliza
+   para trás e depois volta devagar para a patrulha dele. Limites
+   justos: no máximo ~54px de deslize, deslocamento total preso a
+   64px do centro da patrulha, sem sair da plataforma, sem atravessar
+   bloco/caixa e sem sair do mundo — nada de empurrar para abismo
+   ou parede de forma injusta. Obstáculo fixo (pedra, ventania,
+   redemoinho, boia) não sai do lugar. Chefão não entra aqui. */
+function knockbackEnemy(e,dir){
+ if(!e||e.hp>50||e.type==='pedra'||e.type==='ventania'||e.type==='redemoinho')return;
+ if(e.type==='tartaruga'&&(e.state==='roll'||e.state==='flipped'))return;
+ e.kbVx=dir*340;
+ burst(e.x+e.w/2,e.y+e.h/2,'#fde047',10);
+ burst(e.x+e.w/2,e.y+e.h/2,'#ffffff',6);
+ floater(e.x+e.w/2,e.y-24,'💨');
+ shake=Math.max(shake,2);
+}
+function stepKnockback(e,dt){
+ /* devolve quanto o inimigo anda neste quadro por causa do empurrão;
+    e.kbX guarda o deslocamento total em relação à patrulha */
+ if(e.kbVx){
+  var dx=e.kbVx*dt,nx=(e.kbX||0)+dx;
+  if(nx>64){dx=64-(e.kbX||0);e.kbVx=0;}
+  else if(nx<-64){dx=-64-(e.kbX||0);e.kbVx=0;}
+  e.kbX=(e.kbX||0)+dx;
+  e.kbVx*=Math.pow(.0018,dt); /* atrito forte: desliza e para */
+  if(Math.abs(e.kbVx)<14)e.kbVx=0;
+  return dx;
+ }
+ if(e.kbX){ /* acabou o deslize: volta devagarinho para a patrulha */
+  var back=clamp(-e.kbX,-30*dt,30*dt);
+  e.kbX+=back;
+  if(Math.abs(e.kbX)<.5)e.kbX=0;
+  return back;
+ }
+ return 0;
+}
+function clampKnockbackPos(e){
+ /* depois de posicionar o inimigo já com o deslocamento do empurrão,
+    prende ele no mundo, na plataforma dele e fora dos blocos */
+ if(!e.kbX&&!e.kbVx)return;
+ var lo=70,hi=WORLD_W-e.w-70;
+ if(e.onPlatform){lo=Math.max(lo,e.onPlatform.x+2);hi=Math.min(hi,e.onPlatform.x+e.onPlatform.w-e.w-2);}
+ if(hi<lo)hi=lo;
+ var cx=clamp(e.x,lo,hi);
+ if(cx!==e.x){e.kbX=(e.kbX||0)+(cx-e.x);e.x=cx;e.kbVx=0;}
+ for(var i=0;i<blocks.length;i++){var b=blocks[i];
+  if(b.broken)continue;
+  if(overlap(e,b)){
+   var tx=(e.kbVx||e.kbX||0)>0?b.x-e.w-1:b.x+b.w+1;
+   e.kbX=(e.kbX||0)+(tx-e.x);e.x=tx;e.kbVx=0;
+  }
+ }
+}
 function update(dt){
  time+=dt;
  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById('toast').style.opacity='0';}
@@ -1562,7 +1615,7 @@ function update(dt){
  /* apresentação do chefão: pausado e invulnerável até LUTAR */
  if(bossIntroOpen){pressed={};player.vx=0;player.invuln=Math.max(player.invuln,.5);return;}
  var p=player;
- p.invuln=Math.max(0,p.invuln-dt);p.mudT=Math.max(0,(p.mudT||0)-dt);p.sandT=Math.max(0,(p.sandT||0)-dt);p.punchCd-=dt;p.sandalCd-=dt;p.powerCd-=dt;p.punchT=Math.max(0,p.punchT-dt);p.sandalT=Math.max(0,(p.sandalT||0)-dt);p.gooT=Math.max(0,(p.gooT||0)-dt);p.stompT=Math.max(0,(p.stompT||0)-dt);p.waterT=Math.max(0,(p.waterT||0)-dt);p.harpoonT=Math.max(0,(p.harpoonT||0)-dt);
+ p.invuln=Math.max(0,p.invuln-dt);p.mudT=Math.max(0,(p.mudT||0)-dt);p.sandT=Math.max(0,(p.sandT||0)-dt);p.punchCd=0;p.comboT=Math.max(0,(p.comboT||0)-dt);p.sandalCd-=dt;p.powerCd-=dt;p.punchT=Math.max(0,p.punchT-dt);p.sandalT=Math.max(0,(p.sandalT||0)-dt);p.gooT=Math.max(0,(p.gooT||0)-dt);p.stompT=Math.max(0,(p.stompT||0)-dt);p.waterT=Math.max(0,(p.waterT||0)-dt);p.harpoonT=Math.max(0,(p.harpoonT||0)-dt);
  /* poça de água do mar (Fase 1): atravessando dentro dela, anda lento */
  var wasInPuddle=p.inPuddle;
  p.inPuddle=(levelIdx===0&&p.onGround&&p.y+p.h>GROUND_Y-14&&
@@ -1705,12 +1758,39 @@ function update(dt){
      toast('🐬 O golfinho adorou! Siga em frente: o Peixe-boi Gigante vem aí 🐋🔱',3);updateHUD();}
  }
  if(!bossActive&&(levelIdx===5?p.y<CASTLE_ARENA_Y+30:(levelIdx===8?(f9&&f9.stage==='peixeboi'&&p.x>WORLD_W-900):p.x>WORLD_W-900)))spawnBoss();
- /* soco */
- if(pressed.punch&&p.punchCd<=0&&winTimer<0){
-   p.punchT=.22;p.punchCd=.34;sfx('punch');
+ /* combo de soco: apertar soco repetido faz a sequência rápida
+    direto -> cruzado -> gancho (e volta ao direto se continuar
+    apertando), cada um com animação própria no drawHero. Sem
+    recarga: cada aperto sai na hora (Z, toque e botão esquerdo do
+    controle disparam o mesmo pressed.punch). A janela para emendar
+    o próximo soco é de 0,65s depois do anterior; passou disso, a
+    sequência recomeça no direto. Dano por soco igual ao de antes
+    (1 golpe em damageEnemy/damageBoss), mesma caixa de alcance e
+    continua quebrando blocos/caixas em qualquer passo. O 3º soco
+    (gancho) empurra o inimigo comum para trás. Chefão: damageBoss
+    continua igual — apanhou, fica tonto e invulnerável até voltar
+    a atacar, então o combo não derrete o chefão nem empurra ele. */
+ if(pressed.punch&&winTimer<0){
+   var step=(p.comboT>0&&p.punchStep!==undefined)?(p.punchStep+1)%3:0;
+   p.punchStep=step;p.comboT=.65;
+   p.punchDur=[.18,.18,.24][step];p.punchT=p.punchDur;p.punchCd=0;
+   sfx('punch');if(step===2)tone(95,.15,'square',.15,0,52);
    var fist={x:p.face>0?p.x+p.w-12:p.x-52,y:p.y-56,w:64,h:112};
    blocks.forEach(function(b){if(overlap(fist,b))breakBlock(b);});
-   enemies.forEach(function(e){if(e.alive&&overlap(fist,e))damageEnemy(e,false,'punch');});
+   enemies.forEach(function(e){
+     if(!e.alive||!overlap(fist,e))return;
+     damageEnemy(e,false,'punch');
+     if(step===2){
+       if(e.alive)knockbackEnemy(e,p.face);
+       else{ /* morreu no gancho: as partículas voam para trás
+                mostrando a força do empurrão */
+         for(var kbi=0;kbi<8;kbi++)particles.push({x:e.x+e.w/2,y:e.y+e.h/2,
+           vx:p.face*(200+Math.random()*170),vy:-50-Math.random()*90,
+           life:.5,color:kbi%2?'#fde047':'#ffffff',r:2.6+Math.random()*3});
+         shake=Math.max(shake,2.4);
+       }
+     }
+   });
    if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')&&winTimer<0&&overlap(fist,boss))damageBoss(1);
  }
  /* sandalhada: chinelo azul sai do pé do herói, gira voando
@@ -1912,13 +1992,14 @@ function update(dt){
       atirar nem machucar; o segundo golpe (pisão, soco, sandália
       ou poder) mata ele */
      e.dizzyT-=dt;e.warn=0;
+     e.x+=stepKnockback(e,dt);clampKnockbackPos(e); /* empurrão do gancho desliza mesmo tonto */
      if(overlap(p,e)&&p.vy>110&&p.y+p.h-e.y<36){damageEnemy(e,true);stompBounce(e);}
      return;
    }
    e.t+=dt;
    if(e.squashT>0){e.squashT-=dt;if(e.squashT<=0)e.alive=false;return;}
    if(Math.abs(e.x-p.x)>1550||Math.abs(e.y-p.y)>1150)return; /* longe: dorme até o herói chegar perto */
-   if(e.type==='tartaruga'){updateTurtle(e,dt);return;}
+   if(e.type==='tartaruga'){e.x+=stepKnockback(e,dt);clampKnockbackPos(e);updateTurtle(e,dt);return;}
    var dist=Math.abs(e.x-p.x),prevEX=e.x;
    if(e.type==='caranguejo'&&e.onPlatform){e.x=e.baseX+Math.sin(e.t*1.15)*(e.patrol||30);e.y=e.onPlatform.y-40-Math.abs(Math.sin(e.t*5))*3;}
    else if(e.type==='carvaozinho'){e.x=e.baseX+Math.sin(e.t*1.7)*76;e.y=GROUND_Y-40-Math.abs(Math.sin(e.t*6))*3;}
@@ -1964,6 +2045,9 @@ function update(dt){
        if(!f9||!f9.hinted){if(f9)f9.hinted=true;toast('🌀 Redemoinho! Acelere para o lado para sair dele!',2.2);}
      }
    }
+   /* empurrão do gancho: soma o deslocamento sobre a patrulha */
+   stepKnockback(e,dt);e.x+=(e.kbX||0);clampKnockbackPos(e);
+   if(e.kbX||e.kbVx)prevEX=e.x; /* deslizar não vira o rosto dele */
    /* ataque com aviso visual */
    var mudCrab=(e.type==='caranguejo'&&e.gray); /* caranguejo cinza, em qualquer fase: garra levantada mirando e gosma preta de lama em arco */
    var pinkCrab=(e.type==='caranguejo'&&e.pink&&!bossActive); /* caranguejo rosa igual ao HD: garra levantada com bola de areia normal, em arco com sombra de aviso */
@@ -5150,12 +5234,16 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
  var flyingSuit=suit&&player&&player.flying,glidingSuit=suit&&player&&player.gliding;
  var bob=vehicle==='jetski'?Math.sin(time*3.2)*2.5:(diving?Math.sin(time*2.6)*2.2:(walking?Math.abs(Math.sin(walkPhase))*3.6:Math.sin(time*2.4)*1.3));
  var punching=punchT>0;
- var punchExt=punching?Math.sin((.22-Math.min(.22,punchT))/.22*Math.PI):0;
+ /* combo de soco: 0 direto, 1 cruzado, 2 gancho, cada um com
+    duração e pose próprias; o rosto fica livre nos três */
+ var punchStep=punching?((player&&player.punchStep)||0):0;
+ var punchDur=(player&&player.punchDur)||.18;
+ var punchExt=punching?Math.sin((punchDur-Math.min(punchDur,punchT))/punchDur*Math.PI):0;
  var sandalT=(player&&player.sandalT)||0;
  var sandalExt=sandalT>0?Math.sin((.34-Math.min(.34,sandalT))/.34*Math.PI):0;
  var stompT=(player&&player.stompT)||0,stompProg=stompT>0?1-stompT/.45:0;
  var swing=walking?Math.sin(walkPhase):0;
- var lean=(walking?.04:.015)-punchExt*.04-sandalExt*.08+(rising?-.03:(airborne?.05:0));
+ var lean=(walking?.04:.015)-punchExt*(punchStep===1?.1:(punchStep===2?.02:.06))-sandalExt*.08+(rising?-.03:(airborne?.05:0));
  /* veículo embaixo do boneco, sem mudar o boneco */
  if(vehicle){
   ctx.save();ctx.translate(x,feetY-(vehicle==='jetski'?bob:0));ctx.scale(face,1);
@@ -5711,8 +5799,10 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
   /* braço de trás, mais escuro, atrás do tronco */
   var bShX = -21, bShY = -93, bElX, bElY, bHandX, bHandY;
   if (punching) {
-    /* guarda: punho de trás levantado na frente do peito */
-    bElX = bShX - 6; bElY = bShY + 20; bHandX = -12; bHandY = -74;
+    /* guarda: punho de trás levantado na frente do peito; no
+       gancho a guarda fecha mais, protegendo o rosto */
+    bElX = bShX - 6; bElY = bShY + 20;
+    bHandX = punchStep === 2 ? -6 : -12; bHandY = punchStep === 2 ? -80 : -74;
   } else if (diving) {
     bElX = bShX - 12; bElY = bShY + 24; bHandX = bShX - 4; bHandY = bShY + 46;
   } else if (vehicle === 'jetski') {
@@ -5873,15 +5963,23 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
 
   /* ---------- braço da frente (tatuado) ---------- */
   var fShX = 21, fShY = -93, fElX, fElY, fHandX, fHandY;
-  if (punching) {
-    /* soco que sai para frente e sobe até o punho no alto, como no estudo */
-    var pAng = 1.28 - punchExt * 2.66;
-    var pReach = 50 + punchExt * 9;
-    fHandX = fShX + Math.cos(pAng) * pReach;
-    fHandY = fShY + Math.sin(pAng) * pReach;
-    var bend = (1 - punchExt) * 9;
-    fElX = (fShX + fHandX) / 2 + Math.sin(pAng) * bend + 2;
-    fElY = (fShY + fHandY) / 2 - Math.cos(pAng) * bend;
+  if (punching && punchStep === 0) {
+    /* 1º soco, DIRETO: braço reto para frente, na altura do peito,
+       cotovelo quase esticado acompanhando a linha do punho */
+    fHandX = 30 + punchExt * 50; fHandY = -86 + punchExt * 2;
+    fElX = 28 + punchExt * 24; fElY = -72 - punchExt * 6;
+  } else if (punching && punchStep === 1) {
+    /* 2º soco, CRUZADO: o punho varre em arco horizontal com o
+       cotovelo bem aberto para o lado, tronco girando junto */
+    fHandX = 34 + punchExt * 30;
+    fHandY = -64 - punchExt * 22 - Math.sin(punchExt * Math.PI) * 8;
+    fElX = 30 + punchExt * 26; fElY = -52 - punchExt * 4;
+  } else if (punching) {
+    /* 3º soco, GANCHO: o punho sai de baixo, perto da cintura, e
+       sobe forte até o alto ao lado da cabeça (sem cobrir o rosto),
+       cotovelo dobrado subindo junto — é o que empurra o inimigo */
+    fHandX = 32 + punchExt * 26; fHandY = -56 - punchExt * 78;
+    fElX = 30 + punchExt * 10; fElY = -50 - punchExt * 34;
   } else if (diving) {
     /* braço da frente esticado nadando, com braçada suave */
     var strokePh = Math.sin(time * 4.4);
@@ -5920,7 +6018,7 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
   }
 
   /* punho (dourado e brilhando com o Soco Forte) */
-  var fistR = punching ? 11 : 9;
+  var fistR = punching ? (punchStep === 2 ? 12.5 : 11) : 9;
   if (punching) {
     var glowR = fistR + 14 + Math.sin(time * 7) * 3.4;
     var fg = ctx.createRadialGradient(fHandX, fHandY, 3, fHandX, fHandY, glowR);
@@ -5974,8 +6072,13 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
     ctx.strokeStyle = "rgba(255,214,64,.95)"; ctx.lineWidth = 3.6;
     for (var li = -1; li <= 1; li++) {
       ctx.beginPath();
-      ctx.moveTo(fHandX + li * 10, fHandY - 13);
-      ctx.lineTo(fHandX + li * 15, fHandY - 26 - punchExt * 8);
+      if (punchStep === 2) { /* gancho: linhas subindo atrás do punho */
+        ctx.moveTo(fHandX + li * 10, fHandY + 16);
+        ctx.lineTo(fHandX + li * 14, fHandY + 34 + punchExt * 10);
+      } else { /* direto/cruzado: linhas horizontais atrás do punho */
+        ctx.moveTo(fHandX - 16, fHandY + li * 10);
+        ctx.lineTo(fHandX - 34 - punchExt * 12, fHandY + li * 13);
+      }
       ctx.stroke();
     }
     drawSparkleShape(fHandX + 15, fHandY - 17, 10, "#fff3b0");
@@ -5983,7 +6086,7 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
   }
 
   /* ---------- cabeça grande de desenho, rosto da capa, três quartos ---------- */
-  var headTilt = punching ? -0.07 : (walking ? Math.sin(walkPhase * 2) * 0.02 : 0);
+  var headTilt = punching ? (punchStep === 1 ? -0.11 : (punchStep === 2 ? -0.13 : -0.05)) : (walking ? Math.sin(walkPhase * 2) * 0.02 : 0);
   ctx.save();
   ctx.translate(2, -104); ctx.rotate(headTilt); ctx.translate(-2, 104);
   /* pescoço forte */
