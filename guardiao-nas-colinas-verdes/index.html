@@ -1212,7 +1212,7 @@ function buildLevel() {
     { x: 640,  y: 338, kind: "question", reward: "strong" },
     { x: 700,  y: 338, kind: "stone",    reward: "coin" },
     { x: 760,  y: 338, kind: "question", reward: "double" },
-    { x: 8800, y: 338, kind: "hardstone", reward: "coin" },  /* longe da entrada da ponte: não atrapalha o pulo */
+    { x: 8480, y: 338, kind: "hardstone", reward: "coin" },  /* antes da arena: não fica atrás do herói no jokenpô */
     { x: 1590, y: 338, kind: "question", reward: "coconut" },
     { x: 1750, y: 338, kind: "stone",    reward: "coin" },
     { x: 1810, y: 338, kind: "question", reward: "heart" },
@@ -2780,7 +2780,7 @@ function collectSuitTargets() {
   enemiesDefeated = 0;
 }
 function suitEnemyDown(e) {
-  return !e.alive || e.captured || e.squashT > 0 || e.state === "gone";
+  return !e.alive || e.captured || e.pacified || e.squashT > 0 || e.state === "gone";
 }
 function topUpSuitPowers() {
   if (!specialSuit || !powers) return;
@@ -3714,6 +3714,14 @@ function enemyBox(e) {
 
 function hurtPlayer(fromX, msg, opts) {
   if (player.invincible > 0 || mode !== "playing") return false;
+  /* tomou dano pendurado no cipó: solta na hora para não ficar
+     preso sofrendo empurrões sem conseguir cair nem se mexer */
+  if (player.onVine) {
+    player.onVine = false; player.vineRef = null; player.vineCooldown = 0.8;
+    player.vineRelease = false;
+    var jlHurt = document.getElementById("jumpLabel");
+    if (jlHurt) jlHurt.textContent = "Pular";
+  }
   /* noKnock: só tira o coração e pisca, sem jogar o herói para
      trás nem para fora da ponte (jato do peixinho na Fase 3) */
   var noKnock = !!(opts && opts.noKnock);
@@ -9984,7 +9992,7 @@ function update(dt) {
               /* regar a flor carnívora faz ela fechar dormindo */
               sfx("splash");
               burst(c.x, c.y, ["#38bdf8", "#7dd3fc", "#ffffff", "#f9a8d4"], 24, 4.2, 0.14, ["star", "circle"]);
-              fe.state = "sleep"; fe.t = 6; fe.mouth = 0;
+              fe.state = "sleep"; fe.t = 6; fe.mouth = 0; fe.pacified = true; /* regada: conta para a roupa especial mesmo depois de acordar */
               floater(fe.x, fe.y - 150, "💧🌱 Regou! A flor fechou dormindo, herói!", "#7dd3fc");
             } else if (isWater) {
               sfx("splash");
