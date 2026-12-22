@@ -1207,7 +1207,7 @@ function buildLevel9(){
       leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
       hp:kind==="cavalo"?2:1,variant:null,dizzy:0,nextAtk:"coice",
       fromX:0,fromY:0,toX:0,toY:0,targetX:0,targetY:0,tilt:0,
-      atkT:1.2+rand()*0.5,hitDone:false,gooDone:false});
+      atkT:0.35+rand()*0.25,hitDone:false,gooDone:false}); /* Fase 9: ataca sem demora */
   }
   /* dunas: plataformas estratégicas */
   plat9(1500,165,310,"wood",true);
@@ -2709,9 +2709,9 @@ function update(dt){
           if(Math.random()<0.5)
             burst(icx+(Math.random()-0.5)*70,e.y+30,["#a8d95a","#35cf72"],1,90,320);
           e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.warn=0;e.atkT=2.8;
+          if(e.stateT<=0){e.state="walk";e.warn=0;e.atkT=level===9?1.4:2.8;
             sfx.splat();
-            eshots.push({kind:"cocoBomba",x:e.targetX,y:e.y+44,vx:0,vy:300,
+            eshots.push({kind:"cocoBomba",x:e.targetX,y:e.y+44,vx:0,vy:level===9?380:300,
               life:2.6,grav:1900,delay:0,targetX:e.targetX,groundY:iGY,
               color:"#6d9e2f",spin:Math.random()*6});
             burst(e.targetX,e.y+44,["#a8d95a","#ffffff"],8,130,380)}
@@ -2719,7 +2719,7 @@ function update(dt){
           e.state="walk";e.warn=0;e.dir=iNear?(idx8<0?-1:1):1;
           var cocoBusy=eshots.some(function(sh){return sh.kind==="cocoBomba"});
           if(iNear&&iadx<360&&!cocoBusy){e.atkT-=dt;
-            if(e.atkT<=0){e.state="warn";e.stateT=0.7;e.warn=0.5;
+            if(e.atkT<=0){e.state="warn";e.stateT=level===9?0.55:0.7;e.warn=0.5; /* aviso justo */
               e.targetX=hero.x+26;sfx.turtleWarn();
               if(!cocoBombaHint){cocoBombaHint=true;toast("Coqueiro traiçoeiro balançando: coco-bomba vindo na sombra! Saia de baixo dela!",3.2)}}}
         }
@@ -2736,7 +2736,7 @@ function update(dt){
              e acertar virando com sandália/búzio */
           var chx=(hero.x+26)-icx,chy=(hero.y+34)-(e.y+e.h/2);
           var chd=Math.sqrt(chx*chx+chy*chy)||1;
-          e.x+=chx/chd*292*dt;e.y+=chy/chd*292*dt;
+          var chSp=level===9?345:292;e.x+=chx/chd*chSp*dt;e.y+=chy/chd*chSp*dt;
           e.y=clamp(e.y,120,iGY-e.h-6);
           e.dir=chx<0?-1:1;e.tilt=clamp(chy/chd,-0.6,0.6)*e.dir;
           if(Math.random()<0.35)sfx.marimbondo();
@@ -2747,7 +2747,7 @@ function update(dt){
           e.y+=(e.baseY-e.y)*Math.min(1,dt*3.2);
           e.dir=e.baseX>e.x?1:-1;
           e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.atkT=2.4}
+          if(e.stateT<=0){e.state="walk";e.atkT=level===9?1.3:2.4}
         }else{
           e.state="walk";e.warn=0;e.tilt=Math.sin(e.t*3)*0.12;
           e.x=e.baseX+Math.sin(e.t*2.2)*104;
@@ -2776,9 +2776,9 @@ function update(dt){
           e.stateT-=dt;
           if(e.stateT<=0){e.state="kick";e.stateT=0.42;e.warn=0;sfx.cavalo();shake=Math.max(shake,0.14);
             dust(acx-e.dir*110,aGY,10);
-            eshots.push({kind:"mud",x:acx-e.dir*90,y:aGY-70,vx:-e.dir*430,vy:-330,life:2.2,grav:900,delay:0,targetX:acx-e.dir*330,groundY:aGY,spin:0});}
+            eshots.push({kind:"mud",x:acx-e.dir*90,y:aGY-70,vx:-e.dir*525,vy:-330,life:2.2,grav:900,delay:0,targetX:acx-e.dir*330,groundY:aGY,spin:0});}
         }else if(e.state==="kick"){e.y=aGY-e.h;e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.atkT=2.6}}
+          if(e.stateT<=0){e.state="walk";e.atkT=1.4}}
         else{e.state="walk";e.warn=0;e.x=e.baseX+Math.sin(e.t*0.7)*70;e.y=aGY-e.h;
           e.dir=aNear?(adx9<0?-1:1):(e.x>prevX?1:-1);
           if(aNear){e.atkT-=dt;if(e.atkT<=0){e.state="warn";e.stateT=0.65;e.warn=0.5;
@@ -2787,12 +2787,12 @@ function update(dt){
       }else if(e.kind==="traira"){
         if(e.state==="warn"){e.warn=0.5;e.x=e.baseX;e.y=aGY-24+Math.sin(e.t*14)*3;
           if(Math.random()<0.7)burst(acx+(Math.random()-0.5)*70,aGY-8,["#bdf1ff","#ffffff"],1,80,320);
-          e.stateT-=dt;if(e.stateT<=0){e.state="leap";e.stateT=0.9;e.warn=0;sfx.splash();
+          e.stateT-=dt;if(e.stateT<=0){e.state="leap";e.stateT=0.72;e.warn=0;sfx.splash();
             burst(acx,aGY-8,["#bdf1ff","#ffffff"],14,180,480)}}
-        else if(e.state==="leap"){var lp9=1-Math.max(0,e.stateT)/0.9;
+        else if(e.state==="leap"){var lp9=1-Math.max(0,e.stateT)/0.72;
           e.x=e.baseX+e.dir*Math.sin(lp9*Math.PI)*60;
           e.y=aGY-26-Math.sin(lp9*Math.PI)*240;e.tilt=Math.cos(lp9*Math.PI)*0.85*e.dir;
-          e.stateT-=dt;if(e.stateT<=0){e.state="walk";e.atkT=2.4;e.y=aGY-26;e.tilt=0;sfx.splash()}}
+          e.stateT-=dt;if(e.stateT<=0){e.state="walk";e.atkT=1.3;e.y=aGY-26;e.tilt=0;sfx.splash()}}
         else{e.state="walk";e.warn=0;e.x=e.baseX;e.y=aGY-20+Math.sin(e.t*3)*3;e.tilt=0;
           e.dir=aNear?(adx9<0?-1:1):-1;
           if(aNear){e.atkT-=dt;if(e.atkT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;
@@ -2801,8 +2801,8 @@ function update(dt){
       }else if(e.kind==="bagre"){
         if(e.state==="warn"){e.warn=0.5;e.x=e.baseX;e.y=aGY-46+Math.sin(e.t*10)*3;
           e.dir=e.targetX>acx?1:-1;e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.warn=0;e.atkT=2.7;sfx.splash();
-            var bT9=clamp(Math.abs(e.targetX-acx)/420,0.65,1.05);
+          if(e.stateT<=0){e.state="walk";e.warn=0;e.atkT=1.4;sfx.splash();
+            var bT9=clamp(Math.abs(e.targetX-acx)/560,0.5,0.85);
             eshots.push({kind:"mud",x:acx+e.dir*40,y:aGY-60,vx:(e.targetX-acx)/bT9,
               vy:((aGY-14)-(aGY-60)-0.5*900*bT9*bT9)/bT9,life:2.4,grav:900,delay:0,
               targetX:e.targetX,groundY:aGY,spin:0});
@@ -2814,12 +2814,12 @@ function update(dt){
             if(!bagreHint){bagreHint=true;toast("Bagre do fundo da lagoa: lama na sombra e ferrão nas costas — pular em cima fura e tira coração! Acerte com lanterna (C)!",3.6)}}}}
       }else if(e.kind==="sapo"){
         if(e.state==="warn"){e.warn=0.5;e.y=aGY-e.h;e.dir=e.targetX>acx?1:-1;e.stateT-=dt;
-          if(e.stateT<=0){e.state="hop";e.stateT=0.62;e.warn=0;
+          if(e.stateT<=0){e.state="hop";e.stateT=0.5;e.warn=0;
             e.fromX=e.x;e.toX=clamp(e.x+e.dir*190,8450,WORLD_W-1400);sfx.splash();
-            eshots.push({kind:"mud",x:acx+e.dir*36,y:e.y+18,vx:e.dir*380,vy:-300,life:2.2,grav:900,delay:0,targetX:acx+e.dir*300,groundY:aGY,spin:0})}}
-        else if(e.state==="hop"){var hp9=1-Math.max(0,e.stateT)/0.62;
+            eshots.push({kind:"mud",x:acx+e.dir*36,y:e.y+18,vx:e.dir*475,vy:-300,life:2.2,grav:900,delay:0,targetX:acx+e.dir*300,groundY:aGY,spin:0})}}
+        else if(e.state==="hop"){var hp9=1-Math.max(0,e.stateT)/0.5;
           e.x=e.fromX+(e.toX-e.fromX)*hp9;e.y=aGY-e.h-Math.sin(hp9*Math.PI)*120;
-          e.stateT-=dt;if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=2.3;e.y=aGY-e.h}}
+          e.stateT-=dt;if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=1.2;e.y=aGY-e.h}}
         else{e.state="walk";e.warn=0;e.x=e.baseX+Math.sin(e.t*1.6)*40;e.y=aGY-e.h;
           e.dir=aNear?(adx9<0?-1:1):-1;
           if(aNear){e.atkT-=dt;if(e.atkT<=0){e.state="warn";e.stateT=0.55;e.warn=0.5;
@@ -2829,14 +2829,14 @@ function update(dt){
         if(e.state==="warn"){e.warn=0.5;e.dir=e.targetX>acx?1:-1;
           e.x+=(e.baseX+Math.sin(e.t*11)*26-e.x)*Math.min(1,dt*5);
           e.y+=(e.baseY-12+Math.sin(e.t*15)*8-e.y)*Math.min(1,dt*5);
-          e.stateT-=dt;if(e.stateT<=0){e.state="dash";e.stateT=0.55;e.warn=0;
+          e.stateT-=dt;if(e.stateT<=0){e.state="dash";e.stateT=0.42;e.warn=0;
             e.fromX=e.x;e.fromY=e.y;e.toX=e.targetX-32;e.toY=hero.y+6;sfx.marimbondo()}}
-        else if(e.state==="dash"){var dp9=1-Math.max(0,e.stateT)/0.55;
+        else if(e.state==="dash"){var dp9=1-Math.max(0,e.stateT)/0.42;
           e.x=e.fromX+(e.toX-e.fromX)*dp9;e.y=e.fromY+(e.toY-e.fromY)*Math.sin(dp9*Math.PI*0.85);
           e.stateT-=dt;if(e.stateT<=0){e.state="return";e.stateT=0.9}}
         else if(e.state==="return"){e.x+=(e.baseX-e.x)*Math.min(1,dt*3.2);
           e.y+=(e.baseY-e.y)*Math.min(1,dt*3.2);e.stateT-=dt;
-          if(e.stateT<=0){e.state="walk";e.atkT=2.4}}
+          if(e.stateT<=0){e.state="walk";e.atkT=1.3}}
         else{e.state="walk";e.warn=0;e.x=e.baseX+Math.sin(e.t*2.6)*110;
           e.y=e.baseY+Math.sin(e.t*5.2)*34;e.dir=aNear?(adx9<0?-1:1):(e.x>prevX?1:-1);
           if(aNear){e.atkT-=dt;if(e.atkT<=0){e.state="warn";e.stateT=0.55;e.warn=0.5;
