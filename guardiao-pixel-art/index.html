@@ -130,7 +130,7 @@
 
   <div class="stage">
     <canvas id="game" width="1280" height="720" role="img"
-      aria-label="Fase 1 — Orla da Barra, do jogo O Guardião 2 em HD: o Guardião careca, de óculos retangulares, regata branca com estampa tropical, pochete transversal, bermuda azul, chinelo azul e tatuagem tribal no braço, corre pela areia com grama e pedras do calçadão de guarda-sóis, em frente ao quiosque Coco Gelado e aos coqueiros, com a Costa de Salvador ao fundo: o Cristo Redentor da Barra de braços abertos sobre o pedestal na orla verde, o Farol da Barra em listras preto e branco sobre o forte, as Gordinhas de Ondina nas pedras e o mar turquesa com surfistas e barquinhos, pula em plataformas, quebra blocos dourados, pega conchas, enfrenta caranguejos, gaivotas e tartarugas rolantes e luta com a Gaivota Bicuda no fim."></canvas>
+      aria-label="Fase 1 — Do Cristo ao Farol da Barra, do jogo O Guardião 2 em HD: o Guardião sai do gramado aos pés do Cristo da Barra, desce a ladeira, segue pela Orla da Barra com calçadão, quiosques, coqueiros, guarda-sóis, caranguejos, tartarugas e pombos, entra pela porta do Forte de Santo Antônio da Barra, sobe as escadas internas do Farol e luta na varanda circular do topo com a Garça-Real do Farol, que fez um ninho gigante na frente da lanterna bloqueando a luz que guia os barcos."></canvas>
     <div class="overlay" id="overlay" role="dialog" aria-live="polite">
       <div class="overlay-card">
         <h2 id="overlayTitle">Você conseguiu!</h2>
@@ -156,7 +156,7 @@
       <div class="menu-card">
         <h1>O Guardião 2 em HD</h1>
         <p>Escolha a fase:</p>
-        <button class="level-btn l1" id="level1Btn" type="button"><b>Fase 1 — Orla da Barra</b></button>
+        <button class="level-btn l1" id="level1Btn" type="button"><b>Fase 1 — Do Cristo ao Farol da Barra</b></button>
         <button class="level-btn l2" id="level2Btn" type="button"><b>Fase 2 — Forte de São Marcelo</b></button>
         <button class="level-btn l3" id="level3Btn" type="button"><b>Fase 3 — Baía de Todos os Santos</b></button>
         <button class="level-btn l4" id="level4Btn" type="button"><b>Fase 4 — Pelourinho</b></button>
@@ -196,8 +196,8 @@ var W=1280,H=720,GY=598,WORLD_W=15000,ARENA_X=WORLD_W-1200,CHECK_X=6033;
 var level=1,menuOpen=true,storyOpen=false,bossIntroOpen=false,bossIntroSeen=false,vatapaPools=[],slipHint=false,lastSafe={x:160,y:GY},fishHint=false,grayFishHint=false,mudHint=false,waterHint=false;
 /* historinha curta de cada fase: 1-2 frases, sem textão */
 var STORIES={
-  1:{title:"🏖️ Fase 1 — Orla da Barra",
-     text:"O sol brilha na Orla da Barra, mas a Gaivota Bicuda tomou o calçadão! Pegue as 5 ⭐ e devolva a praia para todo mundo, herói."},
+  1:{title:"🗼 Fase 1 — Do Cristo ao Farol da Barra",
+     text:"Saia do Morro do Cristo, desça a ladeira e siga pela Orla da Barra até entrar no Farol. Suba até o topo para liberar a luz obstruída pelo ninho da Garça-Real! Pegue as 5 ⭐, herói."},
   2:{title:"🌊 Fase 2 — Forte de São Marcelo",
      text:"A maré subiu em volta do Forte de São Marcelo e o Peixe Pula-Pula está mandando nas pedras. Pule com cuidado, pegue as 5 ⭐ e mostre quem é o Guardião!"},
   3:{title:"🍦 Fase 3 — Baía de Todos os Santos",
@@ -239,7 +239,13 @@ function hideStory(){
   document.getElementById("story").classList.remove("show");
 }
 function showBossIntro(){
-  if(level===14){
+  if(level===1){
+    document.getElementById("bossIntroTitle").textContent="🪺 Garça-Real do Farol";
+    document.getElementById("bossIntroText").innerHTML=
+      "Garça-Real: “Quem subiu até o topo do meu farol, herói? Meu ninho fica bem aqui, na frente da lanterna!”<br>"+
+      "Guardião: “Calma, Garça-Real! Seu ninho está obstruindo a luz que guia os barcos à noite...”<br>"+
+      "Garça-Real: “Então desvie do meu rasante, do vento das minhas asas e dos gravetos do ninho!”";
+  }else if(level===14){
     document.getElementById("bossIntroTitle").textContent="🥁 Mestre da Bateria";
     document.getElementById("bossIntroText").innerHTML=
       "Mestre: “Quem sobe a Colina Sagrada no meu ritmo, herói? A bateria do Bonfim sou eu que comando!”<br>"+
@@ -313,6 +319,7 @@ function dismissBossIntro(){
   initAudio();hideBossIntro();bossIntroSeen=true;
   input.left=input.right=input.jump=false;
   input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
+  if(boss&&level===1&&boss.mode==="intro")bossWarn1();
   if(boss&&level===4&&boss.mode==="intro")bossWarn4();
   if(boss&&level===5&&boss.mode==="intro")bossWarn5();
   if(boss&&level===6&&boss.mode==="intro")bossWarn6();
@@ -333,6 +340,20 @@ function dismissStory(){
   toast("Pegue as 5 ⭐, herói!",2.2);
 }
 var WATER_Y=GY+64;
+/* Fase 1 — Do Cristo ao Farol da Barra, em 3 trechos:
+   1) Morro do Cristo: gramado alto (GY-140) e ladeira descendo
+      até a orla (x 300 a 950);
+   2) Orla da Barra: calçadão, quiosques, areia e inimigos;
+   3) Forte/Farol: entra pela porta, sobe as escadas internas
+      (x 14380 a 16100) e sai na varanda circular do topo
+      (piso em GY-260), onde o ninho tampa a lanterna. */
+var F1_TOP_Y=GY-140,F1_BALCONY_Y=GY-260,F1_ARENA_LEFT=16100,F1_LENS_X=17480,F1_LENS_Y=232;
+function groundY1(x){
+  if(x<=300)return F1_TOP_Y;
+  if(x>=950)return GY;
+  var t=(x-300)/650;
+  return F1_TOP_Y+(GY-F1_TOP_Y)*(t*t*(3-2*t));
+}
 /* Fase 4 Pelourinho: um trecho de ladeira de paralelepípedo
    (x 5200 a 6600) sobe 150 até o largo do Pelourinho, que
    continua no plano elevado (GY-150) até a arena da Baiana */
@@ -487,8 +508,10 @@ function buildLevel(){
      herói em cima da plataforma fica 115 abaixo do fundo da caixa),
      então ele passa por baixo sem bater e alcança pulando de cima
      da plataforma. Nenhuma caixa fica baixa sobre plataforma. */
+  WORLD_W=18000;ARENA_X=F1_ARENA_LEFT;CHECK_X=6033;
   var rand=rng(1234);
-  grounds=[{x:-80,y:GY,w:WORLD_W+160,h:H-GY+80}];
+  grounds=[{x:-80,y:GY,w:WORLD_W+160,h:H-GY+80},
+           {x:F1_ARENA_LEFT-20,y:F1_BALCONY_Y,w:WORLD_W-F1_ARENA_LEFT+100,h:86,type:"balcony"}];
   platforms=[];pickups=[];blocks=[];enemies=[];
   function plat(x,above,w,type,star){
     var pl={x:x,y:GY-above,w:w,type:type};
@@ -542,6 +565,13 @@ function buildLevel(){
   shellArc(12350);
   plat(12650,170,320,"stone",true);
   boxSet(13500,GY-248,["question","stone"]);
+  /* trecho 3: escadas internas do Farol — degraus de pedra
+     subindo da porta do Forte até a varanda do topo; coco de
+     reposição na entrada e no meio da subida */
+  for(var st1=0;st1<8;st1++)
+    platforms.push({x:14380+st1*225,y:GY-42-st1*31,w:272,type:"stair"});
+  pickups.push({x:14120,y:GY-92,kind:"power",taken:false,phase:1,vy:0});
+  pickups.push({x:15280,y:GY-292,kind:"power",taken:false,phase:2,vy:0});
   /* caranguejos e gaivotas alternados, nos lugares do original */
   var ex=1040,ei=0;
   while(ex<10840){
@@ -1622,9 +1652,9 @@ function newHero(x,y){
 function resetGame(lv){
   if(lv)level=lv;
   WATER_Y=GY+64;
-  if(level===14)buildLevel14();else if(level===13)buildLevel13();else if(level===12)buildLevel12();else if(level===11)buildLevel11();else if(level===10)buildLevel10();else if(level===9)buildLevel9();else if(level===8)buildLevel8();else if(level===7)buildLevel7();else if(level===6)buildLevel6();else if(level===5)buildLevel5();else if(level===4)buildLevel4();else if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=15000;ARENA_X=WORLD_W-1200;CHECK_X=6033;buildLevel()}
-  hero=newHero(160,level===2?GY-25:level===5?BGY5:GY);
-  lastSafe={x:160,y:level===2?GY-25:level===5?BGY5:GY};
+  if(level===14)buildLevel14();else if(level===13)buildLevel13();else if(level===12)buildLevel12();else if(level===11)buildLevel11();else if(level===10)buildLevel10();else if(level===9)buildLevel9();else if(level===8)buildLevel8();else if(level===7)buildLevel7();else if(level===6)buildLevel6();else if(level===5)buildLevel5();else if(level===4)buildLevel4();else if(level===3)buildLevel3();else if(level===2)buildLevel2();else{WORLD_W=18000;ARENA_X=F1_ARENA_LEFT;CHECK_X=6033;buildLevel()}
+  hero=newHero(160,level===2?GY-25:level===5?BGY5:level===1?F1_TOP_Y:GY);
+  lastSafe={x:160,y:level===2?GY-25:level===5?BGY5:level===1?F1_TOP_Y:GY};
   fishHint=false;grayFishHint=false;mudHint=false;waterHint=false;
   ratHint=false;mosqHint=false;roachHint=false;pigeonHint=false;trashHint=false;
   gatorHint=false;
@@ -1767,7 +1797,7 @@ document.getElementById("againBtn").addEventListener("click",function(){
   else if(diedAtBoss&&level===4){respawnAt(WORLD_W-1173,6,BGY4);toast("Revanche na Baiana do Acarajé! Saia das sombras e não escorregue no vatapá!",2.8)}
   else if(diedAtBoss&&level===3){respawnAt(WORLD_W-1173,6);toast("Revanche no Vendedor de Picolé! Saia das sombras dos picolés e acerte com o coco!",2.8)}
   else if(diedAtBoss&&level===2){respawnAt(WORLD_W-1330,6,GY-30);toast("Revanche no Peixe Pula-Pula! Acerte com o coco quando ele pular!",2.8)}
-  else if(diedAtBoss){respawnAt(WORLD_W-1173,6);toast("Revanche na Gaivota Bicuda! Acerte com o coco!",2.6)}
+  else if(diedAtBoss){respawnAt(F1_ARENA_LEFT+220,6,F1_BALCONY_Y);toast("Revanche na Garça-Real do Farol! Você volta direto para a varanda do topo: saia da sombra vermelha e acerte com o coco!",2.8)}
   else if(checkpointOn&&level===6){respawnAt(checkpointX,4,GY);toast("De volta ao checkpoint, herói!",2.2)}
   else if(checkpointOn&&level===5){respawnAt(checkpointX,4,groundY5(checkpointX));toast("De volta ao checkpoint, herói!",2.2)}
   else if(checkpointOn&&level===4){respawnAt(checkpointX,4,BGY4);toast("De volta ao checkpoint, herói!",2.2)}
@@ -1804,7 +1834,7 @@ function hurt(fromX,gentle){
     state="lost";sfx.lose();
     diedAtBoss=bossActive;
     showOverlay("O Guardião 2 em HD — Quase, herói!",
-      diedAtBoss?(level===14?"O Mestre da Bateria levou essa, mas herói não desiste. Você volta direto para o gradil do Bonfim, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===13?"A fera do Zoológico levou essa, mas herói não desiste. Você volta direto para a arena do setor, com "+maxHearts+" corações, para a revanche!":level===12?"O Pimentão da Feira levou essa, mas herói não desiste. Você volta direto para o corredor da feira, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===11?"O Mestre de Berimbau levou essa, mas herói não desiste. Você volta direto para a roda de capoeira no píer, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===10?"O Mico-Rei de Pituaçu levou essa, mas herói não desiste. Você volta direto para os galhos da arena, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===9?"O Cavalão do Abaeté levou essa, mas herói não desiste. Você volta direto para a margem da lagoa, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===8?"A Sereia de Itapuã levou essa, mas herói não desiste. Você volta direto para as pedras do farol, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===7?"O Pescador da Festa de Iemanjá levou essa, mas herói não desiste. Você volta direto para a orla do Rio Vermelho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===6?"O Jacarézão do Dique levou essa, mas herói não desiste. Você volta direto para a canoa na arena do dique, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===5?"O Seu Zé da Lapa levou essa, mas herói não desiste. Você volta direto para a plataforma da estação, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===4?"A Baiana do Acarajé levou essa, mas herói da praia não desiste. Você volta direto para o largo do Pelourinho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Gaivota Bicuda levou essa, mas herói da praia não desiste. Toma uma água de coco: você volta direto para a arena, com "+maxHearts+" corações, para a revanche!"):
+      diedAtBoss?(level===14?"O Mestre da Bateria levou essa, mas herói não desiste. Você volta direto para o gradil do Bonfim, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===13?"A fera do Zoológico levou essa, mas herói não desiste. Você volta direto para a arena do setor, com "+maxHearts+" corações, para a revanche!":level===12?"O Pimentão da Feira levou essa, mas herói não desiste. Você volta direto para o corredor da feira, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===11?"O Mestre de Berimbau levou essa, mas herói não desiste. Você volta direto para a roda de capoeira no píer, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===10?"O Mico-Rei de Pituaçu levou essa, mas herói não desiste. Você volta direto para os galhos da arena, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===9?"O Cavalão do Abaeté levou essa, mas herói não desiste. Você volta direto para a margem da lagoa, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===8?"A Sereia de Itapuã levou essa, mas herói não desiste. Você volta direto para as pedras do farol, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===7?"O Pescador da Festa de Iemanjá levou essa, mas herói não desiste. Você volta direto para a orla do Rio Vermelho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===6?"O Jacarézão do Dique levou essa, mas herói não desiste. Você volta direto para a canoa na arena do dique, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===5?"O Seu Zé da Lapa levou essa, mas herói não desiste. Você volta direto para a plataforma da estação, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===4?"A Baiana do Acarajé levou essa, mas herói da praia não desiste. Você volta direto para o largo do Pelourinho, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!":level===3?"O Vendedor de Picolé levou essa, mas herói da praia não desiste. Toma um picolé para refrescar: você volta direto para a praça do Mercado Modelo, com "+maxHearts+" corações, para a revanche!":level===2?"O Peixe Pula-Pula levou essa, mas herói da praia não desiste. Você volta direto para as 3 pedras da arena, com "+maxHearts+" corações, para a revanche!":"A Garça-Real do Farol levou essa, mas herói não desiste. Você volta direto para a varanda do topo do Farol, com "+maxHearts+" corações, para a revanche — sem repetir a conversa!"):
       (checkpointOn?"Quase, herói! Você já passou do checkpoint: respira, toma uma água de coco e volta para o meio da fase, com "+maxHearts+" corações!":
       "Quase, herói! Respira, toma uma água de coco e tenta a fase de novo, com "+maxHearts+" corações. Você consegue!"),
       diedAtBoss?"Revanche no chefão!":(checkpointOn?"Voltar ao checkpoint":"Tentar de novo"));
@@ -1831,7 +1861,7 @@ function grantSuit(reason){
   sfx.power();sfx.checkpoint();shake=Math.max(shake,0.2);
   burst(hero.x+26,hero.y+40,["#ffd32a","#ff4757","#00c2a8","#ffffff"],42,280,500);
   burst(hero.x+26,hero.y-10,["#ffd32a","#ffffff"],22,190,380);
-  floater(hero.x+26,hero.y-38,"ROUPA ESPECIAL!","#ffd32a");
+  /* plaquinha da roupa especial aparece na animação */
   toast(reason==="stars"?
     "Você pegou TODAS as 5 estrelas! "+(level===14?"Roupa especial branca da festa com fitinhas coloridas":level===13?"Roupa especial de guarda-parque com chapéu safari e colete cáqui":level===12?"Roupa especial de feirante com avental":level===11?"Roupa especial de capoeira com corda":level===10?"Roupa especial de ciclista com capacete":level===9?"Roupa especial de explorador noturno com lanterna na cabeça":"Roupa especial")+": "+(level===14?"fitinha ilimitada":level===13?"flash ilimitado":level===12?"dendê ilimitado":level===11?"pandeiro ilimitado":level===10?"campainha ilimitada":level===9?"lanterna ilimitada":level===8?"búzio ilimitado":level===7?"flores ilimitadas":level===6?"remo ilimitado":level===5?"apito ilimitado":level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!":
     "Você derrotou todos! Roupa especial: "+(level===14?"fitinha ilimitada":level===13?"flash ilimitado":level===12?"dendê ilimitado":level===11?"pandeiro ilimitado":level===10?"campainha ilimitada":level===9?"lanterna ilimitada":level===8?"búzio ilimitado":level===7?"flores ilimitadas":level===6?"remo ilimitado":level===5?"apito ilimitado":level===4?"berimbau ilimitado":"coco ilimitado")+", +1 coração e voo curto segurando o pulo!",3.8);
@@ -1945,7 +1975,7 @@ function damageBoss(){
   if(boss.hp>0){
     boss.recover=0.55;boss.invuln=10;boss.warn=0;boss.counter=true;
     boss.mode="recover";boss.modeT=0.55;
-    boss.toX=(hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290;
+    boss.toX=level===1?((hero.x+26<17000)?WORLD_W-360:F1_ARENA_LEFT+140):((hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290);
     if(level===2){boss.mode="dive";boss.modeT=0.55;boss.warn=0;
       boss.toX=(hero.x+26<WORLD_W-750)?WORLD_W-330:WORLD_W-1330;
       burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],16,200,500)}
@@ -1994,7 +2024,7 @@ function damageBoss(){
     return;
   }
   if(boss.hp<=0){
-    winTimer=(level>=5)?3.6:1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
+    winTimer=(level===1||level>=5)?3.8:1.9;sfx.win();shake=0.4;shellCount+=5;score+=500+hearts*100;
     burst(boss.x+boss.w/2,boss.y+50,["#ff4757","#ff9f1a","#22c55e","#0ea5e9","#a855f7"],44,320,560);
     floater(boss.x+boss.w/2,boss.y-40,"+5 conchas  +"+(500+hearts*100)+" pontos","#ffd32a");
     if(level===13)enemies.forEach(function(e){if(e.summoned){e.alive=false;e.squash=0;e.fly=0}});
@@ -2270,13 +2300,32 @@ function spawnBoss(){
     toast("Peixe Pula-Pula nas 3 pedras! Saia da ondulação do aviso e acerte com o coco (C) no pulo!",3.4);
     return;
   }
-  /* ave é ave: a Gaivota Bicuda entra voando ALTO no céu */
-  boss={x:WORLD_W-573,y:124,w:180,h:167,hp:6,maxHp:6,t:0,warn:0,
-    invuln:0,flash:0,recover:0,counter:false,baseX:WORLD_W-453,dir:-1,
-    mode:"hover",modeT:0.18,nextAtk:"swoop",swoopTargetX:0,
-    fromX:0,fromY:0,toX:0,hintedSwoop:false,hintedGoo:false};
+  /* Garça-Real do Farol: o ninho gigante dela tampa a lanterna
+     na varanda circular do topo; ela guarda o ninho voando alto */
+  boss={x:F1_LENS_X-190,y:146,w:190,h:172,hp:6,maxHp:6,t:0,warn:0,
+    invuln:10,flash:0,recover:0,counter:true,baseX:17020,dir:-1,
+    mode:"intro",modeT:0.9,nextAtk:"swoop",swoopTargetX:0,targets:[],
+    fromX:0,fromY:0,toX:0,hintedSwoop:false,hintedGoo:false,hintedWind:false};
   bossActive=true;arenaPowerTimer=5;shake=Math.max(shake,0.3);sfx.gull();
-  toast("Gaivota Bicuda voando alto! Acerte com o coco (C) para cima e fuja do rasante!",3.2);
+  burst(F1_LENS_X,F1_LENS_Y,["#ffd32a","#ffffff","#c98a4b"],24,220,480);
+  if(!bossIntroSeen)showBossIntro();
+  else bossWarn1();
+}
+function bossWarn1(){
+  /* aviso justo da Garça-Real: sombra vermelha travada no piso
+     da varanda + placa do golpe que vem (rasante, vento das
+     asas empurrando ou gravetos do ninho em arco) */
+  boss.swoopTargetX=clamp(hero.x+26,F1_ARENA_LEFT+120,WORLD_W-170);
+  boss.targets=[boss.swoopTargetX-215,boss.swoopTargetX,boss.swoopTargetX+215]
+    .map(function(tx){return clamp(tx,F1_ARENA_LEFT+90,WORLD_W-120)});
+  boss.mode="warn";boss.modeT=0.68;boss.warn=0.9;
+  sfx.gull();sfx.turtleWarn();
+  if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
+    toast("Ela avisou: vai descer em rasante na varanda! Saia da sombra vermelha!",2.8)}
+  if(boss.nextAtk==="wind"&&!boss.hintedWind){boss.hintedWind=true;
+    toast("Ela abriu as asas perto do ninho: vento forte vindo! Segure firme para não ser empurrado!",3.0)}
+  if(boss.nextAtk==="twigs"&&!boss.hintedGoo){boss.hintedGoo=true;
+    toast("Gravetos do ninho em arco! Saia das sombras no piso da varanda!",2.8)}
 }
 
 function bossWarn4(){
@@ -2533,7 +2582,11 @@ function update(dt){
   if(winTimer>=0){
     winTimer-=dt;
     if(Math.random()<0.45)burst(cam+120+Math.random()*(W-240),110+Math.random()*200,["#ff4757","#ff9f1a","#22c55e","#0ea5e9"],14,200,520);
-    if(boss&&level===1){boss.y=Math.min(boss.y+340*dt,GY-118);boss.x+=90*dt}
+    if(boss&&level===1){ /* cansou: voa tranquila levando o ninho
+       para os coqueiros da praia e a luz do Farol acende girando */
+      boss.x-=300*dt;boss.y+=(64-boss.y)*Math.min(1,dt*2.2);boss.dir=-1;
+      if(Math.random()<0.7)burst(F1_LENS_X+(Math.random()-0.5)*90,F1_LENS_Y+(Math.random()-0.5)*70,
+        ["#ffd32a","#fff3a0","#ffffff"],4,170,380);}
     if(boss&&level===2){boss.y=Math.min(boss.y+260*dt,WATER_Y-30)}
     if(boss&&(level===10||level===11||level===12||level===13||level===14)){
       if(level===10)boss.y+=(GY-boss.h-boss.y)*Math.min(1,dt*4);
@@ -2599,8 +2652,8 @@ function update(dt){
       else if(level===2)showOverlay("O Guardião 2 em HD — Fase 2: Forte de São Marcelo completa!",
         "Você venceu o Peixe Pula-Pula no Forte de São Marcelo! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Fase 3: Baía de Todos os Santos ▶");
-      else showOverlay("O Guardião 2 em HD — Fase 1: Orla da Barra completa!",
-        "Você venceu a Gaivota Bicuda e salvou a Orla da Barra! 🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
+      else showOverlay("O Guardião 2 em HD — Fase 1: Do Cristo ao Farol da Barra completa!",
+        "Você venceu a Garça-Real do Farol! Ela voou tranquila levando o ninho para os coqueiros da praia, a luz do Farol da Barra acendeu girando um facho dourado no céu e liberou o caminho de barco para o Forte de São Marcelo! 🗼✨🏆 "+score+" pontos  •  Conchas: "+shellCount+"  •  Estrelas: "+starsGot+"/"+starTotal+"  •  Corações: "+hearts,
         "Fase 2: Forte de São Marcelo ▶");
     }
   }
@@ -2625,6 +2678,13 @@ function update(dt){
       var lancheX=hero.x+26<boss.x+boss.w/2?boss.x-168:boss.x+boss.w+118;
       if(Math.abs(hero.x-lancheX)>16)dir=hero.x<lancheX?1:-1;
       else hero.facing=boss.x+boss.w/2>hero.x+26?1:-1;
+    }
+    if(level===1){
+      /* final do farol: o Guardião anda até perto da lente
+         acesa e fica olhando o facho girar no céu */
+      var lensSpot=F1_LENS_X-560;
+      if(Math.abs(hero.x-lensSpot)>18)dir=hero.x<lensSpot?1:-1;
+      else hero.facing=1;
     }
   }
 
@@ -2842,8 +2902,12 @@ function update(dt){
   }
   input.jumpPressed=input.punchPressed=input.sandalPressed=input.powerPressed=false;
 
-  var leftBound=bossActive?(level===13&&boss?boss.arenaLeft:level===2?WORLD_W-1430:WORLD_W-1307):40;
+  var leftBound=bossActive?(level===13&&boss?boss.arenaLeft:level===1?F1_ARENA_LEFT+30:level===2?WORLD_W-1430:WORLD_W-1307):40;
   var rightBound=bossActive&&level===13&&boss?boss.arenaRight-hero.w:WORLD_W-120;
+  /* embaixo da varanda não passa: para chegar na chefã tem que
+     subir as escadas internas do Farol */
+  if(level===1&&winTimer<0&&hero.y+hero.h>F1_BALCONY_Y+90)
+    rightBound=Math.min(rightBound,F1_ARENA_LEFT-70);
   hero.x=clamp(hero.x+hero.vx*dt,leftBound,rightBound);
   var prevBottom=hero.y+hero.h,wasGrounded=hero.grounded,fallSpeed=hero.vy;
   hero.prevBottom=prevBottom;
@@ -2852,7 +2916,7 @@ function update(dt){
     if(hero.x+hero.w>gd.x+4&&hero.x<gd.x+gd.w-4&&prevBottom<=gd.y+15&&hero.y+hero.h>=gd.y){
       hero.y=gd.y-hero.h;hero.vy=0;hero.grounded=true;}}
   if(hero.vy>=0)for(i=0;i<platforms.length;i++){var pl=platforms[i];
-    if(hero.x+hero.w>pl.x+5&&hero.x<pl.x+pl.w-5&&prevBottom<=pl.y+13&&hero.y+hero.h>=pl.y){
+    if(hero.x+hero.w>pl.x+5&&hero.x<pl.x+pl.w-5&&prevBottom<=pl.y+(pl.type==="stair"?50:13)&&hero.y+hero.h>=pl.y){
       if(pl.type==="trampolim"&&winTimer<0){
         hero.y=pl.y-hero.h;hero.vy=-1280;hero.grounded=false;hero.jumping=true;
         hero.squash=-0.2;sfx.jump();sfx.sandal();
@@ -2869,6 +2933,13 @@ function update(dt){
   if(hero.vy<0)for(i=0;i<blocks.length;i++){var b=blocks[i];
     if(hero.x+hero.w>b.x+3&&hero.x<b.x+b.w-3&&hero.y<b.y+b.h&&hero.y>b.y+b.h-35){
       breakBlock(b);hero.vy=120;}}
+  if(level===1&&hero.vy>=0&&hero.x+hero.w/2<1100){
+    /* ladeira do Morro do Cristo descendo para a Orla da Barra */
+    var gy1=groundY1(hero.x+hero.w/2);
+    if(prevBottom<=gy1+190&&hero.y+hero.h>=gy1-4){
+      hero.y=gy1-hero.h;hero.vy=0;hero.grounded=true;
+    }
+  }
   if(level===4&&hero.vy>=0){
     /* ladeira de paralelepípedo: o chão sobe num trecho só e
        depois volta ao plano no largo; o herói sobe andando ou
@@ -2959,7 +3030,9 @@ function update(dt){
   if(level===13){
     var zooTrig=[4750,9550,14750][zooStage];
     if(!bossActive&&winTimer<0&&state==="playing"&&zooTrig!=null&&hero.x>zooTrig)spawnZooBoss();
-  }else if(!bossActive&&winTimer<0&&state==="playing"&&hero.x>(level===2?WORLD_W-1400:WORLD_W-1200))spawnBoss();
+  }else if(!bossActive&&winTimer<0&&state==="playing"&&
+    (level===1?(hero.x>F1_ARENA_LEFT+80&&hero.y+hero.h<F1_BALCONY_Y+90):
+     hero.x>(level===2?WORLD_W-1400:WORLD_W-1200)))spawnBoss();
 
   /* coletáveis */
   for(i=0;i<pickups.length;i++){var pk=pickups[i];if(pk.taken)continue;
@@ -3020,7 +3093,7 @@ function update(dt){
           size:3.4+Math.random()*3,color:s.kind==="fitinha"?"#ffd32a":s.kind==="flash"?"#ffffff":s.kind==="dende"?"#ff8a2a":s.kind==="pandeiro"?"#2ee6a8":s.kind==="campainha"?"#ffd32a":s.kind==="lanterna"?"#ffd32a":s.kind==="buzio"?(Math.random()<0.5?"#ffd9e8":"#5fd4f7"):s.kind==="flores"?(Math.random()<0.5?"#ffffff":"#4fc3f7"):s.kind==="remo"?"#5fd4f7":s.kind==="apito"?"#4fc3f7":"#ffd32a",gravity:-60,star:true,rot:Math.random()*6});
     }else{
       s.vy+=620*dt;s.x+=s.vx*dt;s.y+=s.vy*dt;
-      var shotFloor=level===5?groundY5(s.x):level===4?groundY4(s.x):GY;
+      var shotFloor=level===5?groundY5(s.x):level===4?groundY4(s.x):(level===1&&s.x>F1_ARENA_LEFT?F1_BALCONY_Y:GY);
       if(s.y>shotFloor-10){burst(s.x,shotFloor-8,["#d6a05a","#ffffff"],8,130,460);shots.splice(i,1);continue}
     }
     if(s.life<=0){shots.splice(i,1);continue}
@@ -4038,7 +4111,7 @@ function update(dt){
           boss.fromX=boss.x;boss.fromY=WATER_Y-40;
           boss.toX=clamp(boss.swoopTargetX+(boss.swoopTargetX>boss.x+boss.w/2?260:-260)-boss.w/2,WORLD_W-1450,WORLD_W-240);
           boss.nextAtk="spit";sfx.splash();
-          burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],22,240,540);
+          burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff","#5fd4f7"],38,320,640);
         }else{
           /* jatos lançados: ataque feito, volta a receber dano */
           boss.counter=false;boss.invuln=0;
@@ -4066,7 +4139,7 @@ function update(dt){
         boss.counter=false;boss.invuln=0;
         boss.mode="dive";boss.modeT=0.9;boss.y=WATER_Y-6;
         boss.toX=boss.x;sfx.splash();shake=Math.max(shake,0.16);
-        burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],26,260,560);
+        burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff","#5fd4f7"],42,340,660);
       }
     }
     if(boss.mode==="leap")boss.dir=boss.toX>boss.fromX?1:-1;
@@ -4078,45 +4151,37 @@ function update(dt){
   }
 
   if(level===1&&boss&&bossActive&&winTimer<0){
+    /* Garça-Real do Farol na varanda circular do topo: alterna
+       rasante em diagonal, vento de asas perto do ninho (empurra
+       o herói na varanda) e gravetos do ninho em arco — tudo com
+       aviso justo (sombra vermelha + placa). Apanhou, voa para o
+       canto alto se recuperar tonta e já revida com aviso. */
     boss.t+=dt;
     if(boss.flash>0)boss.flash-=dt;
     if(boss.invuln>0)boss.invuln-=dt;
     if(boss.recover>0)boss.recover-=dt;
-    var hoverX=boss.baseX-120+Math.sin(boss.t*1.15)*170;
-    var hoverY=138+Math.sin(boss.t*2.4)*26;
+    var hoverX=16960+Math.sin(boss.t*1.1)*190;
+    var hoverY=152+Math.sin(boss.t*2.3)*18;
     boss.modeT-=dt;
-    if(boss.mode==="recover"){
-      /* canto alto longe do herói: voa rápido para lá e fica tonta
-         se recuperando, sem atacar; recuperou, volta logo ao ataque */
-      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*5);
-      boss.y+=(92+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*5);
+    if(boss.mode==="intro"){
+      boss.x+=(F1_LENS_X-190-boss.x)*Math.min(1,dt*4);
+      boss.y+=(146+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*4);
       boss.warn=0;
-      if(boss.modeT<=0){
-        /* recuperou do golpe: já avisa e revida, sem demora */
-        boss.mode="warn";boss.modeT=0.45;boss.warn=0.9;
-        boss.swoopTargetX=clamp(hero.x+26,WORLD_W-1240,WORLD_W-170);
-        sfx.gull();
-        if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
-          toast("Ela avisou: vai descer em rasante! Saia da sombra vermelha!",2.6)}
-        if(boss.nextAtk==="goo"&&!boss.hintedGoo){boss.hintedGoo=true;
-          toast("Gosma branca caindo lá do céu! Saia das sombras!",2.6)}
-      }
+    }else if(boss.mode==="recover"){
+      boss.x+=(boss.toX-boss.x)*Math.min(1,dt*5);
+      boss.y+=(130+Math.sin(boss.t*3)*7-boss.y)*Math.min(1,dt*5);
+      boss.warn=0;
+      if(boss.modeT<=0)bossWarn1();
     }else if(boss.mode==="hover"){
       boss.x+=(hoverX-boss.x)*Math.min(1,dt*4.2);
       boss.y+=(hoverY-boss.y)*Math.min(1,dt*4.2);
       boss.warn=0;
-      if(boss.modeT<=0){
-        boss.mode="warn";boss.modeT=0.45;boss.warn=0.9;
-        boss.swoopTargetX=clamp(hero.x+26,WORLD_W-1240,WORLD_W-170);
-        sfx.gull();
-        if(boss.nextAtk==="swoop"&&!boss.hintedSwoop){boss.hintedSwoop=true;
-          toast("Ela avisou: vai descer em rasante! Saia da sombra vermelha!",2.6)}
-        if(boss.nextAtk==="goo"&&!boss.hintedGoo){boss.hintedGoo=true;
-          toast("Gosma branca caindo lá do céu! Saia das sombras!",2.6)}
-      }
+      if(boss.modeT<=0)bossWarn1();
     }else if(boss.mode==="warn"){
-      /* segura alto, mirando: aviso antes do golpe */
-      boss.y+=(hoverY-14-boss.y)*Math.min(1,dt*4);
+      /* segura alto perto do ninho, mirando: aviso antes do golpe */
+      var warnX=boss.nextAtk==="wind"?F1_LENS_X-230:hoverX;
+      boss.x+=(warnX-boss.x)*Math.min(1,dt*3.6);
+      boss.y+=(hoverY-16-boss.y)*Math.min(1,dt*4);
       boss.warn=0.9;
       if(boss.modeT<=0){
         boss.warn=0;
@@ -4124,47 +4189,69 @@ function update(dt){
           boss.mode="swoop";boss.modeT=0.62;
           boss.fromX=boss.x;boss.fromY=boss.y;
           var sdir=boss.swoopTargetX>boss.x+boss.w/2?1:-1;
-          boss.toX=clamp(boss.swoopTargetX+sdir*300-boss.w/2,WORLD_W-1330,WORLD_W-270);
-          boss.nextAtk="goo";sfx.gull();
+          boss.toX=clamp(boss.swoopTargetX+sdir*310-boss.w/2,F1_ARENA_LEFT+40,WORLD_W-280);
+          boss.nextAtk="wind";sfx.gull();
+        }else if(boss.nextAtk==="wind"){
+          boss.mode="wind";boss.modeT=1.15;boss.nextAtk="twigs";sfx.gull();sfx.sandal();
+          floater(boss.x+boss.w/2,boss.y-24,"vento das asas!","#bdf1ff");
         }else{
-          /* gosma lançada: ataque feito, volta a receber dano */
+          /* gravetos lançados: ataque feito, volta a receber dano */
           boss.counter=false;boss.invuln=0;
-          boss.mode="hover";boss.modeT=0.9;boss.nextAtk="swoop";
+          boss.mode="hover";boss.modeT=0.95;boss.nextAtk="swoop";
           sfx.splat();
-          var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.82;
+          var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.8;
           for(var gp=0;gp<3;gp++){
-            var gTarget=clamp(hero.x+26+(gp-1)*207+(Math.random()*80-40),WORLD_W-1267,WORLD_W-120);
-            var Tg=Math.sqrt(2*Math.max(60,GY-12-by2)/853)+gp*0.07;
-            eshots.push({x:bx,y:by2,vx:(gTarget-bx)/Tg,vy:35,
-              life:2.9,grav:853,delay:gp*0.22,targetX:gTarget,spin:Math.random()*6});
+            var gTarget=boss.targets[gp];
+            var Tg=Math.sqrt(2*Math.max(60,F1_BALCONY_Y-12-by2)/853)+gp*0.08;
+            eshots.push({kind:"graveto",x:bx,y:by2,vx:(gTarget-bx)/Tg,vy:20,
+              life:2.9,grav:853,delay:gp*0.22,targetX:gTarget,
+              groundY:F1_BALCONY_Y,spin:Math.random()*6});
           }
-          burst(bx,by2,["#ffffff","#d7e6f2"],12,150,420);
+          burst(bx,by2,["#c98a4b","#8a5a2a","#ffffff"],12,150,420);
         }
       }
     }else if(boss.mode==="swoop"){
       var p=1-Math.max(0,boss.modeT)/0.62;
       var ease=p*p*(3-2*p);
       boss.x=boss.fromX+(boss.toX-boss.fromX)*ease;
-      /* desce até raspar o chão no rasante e já começa a subir */
       var dive=Math.sin(Math.min(1,p*1.18)*Math.PI*0.5);
       if(p>0.85)dive*=1-(p-0.85)*1.6;
-      boss.y=boss.fromY+(GY-46-boss.h-boss.fromY)*dive;
-      if(boss.y>GY-260&&Math.random()<0.6)dust(boss.x+boss.w/2,GY,1);
+      boss.y=boss.fromY+(F1_BALCONY_Y-52-boss.h-boss.fromY)*dive;
+      if(boss.y>F1_BALCONY_Y-280&&Math.random()<0.6)dust(boss.x+boss.w/2,F1_BALCONY_Y,1);
       if(boss.modeT<=0){
-        /* rasante terminou: volta a receber dano já na subida */
         boss.counter=false;boss.invuln=0;
         boss.mode="climb";boss.modeT=0.45}
+    }else if(boss.mode==="wind"){
+      /* bate as asas fortes perto do ninho: o vento empurra o
+         herói para longe dela na varanda (sem tirar coração —
+         o perigo é perder posição; a grade segura nas pontas) */
+      boss.x+=(F1_LENS_X-230-boss.x)*Math.min(1,dt*4);
+      boss.y+=(162+Math.sin(boss.t*16)*9-boss.y)*Math.min(1,dt*6);
+      var windDir=hero.x+26<boss.x+boss.w/2?-1:1;
+      if(hero.y+hero.h>F1_BALCONY_Y-190&&winTimer<0){
+        hero.x=clamp(hero.x+windDir*(hero.grounded?215:330)*dt,
+          F1_ARENA_LEFT+36,WORLD_W-140);
+        if(Math.random()<0.85)
+          particles.push({x:boss.x+boss.w/2+windDir*70,
+            y:F1_BALCONY_Y-40-Math.random()*150,
+            vx:windDir*(520+Math.random()*260),vy:(Math.random()-0.5)*60,
+            life:0.55,maxLife:0.55,size:4+Math.random()*4,
+            color:Math.random()<0.5?"#ffffff":"#bdf1ff",gravity:0,star:false,rot:0});
+      }
+      if(boss.modeT<=0){
+        boss.counter=false;boss.invuln=0;
+        boss.mode="hover";boss.modeT=0.8}
     }else{
-      /* climb: volta voando para o céu */
+      /* climb: volta voando para perto do ninho */
       boss.x+=(hoverX-boss.x)*Math.min(1,dt*3.6);
       boss.y+=(hoverY-boss.y)*Math.min(1,dt*3.8);
       if(boss.modeT<=0){boss.mode="hover";boss.modeT=0.55}
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
-    if(boss.mode!=="recover"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
+    if(boss.mode!=="recover"&&boss.mode!=="intro"&&overlap(hero,boss)){hurt(boss.x+boss.w/2,false);if(state!=="playing")return}
     arenaPowerTimer-=dt;
     if(arenaPowerTimer<=0){arenaPowerTimer=9;
-      pickups.push({x:WORLD_W-1013+Math.random()*347,y:(level===2?GY-215:GY-93),kind:"power",taken:false,phase:0,vy:0})}
+      pickups.push({x:F1_ARENA_LEFT+260+Math.random()*1200,y:F1_BALCONY_Y-96,kind:"power",taken:false,phase:0,vy:0})}
   }
 
   /* chefão da Fase 3: Vendedor de Picolé empurrando o carrinho
@@ -5092,12 +5179,24 @@ function update(dt){
     var sh2=s.kind==="rede"?38:s.kind==="balde"||s.kind==="cocoBomba"?30:20;
     if(overlap(hero,{x:s.x-sh2,y:s.y-sh2,w:sh2*2,h:sh2*2})){
       eshots.splice(i,1);
-      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":s.kind==="acaraje"?"acarajé quente!":s.kind==="vatapa"?"vatapá quente!":s.kind==="lixo"?"saco de lixo!":s.kind==="rede"?"rede de pesca!":s.kind==="balde"?"flores do balde!":s.kind==="nota"?"nota do canto!":s.kind==="cocoBomba"?"coco-bomba!":s.kind==="fruta"?"fruta do sagui!":s.kind==="manga"?"manga do Mico-Rei!":s.kind==="coco10"?"coco do Mico-Rei!":s.kind==="pimenta"?"pimenta ardida!":s.kind==="meialua"?"meia-lua da capoeira!":"gosma branca!","#ffffff");
+      floater(hero.x+26,hero.y-24,s.kind==="sand"?"bola de areia!":s.kind==="mud"?"bola de lama!":s.kind==="water"?"jato de água!":s.kind==="picole"?"picolé gelado!":s.kind==="acaraje"?"acarajé quente!":s.kind==="vatapa"?"vatapá quente!":s.kind==="lixo"?"saco de lixo!":s.kind==="rede"?"rede de pesca!":s.kind==="balde"?"flores do balde!":s.kind==="nota"?"nota do canto!":s.kind==="cocoBomba"?"coco-bomba!":s.kind==="fruta"?"fruta do sagui!":s.kind==="manga"?"manga do Mico-Rei!":s.kind==="coco10"?"coco do Mico-Rei!":s.kind==="pimenta"?"pimenta ardida!":s.kind==="meialua"?"meia-lua da capoeira!":s.kind==="graveto"?"graveto do ninho!":"gosma branca!","#ffffff");
       hurt(s.x,false);if(state!=="playing")return;
     }
   }
 
   var target=clamp(hero.x+hero.w/2-W/2+hero.facing*(W<900?28:72)+hero.vx*0.17,0,Math.max(0,WORLD_W-W));
+  if(level===1&&boss&&(bossActive||winTimer>=0)){
+    /* na varanda a câmera enquadra herói e Garça-Real juntos,
+       para o vento das asas não empurrar um dos dois da tela;
+       na vitória enquadra a lente acesa com o facho girando */
+    if(winTimer>=0)
+      target=clamp(F1_LENS_X-W*0.66,F1_ARENA_LEFT-560,Math.max(0,WORLD_W-W));
+    else{
+      target=clamp((hero.x+26+boss.x+boss.w/2)/2-W/2,F1_ARENA_LEFT-560,Math.max(0,WORLD_W-W));
+      target=clamp(target,hero.x+26-W+170,hero.x+26-170);
+      target=clamp(target,0,Math.max(0,WORLD_W-W));
+    }
+  }
   /* rolagem bem redondinha: aproximação exponencial exata pelo
      tempo real do quadro, sem tranco quando o aparelho varia */
   cam+=(target-cam)*(1-Math.exp(-dt*5.2));
@@ -5376,7 +5475,42 @@ function drawCristoBarra(cx,baseY,s){
   ctx.restore();
 }
 
+
+function drawPanoramaTopo1(){
+  /* vista do alto do Farol: costa e Cristo bem longe e
+     pequeninos à esquerda, marzão com barquinhos — sem os
+     marcos grandes do fundo da orla dentro da varanda */
+  var i,sh=pxSnap(-Math.min(cam,18000)*0.006);
+  ctx.fillStyle=vgrad(408,472,[[0,"#57c96e"],[1,"#1e8a4c"]]);
+  ctx.beginPath();ctx.moveTo(-24,472);ctx.lineTo(-24,438);
+  ctx.quadraticCurveTo(W*0.16+sh,414,W*0.34+sh,432);
+  ctx.quadraticCurveTo(W*0.46+sh,444,W*0.54+sh,472);ctx.closePath();ctx.fill();
+  for(i=0;i<14;i++){
+    var bx2=sh+10+i*(W*0.036),bh=16+hash(i*13)*30;
+    if(bx2>W*0.5)break;
+    ctx.fillStyle=["#ffffff","#ffe9c9","#ffd9d2","#d9f1ff"][i%4];
+    rr(bx2,446-bh,20,bh,3);ctx.fill();
+  }
+  drawCristoBarra(W*0.2+sh,452,0.34);
+  drawMiniPalm(W*0.1+sh,452,86,-16);
+  drawMiniPalm(W*0.3+sh,454,78,14);
+  drawMiniPalm(W*0.44+sh,458,66,-12);
+  ctx.fillStyle="rgba(247,234,208,0.9)";
+  ctx.beginPath();ctx.moveTo(-24,472);ctx.lineTo(-24,458);
+  ctx.quadraticCurveTo(W*0.3+sh,448,W*0.54+sh,466);
+  ctx.lineTo(W*0.54+sh,472);ctx.closePath();ctx.fill();
+  drawMiniBoat(W*0.62+sh,512,0.66,1,"#ff7a6b");
+  drawMiniBoat(W*0.78+sh,496,0.52,-1,"#ffd32a");
+  drawMiniBoat(W*0.9+sh,528,0.72,1,"#2ee6a8");
+  ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=4;ctx.lineCap="round";
+  for(i=0;i<9;i++){
+    var fx=30+i*(W*0.11)+sh+Math.sin(elapsed*2.1+i*1.3)*7;
+    ctx.beginPath();ctx.moveTo(fx,486+(i%3)*16);
+    ctx.quadraticCurveTo(fx+24,479+(i%3)*16,fx+50,486+(i%3)*16);ctx.stroke();
+  }
+}
 function drawCostaSalvador(){
+  if(cam>12400){drawPanoramaTopo1();return}
   var s=Math.min(1,Math.max(0.58,W/1280));
   var sh=pxSnap(-Math.min(cam,7000)*0.008); /* parallax lento */
   var i;
@@ -5701,7 +5835,7 @@ function drawForteSaoMarcelo(){
      muralha circular de pedra, pátio interno, capelinha, canhões,
      coqueiros e barquinhos em volta, Salvador longe atrás. */
   var s=Math.min(1,Math.max(0.58,W/1280));
-  var sh=pxSnap(-Math.min(cam,8000)*0.012);
+  var sh=pxSnap(-Math.min(cam,12000)*0.03);
   var cx=W*0.52+sh,cy=440,rx=238*s,ry=54*s,i;
   /* reflexo e anéis de espuma em volta da ilha do forte */
   ctx.save();ctx.globalAlpha=0.3;fillEll(cx,cy+92*s,rx*1.04,26*s,"#035d96");
@@ -5739,13 +5873,35 @@ function drawForteSaoMarcelo(){
   ell(cx+rx*0.45,cy+52*s,rx*0.55,ry+34*s);ctx.fill();ctx.restore();
   ctx.save();ctx.globalAlpha=0.35;ctx.fillStyle="#e8dcc2";
   ell(cx-rx*0.5,cy+30*s,rx*0.42,ry+22*s);ctx.fill();ctx.restore();
+  /* textura da pedra: manchinhas, veios e musgo na muralha */
+  for(i=0;i<90;i++){
+    var tx9=cx+(hash(i*29)-0.5)*rx*1.86,ty9=cy+6+hash(i*31)*86*s;
+    ctx.save();ctx.globalAlpha=0.16+hash(i)*0.3;
+    fillEll(tx9,ty9,5+hash(i*7)*13,3+hash(i*11)*6,
+      i%5===0?"#3f7a4a":i%2?"#e8dcc2":"#4a3a26");ctx.restore();
+  }
+  ctx.save();ctx.globalAlpha=0.4;ctx.strokeStyle="#4a3a26";ctx.lineWidth=2.2;
+  for(i=0;i<12;i++){
+    var kx=cx+(hash(i*37)-0.5)*rx*1.7,ky=cy+18+hash(i*41)*58*s;
+    ctx.beginPath();ctx.moveTo(kx,ky);
+    ctx.lineTo(kx+10-hash(i)*20,ky+14);ctx.lineTo(kx+4-hash(i+2)*16,ky+27);ctx.stroke();
+  }
+  ctx.restore();
+  /* seteiras do forte: frestinhas escuras com moldura clara
+     na muralha da frente, viradas para o mar */
+  [-0.72,-0.44,-0.16,0.16,0.44,0.72].forEach(function(k){
+    var sx9=cx+k*rx,sy9=cy+44*s+Math.abs(k)*16*s;
+    ctx.fillStyle="#e8dcc2";rr(sx9-9*s,sy9-20*s,18*s,40*s,8*s);ctx.fill();
+    ctx.fillStyle="#1c2530";rr(sx9-4.6*s,sy9-16*s,9.2*s,32*s,4.6*s);ctx.fill();
+    ctx.fillStyle="rgba(189,241,255,0.75)";rr(sx9-2.4*s,sy9-13*s,3.4*s,12*s,1.7*s);ctx.fill();
+  });
   /* maré batendo na base da muralha */
   ctx.fillStyle="rgba(18,181,201,0.55)";
   ctx.fillRect(cx-rx,cy+74*s,rx*2,26*s);
   ctx.restore();
   ctx.strokeStyle="rgba(255,255,255,0.92)";ctx.lineWidth=4.6;ctx.lineCap="round";
-  for(i=0;i<6;i++){
-    var fx6=cx-rx*0.85+i*rx*0.34+Math.sin(elapsed*2.4+i*1.4)*7;
+  for(i=0;i<9;i++){
+    var fx6=cx-rx*0.92+i*rx*0.23+Math.sin(elapsed*2.4+i*1.4)*7;
     ctx.beginPath();ctx.moveTo(fx6,cy+82*s+(i%2)*7);
     ctx.quadraticCurveTo(fx6+26,cy+75*s+(i%2)*7,fx6+54,cy+82*s+(i%2)*7);
     ctx.stroke();
@@ -5796,18 +5952,23 @@ function drawForteSaoMarcelo(){
   ctx.lineTo(hx4,hy4-42*s);ctx.lineTo(hx4+35*s,hy4-22*s);
   ctx.closePath();ctx.fill();
   ctx.fillStyle="#33566e";rr(hx4-7*s,hy4-14*s,14*s,18*s,5);ctx.fill();
-  strokePath([[cx,cy-6],[cx,cy-104*s]],4.6,"#7c4520");
-  var fw=Math.sin(elapsed*5)*4;
-  ctx.fillStyle="#1e9e57";
-  ctx.beginPath();ctx.moveTo(cx,cy-104*s);
-  ctx.quadraticCurveTo(cx+26*s,cy-100*s+fw,cx+50*s,cy-94*s+fw);
-  ctx.quadraticCurveTo(cx+26*s,cy-86*s+fw,cx,cy-84*s);
-  ctx.closePath();ctx.fill();
+  strokePath([[cx,cy-6],[cx,cy-148*s]],5.2,"#7c4520");
+  fillEll(cx,cy-152*s,5.4*s,5.4*s,"#ffd32a");
+  var fw=Math.sin(elapsed*5)*5,fw2=Math.sin(elapsed*5+1.2)*7;
+  ctx.save();ctx.shadowColor="rgba(8,55,99,0.35)";ctx.shadowBlur=6;ctx.shadowOffsetY=3;
+  ctx.fillStyle=vgrad(cy-148*s,cy-108*s,[[0,"#27c46a"],[1,"#148a47"]]);
+  ctx.beginPath();ctx.moveTo(cx,cy-146*s);
+  ctx.quadraticCurveTo(cx+38*s,cy-142*s+fw,cx+76*s,cy-132*s+fw2);
+  ctx.quadraticCurveTo(cx+38*s,cy-120*s+fw,cx,cy-112*s);
+  ctx.closePath();ctx.fill();ctx.restore();
+  ctx.strokeStyle="rgba(10,90,45,0.65)";ctx.lineWidth=2.6;ctx.stroke();
   ctx.fillStyle="#ffd32a";
-  ctx.beginPath();ctx.moveTo(cx+8*s,cy-94*s+fw*0.6);
-  ctx.lineTo(cx+24*s,cy-99*s+fw*0.8);ctx.lineTo(cx+40*s,cy-94*s+fw);
-  ctx.lineTo(cx+24*s,cy-89*s+fw*0.8);ctx.closePath();ctx.fill();
-  fillEll(cx+24*s,cy-94*s+fw*0.8,5.4*s,5.4*s,"#1e5fd6");
+  ctx.beginPath();ctx.moveTo(cx+13*s,cy-129*s+fw*0.6);
+  ctx.lineTo(cx+38*s,cy-138*s+fw*0.8);ctx.lineTo(cx+63*s,cy-129*s+fw2*0.8);
+  ctx.lineTo(cx+38*s,cy-119*s+fw*0.8);ctx.closePath();ctx.fill();
+  fillEll(cx+38*s,cy-129*s+fw*0.8,8.6*s,8.6*s,"#1e5fd6");
+  ctx.save();ctx.globalAlpha=0.85;ctx.strokeStyle="#ffffff";ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.arc(cx+38*s,cy-129*s+fw*0.8,6.4*s,0.4,2.6);ctx.stroke();ctx.restore();
   /* coqueiros plantados no terraço do forte */
   drawMiniPalm(cx-rx*0.82,cy+ry*0.3,104*s,-24*s);
   drawMiniPalm(cx+rx*0.84,cy+ry*0.24,116*s,26*s);
@@ -6824,6 +6985,7 @@ function drawBanhista1(x,baseY,sc,seed,mode,dir){
   ctx.restore();
 }
 function drawPessoas1(){
+  if(cam<850||cam>13200)return; /* gente só no trecho da orla */
   /* gente na Orla da Barra igual às fases novas: turistas
      passeando e tirando foto no calçadão, casal de mãos
      dadas, banhistas nas toalhas embaixo dos guarda-sóis,
@@ -6861,14 +7023,14 @@ function drawPessoas1(){
     }
   }
   /* banhistas nas toalhas, um embaixo de cada guarda-sol */
-  var umbrellas=[850,1500,4050,5900,9150,11850,13100];
+  var umbrellas=[1500,4050,5900,9150,11850,13100];
   for(i=0;i<umbrellas.length;i++){
     var ux=umbrellas[i]-cam;
     if(ux<-240||ux>W+240||umbrellas[i]>ARENA_X-500)continue;
     drawBanhista1(ux-6,GY+3,0.6,i*5+2,i%2?"sentado":"deitado",i%3===2?-1:1);
   }
   /* cliente parado no balcão de cada quiosque */
-  var quiosques=[330,3350,7000,10750];
+  var quiosques=[1250,3350,7000,10750];
   for(i=0;i<quiosques.length;i++){
     var qx=quiosques[i]+(i===0?392:338)-cam;
     if(qx<-160||qx>W+160||quiosques[i]>ARENA_X-500)continue;
@@ -11267,7 +11429,7 @@ function drawExplorerSuit9(){
   ctx.quadraticCurveTo(28,headY-34,30,headY+6);ctx.closePath();ctx.fill();outline(3.8);
   ctx.fillStyle="#17452f";rr(-30,headY-6,60,11,5);ctx.fill();
   /* feixe da lanterna de cabeça */
-  ctx.save();ctx.globalAlpha=0.34;
+  ctx.save();ctx.globalAlpha=0.66;
   ctx.fillStyle=rgrad(38,headY-16,4,190,[[0,"rgba(255,246,180,0.95)"],[1,"rgba(255,220,90,0)"]]);
   ctx.beginPath();ctx.moveTo(38,headY-16);
   ctx.lineTo(230,headY+34);ctx.lineTo(230,headY-58);ctx.closePath();ctx.fill();ctx.restore();
@@ -13543,6 +13705,7 @@ function drawGrounds(){
   if(level===3){drawGround3();return}
   if(level===2){drawRocks();return}
   for(var i=0;i<grounds.length;i++){var g=grounds[i],x=g.x-cam;
+    if(g.type==="balcony")continue;
     if(x+g.w<-30||x>W+30)continue;
     ctx.fillStyle=vgrad(GY,H,[[0,"#ffedb0"],[0.16,"#ffd76a"],[0.62,"#f7bd4f"],[1,"#dd9432"]]);
     ctx.beginPath();ctx.moveTo(x,GY+8);
@@ -13606,6 +13769,19 @@ function drawRocks(){
       ctx.restore();
       fillEll(cx2+24,cy2+14,7+hash(seed+c)*8,4,"rgba(255,255,255,0.4)");
     }
+    /* textura forte da pedra: pontinhos, veios claros e
+       faixa molhada escura perto da água */
+    for(var t9=0;t9<26;t9++){
+      var px9=x+18+hash(seed+t9*17)*(g.w-36),py9=top+16+hash(seed+t9*23)*110;
+      ctx.save();ctx.globalAlpha=0.18+hash(t9+seed)*0.32;
+      fillEll(px9,py9,4+hash(t9)*10,2.6+hash(t9*3)*5,
+        t9%4===0?"#ffffff":t9%4===1?"#2c4a68":"#bcd6ea");ctx.restore();
+    }
+    ctx.save();ctx.globalAlpha=0.34;ctx.fillStyle="#24425f";
+    ctx.fillRect(x+6,WATER_Y-34,g.w-12,34);ctx.restore();
+    ctx.strokeStyle="rgba(255,255,255,0.75)";ctx.lineWidth=3.4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(x+10,WATER_Y-34);
+    ctx.quadraticCurveTo(x+g.w/2,WATER_Y-42,x+g.w-10,WATER_Y-34);ctx.stroke();
     /* musgo no topo e algas na água */
     for(var m=0;m<6;m++){
       var mx=x+26+m*(g.w-52)/5+hash(seed+m)*16;
@@ -13619,12 +13795,14 @@ function drawRocks(){
       fillEll(ax+12,WATER_Y-2,5,4,"#fff7e8");
     }
     /* espuma batendo na base, maior nas pedras da arena */
-    var foamN=g.arena?7:4;
+    var foamN=g.arena?10:7;
     for(var f=0;f<foamN;f++){
       var fx=x+18+f*(g.w-36)/Math.max(1,foamN-1)+Math.sin(elapsed*2.8+f*1.6+seed)*8;
-      ctx.save();ctx.globalAlpha=0.85;ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.lineCap="round";
-      ctx.beginPath();ctx.moveTo(fx-24,WATER_Y+4+(f%2)*7);
-      ctx.quadraticCurveTo(fx,WATER_Y-6+(f%2)*7,fx+24,WATER_Y+4+(f%2)*7);ctx.stroke();ctx.restore();
+      ctx.save();ctx.globalAlpha=0.92;ctx.strokeStyle="#ffffff";ctx.lineWidth=6;ctx.lineCap="round";
+      ctx.beginPath();ctx.moveTo(fx-30,WATER_Y+4+(f%2)*7);
+      ctx.quadraticCurveTo(fx,WATER_Y-9+(f%2)*7,fx+30,WATER_Y+4+(f%2)*7);ctx.stroke();ctx.restore();
+      fillEll(fx-14,WATER_Y-2+(f%2)*6,5,3.6,"rgba(255,255,255,0.9)");
+      fillEll(fx+16,WATER_Y+1+(f%2)*6,4,3,"rgba(255,255,255,0.85)");
     }
   }
 }
@@ -13877,6 +14055,19 @@ function drawPlatformsAndBlocks(){
       ctx.fillStyle="#ffffff";ctx.font="700 21px Fredoka, sans-serif";
       ctx.textAlign="center";ctx.textBaseline="middle";
       ctx.fillText("TRAMPOLIM ⬆",x+p.w/2,p.y+16);ctx.textAlign="left";
+    }else if(p.type==="stair"){
+      /* degrau de pedra da escada interna do Farol, com
+         corrimão de ferro acompanhando a subida */
+      ctx.fillStyle=vgrad(p.y,GY+30,[[0,"#e8e2d4"],[0.4,"#b3a88f"],[1,"#7d6f58"]]);
+      rr(x,p.y,p.w,GY+30-p.y,8);ctx.fill();outline(4);
+      ctx.fillStyle="rgba(255,255,255,0.55)";rr(x+8,p.y+4,p.w-16,7,3);ctx.fill();
+      ctx.strokeStyle="rgba(80,66,44,0.55)";ctx.lineWidth=3;
+      for(var sj=44;sj<p.w-10;sj+=52){ctx.beginPath();ctx.moveTo(x+sj,p.y+16);ctx.lineTo(x+sj-8,GY+18);ctx.stroke();}
+      ctx.beginPath();ctx.moveTo(x+6,p.y+42);ctx.lineTo(x+p.w-6,p.y+42);ctx.stroke();
+      strokePath([[x+16,p.y-58],[x+p.w-16,p.y-88]],6,"#22384c");
+      strokePath([[x+30,p.y-60],[x+30,p.y]],5,"#22384c");
+      strokePath([[x+p.w-34,p.y-86],[x+p.w-34,p.y]],5,"#22384c");
+      fillEll(x+16,p.y-60,7,7,"#ffd32a");fillEll(x+p.w-16,p.y-90,7,7,"#ffd32a");
     }else if(p.type==="wood"){
       ctx.fillStyle="#7c4520";rr(x+16,p.y+18,16,58,6);ctx.fill();rr(x+p.w-32,p.y+18,16,58,6);ctx.fill();
       ctx.fillStyle=vgrad(p.y,p.y+30,[[0,"#e8a862"],[0.45,"#c47c3c"],[1,"#8a4b21"]]);
@@ -13981,7 +14172,7 @@ function drawShellShape(x,y,s,rot){
 /* ---------- personagens ---------- */
 function drawCrab(e){
   var x=e.x-cam+31,y=e.y+53,gY=e.groundY||GY;
-  var pal=e.variant==="gray"?{light:"#d7e6f2",mid:"#8fa9bd",dark:"#5c748c",deep:"#46617f",belly:"#e8eef4"}:
+  var pal=e.variant==="gray"?{light:"#eef6fd",mid:"#6e8aa5",dark:"#3d5a78",deep:"#243d56",belly:"#d7e6f2"}:
     e.variant==="pink"?{light:"#ffc2d9",mid:"#ff6b9d",dark:"#e7548c",deep:"#c23a72",belly:"#ffe3ee"}:
     {light:"#ff8a7a",mid:"#f43f4e",dark:"#c92a35",deep:"#b81f2e",belly:"#ffd9a8"};
   if(x<-180||x>W+180)return;
@@ -13999,6 +14190,10 @@ function drawCrab(e){
     return;
   }
   softShadow(x,gY+7,52,e.fly>0?0.24*clamp(e.fly/0.5,0,1):0.24);
+  if(level===2){/* contraste na pedra cinza: halo clarinho atrás */
+    ctx.save();ctx.globalAlpha=0.34;fillEll(x,y-34,72,52,"#ffffff");ctx.restore();
+    ctx.save();ctx.globalAlpha=0.5;ctx.strokeStyle="#ffffff";ctx.lineWidth=3;
+    ell(x,y-34,72,52);ctx.stroke();ctx.restore();}
   ctx.save();ctx.translate(x,y+(e.state==="sandWarn"?Math.abs(Math.sin(elapsed*16))*4:0));
   ctx.rotate(e.fly>0?elapsed*9*e.dir:Math.sin(e.phase)*0.025);
   if(e.fly>0)ctx.globalAlpha=clamp(e.fly/0.5,0,1);
@@ -14152,7 +14347,9 @@ function drawSparkleShape(x,y,r,color){
   ctx.quadraticCurveTo(-r*.18,-r*.18,0,-r);ctx.fill();ctx.restore();
 }
 function drawHero(){
-  if(hero.invincible>0&&Math.floor(elapsed*16)%2===0&&state==="playing")return;
+  /* durante a apresentação da roupa especial ele NÃO pisca:
+     a animação de vestir tem que aparecer inteirinha */
+  if(suitFx<=0&&hero.invincible>0&&Math.floor(elapsed*16)%2===0&&state==="playing")return;
   var cx=hero.x-cam+hero.w/2,feet=hero.y+hero.h;
   var heightAbove=clamp((GY-feet)/360,0,1);
   ctx.save();ctx.globalAlpha=0.3-heightAbove*0.17;
@@ -14162,6 +14359,12 @@ function drawHero(){
   var airborne=!hero.grounded,rising=airborne&&hero.vy<-40;
   var punching=hero.punch>0;
   var punchExt=punching?Math.sin((.22-Math.min(.22,hero.punch))/.22*Math.PI):0;
+  /* vestindo a roupa especial: giro com pulinho e braço para
+     cima, igual em todas as fases (suitFx vem do grantSuit) */
+  var suitP=suitFx>0?clamp(1-suitFx/2.6,0,1):1;
+  var suitSpin=suitFx>0&&suitP<0.62?Math.cos(suitP/0.62*Math.PI*2):1;
+  var suitBounce=suitFx>0&&suitP<0.62?Math.sin(suitP/0.62*Math.PI):0;
+  if(suitFx>0&&suitP>=0.55&&suitP<0.95)punchExt=Math.max(punchExt,Math.sin((suitP-0.55)/0.4*Math.PI));
   var swing=walking?Math.sin(walkPhase):0;
   var time=elapsed;
   var suit=specialSuit,diving=false,sliding=false;
@@ -14177,8 +14380,11 @@ function drawHero(){
   ctx.save();
   /* burrinho: sentado na sela (46 acima); pedalinho: sentado no banco,
      um pouco para trás, quadril no assento e pés nos pedais */
-  ctx.translate(cx-(vehicle==='pato'?10*hero.facing:0),feet-(vehicle==='pato'||vehicle==='bike'?bob*0.35:bob)-(mounted9?46:vehicle==='bike'?52:0));
-  ctx.scale(hero.facing*1.04*(1+hero.squash*.4),1.04*(1-hero.squash*.55));
+  ctx.translate(cx-(vehicle==='pato'?10*hero.facing:0),
+    feet-(vehicle==='pato'||vehicle==='bike'?bob*0.35:bob)
+    -(mounted9?46:vehicle==='bike'?52:0)-suitBounce*(vehicle?16:44));
+  ctx.scale(hero.facing*1.04*(1+hero.squash*.4)*(vehicle?1:Math.max(0.24,Math.abs(suitSpin)))*(1+suitBounce*0.1),
+    1.04*(1-hero.squash*.55)*(1+suitBounce*0.07));
   ctx.rotate(lean);
   var SKIN = "#eda26f", SKIN_D = "#cf7f4a", SKIN_L = "#ffc08a";
   var OUT = "rgba(74,42,22,.88)";
@@ -15110,7 +15316,7 @@ function drawHUD(hudW,compact,part){
   var titleLeft=compact?32+cw:x3+206,titleRight=hudW-((level>=4)?344:310);
   var titleY=compact?86:20,titleH=compact?44:56;
   if(titleRight-titleLeft>=118){
-    var titleText=level===14?(titleRight-titleLeft<250?"Igreja do Bonfim":"Fase 14 • Igreja do Bonfim"):level===13?(titleRight-titleLeft<250?"Zoológico de Salvador":"Fase 13 • Zoológico de Salvador"):level===12?(titleRight-titleLeft<250?"Feira de São Joaquim":"Fase 12 • Feira de São Joaquim"):level===11?(titleRight-titleLeft<250?"Solar do Unhão":"Fase 11 • Solar do Unhão / MAM"):level===10?(titleRight-titleLeft<250?"Parque de Pituaçu":"Fase 10 • Parque de Pituaçu"):level===9?(titleRight-titleLeft<250?"Lagoa do Abaeté":"Fase 9 • Lagoa do Abaeté"):level===8?(titleRight-titleLeft<250?"Farol de Itapuã":"Fase 8 • Farol de Itapuã"):level===7?(titleRight-titleLeft<250?"Rio Vermelho":"Fase 7 • Rio Vermelho"):level===6?(titleRight-titleLeft<250?"Fase 6 • Tororó":"Fase 6 • Dique do Tororó"):level===5?(titleRight-titleLeft<250?"Fase 5 • Lapa":"Fase 5 • Estação da Lapa"):level===4?"Fase 4 • Pelourinho":level===3?"Fase 3 • Baía de Todos os Santos":level===2?"Fase 2 • Forte de São Marcelo":"Fase 1 • Orla da Barra",titleSize=compact?21:25;
+    var titleText=level===14?(titleRight-titleLeft<250?"Igreja do Bonfim":"Fase 14 • Igreja do Bonfim"):level===13?(titleRight-titleLeft<250?"Zoológico de Salvador":"Fase 13 • Zoológico de Salvador"):level===12?(titleRight-titleLeft<250?"Feira de São Joaquim":"Fase 12 • Feira de São Joaquim"):level===11?(titleRight-titleLeft<250?"Solar do Unhão":"Fase 11 • Solar do Unhão / MAM"):level===10?(titleRight-titleLeft<250?"Parque de Pituaçu":"Fase 10 • Parque de Pituaçu"):level===9?(titleRight-titleLeft<250?"Lagoa do Abaeté":"Fase 9 • Lagoa do Abaeté"):level===8?(titleRight-titleLeft<250?"Farol de Itapuã":"Fase 8 • Farol de Itapuã"):level===7?(titleRight-titleLeft<250?"Rio Vermelho":"Fase 7 • Rio Vermelho"):level===6?(titleRight-titleLeft<250?"Fase 6 • Tororó":"Fase 6 • Dique do Tororó"):level===5?(titleRight-titleLeft<250?"Fase 5 • Lapa":"Fase 5 • Estação da Lapa"):level===4?"Fase 4 • Pelourinho":level===3?"Fase 3 • Baía de Todos os Santos":level===2?"Fase 2 • Forte de São Marcelo":"Fase 1 • Do Cristo ao Farol",titleSize=compact?21:25;
     ctx.font="700 "+titleSize+"px Fredoka, sans-serif";
     var titleW=ctx.measureText(titleText).width+38;
     if(titleW>titleRight-titleLeft){
@@ -15126,22 +15332,22 @@ function drawHUD(hudW,compact,part){
   }
   if(part==="top")return;
   if(boss&&(bossActive||winTimer>=0)){
-    var bw=Math.min(460,W-44),bx=W/2-bw/2;
-    pill(bx,86,bw,64);
+    var bw=Math.min(430,W-44),bx=W/2-bw/2;
+    pill(bx,84,bw,58);
     ctx.fillStyle="#083763";ctx.font="700 25px Fredoka, sans-serif";ctx.textAlign="center";
-    ctx.fillText((level===14?"Mestre da Bateria  ":level===13?((boss.zooName||"Fera do Zoo")+"  "):level===12?"Pimentão da Feira  ":level===11?"Mestre de Berimbau  ":level===10?"Mico-Rei de Pituaçu  ":level===9?"Cavalão do Abaeté  ":level===8?"Sereia de Itapuã  ":level===7?"Pescador da Festa  ":level===6?"Jacarézão do Dique  ":level===5?"Seu Zé da Lapa  ":level===4?"Baiana do Acarajé  ":level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Gaivota Bicuda  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,106);
-    ctx.fillStyle="rgba(8,55,99,0.22)";rr(bx+26,120,bw-52,16,8);ctx.fill();
+    ctx.fillText((level===14?"Mestre da Bateria  ":level===13?((boss.zooName||"Fera do Zoo")+"  "):level===12?"Pimentão da Feira  ":level===11?"Mestre de Berimbau  ":level===10?"Mico-Rei de Pituaçu  ":level===9?"Cavalão do Abaeté  ":level===8?"Sereia de Itapuã  ":level===7?"Pescador da Festa  ":level===6?"Jacarézão do Dique  ":level===5?"Seu Zé da Lapa  ":level===4?"Baiana do Acarajé  ":level===3?"Vendedor de Picolé  ":level===2?"Peixe Pula-Pula  ":"Garça-Real do Farol  ")+"♥".repeat(Math.max(0,boss.hp))+"♡".repeat(Math.max(0,boss.maxHp-boss.hp)),W/2,102);
+    ctx.fillStyle="rgba(8,55,99,0.22)";rr(bx+26,114,bw-52,15,7);ctx.fill();
     var frac=clamp(boss.hp/boss.maxHp,0,1);
-    if(frac>0){ctx.fillStyle=vgrad(120,136,[[0,"#ff8a7a"],[1,"#d92b3a"]]);
-      rr(bx+26,120,(bw-52)*frac,16,8);ctx.fill()}
-    ctx.strokeStyle="rgba(8,55,99,0.7)";ctx.lineWidth=2.6;rr(bx+26,120,bw-52,16,8);ctx.stroke();
+    if(frac>0){ctx.fillStyle=vgrad(114,129,[[0,"#ff8a7a"],[1,"#d92b3a"]]);
+      rr(bx+26,114,(bw-52)*frac,15,7);ctx.fill()}
+    ctx.strokeStyle="rgba(8,55,99,0.7)";ctx.lineWidth=2.6;rr(bx+26,114,bw-52,15,7);ctx.stroke();
     ctx.textAlign="left";
   }
   if(toastTimer>0&&toastText){
     ctx.font="700 25px Fredoka, sans-serif";
     var tw=Math.min(W-60,ctx.measureText(toastText).width+56);
     ctx.save();ctx.globalAlpha=clamp(toastTimer/0.4,0,1);
-    var ty=(boss&&(bossActive||winTimer>=0))?162:140;
+    var ty=(boss&&(bossActive||winTimer>=0))?150:140;
     ctx.fillStyle="rgba(8,55,99,0.86)";rr(W/2-tw/2,ty,tw,54,27);ctx.fill();
     ctx.strokeStyle="rgba(255,255,255,0.85)";ctx.lineWidth=3;rr(W/2-tw/2,ty,tw,54,27);ctx.stroke();
     ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
@@ -15176,11 +15382,12 @@ function drawHUD(hudW,compact,part){
 
 /* ---------- calçadão, poça, checkpoint e decoração da fase ---------- */
 function drawCalcadao(){
-  /* faixa do calçadão de ondas atrás da areia, a fase inteira */
-  var start=Math.floor(cam/120)*120;
+  /* faixa do calçadão de ondas atrás da areia, só no trecho
+     da Orla da Barra (nem na ladeira do Cristo, nem no Farol) */
+  var start=Math.max(900,Math.floor(cam/120)*120);
   ctx.fillStyle=vgrad(GY-34,GY+6,[[0,"#f4ead8"],[1,"#d9c8a8"]]);
-  ctx.fillRect(0,GY-34,W,40);
-  for(var x=start;x<cam+W+120;x+=120){
+  ctx.fillRect(Math.max(0,900-cam),GY-34,Math.min(W,13850-cam)-Math.max(0,900-cam),40);
+  for(var x=start;x<Math.min(cam+W+120,13850);x+=120){
     var sx=x-cam;
     ctx.fillStyle="#2b2b33";
     ctx.beginPath();
@@ -15222,12 +15429,228 @@ function drawCheckpointFlag(){
   ctx.closePath();ctx.fill();outline(3.4);
   if(checkpointOn)drawStarShape(x+34,baseY-159+Math.sin(elapsed*6)*3,13,0.2);
 }
+/* ---------- Fase 1: Cristo, ladeira, Forte e topo do Farol ---------- */
+function drawNest1(cx,cy,sc){
+  /* ninho gigante de gravetos tampando a lanterna */
+  ctx.save();ctx.translate(cx,cy);ctx.scale(sc,sc);
+  softShadow(0,34,104,0.25);
+  ctx.fillStyle=vgrad(-26,42,[[0,"#a8743c"],[0.55,"#7c4a21"],[1,"#54300f"]]);
+  ctx.beginPath();ctx.moveTo(-108,-8);
+  ctx.quadraticCurveTo(-70,44,0,46);
+  ctx.quadraticCurveTo(74,44,108,-10);
+  ctx.quadraticCurveTo(58,-34,0,-30);
+  ctx.quadraticCurveTo(-62,-34,-108,-8);ctx.closePath();ctx.fill();outline(4.4);
+  ctx.fillStyle="#3d2410";ell(0,-22,72,20);ctx.fill();
+  ctx.fillStyle="#6d4520";ell(0,-18,58,14);ctx.fill();
+  for(var i=0;i<26;i++){
+    var a=hash(i*7)*Math.PI*2,rx=Math.cos(a)*(58+hash(i*3)*42),ry=-14+Math.sin(a)*24+hash(i*5)*22;
+    strokePath([[rx-24-hash(i)*20,ry+8],[rx+22+hash(i*11)*22,ry-8-hash(i*13)*12]],
+      5.4,i%3?"#8a5a2a":"#c98a4b");
+  }
+  for(var f=0;f<7;f++)
+    fillEll(-64+f*21,-30+Math.sin(elapsed*3+f)*3,7,4.6,"#ffffff");
+  /* ovinhos azuis no meio do ninho */
+  [[-24,-24],[2,-29],[27,-23]].forEach(function(egg){
+    ctx.fillStyle=vgrad(egg[1]-14,egg[1]+12,[[0,"#e8fbff"],[1,"#8fd4f2"]]);
+    ell(egg[0],egg[1],13,16);ctx.fill();outline(3);
+    fillEll(egg[0]-4,egg[1]-6,4,5,"rgba(255,255,255,0.9)");
+  });
+  ctx.restore();
+}
+function drawSign1(wx,baseY,text,sub){
+  var x=wx-cam;if(x<-260||x>W+260)return;
+  softShadow(x,baseY+7,74,0.22);
+  ctx.fillStyle="#7c4520";rr(x-7,baseY-92,14,92,5);ctx.fill();outline(3.4);
+  ctx.fillStyle=vgrad(baseY-168,baseY-92,[[0,"#fff7e0"],[1,"#f2dcab"]]);
+  rr(x-118,baseY-168,236,80,14);ctx.fill();outline(4.2);
+  ctx.fillStyle="#1463b8";rr(x-118,baseY-168,236,30,14);ctx.fill();
+  ctx.fillStyle="#ffffff";ctx.font="700 21px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(text,x,baseY-152);
+  ctx.fillStyle="#5c3d22";ctx.font="700 19px Fredoka, sans-serif";
+  ctx.fillText(sub,x,baseY-116);
+  ctx.textAlign="left";
+}
+function drawFarolBarra1(){
+  var i,x;
+  /* trecho 1: gramado do Morro do Cristo e ladeira descendo */
+  if(cam<1500){
+    /* Cristo ao fundo, com o gramado e a ladeira na frente dele */
+    ctx.fillStyle=vgrad(F1_TOP_Y,GY+40,[[0,"#63d977"],[0.55,"#2fae5f"],[1,"#1e8a4c"]]);
+    ctx.beginPath();ctx.moveTo(-90-cam,F1_TOP_Y);
+    for(x=0;x<=1080;x+=90)ctx.lineTo(x-cam,groundY1(x));
+    ctx.lineTo(1120-cam,GY+90);ctx.lineTo(-90-cam,GY+90);ctx.closePath();ctx.fill();
+    /* caminho de pedrinhas descendo a ladeira */
+    ctx.strokeStyle="rgba(247,234,208,0.92)";ctx.lineWidth=44;ctx.lineCap="round";
+    ctx.beginPath();
+    for(x=60;x<=1020;x+=80){
+      var py=groundY1(x)+16;
+      if(x===60)ctx.moveTo(x-cam,py);else ctx.lineTo(x-cam,py);
+    }
+    ctx.stroke();
+    ctx.strokeStyle="rgba(140,110,64,0.5)";ctx.lineWidth=3;
+    for(x=110;x<1020;x+=74){
+      ctx.beginPath();ctx.moveTo(x-cam,groundY1(x)-2);
+      ctx.lineTo(x+16-cam,groundY1(x)+34);ctx.stroke();
+    }
+    for(i=0;i<34;i++){
+      var fx=40+hash(i*17)*980,fy=groundY1(fx)+6+hash(i*23)*26;
+      fillEll(fx-cam,fy,5,5,["#ff5d8f","#ffd32a","#ffffff","#ff7a6b"][i%4]);
+      fillEll(fx-cam,fy,2,2,"#fff7e0");
+    }
+    drawSign1(790,groundY1(790),"MORRO DO CRISTO","descendo a ladeira ↓");
+  }
+  if(cam>500&&cam<2600)drawSign1(1780,GY,"ORLA DA BARRA","calçadão e praia →");
+  if(cam<12800)return;
+  /* trecho 3: Forte de Santo Antônio da Barra e o Farol */
+  /* muralha do forte com porta em arco */
+  x=13780-cam;
+  ctx.fillStyle=vgrad(300,GY,[[0,"#b3a88f"],[0.6,"#8a7a62"],[1,"#6e5f4c"]]);
+  rr(x,318,560,GY-318,10);ctx.fill();outline(4.6);
+  ctx.strokeStyle="rgba(70,56,38,0.55)";ctx.lineWidth=3;
+  for(i=0;i<8;i++){ctx.beginPath();ctx.moveTo(x+34+i*68,330);ctx.lineTo(x+24+i*68,GY-12);ctx.stroke();}
+  for(i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x+12,392+i*54);ctx.lineTo(x+548,392+i*54);ctx.stroke();}
+  for(i=0;i<10;i++){ctx.fillStyle="#85755c";rr(x+8+i*56,292,34,32,5);ctx.fill();outline(3);}
+  /* casarão branco do forte */
+  ctx.fillStyle=vgrad(238,330,[[0,"#ffffff"],[1,"#eef2f4"]]);
+  rr(x+46,246,330,82,7);ctx.fill();outline(4);
+  ctx.fillStyle="#e07b39";
+  ctx.beginPath();ctx.moveTo(x+32,250);ctx.lineTo(x+211,204);ctx.lineTo(x+390,250);ctx.closePath();ctx.fill();outline(4);
+  ctx.fillStyle="#33566e";
+  for(i=0;i<5;i++)rr(x+74+i*62,272,28,38,12);ctx.fill();
+  /* porta de entrada aberta, com placa */
+  ctx.fillStyle="#2b1c10";
+  ctx.beginPath();ctx.moveTo(x+408,GY);ctx.lineTo(x+408,GY-168);
+  ctx.quadraticCurveTo(x+472,GY-226,x+536,GY-168);ctx.lineTo(x+536,GY);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="#f2dcab";ctx.lineWidth=9;ctx.stroke();
+  ctx.fillStyle="#5c3418";rr(x+408,GY-176,34,176,6);ctx.fill();outline(3.4);
+  ctx.fillStyle="#5c3418";rr(x+502,GY-176,34,176,6);ctx.fill();outline(3.4);
+  fillEll(x+452,GY-88,6,6,"#ffd32a");fillEll(x+492,GY-88,6,6,"#ffd32a");
+  ctx.fillStyle="#1463b8";rr(x+356,352,232,42,12);ctx.fill();outline(3.6);
+  ctx.fillStyle="#ffffff";ctx.font="700 21px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("FORTE DE SANTO ANTÔNIO",x+472,374);ctx.textAlign="left";
+  drawSign1(13620,GY,"FAROL DA BARRA","entre e suba até o topo ↑");
+  /* interior: parede de pedra, janelas para o mar e a subida */
+  x=14320-cam;
+  ctx.fillStyle=vgrad(130,GY,[[0,"#9a8a76"],[0.55,"#7d6f58"],[1,"#5f5240"]]);
+  rr(x,138,1840,GY-138,12);ctx.fill();
+  ctx.save();ctx.globalAlpha=0.5;ctx.strokeStyle="rgba(50,40,26,0.7)";ctx.lineWidth=3;
+  for(i=0;i<24;i++){ctx.beginPath();ctx.moveTo(x+30+i*76,150);ctx.lineTo(x+16+i*76,GY-10);ctx.stroke();}
+  for(i=0;i<7;i++){ctx.beginPath();ctx.moveTo(x+10,196+i*62);ctx.lineTo(x+1830,196+i*62);ctx.stroke();}
+  ctx.restore();
+  for(i=0;i<4;i++){
+    var wx2=x+240+i*430;
+    ctx.fillStyle=vgrad(206,372,[[0,"#bdf1ff"],[0.55,"#5fd4f7"],[1,"#12b5c9"]]);
+    ctx.beginPath();ctx.moveTo(wx2-62,372);ctx.lineTo(wx2-62,258);
+    ctx.quadraticCurveTo(wx2,196,wx2+62,258);ctx.lineTo(wx2+62,372);ctx.closePath();ctx.fill();
+    ctx.strokeStyle="#f2dcab";ctx.lineWidth=9;ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,0.9)";ctx.lineWidth=4;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(wx2-42,332+Math.sin(elapsed*2+i)*4);
+    ctx.quadraticCurveTo(wx2,318,wx2+42,332+Math.cos(elapsed*2+i)*4);ctx.stroke();
+    drawMiniBoat(wx2+8,318,0.34,i%2?-1:1,i%2?"#ffd32a":"#ff7a6b");
+  }
+  /* faixa da subida e lampiões da escada */
+  ctx.fillStyle="#f43f4e";rr(x+560,158,720,46,16);ctx.fill();outline(4);
+  ctx.fillStyle="#ffffff";ctx.font="700 27px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("↑ ESCADAS DO FAROL ↑",x+920,182);ctx.textAlign="left";
+  for(i=0;i<5;i++){
+    var lx3=14620+i*360-cam,ly3=GY-150-i*34;
+    ctx.save();ctx.globalAlpha=0.34+Math.sin(elapsed*5+i)*0.08;
+    fillEll(lx3,ly3,54,54,"#ffe45e");ctx.restore();
+    ctx.fillStyle="#22384c";rr(lx3-13,ly3-22,26,40,7);ctx.fill();outline(3.2);
+    fillEll(lx3,ly3-2,8,12,"#fff3a0");
+  }
+  /* torre listrada preto e branco atrás da varanda */
+  var tcx=F1_LENS_X-cam;
+  ctx.save();
+  ctx.beginPath();ctx.moveTo(tcx-218,GY);ctx.lineTo(tcx-158,150);
+  ctx.lineTo(tcx+158,150);ctx.lineTo(tcx+218,GY);ctx.closePath();ctx.clip();
+  for(i=0;i<7;i++){
+    ctx.fillStyle=i%2?"#ffffff":"#14181f";
+    ctx.fillRect(tcx-230,150+i*64,460,65);
+    ctx.save();ctx.globalAlpha=0.2;ctx.fillStyle=i%2?"#9fc6dd":"#5a6a7a";
+    ctx.fillRect(tcx+58,150+i*64,150,65);ctx.restore();
+  }
+  ctx.restore();
+  ctx.strokeStyle="#14181f";ctx.lineWidth=5;ctx.lineJoin="round";
+  ctx.beginPath();ctx.moveTo(tcx-218,GY);ctx.lineTo(tcx-158,150);
+  ctx.lineTo(tcx+158,150);ctx.lineTo(tcx+218,GY);ctx.closePath();ctx.stroke();
+  [452,548].forEach(function(wy){
+    ctx.fillStyle="#14181f";rr(tcx-24,wy,48,64,20);ctx.fill();
+    fillEll(tcx,wy+26,9,13,"#ffe45e");
+  });
+  /* lanterna gigante: vidro, lente e o ninho tampando a luz */
+  ctx.fillStyle="#14181f";rr(tcx-196,132,392,26,8);ctx.fill();
+  ctx.fillStyle=vgrad(158,308,[[0,"rgba(189,241,255,0.94)"],[0.6,"rgba(95,212,247,0.88)"],[1,"rgba(25,140,205,0.92)"]]);
+  rr(tcx-164,158,328,150,16);ctx.fill();outline(5);
+  ctx.strokeStyle="#14181f";ctx.lineWidth=7;
+  [-110,-55,0,55,110].forEach(function(off){
+    ctx.beginPath();ctx.moveTo(tcx+off,162);ctx.lineTo(tcx+off,304);ctx.stroke();});
+  var lit=winTimer>=0||state==="won";
+  ctx.save();
+  ctx.globalAlpha=lit?0.95:0.34;
+  ctx.fillStyle=rgrad(tcx,F1_LENS_Y,6,74,[[0,"#fffbe0"],[0.45,"#ffe45e"],[1,"#ff9f1a"]]);
+  circ(tcx,F1_LENS_Y,62);ctx.fill();outline(5);
+  ctx.restore();
+  ctx.strokeStyle="rgba(160,95,10,0.75)";ctx.lineWidth=4;
+  [24,40,54].forEach(function(rad){ell(tcx,F1_LENS_Y,rad,rad);ctx.stroke();});
+  fillEll(tcx-22,F1_LENS_Y-26,15,9,"rgba(255,255,255,0.85)");
+  if(lit){
+    /* facho dourado girando no céu, guiando os barcos */
+    var ba=Math.sin(elapsed*0.85)*0.42;
+    [-1,1].forEach(function(dirB){
+      ctx.save();ctx.globalAlpha=0.34;
+      ctx.fillStyle="rgba(255,205,55,0.5)";
+      ctx.beginPath();ctx.moveTo(tcx,F1_LENS_Y);
+      ctx.lineTo(tcx+dirB*980,F1_LENS_Y+Math.sin(ba)*330-104);
+      ctx.lineTo(tcx+dirB*980,F1_LENS_Y+Math.sin(ba)*330+104);
+      ctx.closePath();ctx.fill();
+      ctx.strokeStyle="rgba(255,170,20,0.55)";ctx.lineWidth=4;ctx.stroke();
+      ctx.restore();
+    });
+    ctx.save();ctx.globalAlpha=0.62;fillEll(tcx,F1_LENS_Y,142,142,"#fff3a0");ctx.restore();
+    ctx.save();ctx.globalAlpha=0.85;fillEll(tcx,F1_LENS_Y,66,66,"#fffbe0");ctx.restore();
+  }else{
+    drawNest1(tcx,F1_LENS_Y+34,1.06);
+  }
+  /* cúpula da lanterna */
+  ctx.fillStyle="#14181f";
+  ctx.beginPath();ctx.moveTo(tcx-188,140);
+  ctx.quadraticCurveTo(tcx,44,tcx+188,140);ctx.closePath();ctx.fill();outline(4.6);
+  strokePath([[tcx,52],[tcx,18]],7,"#14181f");
+  fillEll(tcx,13,9,9,"#14181f");
+  /* varanda circular do topo: piso de pedra, grade e vista */
+  x=F1_ARENA_LEFT-30-cam;
+  ctx.fillStyle=vgrad(F1_BALCONY_Y,F1_BALCONY_Y+92,[[0,"#e8e2d4"],[0.45,"#a3937a"],[1,"#6e5f4c"]]);
+  ctx.beginPath();ctx.moveTo(x,F1_BALCONY_Y);
+  ctx.lineTo(x+1980,F1_BALCONY_Y);
+  ctx.quadraticCurveTo(x+990,F1_BALCONY_Y+118,x,F1_BALCONY_Y+54);
+  ctx.closePath();ctx.fill();outline(4.6);
+  ctx.fillStyle="rgba(255,255,255,0.55)";ctx.fillRect(x,F1_BALCONY_Y,1980,7);
+  ctx.strokeStyle="rgba(80,66,44,0.55)";ctx.lineWidth=3;
+  for(i=0;i<22;i++){ctx.beginPath();ctx.moveTo(x+40+i*90,F1_BALCONY_Y+10);
+    ctx.lineTo(x+22+i*90,F1_BALCONY_Y+58);ctx.stroke();}
+  /* grade da varanda */
+  ctx.strokeStyle="#22384c";ctx.lineWidth=6;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(x+8,F1_BALCONY_Y-58);ctx.lineTo(x+1972,F1_BALCONY_Y-58);ctx.stroke();
+  ctx.lineWidth=4;
+  for(i=0;i<=28;i++){var gx4=x+14+i*69;
+    ctx.beginPath();ctx.moveTo(gx4,F1_BALCONY_Y-58);ctx.lineTo(gx4,F1_BALCONY_Y);ctx.stroke();
+    fillEll(gx4,F1_BALCONY_Y-63,5.4,5.4,"#ffd32a");}
+  ctx.fillStyle="#1463b8";rr(x+760,F1_BALCONY_Y+18,460,40,13);ctx.fill();outline(3.6);
+  ctx.fillStyle="#ffffff";ctx.font="700 23px Fredoka, sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText("VARANDA DO FAROL DA BARRA",x+990,F1_BALCONY_Y+39);ctx.textAlign="left";
+}
+
 function drawDecor(){
   /* quiosque Coco Gelado logo no começo e outros pelo calçadão,
      coqueiros, guarda-sóis, castelo de areia e salva-vidas —
      arena da Gaivota Bicuda limpa, sem decoração atrapalhando */
   var spots=[
-    ["palm",96],["quiosque",330,"COCO GELADO"],["umbrella",850],["palm",1050],["umbrella",1500],["palm",1900],
+    ["palm",1050],["quiosque",1250,"COCO GELADO"],["umbrella",1500],["palm",1900],
     ["castle",2050],["palm",2900],["quiosque",3350,"AÇAÍ"],["umbrella",4050],
     ["palm",4650],["lifeguard",5200],["umbrella",5900],["palm",6500],
     ["quiosque",7000,"COCO GELADO"],["castle",7900],["palm",8550],
@@ -15236,7 +15659,7 @@ function drawDecor(){
   ];
   for(var i=0;i<spots.length;i++){
     var kind=spots[i][0],x=spots[i][1];
-    if(x>ARENA_X-500)continue;
+    if(x>13400)continue;
     if(kind==="palm")drawPalm(x,GY+4,300+(i%3)*22,i%2?-62:60,0.95+(i%3)*0.04);
     else if(kind==="quiosque")drawQuiosque(x,i===1?1:0.86,spots[i][2]);
     else if(kind==="umbrella")drawUmbrella(x,i%2===0);
@@ -15252,6 +15675,7 @@ function drawSandDetails(){
   var start=Math.floor(cam/170)*170;
   for(var wx=start;wx<cam+W+170;wx+=170){
     var idx=Math.round(wx/170),sx=wx-cam+hash(idx*3)*90;
+    if(wx<950||wx>13850)continue;
     if(wx>PUDDLE.x-40&&wx<PUDDLE.x+PUDDLE.w+40)continue;
     var gy=GY+30+hash(idx*7)*62;
     /* tufo de grama */
@@ -15545,6 +15969,15 @@ function drawBossFish(){
     ctx.quadraticCurveTo(cx,WATER_Y-52+Math.sin(elapsed*4)*5,cx+38,WATER_Y+4);
     ctx.closePath();ctx.fill();outline(4);
     ctx.save();ctx.globalAlpha=0.5;fillEll(cx,WATER_Y+8,86,12,"#035d96");ctx.restore();
+    for(var fr=0;fr<3;fr++){
+      var frp=((elapsed*0.9+fr/3)%1);
+      ctx.save();ctx.globalAlpha=(1-frp)*0.85;ctx.strokeStyle="#ffffff";
+      ctx.lineWidth=4.4-frp*2;ctx.lineCap="round";
+      ell(cx,WATER_Y+8,44+frp*96,7+frp*10);ctx.stroke();ctx.restore();
+    }
+    for(var fb9=0;fb9<5;fb9++)
+      fillEll(cx-44+fb9*22+Math.sin(elapsed*6+fb9*2)*4,
+        WATER_Y-4-Math.abs(Math.sin(elapsed*5+fb9))*12,4.6,4.6,"rgba(255,255,255,0.92)");
   }else{
     var tilt=boss.mode==="leap"?Math.cos(clamp(1-boss.modeT/0.95,0,1)*Math.PI)*0.75*boss.dir:0;
     drawFishShape(cx,boss.mode==="warn"?WATER_Y-24:cy,2.05,boss.dir,tilt,"gray");
@@ -15580,49 +16013,121 @@ function drawBoss(){
   if(level===3){drawBossVendedorPicole();return}
   if(level===2){drawBossFish();return}
   if(!boss)return;
-  /* derrotada, a Gaivota Bicuda também some de vez: cai achatando
-     com estrelinhas e desvanece antes da tela de vitória */
-  var deathA=state==="won"?0:(winTimer>=0?clamp((winTimer-0.85)/0.75,0,1):1);
-  if(deathA<=0)return;
+  /* Garça-Real do Farol: pescoço comprido em S, bico de lança,
+     crista, pernas longas e asas enormes. Cansada, voa tranquila
+     levando o ninho para os coqueiros (sem achatar nem sumir). */
+  var deathA=1;
   var cx=boss.x-cam+boss.w/2,cy=boss.y+boss.h/2;
-  if(cx<-260||cx>W+260)return;
-  var hgt=clamp((GY-(boss.y+boss.h))/430,0,1);
-  ctx.save();ctx.globalAlpha=(0.18-0.09*hgt)*deathA;fillEll(cx,GY+9,88-40*hgt,11-4*hgt,"#8a5a16");ctx.restore();
-  if(boss.mode==="warn"&&boss.nextAtk==="swoop"){
+  if(cx<-320||cx>W+320)return;
+  var hgt=clamp((F1_BALCONY_Y-(boss.y+boss.h))/360,0,1);
+  ctx.save();ctx.globalAlpha=0.26-0.13*hgt;
+  fillEll(cx,F1_BALCONY_Y+9,96-42*hgt,12-4*hgt,"#3d2410");ctx.restore();
+  if(boss.mode==="warn"&&winTimer<0){
     var wp=0.6+Math.sin(elapsed*14)*0.4;
-    ctx.save();ctx.globalAlpha=0.3+wp*0.3;
-    fillEll(boss.swoopTargetX-cam,GY+8,92,12,"#f43f4e");ctx.restore();
-    ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#f43f4e";ctx.lineWidth=4;
-    ell(boss.swoopTargetX-cam,GY+8,92,12);ctx.stroke();ctx.restore();
+    var marks=boss.nextAtk==="twigs"?boss.targets:
+      boss.nextAtk==="swoop"?[boss.swoopTargetX]:[];
+    marks.forEach(function(mx){
+      ctx.save();ctx.globalAlpha=0.3+wp*0.34;
+      fillEll(mx-cam,F1_BALCONY_Y+8,88,12,"#f43f4e");ctx.restore();
+      ctx.save();ctx.globalAlpha=0.92;ctx.strokeStyle="#f43f4e";ctx.lineWidth=4.4;
+      ell(mx-cam,F1_BALCONY_Y+8,88,12);ctx.stroke();
+      ell(mx-cam,F1_BALCONY_Y+8,88*(0.55+wp*0.2),8);ctx.stroke();ctx.restore();
+    });
+    var blabel=boss.nextAtk==="swoop"?"RASANTE!":
+      boss.nextAtk==="wind"?"VENTO DAS ASAS!":"GRAVETOS DO NINHO!";
+    ctx.font="700 30px Fredoka, sans-serif";
+    var blw=ctx.measureText(blabel).width+36;
+    ctx.save();ctx.translate(clamp(cx,blw/2+6,W-blw/2-6),Math.min(F1_BALCONY_Y-34,cy+126)+Math.sin(elapsed*12)*4);
+    ctx.fillStyle="#f43f4e";rr(-blw/2,-27,blw,54,27);ctx.fill();
+    ctx.strokeStyle="#ffffff";ctx.lineWidth=5;ctx.stroke();
+    ctx.fillStyle="#ffffff";ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(blabel,0,2);ctx.restore();ctx.textAlign="left";
   }
   var dizzy=boss.recover>0;
+  var flap=Math.sin(elapsed*(boss.mode==="wind"?21:
+    boss.mode==="swoop"||boss.mode==="climb"?16:11));
   ctx.save();
   ctx.translate(cx,cy);
-  ctx.globalAlpha=deathA*((boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1);
-  /* inclinação do voo: mergulha no rasante, empina na subida */
-  ctx.rotate(boss.mode==="swoop"?boss.dir*0.32:
-    boss.mode==="climb"?-boss.dir*0.22:
-    boss.mode==="warn"?boss.dir*0.1:Math.sin(elapsed*2.4)*0.04);
-  ctx.scale(1.85,1.85*(winTimer>=0?0.5+0.5*deathA:1));
-  ctx.translate(-37,-24);
-  drawGull({kind:"gull",x:cam,y:0,w:74,h:44,dir:boss.dir,t:elapsed,squash:0,
-    phase:elapsed*(boss.mode==="swoop"||boss.mode==="climb"?17:12),fly:0});
+  ctx.globalAlpha=(boss.flash>0&&Math.floor(elapsed*18)%2===0)?0.55:1;
+  ctx.rotate(boss.mode==="swoop"?boss.dir*0.3:
+    boss.mode==="climb"||winTimer>=0?-boss.dir*0.14:
+    boss.mode==="warn"?boss.dir*0.08:Math.sin(elapsed*2.4)*0.04);
+  ctx.scale(boss.dir,1);
+  function garcaWing(back){
+    ctx.save();ctx.translate(back?-8:4,back?-8:2);
+    ctx.rotate(-flap*(back?0.72:0.92)-(back?0.18:0.02));
+    ctx.fillStyle=vgrad(-96,16,[[0,back?"#b9cddd":"#ffffff"],[1,back?"#8fa9bd":"#d7e6f2"]]);
+    ctx.beginPath();ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(-52,-72,-128,-86);
+    ctx.quadraticCurveTo(-96,-48,-106,-26);
+    ctx.quadraticCurveTo(-72,-34,-74,-12);
+    ctx.quadraticCurveTo(-40,-16,0,12);ctx.closePath();ctx.fill();outline(4.4);
+    ctx.save();ctx.globalAlpha=0.55;
+    strokePath([[-14,-10],[-78,-52]],3.6,"#9fb8cc");
+    strokePath([[-10,-2],[-66,-30]],3.6,"#9fb8cc");
+    strokePath([[-4,6],[-48,-10]],3.2,"#9fb8cc");ctx.restore();
+    ctx.restore();
+  }
+  garcaWing(true);
+  /* rabo de penas compridas */
+  ctx.fillStyle="#d7e6f2";
+  ctx.beginPath();ctx.moveTo(-58,-4);ctx.lineTo(-116,-24);ctx.lineTo(-104,2);
+  ctx.lineTo(-118,20);ctx.lineTo(-56,16);ctx.closePath();ctx.fill();outline(4);
+  /* pernas longas esticadas para trás */
+  strokePath([[-16,34],[-76,58]],7,"#3d4754");
+  strokePath([[8,36],[-52,70]],7,"#3d4754");
+  strokePath([[-76,58],[-96,52]],5,"#3d4754");
+  strokePath([[-52,70],[-72,74]],5,"#3d4754");
+  /* corpo branco elegante */
+  ctx.fillStyle=rgrad(14,-30,8,92,[[0,"#ffffff"],[0.62,"#f2f8fc"],[1,"#c3d6e6"]]);
+  ell(0,0,72,40);ctx.fill();outline(4.8);
+  ctx.fillStyle="rgba(160,190,215,0.5)";ell(-14,22,48,15);ctx.fill();
+  fillEll(20,-24,28,11,"rgba(255,255,255,0.92)");
+  /* pescoço comprido em S */
+  ctx.strokeStyle="#c3d6e6";ctx.lineWidth=34;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(48,-14);
+  ctx.quadraticCurveTo(96,-34,82,-76);
+  ctx.quadraticCurveTo(74,-104,104,-112);ctx.stroke();
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=25;
+  ctx.beginPath();ctx.moveTo(48,-14);
+  ctx.quadraticCurveTo(96,-34,82,-76);
+  ctx.quadraticCurveTo(74,-104,104,-112);ctx.stroke();
+  ctx.strokeStyle="rgba(159,198,221,0.8)";ctx.lineWidth=6;
+  ctx.beginPath();ctx.moveTo(58,-24);
+  ctx.quadraticCurveTo(92,-44,80,-78);ctx.stroke();
+  /* cabeça com crista e bico de lança laranja */
+  ctx.save();ctx.translate(108,-114);ctx.rotate(0.1);
+  ctx.strokeStyle="#14181f";ctx.lineWidth=5;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(-8,-16);ctx.quadraticCurveTo(-34,-34,-52,-30);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-4,-20);ctx.quadraticCurveTo(-26,-44,-44,-46);ctx.stroke();
+  ctx.fillStyle=rgrad(2,-16,4,38,[[0,"#ffffff"],[1,"#d7e6f2"]]);
+  ell(0,0,27,20);ctx.fill();outline(4.4);
+  ctx.fillStyle="#ff9f1a";
+  ctx.beginPath();ctx.moveTo(20,-8);ctx.lineTo(96,2);ctx.lineTo(20,10);
+  ctx.quadraticCurveTo(30,1,20,-8);ctx.closePath();ctx.fill();outline(3.8);
+  ctx.fillStyle="#e07b00";
+  ctx.beginPath();ctx.moveTo(20,4);ctx.lineTo(72,4);ctx.lineTo(20,10);ctx.closePath();ctx.fill();
+  fillEll(8,-7,6,7.4,INK);fillEll(10,-10,2.2,2.2,"#fff");
+  strokePath([[-4,-17],[17,-12]],5.4,INK);
+  fillEll(-8,5,8,5,"rgba(255,150,170,0.7)");
   ctx.restore();
+  garcaWing(false);
+  ctx.restore();
+  /* levando o ninho embora no final */
+  if(winTimer>=0)drawNest1(cx-boss.dir*16,cy+104,0.72);
   if(boss.warn>0){
     ctx.fillStyle="#f43f4e";ctx.font="700 48px Fredoka, sans-serif";
     ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.lineWidth=8;ctx.strokeStyle="#ffffff";ctx.lineJoin="round";
-    ctx.strokeText("!",cx,cy-118+Math.sin(elapsed*12)*4);
-    ctx.fillText("!",cx,cy-118+Math.sin(elapsed*12)*4);
+    ctx.strokeText("!",cx,cy-126+Math.sin(elapsed*12)*4);
+    ctx.fillText("!",cx,cy-126+Math.sin(elapsed*12)*4);
     ctx.textAlign="left";
   }
-  if(dizzy||winTimer>=0){
-    ctx.save();ctx.globalAlpha=deathA;
+  if(dizzy){
     for(var s=0;s<3;s++){
       var a=elapsed*4.4+s*2.1;
-      drawStarShape(cx+Math.cos(a)*52,cy-96+Math.sin(a)*10,11,a);
+      drawStarShape(cx+Math.cos(a)*58,cy-118+Math.sin(a)*10,11,a);
     }
-    ctx.restore();
   }
 }
 function drawProjectiles(){
@@ -15663,7 +16168,7 @@ function drawProjectiles(){
     var sGY=s.groundY||GY;
     var prog=clamp(1-(sGY-s.y)/560,0.15,1);
     ctx.save();ctx.globalAlpha=0.3+prog*0.3;
-    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):s.kind==="acaraje"?"#c95f00":s.kind==="vatapa"?"#e0a800":s.kind==="lixo"?"#3d4754":s.kind==="rede"?"#1463b8":s.kind==="balde"?(s.color||"#4fc3f7"):s.kind==="nota"?(s.color||"#ff8fb8"):s.kind==="cocoBomba"?"#47701f":"#5c3418");ctx.restore();
+    fillEll(x,sGY+8,20+prog*22,6+prog*4,s.kind==="sand"?"#b97a1e":s.kind==="mud"?"#6d4c2f":s.kind==="water"?"#047fc2":s.kind==="picole"?(s.color||"#e7548c"):s.kind==="acaraje"?"#c95f00":s.kind==="vatapa"?"#e0a800":s.kind==="lixo"?"#3d4754":s.kind==="rede"?"#1463b8":s.kind==="balde"?(s.color||"#4fc3f7"):s.kind==="nota"?(s.color||"#ff8fb8"):s.kind==="cocoBomba"?"#47701f":s.kind==="graveto"?"#8a5a2a":"#5c3418");ctx.restore();
     if(s.kind==="sand"||s.kind==="mud"||s.kind==="water"||s.kind==="picole"||s.kind==="acaraje"||s.kind==="vatapa"||s.kind==="lixo"||s.kind==="rede"||s.kind==="balde"||s.kind==="nota"||s.kind==="cocoBomba"){
       ctx.save();ctx.globalAlpha=0.85;
       ctx.strokeStyle=s.kind==="sand"?"#e0aa4e":s.kind==="mud"?"#8a6a4a":s.kind==="picole"?(s.color||"#ff6b9d"):s.kind==="acaraje"?"#ff9f1a":s.kind==="vatapa"?"#ffd32a":s.kind==="lixo"?"#f43f4e":s.kind==="rede"?"#1e90ff":s.kind==="balde"?(s.color||"#4fc3f7"):s.kind==="nota"?(s.color||"#ff8fb8"):s.kind==="cocoBomba"?"#6d9e2f":"#19a8e0";ctx.lineWidth=3.4;
@@ -15687,6 +16192,16 @@ function drawProjectiles(){
       ctx.save();ctx.globalAlpha=0.75;ctx.strokeStyle="#e8fbff";ctx.lineWidth=5;ctx.lineCap="round";
       ctx.beginPath();ctx.arc(x-s.dir*2,GY-wH*0.48,30,s.dir>0?-1.2:Math.PI-1.9,s.dir>0?1.9:Math.PI+1.2,s.dir<0);ctx.stroke();
       ctx.beginPath();ctx.arc(x-s.dir*6,GY-wH*0.42,17,s.dir>0?-1.2:Math.PI-1.9,s.dir>0?1.9:Math.PI+1.2,s.dir<0);ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    if(s.kind==="graveto"){
+      ctx.save();ctx.translate(x,s.y);ctx.rotate(s.spin);
+      strokePath([[-34,8],[34,-8]],9,"#7c4a21");
+      strokePath([[-12,2],[-26,-20]],6,"#8a5a2a");
+      strokePath([[12,-3],[28,-24]],6,"#a8743c");
+      strokePath([[2,0],[8,20]],5.4,"#6d4520");
+      fillEll(-34,8,6,6,"#c98a4b");fillEll(34,-8,6,6,"#c98a4b");
       ctx.restore();
       continue;
     }
@@ -16092,7 +16607,7 @@ function draw(){
   if(shake>0)ctx.translate(Math.round((Math.random()-0.5)*shake*36*viewScale)/viewScale,
     Math.round((Math.random()-0.5)*shake*24*viewScale)/viewScale);
   drawBackground();
-  if(level===1)drawDecor();
+  if(level===1){drawFarolBarra1();drawDecor()}
   if(level===3)drawDecor3();
   if(level===4)drawDecor4();
   if(level===5)drawDecor5();
@@ -16109,9 +16624,10 @@ function draw(){
     var shY=(se.groundY||GY)+9,shH=clamp(1-(shY-(se.y+se.h))/420,0.35,1);
     softShadow(se.x-cam+se.w/2,shY,se.w*0.55*shH,0.24*shH);}
   if(boss&&(bossActive||winTimer>=0))
-    softShadow(boss.x-cam+boss.w/2,GY+10,boss.w*0.58,0.26);
-  var heroShH=clamp(1-(GY-(hero.y+hero.h))/460,0.35,1);
-  softShadow(hero.x-cam+26,GY+10,52*heroShH,0.28*heroShH);
+    softShadow(boss.x-cam+boss.w/2,(level===1?F1_BALCONY_Y:GY)+10,boss.w*0.58,0.26);
+  var heroFloorY=level===1?(hero.x>F1_ARENA_LEFT?F1_BALCONY_Y:groundY1(hero.x+26)):GY;
+  var heroShH=clamp(1-(heroFloorY-(hero.y+hero.h))/460,0.35,1);
+  softShadow(hero.x-cam+26,heroFloorY+10,52*heroShH,0.28*heroShH);
   var i;
   for(i=0;i<enemies.length;i++){
     var e=enemies[i];
@@ -16194,15 +16710,53 @@ function draw(){
     ctx.textAlign="left";
   }
   if(suitFx>0){
-    /* apresentação da roupa especial: anel de estrelinhas girando
-       ao redor do herói enquanto o brilho dura */
-    ctx.save();ctx.globalAlpha=clamp(suitFx/0.5,0,1);
-    for(var si=0;si<8;si++){
-      var sa=elapsed*4.2+si*Math.PI/4;
-      drawStarShape(hero.x+26-cam+Math.cos(sa)*62,hero.y+42+Math.sin(sa)*52,
-        13+Math.sin(elapsed*7+si)*3,sa);
-    }
+    /* apresentação da roupa especial em TODAS as fases: coluna
+       de luz, anéis dourados expandindo, estrelas em espiral
+       subindo ao redor do herói e faíscas — enquanto ele gira
+       com pulinho no drawHero e termina de braço para cima */
+    var sp=clamp(1-suitFx/2.6,0,1);
+    var scx=hero.x-cam+26,scy=hero.y+42;
+    var sFade=clamp(suitFx/0.45,0,1);
+    ctx.save();ctx.globalAlpha=0.4*sFade*(1-sp*0.45);
+    ctx.fillStyle=vgrad(scy-210,scy+70,[[0,"rgba(255,243,160,0)"],
+      [0.55,"rgba(255,228,94,0.85)"],[1,"rgba(255,243,160,0)"]]);
+    ctx.beginPath();ctx.moveTo(scx-34,scy+64);ctx.lineTo(scx-13,scy-214);
+    ctx.lineTo(scx+13,scy-214);ctx.lineTo(scx+34,scy+64);ctx.closePath();ctx.fill();
     ctx.restore();
+    for(var ring=0;ring<3;ring++){
+      var rp=(sp*1.5+ring/3)%1;
+      ctx.save();ctx.globalAlpha=(1-rp)*0.85*sFade;
+      ctx.strokeStyle=ring%2?"#ffffff":"#ffd32a";ctx.lineWidth=6-rp*3;
+      ell(scx,hero.y+hero.h+8,26+rp*118,(26+rp*118)*0.24);ctx.stroke();
+      ctx.restore();
+    }
+    for(var si=0;si<14;si++){
+      var sa=elapsed*5.2+si*Math.PI/7;
+      var sr=42+Math.sin(sp*Math.PI)*34+ (si%3)*13;
+      var sy2=scy+52-((elapsed*120+si*37)%150);
+      ctx.save();ctx.globalAlpha=sFade;
+      drawStarShape(scx+Math.cos(sa)*sr,sy2,10+Math.sin(elapsed*7+si)*3.4,sa);
+      ctx.restore();
+    }
+    for(var sk=0;sk<8;sk++){
+      var ka=elapsed*3.4+sk*Math.PI/4;
+      ctx.save();ctx.globalAlpha=sFade*(0.55+0.45*Math.sin(elapsed*9+sk));
+      drawSparkleShape(scx+Math.cos(ka)*76,scy+Math.sin(ka)*62,13,"#fff3a0");
+      ctx.restore();
+    }
+    if(sp>0.5){
+      ctx.save();ctx.globalAlpha=sFade;
+      ctx.font="700 34px Fredoka, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.lineWidth=8;ctx.strokeStyle=INK;ctx.lineJoin="round";
+      var suitLabelY=Math.max(196,hero.y-64-Math.sin(clamp((sp-0.5)/0.5,0,1)*Math.PI)*12);
+      var suitLabelX=clamp(scx,216,W-216);
+      ctx.fillStyle="rgba(8,55,99,0.88)";rr(suitLabelX-208,suitLabelY-30,416,60,30);ctx.fill();
+      ctx.strokeStyle="#ffd32a";ctx.lineWidth=4;rr(suitLabelX-208,suitLabelY-30,416,60,30);ctx.stroke();
+      ctx.lineWidth=7;ctx.strokeStyle=INK;
+      ctx.strokeText("⚡ ROUPA ESPECIAL! ⚡",suitLabelX,suitLabelY+2);
+      ctx.fillStyle="#ffd32a";ctx.fillText("⚡ ROUPA ESPECIAL! ⚡",suitLabelX,suitLabelY+2);
+      ctx.restore();ctx.textAlign="left";
+    }
   }
   drawProjectiles();
   if(level===2||level===6)drawWaterForeground();
