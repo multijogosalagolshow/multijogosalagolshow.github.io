@@ -6594,6 +6594,13 @@ function drawPersonFigure(o) {
   const dance = o.dance ? Math.sin(time * 7) * 7 : 0;
   const robot = o.robot;
   ctx.lineCap = 'round';
+  if (o.cape) {
+    /* capa verde-esmeralda do Capitão Alien, atrás do corpo */
+    const swayC = Math.sin(time * 3.2) * 4;
+    poly([[-20, -90], [20, -90], [48 + swayC, -8], [24, -20], [0, -6],
+          [-24, -20], [-48 - swayC, -8]], o.cape, 3.4);
+    poly([[-20, -90], [0, -84], [-24, -20], [-48 - swayC, -8]], 'rgba(255,255,255,.18)');
+  }
   /* pernas e botas */
   line(-8, -46, -14 + dance, -6, o.pants, 15);
   line(9, -46, 15 - dance, -6, o.pants, 15);
@@ -6642,6 +6649,18 @@ function drawPersonFigure(o) {
     line(-19, -84, -30, -58 - sw, armCol, 13); circ(-31, -56 - sw, 8.6, armCol, 2.8);
     line(19, -84, 30, -58 + sw, armCol, 13); circ(31, -56 + sw, 8.6, armCol, 2.8);
   }
+  if (o.shoulderPads) {
+    /* ombreiras douradas do Capitão Alien */
+    ell(-25, -88, 16, 11, '#ffd93b', 3);
+    ell(25, -88, 16, 11, '#ffd93b', 3);
+    circ(-25, -91, 3.4, '#fff3b0'); circ(25, -91, 3.4, '#fff3b0');
+  }
+  if (o.bowTie) {
+    /* gravata borboleta vermelha de apresentador */
+    poly([[-3, -90], [-20, -99], [-20, -81]], '#e63946', 2.8);
+    poly([[3, -90], [20, -99], [20, -81]], '#e63946', 2.8);
+    circ(0, -90, 5.4, '#a81f2c', 2.4);
+  }
   /* cabeça */
   if (robot) {
     rr(-21, -130, 42, 40, 10); ctx.fillStyle = '#b8c4d6'; ctx.fill();
@@ -6651,8 +6670,23 @@ function drawPersonFigure(o) {
     circ(-8.4, -114, 1.6, '#fff'); circ(6.6, -114, 1.6, '#fff');
     if (o.angry) { line(-14, -124, -3, -119, '#ff5964', 3.4); line(15, -124, 4, -119, '#ff5964', 3.4); }
     line(-8, -96, 9, -96, '#5a6a85', 3.4);
-    line(0, -130, 0, -146, '#8a97ad', 4.4);
-    circ(0, -150, 6, '#ff5964', 2.4);
+    if (o.topHat) {
+      /* cartola metálica com engrenagem dourada do Robô Gigante */
+      rr(-19, -170, 38, 40, 7); ctx.fillStyle = '#8a97ad'; ctx.fill();
+      ctx.lineWidth = 3.4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      rr(-19, -142, 38, 12, 5); ctx.fillStyle = '#37477a'; ctx.fill(); ctx.stroke();
+      ell(0, -130, 31, 7.4, '#5a6a85', 3.2);
+      circ(0, -156, 10, '#ffd93b', 2.8);
+      for (let gi = 0; gi < 8; gi++) {
+        const ga = gi * Math.PI / 4 + time * 1.6;
+        line(Math.cos(ga) * 9, -156 + Math.sin(ga) * 9,
+             Math.cos(ga) * 14, -156 + Math.sin(ga) * 14, '#c98a00', 4);
+      }
+      circ(0, -156, 4.2, '#37477a', 2.2);
+    } else {
+      line(0, -130, 0, -146, '#8a97ad', 4.4);
+      circ(0, -150, 6, '#ff5964', 2.4);
+    }
     ell(-23, -110, 5, 9, '#8a97ad', 2.6); ell(23, -110, 5, 9, '#8a97ad', 2.6);
   } else {
     /* anteninhas do alien */
@@ -6674,7 +6708,10 @@ function drawPersonFigure(o) {
       ctx.beginPath(); ctx.ellipse(0, -124, 23, 13, 0, Math.PI, 0); ctx.closePath();
       ctx.fillStyle = '#14213d'; ctx.fill(); ctx.lineWidth = 3.2; ctx.strokeStyle = OUTLINE; ctx.stroke();
       ell(10, -123, 17, 5, '#14213d', 2.8);
-      starShape(0, -131, 7, '#ffd93b');
+      if (o.captainDetail) {
+        starShape(-11, -130, 6.6, '#ffd93b');
+        starShape(11, -130, 6.6, '#ffd93b');
+      } else starShape(0, -131, 7, '#ffd93b');
     }
   }
 }
@@ -6801,11 +6838,24 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     poly([[68, -50], [74, -50], [71, -40]], '#ffffff', 2.2);
     ell(28, -52, 10, 16, '#57cc5e', 3);                 // coleira alienígena
     circ(31, -37, 6.4, '#ffd93b', 2.6);
+    if (o.boss) {
+      /* cristais vermelhos e dourados nas costas do Marciano chefão */
+      poly([[-40, -72], [-30, -104], [-18, -76]], '#e63946', 3);
+      poly([[-16, -80], [-6, -100], [6, -82]], '#ffd93b', 3);
+      poly([[8, -80], [20, -104], [28, -76]], '#e63946', 3);
+      starShape(-4, -96, 6, 'rgba(255,255,255,.9)');
+      /* coleira dourada maior */
+      ell(28, -52, 11.4, 17, '#c98a00', 3.2);
+      ell(28, -52, 6.4, 11.4, '#ffd93b');
+      circ(31, -34, 7.6, '#ffd93b', 2.8);
+      starShape(31, -32, 4.6, '#c98a00');
+    }
   }
   else if (kind === 'calango' && o.boss) {
     /* COMETA VELOZ chefão com cauda brilhante */
     ctx.translate(0, bob - 26);
     const wag = Math.sin(time * 9 + ph) * 9;
+    poly([[-22, -20], [-132, -36 + wag], [-38, 4]], '#ffd93b', 3.2);   // terceira cauda dourada
     poly([[-24, -34], [-110, -58 + wag], [-40, -8]], '#4cc9f0', 3.4);
     poly([[-22, 6], [-118, 10 + wag], [-36, 26]], '#bfeaff', 3.2);
     poly([[-20, -14], [-92, -20 + wag], [-34, 10]], '#ffffff');
@@ -6817,6 +6867,10 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ctx.strokeStyle = '#14719e'; ctx.lineWidth = 3.8; ctx.stroke();
     ell(-2, -2, 8, 5.4, 'rgba(255,150,180,.55)');
     starShape(40, -44, 11, '#ffd93b');
+    /* estrelinhas voando junto do Cometa Veloz */
+    starShape(-72, -46 + wag, 7.4, '#ffd93b');
+    starShape(-100, 16 + wag, 6.2, '#fff3b0');
+    starShape(-54, 32 + Math.sin(time * 7 + ph) * 4, 5.4, '#bfeaff');
     if (o.state === 'warn') orbHand(52, 22, '#4cc9f0');
   }
   else if (kind === 'calango' || kind === 'lagarto') {
@@ -6869,6 +6923,7 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     rr(-34, -92, 68, 62, 16); ctx.fillStyle = '#b8c4d6'; ctx.fill();
     ctx.lineWidth = 4; ctx.strokeStyle = OUTLINE; ctx.stroke();
     rr(-24, -82, 48, 34, 10); ctx.fillStyle = '#37477a'; ctx.fill(); ctx.stroke();
+    if (o.boss) starShape(0, -86, 9.4, '#ffd93b');       // estrela dourada acima do núcleo
     circ(0, -65, 13, '#4cc9f0', 3);                     // núcleo brilhando
     circ(-4, -69, 4.4, 'rgba(255,255,255,.95)');
     line(-34, -78, -58, -52, '#8a97ad', 14); circ(-60, -50, 10, '#5a6a85', 3);
@@ -6877,6 +6932,12 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
       orbHand(64, -124, '#4cc9f0');
     } else {
       line(34, -78, 58, -52, '#8a97ad', 14); circ(60, -50, 10, '#5a6a85', 3);
+    }
+    if (o.boss) {
+      /* ombreiras douradas do Robozão chefão */
+      ell(-38, -86, 17, 12.4, '#ffd93b', 3.2);
+      ell(38, -86, 17, 12.4, '#ffd93b', 3.2);
+      circ(-38, -90, 3.6, '#fff3b0'); circ(38, -90, 3.6, '#fff3b0');
     }
     rr(-26, -138, 52, 48, 12); ctx.fillStyle = '#d6e2f0'; ctx.fill(); ctx.stroke();
     rr(-19, -128, 38, 22, 10); ctx.fillStyle = '#14213d'; ctx.fill(); ctx.stroke();
@@ -6938,6 +6999,15 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
   else if (kind === 'bagre') {
     /* BURACO NEGRO pequeno com anel girando (o chefão é o Sugador) */
     ctx.translate(0, bob * 0.6 - 8);
+    if (o.boss || o.bossDetail) {
+      /* segundo anel roxo cruzado do Buraco Negro Sugador */
+      ctx.save(); ctx.rotate(0.42);
+      ctx.beginPath(); ctx.ellipse(0, -42, 68, 19, 0, 0, 6.283);
+      ctx.strokeStyle = '#9a6ae0'; ctx.lineWidth = 10; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, -42, 68, 19, 0, 2.8, 5.4);
+      ctx.strokeStyle = '#e0c8f8'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.restore();
+    }
     ctx.save(); ctx.rotate(-0.22);
     ctx.beginPath(); ctx.ellipse(0, -38, 62, 17, 0, 0, 6.283);
     ctx.strokeStyle = '#f4841a'; ctx.lineWidth = 11; ctx.stroke();
@@ -6957,6 +7027,14 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     poly([[-8, -27], [-3, -27], [-5.5, -18]], '#ffffff', 2);
     poly([[7, -27], [12, -27], [9.5, -18]], '#ffffff', 2);
     starShape(-48, -78, 7, '#ffd93b'); starShape(50, -70, 6, '#bfeaff');
+    if (o.boss || o.bossDetail) {
+      /* estrelas orbitando o Buraco Negro Sugador */
+      for (let oi = 0; oi < 3; oi++) {
+        const oa = time * 2.1 + oi * 2.094;
+        const ox = Math.cos(oa) * 68, oy = -42 + Math.sin(oa) * 24;
+        starShape(ox, oy, 6.4, oi % 2 ? '#bfeaff' : '#ffd93b');
+      }
+    }
   }
   else if (kind === 'tatu') {
     /* CRISTAL VIVO rasteiro (na fase dos asteroides, meteorinho rolando) */
@@ -6972,6 +7050,15 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
       poly([[-24, -76], [-14, -108], [-2, -80]], lite, 3);
       poly([[16, -84], [28, -112], [36, -80]], '#d8b8f8', 3);
       starShape(2, -62, 9, '#ffffff');
+      if (o.boss || o.bossDetail) {
+        /* pontas extras rosa e dourado nas laterais do Cristal Gigante */
+        poly([[-52, -34], [-76, -60], [-40, -62]], '#f78ac3', 3.2);
+        poly([[-48, -14], [-70, -30], [-42, -38]], '#ffd93b', 3);
+        poly([[54, -36], [78, -64], [44, -64]], '#ffd93b', 3.2);
+        poly([[50, -14], [72, -32], [44, -40]], '#f78ac3', 3);
+        starShape(24, -82, 14, '#ffd93b');               // estrela maior na testa
+        starShape(24, -82, 7, '#fff3b0');
+      }
     } else {
       circ(-28, -52, 10, dark); circ(18, -66, 8, dark); circ(34, -34, 7, dark);
       ell(-31, -55, 4, 3, 'rgba(255,255,255,.5)');
@@ -6988,12 +7075,27 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     const skin = LV === 5 ? '#b48ae0' : (LV === 9 ? '#7a5aa8' : (LV === 6 ? '#4cc9f0' : '#57cc5e'));
     const belly = LV === 5 ? '#e0c8f8' : (LV === 9 ? '#c4a8e8' : (LV === 6 ? '#bfeaff' : '#b8f0c0'));
     ell(-26, -5, 17, 6.4, skin, 2.8); ell(30, -5, 17, 6.4, skin, 2.8);
+    if (o.boss) {
+      /* capinha roxa espacial do Alienígena Verde chefão */
+      const swayA = Math.sin(time * 3.4 + ph) * 4;
+      poly([[-24, -62], [-88 - swayA, -30], [-70, -4], [-20, -28]], '#7a2ac9', 3.4);
+      poly([[-24, -62], [-44, -34], [-20, -30]], 'rgba(255,255,255,.22)');
+      starShape(-46 - swayA * 0.5, -28, 6, '#ffd93b');
+    }
     ell(0, -36, 44, 34, skin, 3.8);
     ell(6, -26, 29, 20, belly);
     if (LV === 5) {
       poly([[-26, -58], [-16, -88], [-4, -62]], belly, 3);
       poly([[8, -66], [20, -92], [28, -60]], '#d8b8f8', 3);
-    } else antennae(24, -64, skin, '#ffd93b');
+    } else {
+      antennae(24, -64, skin, '#ffd93b');
+      if (o.boss) {
+        /* pontas das antenas douradas brilhantes */
+        circ(6, -89, 8.4, '#ffd93b', 2.8); circ(42, -89, 8.4, '#ffd93b', 2.8);
+        circ(3.4, -92, 2.6, '#ffffff'); circ(39.4, -92, 2.6, '#ffffff');
+        starShape(6, -104, 5.4, '#fff3b0'); starShape(42, -104, 5.4, '#fff3b0');
+      }
+    }
     ell(34, -52, 22, 19, skin, 3.6);
     alienEyes(38, -55, 9, 7.6);
     ctx.beginPath(); ctx.arc(40, -42, 8.4, 0.3, Math.PI - 0.6);
@@ -7358,12 +7460,14 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
   else if (kind === 'espantalho') {
     /* ROBÔ ALTO (o chefão é o Robô Gigante) */
     drawPersonFigure({ robot: true, shirt: '#8a97ad', pants: '#5a6a85', core: '#ff5964',
-      strawArms: true, angry });
+      strawArms: true, angry, topHat: !!o.boss, bowTie: !!o.boss });
   }
   else if (kind === 'cangaceiro') {
     /* CAPITÃO ALIEN da nave mãe */
     drawPersonFigure({ skin: '#57cc5e', shirt: '#14213d', pants: '#37477a', core: '#ffd93b',
-      captain: true, gun: true, aim: o.state === 'warn' || o.state === 'idle', angry });
+      captain: true, gun: true, aim: o.state === 'warn' || o.state === 'idle', angry,
+      cape: o.boss ? '#0d8a5f' : null, shoulderPads: !!o.boss,
+      captainDetail: !!o.boss });
   }
   else if (kind === 'dancarino') {
     /* SOLDADO do lugar: marciano, robô guarda ou alien da nave */
@@ -7495,6 +7599,11 @@ function drawTatuHead(cx, topY, dir, o) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const bob = o.state === 'up' ? Math.sin(time * 3.2) * 3 : 0;
   ctx.translate(0, bob);
+  /* pontas extras de cristal rosa e dourado nas laterais */
+  poly([[-78, 66], [-122, 22], [-62, 34]], '#f78ac3', 3.6);
+  poly([[-80, 104], [-116, 78], [-64, 76]], '#ffd93b', 3.4);
+  poly([[78, 66], [122, 22], [62, 34]], '#ffd93b', 3.6);
+  poly([[80, 104], [116, 78], [64, 76]], '#f78ac3', 3.4);
   /* nadadeiras se apoiando na borda do gelo */
   ell(-86, 128, 20, 42, '#2c425f', 4);
   ell(86, 128, 20, 42, '#2c425f', 4);
@@ -7517,6 +7626,8 @@ function drawTatuHead(cx, topY, dir, o) {
   }
   poly([[14, 72], [52, 80], [14, 88]], '#f4841a', 3.4);
   ell(-24, 84, 12, 7.4, 'rgba(255,150,130,.55)');
+  starShape(14, 32, 16, '#ffd93b');                      // estrela maior na testa
+  starShape(14, 32, 8, '#fff3b0');
   /* cachecol vermelho */
   ell(2, 118, 58, 16, '#d62839', 4);
   poly([[38, 126], [56, 168], [30, 170]], '#d62839', 3.4);
@@ -7573,7 +7684,7 @@ function drawBoss() {
     if (b.armored) {
       /* corpo INTEIRO, gigante, casco duro brilhando */
       drawCreature('tatu', cx, GROUND_Y + (1 - b.riseP) * 196, 316, 218, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: false, bossDetail: true, state: b.state, ph: b.ph, flash: b.flash });
       crown(cx - 60 * b.dir, GROUND_Y - 196 * b.riseP, 1.2);
       if (b.state === 'powerwarn') warnMark(cx, GROUND_Y - 196 * b.riseP - 52, 1.3);
       if (b.state === 'powerwarn' || b.state === 'power') {
@@ -8104,7 +8215,7 @@ function drawBoss() {
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, VIEW_W, BAGRE_WATER_Y + 3); ctx.clip();
       drawCreature('bagre', cx, b.y + b.h, b.w, b.h, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: false, bossDetail: true, state: b.state, ph: b.ph, flash: b.flash });
       ctx.restore();
       crown(cx + b.dir * 26, BAGRE_WATER_Y - 24 + Math.sin(time * 2.6 + b.ph) * 3, 1.05);
       /* pedras e jangada na frente: ele nada atrás delas, nunca em cima da terra */
@@ -8116,7 +8227,7 @@ function drawBoss() {
       ctx.rotate(clamp(b.vy * 0.024, -0.36, 0.44) * b.dir);
       ctx.translate(-cx, -(b.y + b.h / 2));
       drawCreature('bagre', cx, b.y + b.h, b.w, b.h, b.dir,
-        { boss: false, state: b.state, ph: b.ph, flash: b.flash });
+        { boss: false, bossDetail: true, state: b.state, ph: b.ph, flash: b.flash });
       ctx.restore();
       crown(cx + b.dir * 26, b.y + 2, 1.05);
     }
