@@ -528,7 +528,7 @@ function startLevel(idx){
   if(type==='peixinho'&&lvl.mode==='subida')ey=GROUND_Y-70;
   /* macaco da Fase 5 sentado no coqueiro, nunca flutuando */
   if(type==='macaquinho')ey=GROUND_Y-275;
-  var en={x:ex,y:ey,w:46,h:40,type:type,hp:type==='pedra'?99:((idx===1&&type==='caranguejo')?2:1),baseX:ex,baseY:ey,t:rand()*6,shootT:1.05+rand()*1.05,warn:0,alive:true,gray:(idx===1&&type==='caranguejo'),rot:0,leap:rand()*3,face:-1,onPalm:type==='macaquinho'};
+  var en={x:ex,y:ey,w:46,h:40,type:type,hp:type==='pedra'?99:(type==='carvaozinho'?3:((idx===1&&type==='caranguejo')?2:1)),baseX:ex,baseY:ey,t:rand()*6,shootT:1.05+rand()*1.05,warn:0,alive:true,gray:(idx===1&&type==='caranguejo'),rot:0,leap:rand()*3,face:-1,onPalm:type==='macaquinho'};
   if(type==='carvaozinho')en.shootT=.85+rand()*.5;
   if(type==='macaquinho'){
     /* sentado na verga do mastro do navio pirata, agarrado nas cordas */
@@ -1273,6 +1273,7 @@ function damageEnemy(e,viaStomp,source){
     rolando. Chefão não entra aqui: continua perdendo life golpe a
     golpe em damageBoss(1) */
  var superStomp=specialSuit&&viaStomp;
+ if(!superStomp&&e.type==='carvaozinho'&&e.dizzyT>0)return; /* caranguejo preto tonto entre um golpe e outro: invulnerável rapidinho, sem encadear os 3 golpes de uma vez */
  if(superStomp&&e.type==='tartaruga'&&e.state!=='flipped'&&e.squashT<=0){
    e.state='flipped';e.stateT=2.4;e.warn=0;addScore(40);enemyDefeated(e);sfx('turtleFlip');
    burst(e.x+31,e.y+16,'#fde047',16);burst(e.x+31,GROUND_Y-6,'#e7c98a',12);
@@ -1308,11 +1309,12 @@ function damageEnemy(e,viaStomp,source){
  }
  if(superStomp)e.hp=1; /* pisão do super: um golpe só, seja quem for */
  e.hp--;sfx('hit');burst(e.x+23,e.y+20,'#fff',8);
- if(e.hp>0){ /* caranguejo cinza em qualquer fase da Praia: o primeiro
-    golpe trinca a casca e deixa ele tonto; o segundo mata e ele some */
+ if(e.hp>0){ /* caranguejo cinza (2 golpes) e caranguejo preto da
+    Fase 12 (3 golpes): cada golpe trinca a casca e deixa ele tonto
+    e invulnerável rapidinho; só o último mata e ele some */
    e.cracked=true;e.dizzyT=1.15;e.warn=0;e.shootT=Math.max(e.shootT||0,1.95);
-   burst(e.x+23,e.y+16,'#9ca3af',14);burst(e.x+23,e.y+16,'#e5e7eb',8);
-   floater(e.x+23,e.y-20,'💫 trincou! Mais 1 golpe!');
+   burst(e.x+23,e.y+16,e.type==='carvaozinho'?'#f97316':'#9ca3af',14);burst(e.x+23,e.y+16,e.type==='carvaozinho'?'#facc15':'#e5e7eb',8);
+   floater(e.x+23,e.y-20,e.hp===1?'💫 trincou! Mais 1 golpe!':'💫 trincou! Mais '+e.hp+' golpes!');
    sfx('stone');sfx('turtleDizzy');shake=Math.max(shake,2.4);return;
  }
  if(e.hp<=0&&viaStomp){ /* achata tonto com estrelinhas antes de sumir */
@@ -1803,7 +1805,7 @@ function update(dt){
            var Tc=1.18,gC2=780,cx0=e.x+23+(e.face||-1)*35,cy0=e.y-34;
            eshots.push({x:cx0,y:cy0,vx:((p.x+19)-cx0)/Tc,vy:((p.y+26)-cy0)/Tc-.5*gC2*Tc,icon:'🔥',kind:'carvaoQuente',life:2.6,grav:gC2,spin:Math.random()*6,trailT:0});
            sfx('coal');burst(cx0,cy0,'#f97316',7);
-           if(!coalHint){coalHint=true;toast('🦀 Caranguejo de carvão jogando carvão quente! Desvie ou apague com 💦',2.4);}
+           if(!coalHint){coalHint=true;toast('🦀 Caranguejo preto jogando carvão quente! Ele aguenta 3 golpes — desvie ou apague com 💦',2.6);}
          }
        }else{
          e.shootT=(e.type==='gaivota'||e.type==='pombo')?2.3+Math.random()*.9:((e.type==='peixinho'&&levelIdx===1)?3.7+Math.random()*1.1:2.65+Math.random()*1.0);
@@ -5912,7 +5914,7 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
  var wob=Math.sin(t*6)*2;
  if(kind==='caranguejo'||kind==='carvaozinho'){
    var gray=variant==='gray'||variant==='grayCracked'||variant==='grayDizzy',pink=variant==='pink';
-   var cracked=variant==='grayCracked'||variant==='grayDizzy',crabDizzy=variant==='grayDizzy';
+   var cracked=variant==='grayCracked'||variant==='grayDizzy'||variant==='coalCracked'||variant==='coalDizzy',crabDizzy=variant==='grayDizzy'||variant==='coalDizzy';
    var body=kind==='carvaozinho'?'#292524':(gray?'#6b7280':(pink?'#ec4899':'#ef4444'));
    ell(0,8,26,17,body);ell(0,14,18,10,kind==='carvaozinho'?'#44403c':(gray?'#d1d5db':(pink?'#fbcfe8':'#fca5a5')));
    ell(-9,-3,13,7,gray?'rgba(255,255,255,.35)':'rgba(255,255,255,.4)');
@@ -7142,8 +7144,9 @@ function render(){
      var sqP=Math.sin(Math.min(1,(0.62-e.squashT)/0.62)*Math.PI);
      ctx.translate(cxE,sqBase);ctx.scale(faceE*(1.32+.18*sqP),.4+.1*(1-sqP));
      ctx.translate(-cxE,-sqBase);
-   }else{ctx.translate(cxE,cyE);if(e.dizzyT>0)ctx.rotate(Math.sin(time*9)*.07);ctx.scale(faceE,1);ctx.translate(-cxE,-cyE);}
-   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.gray?(e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray')):(e.pink?'pink':null));
+   }else{ctx.translate(cxE,cyE);if(e.dizzyT>0)ctx.rotate(Math.sin(time*9)*.07);ctx.scale(faceE,1);ctx.translate(-cxE,-cyE);
+     if(e.type==='carvaozinho'&&e.dizzyT>0)ctx.globalAlpha=.55+.45*Math.abs(Math.sin(time*10)); /* pisca enquanto está tonto entre os golpes */}
+   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.gray?(e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray')):(e.pink?'pink':(e.type==='carvaozinho'?(e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null)):null)));
    ctx.restore();
    if(e.squashT>0||e.dizzyT>0)for(var sqs=0;sqs<3;sqs++){
      var sqa=time*5.2+sqs*2.1;
