@@ -88,6 +88,10 @@ h1.title .amarelo{color:#fde047;text-shadow:0 3px 0 #d97706,0 6px 0 rgba(180,83,
 #fightHint.show{display:block}
 body.fight-hint #toast{top:calc(max(10px,env(safe-area-inset-top)) + 104px)}
 #bossPanel.mini{width:164px;padding:5px 10px 7px}
+/* faixa central de aviso com margem segura: nunca encavala na pílula
+   de inimigos à esquerda nem na caixa de vida do chefão à direita;
+   se a tela for estreita, o texto quebra em duas linhas em vez de cortar */
+@media (orientation:landscape){#toast,#fightHint{left:calc(50% + 34px);max-width:min(440px,calc(100vw - 560px));white-space:normal;text-align:center;line-height:1.2;border-radius:18px}}
 #bossPanel.mini .bname{font-size:15px}
 body.in-menu #fightHint{display:none!important}
 @media (orientation:portrait){#fightHint{top:calc(max(10px,env(safe-area-inset-top)) + 148px);font-size:14.5px;padding:5px 12px}#bossPanel.mini{width:148px}}
@@ -108,7 +112,8 @@ body.in-menu #fightHint{display:none!important}
  #rotateHint button{display:none}
  body.in-menu #rotateHint{display:none!important}
  #toast,#fightHint{top:calc((100dvh - 56.25vw)/2 - 56px)}
- #toast{white-space:normal;text-align:center;line-height:1.25;border-radius:18px;font-size:15px}
+ #toast{white-space:normal;text-align:center;line-height:1.25;border-radius:18px;font-size:15px;max-width:92vw}
+ #fightHint{max-width:92vw;white-space:normal;text-align:center}
  body.fight-hint #toast{top:calc((100dvh - 56.25vw)/2 + 8px)}
 }
 /* menu em pé compacto: Ranking inteiro acima da barra inferior do celular */
@@ -990,7 +995,20 @@ function spawnBoss(){
  bossActive=true;arenaPowerTimer=5;
  document.getElementById('bossPanel').style.display='block';
  document.getElementById('bossName').textContent=lvl.bossKind==='tubarao'?'🦈 '+lvl.boss:(lvl.bossKind==='peixeboi'?'🐋 '+lvl.boss:'⚔️ '+lvl.boss);
- var bossToastMsg=(lvl.bossKind==='eremita'?'🦀 Eremita Casca-Dura no topo! Desvie das sombras das bolas de areia, pule quando ele rolar e acerte com 🐚 Concha!':(lvl.bossKind==='carvao'?'🔥 Seu Carvão! Apague ele com a pistola de água 💦 e desvie das sombras na areia!':(lvl.bossKind==='peixeboi'?'🐋 Peixe-boi Gigante! Desvie das ondinhas, do jato e do espirro; acerte com o arpão 🔱!':(lvl.bossKind==='tubarao'?'🦈 O Tubarão quer te comer! Desvie da mordida na onda e acerte com ⭐ Estrela!':(lvl.bossKind==='cachorrao'?'🐶 Cachorro Grande! Suba nas plataformas para fugir da mordida 🐾':(lvl.bossKind==='macaco'?'🏴‍☠️ Capitão Macaco no convés do navio pirata! Desvie das bombas 💣 e acerte com '+lvl.power+'!':(lvl.bossKind==='picole'?'🍦 Picolé Gigante! Desvie dos restinhos que caem 🍧 e acerte com '+lvl.power+'!':(lvl.bossKind==='peixe'?'🐟 Peixe Pula-Pula pulando entre as pedras! Saia das marcas dos jatos 💦 e acerte com '+lvl.power+'!':(lvl.bossKind==='aguaviva'?'⚡ Água-viva Choquinho! Desvie do choque ⚡ e acerte com o arpão 🔱!':'⚔️ '+lvl.boss+'! Use '+lvl.power+' '+lvl.powerName+'!')))))))));
+ /* aviso curto do chefão (máx. 35 caracteres): nome + poder da fase,
+    sem cortar nas bordas nem encavalar na caixa de vida */
+ var bossToastMsg=({gaivota:'⚔ Gaivota Bicuda! Use 🥥 Coco!',
+  peixe:'⚔ Peixe Pula-Pula! Use 🛟 Boia!',
+  picole:'⚔ Picolé Gigante! Use 🏓 Bolinha!',
+  cachorrao:'⚔ Cachorro Grande! Use 🦴 Ossinho!',
+  macaco:'⚔ Capitão Macaco! Use 🥥 Coco!',
+  eremita:'⚔ Eremita! Use 🐚 Concha!',
+  aguaviva:'⚔ Água-viva! Use 🔱 Arpão!',
+  polvo:'⚔ Polvo Abraçador! Use 🔱 Arpão!',
+  peixeboi:'⚔ Peixe-boi! Use 🔱 Arpão!',
+  nuvem:'⚔ Nuvem! Use 🔦 Lamparina!',
+  tubarao:'⚔ Tubarão! Use ⭐ Estrela!',
+  carvao:'⚔ Seu Carvão! Use 💦 Água!'}[lvl.bossKind]||('⚔ '+lvl.boss+'! Use '+lvl.power+' '+lvl.powerName+'!'));
  bossSound(lvl,false);shake=6;updateHUD();
  if(!bossIntroSeen){ /* primeira chegada ao chefão: apresentação */
    bossIntroSeen=true;pendingBossToast=bossToastMsg;showBossIntro();
@@ -4488,7 +4506,7 @@ function drawBackground(){
       ell(cfm2-((time*26)%44),seaScreenTop+1+Math.sin(cfm2*.05+time*3)*2,26,4.5,'rgba(255,255,255,.85)');
     for(var cfm3=0;cfm3<VW+48;cfm3+=48)
       ell(cfm3-((time*40)%48),GROUND_Y-7-camY+Math.sin(cfm3*.05+time*3.8)*2.6,24,4.6,'rgba(255,255,255,.92)');
-  }else if(camY<CASTLE_ARENA_Y+520){
+  }else if(camY<CASTLE_ARENA_Y+190){
     /* no topo do castelo: céu limpo e o mar ao fundo, atrás da arena,
        sem cenário na frente do chefão */
     var hSeaTop=334;
@@ -4792,6 +4810,42 @@ function drawSandCastle(){
  ctx.quadraticCurveTo(cx+252,-900,cx+292,base);
  ctx.closePath();ctx.fill();
  ctx.strokeStyle='rgba(146,84,0,.6)';ctx.lineWidth=3.4;ctx.stroke();
+ /* continuidade do castelo em TODA a subida: faixas verticais de
+    sombra/luz e torrezinhas laterais com ameias, janelinha e
+    bandeirinha em intervalos regulares, da base até perto do topo,
+    para a torre/parede gigante nunca sumir nos trechos do meio */
+ ctx.fillStyle='rgba(146,84,0,.16)';
+ ctx.beginPath();ctx.moveTo(cx-292,base);ctx.quadraticCurveTo(cx-252,-900,cx-196,top);
+ ctx.lineTo(cx-150,top);ctx.quadraticCurveTo(cx-196,-900,cx-228,base);ctx.closePath();ctx.fill();
+ ctx.fillStyle='rgba(255,243,196,.35)';
+ ctx.beginPath();ctx.moveTo(cx+150,top);ctx.lineTo(cx+196,top);
+ ctx.quadraticCurveTo(cx+252,-900,cx+292,base);ctx.lineTo(cx+228,base);
+ ctx.quadraticCurveTo(cx+196,-900,cx+150,top);ctx.closePath();ctx.fill();
+ for(var tur=0;tur<6;tur++){
+   var tyy=-620-tur*590;if(tyy<top+360)break;
+   if(tyy+470<camY-80||tyy-120>camY+VH+80)continue;
+   var txx=cx+(tur%2?248:-248),thalf=196+96*((tyy-top)/(base-top));
+   txx=cx+(tur%2?1:-1)*(thalf+18);
+   var ttg=ctx.createLinearGradient(txx-54,0,txx+54,0);
+   ttg.addColorStop(0,'#d9a441');ttg.addColorStop(.5,'#f2d492');ttg.addColorStop(1,'#c98f2e');
+   ctx.fillStyle=ttg;ctx.beginPath();
+   ctx.moveTo(txx-56,tyy+470);ctx.lineTo(txx-42,tyy);ctx.lineTo(txx+42,tyy);ctx.lineTo(txx+56,tyy+470);
+   ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(146,84,0,.55)';ctx.lineWidth=3;ctx.stroke();
+   for(var tcr=0;tcr<4;tcr++){ctx.fillStyle='#e8c476';
+     rr(txx-42+tcr*22,tyy-24,15,26,4);ctx.fill();
+     ctx.strokeStyle='rgba(146,84,0,.5)';ctx.lineWidth=2.2;rr(txx-42+tcr*22,tyy-24,15,26,4);ctx.stroke();}
+   ctx.fillStyle='#7c4a12';ctx.beginPath();
+   ctx.moveTo(txx-12,tyy+118);ctx.lineTo(txx-12,tyy+88);
+   ctx.quadraticCurveTo(txx,tyy+72,txx+12,tyy+88);ctx.lineTo(txx+12,tyy+118);
+   ctx.closePath();ctx.fill();
+   ell(txx-4,tyy+96,4,8,'rgba(255,243,196,.85)');
+   ctx.strokeStyle='#7c4a12';ctx.lineWidth=3.6;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(txx,tyy-22);ctx.lineTo(txx,tyy-66);ctx.stroke();
+   ctx.fillStyle=tur%2?'#0ea5e9':'#f43f5e';ctx.beginPath();
+   ctx.moveTo(txx,tyy-66);ctx.lineTo(txx+(tur%2?-38:38),tyy-55+Math.sin(time*6+tur*2)*4);ctx.lineTo(txx,tyy-44);
+   ctx.closePath();ctx.fill();
+ }
  /* anéis de areia da escada em espiral contornando a torre */
  ctx.strokeStyle='rgba(180,120,40,.5)';ctx.lineWidth=9;ctx.lineCap='round';
  for(var ring=0;ring<22;ring++){
