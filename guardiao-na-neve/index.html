@@ -1192,11 +1192,12 @@ function levelScore() { return player.coins * 10 + player.stars * 100 + Math.max
 function totalScore() { return Object.values(bestScore).reduce((a, b) => a + b, 0); }
 
 function winLevel() {
+  const wasAllDone = completed.size >= 12;
   completed.add(levelIdx);
   const sc = levelScore();
   if (!bestScore[levelIdx] || sc > bestScore[levelIdx]) bestScore[levelIdx] = sc;
   sfx('win');
-  if (completed.size >= 12) { showFinal(); return; }
+  if (!wasAllDone && completed.size >= 12) { showFinal(); return; }
   mode = 'win';
   const last = levelIdx === 11;
   const missing = 12 - completed.size;
@@ -1849,12 +1850,13 @@ function updatePlayer(dt) {
     p.vy = -13.7; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; sfx('jump');
     burst(p.x + 16, p.y + p.h, '#ffffff', 7, 2.2);
   }
-  /* Voo curto da capa (só roupa especial; fora do esqui e do Rio Gelado,
-     que têm travessia própria): segurar o pular no ar sobe voando por até
+  /* Voo curto da capa (só roupa especial; fora da descida de esqui e do
+     Rio Gelado, que têm travessia própria — na arena do Lobão o voo libera
+     quando a luta começa): segurar o pular no ar sobe voando por até
      3s; soltar ou acabar o voo desce RÁPIDO, normal (gravidade de sempre,
      sem planagem/descida devagar, igual ao HD) e só recarrega pousando
      no chão/plataforma/caixa. */
-  const canFly = specialOutfit && !cfg().ski && !cfg().water;
+  const canFly = specialOutfit && (!cfg().ski || bossStarted) && !cfg().water;
   const wasFlying = p.flying;
   p.flying = false; p.gliding = false;
   if (canFly && !p.onGround && p.flyT > 0 && keys.jump) {
@@ -3655,7 +3657,7 @@ function updateLoboChase(dt) {
       burst(ob.x, GROUND_Y - ob.h / 2, '#ffffff', 22, 4.6);
       shake = Math.max(shake, 4); sfx('boom');
       hurtPlayer(ob.x);
-      floater(ob.x, GROUND_Y - ob.h - 40, '💥 Bateu! O lobo escapou dessa!', '#ff8fab');
+      floater(ob.x, GROUND_Y - ob.h - 68, '💥 Bateu! O lobo escapou dessa!', '#ff8fab');
       return true;
     }
     if (!ob.passed && ob.x < player.x - 46) {
