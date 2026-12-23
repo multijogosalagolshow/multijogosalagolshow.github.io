@@ -2959,11 +2959,16 @@ var coinsTotal = 0, coinsGot = 0, allCoinsBonus = false, heartBonus = false;
    planagem/descida devagar, igual ao HD; pousar no chão recarrega.
    Nas fases de veículo/mergulho/voo (4 rio, 5 lago, 8 asa-delta) o
    voo da capa não entra: lá continua tudo como já era.
-   Vale a fase inteira: renasce com o
-   total e com a roupa, inclusive na revanche do chefão. Só perde ao
-   escolher ou recomeçar a fase pelo menu/botão Fase. Inimigos que o
-   chefão chama na arena não contam, nem perigos que não dá para
-   derrotar (peixinhos das pontes, pedras, redes, redemoinhos). */
+   A roupa vale SÓ na tentativa em que foi conquistada: renascer no
+   checkpoint ou na revanche do chefão (sem reconstruir a fase)
+   mantém a roupa e o total de corações. Mas começar, repetir ou
+   trocar de fase, voltar ao menu ou morrer antes do checkpoint
+   (a fase é reconstruída do zero, com todos os inimigos de volta)
+   começa com a roupa normal da fase: precisa derrotar todos os
+   inimigos daquela fase outra vez para vestir a especial de novo.
+   Inimigos que o chefão chama na arena não contam, nem perigos que
+   não dá para derrotar (peixinhos das pontes, pedras, redes,
+   redemoinhos). */
 var specialSuit = false, suitTargets = [], enemiesTotal = 0, enemiesDefeated = 0;
 var shieldHintShown = false; /* aviso do tatu de pedra: só na primeira vez de cada fase */
 /* ranking Top 10 por fase: uma entrada por vitória, sem repetir se a
@@ -3106,9 +3111,17 @@ function resetGame(levelNum, keepHeartBonuses) {
     (currentLevel === 10 ? buildLevel10() : (currentLevel === 11 ? buildLevel11() : (currentLevel === 12 ? buildLevel12() : buildLevel()))))))))));
   solidsCache = null;
   coinsTotal = 0; coinsGot = 0;
-  /* keepHeartBonuses: morreu e voltou do começo da fase — os bônus
-     de coração já conquistados continuam valendo (sempre 4 ou 5) */
-  if (!keepHeartBonuses) { allCoinsBonus = false; heartBonus = false; specialSuit = false; suitShowT = 0; shieldHintShown = false; }
+  /* keepHeartBonuses: morreu antes do checkpoint e voltou do começo
+     da fase — os bônus de coração já conquistados continuam valendo
+     (sempre 4 ou 5). Mas a roupa especial NÃO continua: resetGame
+     sempre reconstrói a fase do zero (começar, repetir, trocar de
+     fase, voltar ao menu ou morrer antes do checkpoint), com todos
+     os inimigos de volta, então o herói começa com a roupa normal
+     e precisa conquistar a especial de novo nesta tentativa.
+     Renascer no checkpoint/revanche do chefão não passa por aqui:
+     respawnAfterDeath mantém a roupa conquistada na tentativa. */
+  specialSuit = false; suitShowT = 0;
+  if (!keepHeartBonuses) { allCoinsBonus = false; heartBonus = false; shieldHintShown = false; }
   collectSuitTargets();
   for (var ci0 = 0; ci0 < level.items.length; ci0++) if (level.items[ci0].kind === "coin") coinsTotal++;
   for (var cb0 = 0; cb0 < level.blocks.length; cb0++) if (level.blocks[cb0].reward === "coin") coinsTotal++;
@@ -3251,7 +3264,6 @@ function resetGame(levelNum, keepHeartBonuses) {
     player.dir = 1; player.safeX = 196; player.safeY = GROUND_Y - player.h;
     powers.pickaxe = 3; /* já sobe com pedrinhas na pochete */
   }
-  topUpSuitPowers(); /* morreu e voltou: a roupa e o poder ilimitado ficam */
   cameraY = 0;
   cameraX = 0; hurtFreeze = 0; bossLift = 0;
   /* apresentação do chefão: uma vez por entrada na fase. Renascer
@@ -5410,8 +5422,11 @@ function respawnAfterDeath() {
     updateHUD();
     toast("🚩 De volta ao checkpoint, herói! Corações cheios, argolas e moedas guardadas.", 3.2);
   } else {
-    /* morreu antes do checkpoint: volta do começo da fase, mas os
-       bônus de coração já conquistados continuam (sempre 4 ou 5) */
+    /* morreu antes do checkpoint: a fase é reconstruída do começo,
+       com todos os inimigos de volta. Os bônus de coração já
+       conquistados continuam (sempre 4 ou 5), mas a roupa especial
+       não: começa com a roupa normal e precisa conquistar de novo
+       derrotando todos os inimigos desta nova tentativa */
     resetGame(currentLevel, true);
     if (currentLevel === 12) toast("De volta à entrada dos corredores, herói! Você consegue.");
     else toast(currentLevel === 11 ? "De volta à entrada da masmorra, herói! Você consegue."

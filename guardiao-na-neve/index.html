@@ -626,8 +626,16 @@ let bossIntroShown = false;   // apresentação do chefão: 1x por tentativa, nu
 let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBonus = false;
 /* Roupa especial MAG: matar TODOS os inimigos da fase antes do chefão
    veste o herói (moletom branco, camiseta preta MAG, capa vermelha),
-   o poder fica ilimitado e soma +1 coração com os outros bônus. */
+   o poder fica ilimitado e soma +1 coração com os outros bônus.
+   A roupa VESTIDA (specialOutfit) só vale dentro da tentativa em que
+   foi conquistada: repetir a fase, trocar de fase, voltar ao menu ou
+   começar qualquer fase tira a roupa e ele precisa conquistar de novo
+   naquela fase. Só o REGISTRO das fases em que já conquistou
+   (specialOutfitLevels, para ranking/tela final) fica guardado — ele
+   nunca veste o herói sozinho no início de uma fase. Renascer dentro
+   da mesma tentativa (checkpoint/revanche no chefão) mantém a roupa. */
 let levelEnemyTotal = 0, enemiesDefeated = 0, specialOutfit = false;
+let specialOutfitLevels = new Set();   // registro: fases em que a especial já foi conquistada
 let shieldHintShown = false;   // aviso "Imune! Só no soco" só na 1ª vez por fase
 let outfitShowT = 0;                 // apresentação da roupa: pausa breve com o herói no centro
 const OUTFIT_SHOW_DUR = 2.7;
@@ -913,6 +921,16 @@ function buildRioGelado() {
     e.swimMax = gx + 170 - e.w - 6;
   });
 }
+/* Tira a roupa especial VESTIDA (e a apresentação dela) sem apagar o
+   registro das fases já conquistadas. Chamado em toda entrada de fase
+   nova — construir a fase, repetir, trocar de fase e voltar ao menu —
+   para a roupa nunca atravessar de uma tentativa para outra. NÃO é
+   chamado no renascimento da mesma tentativa (respawnRetry/
+   restartBoss), que mantém a roupa conquistada naquela fase. */
+function resetWornSpecialOutfit() {
+  specialOutfit = false;
+  outfitShowT = 0;
+}
 function placePlayerStart() {
   Object.assign(player, {
     x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
@@ -928,17 +946,23 @@ function placePlayerStart() {
   levelCoinsTaken = 0;
   allCoinsHeart = false;
   extraHeartBonus = false;
-  /* meta da roupa especial: todos os inimigos colocados na fase */
+  /* meta da roupa especial: todos os inimigos colocados na fase;
+     fase nova sempre começa de roupa normal, sem herdar a especial */
   levelEnemyTotal = enemies.length;
   enemiesDefeated = 0;
-  specialOutfit = false;
-  outfitShowT = 0;
+  resetWornSpecialOutfit();
   camX = 0;
   updateHUD();
   updateSandalButton();   // fase nova: sandalhada já carregada
 }
 
 function buildLevel(idx) {
+  /* construir uma fase = tentativa nova (começar, repetir ou trocar
+     de fase, inclusive o fundo do menu): roupa especial vestida sai
+     já aqui, antes de qualquer desenho, e só volta conquistando de
+     novo nesta fase. O registro specialOutfitLevels não é apagado. */
+  resetWornSpecialOutfit();
+  enemiesDefeated = 0;
   const c = LEVELS[idx];
   solids = []; blocks = []; coins = []; stars = []; pickups = []; enemies = [];
   pits = []; particles = []; floaters = []; shots = []; enemyShots = []; beams = []; sandalShots = [];
@@ -1215,6 +1239,7 @@ function awardAllCoinsHeart(x, y) {
 function unlockSpecialOutfit() {
   if (specialOutfit || bossStarted) return;
   specialOutfit = true;
+  specialOutfitLevels.add(levelIdx);   // registro p/ ranking/tela final; não veste sozinho depois
   player.maxHearts = heartCap();
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
   player.powerCd = 0;
@@ -1262,6 +1287,9 @@ const STORIES = [
   'É o topo da montanha, com nevasca e o céu bem pertinho. Vença o Gelão da Montanha e feche o Capítulo 4!',
 ];
 function showMenu() {
+  /* voltar ao menu encerra a tentativa: a roupa especial vestida sai
+     (o registro das fases conquistadas continua guardado) */
+  resetWornSpecialOutfit();
   mode = 'menu'; bossStarted = false; boss = null;
   $('menu').classList.remove('hidden');
   $('hud').classList.add('hidden');
@@ -1290,6 +1318,9 @@ $('menuRankBtn').addEventListener('click', () => { ensureAudio(); showPhaseRanki
 function startLevel(i) {
   levelIdx = i;
   buildLevel(i);
+  /* começar/repetir/trocar de fase: sempre de roupa normal da fase,
+     mesmo se a especial foi conquistada na tentativa anterior */
+  resetWornSpecialOutfit();
   /* cartão de historinha: o jogo fica pausado (mode 'story') atrás do
      cartão até tocar/clicar ou apertar Enter/Espaço. Renascer no
      checkpoint e a revanche no chefão não passam por aqui, então o
@@ -1616,6 +1647,9 @@ function showFinal() {
     '<p>Parabéns, Guardião! Você venceu as <strong>12 fases da neve</strong>, do Bonecão de Neve ao Gelão da Montanha. ' +
     'A montanha inteira está em festa!</p>' +
     '<div class="stats"><div class="stat">⭐ ' + score + ' pontos</div></div>' +
+    (specialOutfitLevels.size
+      ? '<p>⚡ Roupa especial conquistada em ' + specialOutfitLevels.size + ' de 12 fases!</p>'
+      : '') +
     (phaseBox ? phaseNameBoxHTML(res) : '') +
     (res ? '<div id="phaseRankArea">' + phaseRankTitleHTML(res) +
       phaseRankHTML(res.list, res.entry ? res.entry.id : null) + '</div>' : '') +
@@ -8917,8 +8951,10 @@ window.GS = { startLevel, showMenu, beginPlay, beginBossFight, STORIES, BOSS_TAL
               get coins() { return coins; }, collectCheck,
               get coinGoal() { return { total: levelCoinTotal, taken: levelCoinsTaken, allCoinsHeart, extraHeartBonus, heartsOnRetry: heartsOnRetry() }; },
               defeatEnemy, unlockSpecialOutfit, hitEnemy, stompEnemy, updateEnemies, updateShots, updateSandalShots,
+              respawnRetry, restartBoss,
               get shieldHintShown() { return shieldHintShown; }, get shots() { return shots; },
-              get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry() }; },
+              get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry(),
+                                      unlockedLevels: [...specialOutfitLevels].sort((a, b) => a - b) }; },
               get flight() { return { flyT: player.flyT, flying: player.flying, gliding: player.gliding, FLY_MAX }; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },
               get enemyShots() { return enemyShots; }, get levelIdx() { return levelIdx; },

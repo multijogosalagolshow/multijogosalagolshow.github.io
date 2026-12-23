@@ -632,6 +632,36 @@ let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBo
 let levelEnemyTotal = 0, enemiesDefeated = 0, specialOutfit = false;
 let shieldWarned = false;   /* aviso "Imune! Só no soco" do robô blindado: só na 1ª vez de cada fase */
 let outfitShowT = 0;                 // apresentação da roupa: pausa breve com o herói no centro
+/* A roupa VESTIDA (specialOutfit) vale só dentro da tentativa da fase
+   em que foi conquistada, matando todos os inimigos daquela fase.
+   Repetir a fase, trocar de fase, voltar ao menu ou começar qualquer
+   fase começa de roupa normal (astronauta) e precisa conquistar de
+   novo naquela fase. Só o renascimento dentro da mesma tentativa
+   (respawnRetry/restartBoss) mantém a roupa já conquistada.
+   O registro abaixo guarda em quais fases ela já foi conquistada
+   (para a tela final), mas é só registro: NUNCA veste sozinho. */
+const OUTFIT_UNLOCKED_KEY = 'guardiaoCap5RoupaEspecialV1';
+let specialOutfitUnlocked = loadSpecialOutfitUnlocked();
+function loadSpecialOutfitUnlocked() {
+  try {
+    const list = JSON.parse(localStorage.getItem(OUTFIT_UNLOCKED_KEY) || '[]');
+    if (!Array.isArray(list)) return new Set();
+    return new Set(list.filter(i => Number.isInteger(i) && i >= 0 && i < 12));
+  } catch (e) { return new Set(); }
+}
+function saveSpecialOutfitUnlocked() {
+  try {
+    localStorage.setItem(OUTFIT_UNLOCKED_KEY,
+      JSON.stringify([...specialOutfitUnlocked].sort((a, b) => a - b)));
+  } catch (e) {}
+}
+/* Tira a roupa especial vestida (começo/repetição/troca de fase e
+   menu). Não apaga o registro de fases já conquistadas. */
+function resetSpecialOutfit() {
+  specialOutfit = false;
+  outfitShowT = 0;
+  resetFlight();
+}
 const OUTFIT_SHOW_DUR = 2.7;
 const FLY_MAX = 3;          // segundos de voo da capa, recarrega pousando
 const FLY_RISE = -3.4;      // velocidade de subida voando (por passo)
@@ -881,11 +911,12 @@ function placePlayerStart() {
   levelCoinsTaken = 0;
   allCoinsHeart = false;
   extraHeartBonus = false;
-  /* meta da roupa especial: todos os inimigos colocados na fase */
+  /* meta da roupa especial: todos os inimigos colocados na fase.
+     Fase (re)começando = roupa normal de astronauta, mesmo que a
+     especial já tenha sido conquistada antes nesta ou em outra fase */
   levelEnemyTotal = enemies.length;
   enemiesDefeated = 0;
-  specialOutfit = false;
-  outfitShowT = 0;
+  resetSpecialOutfit();
   camX = 0;
   updateHUD();
 }
@@ -1354,6 +1385,10 @@ function awardAllCoinsHeart(x, y) {
 function unlockSpecialOutfit() {
   if (specialOutfit || bossStarted) return;
   specialOutfit = true;
+  /* registro da conquista nesta fase (tela final), sem vestir
+     automaticamente em nenhuma fase futura */
+  specialOutfitUnlocked.add(levelIdx);
+  saveSpecialOutfitUnlocked();
   resetFlight();
   player.maxHearts = heartCap();
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
@@ -1384,6 +1419,7 @@ function defeatEnemy(e) {
   updateHUD();
 }
 function showMenu() {
+  resetSpecialOutfit();   // voltar ao menu tira a roupa especial vestida
   mode = 'menu'; bossStarted = false; boss = null; pendingPhaseRank = null;
   $('menu').classList.remove('hidden');
   $('hud').classList.add('hidden');
@@ -1409,6 +1445,10 @@ function buildMenuButtons() {
   });
 }
 function startLevel(i) {
+  /* começar, repetir ou trocar de fase: sempre de roupa normal
+     (astronauta); a especial só veste matando todos os inimigos
+     desta fase, nesta tentativa */
+  resetSpecialOutfit();
   pendingPhaseRank = null;
   levelIdx = i;
   buildLevel(i);
@@ -1801,6 +1841,8 @@ function showFinal() {
     'Da areia da praia até o fim do universo, o Guardião protegeu todo mundo. ' +
     'O troféu de <strong>Guardião Supremo</strong> é seu, herói! 🎉⭐🎉</p>' +
     '<div class="stats"><div class="stat">⭐ ' + score + ' pontos</div></div>' +
+    '<p>⚡ Roupa especial conquistada em <strong>' + specialOutfitUnlocked.size +
+    ' de 12 fases</strong> (matando todos os inimigos da fase).</p>' +
     phaseRankSectionHTML() +
     (rankSaved
       ? '<p><strong>🏅 Ranking dos 10 melhores</strong></p>' + rankingHTML(loadRanking(), -1)
@@ -9456,8 +9498,9 @@ window.GS = { startLevel, playFromStory, STORIES, BOSS_TALK, startBossIntro, sta
               get pickups() { return pickups; },
               get coins() { return coins; }, get stars() { return stars; }, collectCheck,
               get coinGoal() { return { total: levelCoinTotal, taken: levelCoinsTaken, allCoinsHeart, extraHeartBonus, heartsOnRetry: heartsOnRetry() }; },
-              defeatEnemy, unlockSpecialOutfit,
+              defeatEnemy, unlockSpecialOutfit, respawnRetry, restartBoss,
               get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry(),
+                unlocked: [...specialOutfitUnlocked].sort((a, b) => a - b),
                 flyT: player.flyT, flying: player.flying, gliding: player.gliding }; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },
               get enemyShots() { return enemyShots; }, get sandalShots() { return sandalShots; }, get levelIdx() { return levelIdx; },

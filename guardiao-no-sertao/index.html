@@ -700,7 +700,12 @@ let levelCoinTotal = 0, levelCoinsCollected = 0;
 let allCoinsBonus = false, extraHeartBonus = false, coinBonusWarned = false;
 let levelEnemyTotal = 0, levelEnemiesDefeated = 0;
 let shieldWarned = false;   // aviso 'Imune! Só no soco' do tatu blindado: 1x por fase
-let specialOutfit = false, outfitShowT = 0;   // roupa especial: todos os inimigos derrotados
+let specialOutfit = false, outfitShowT = 0;   // roupa especial VESTIDA: só vale na tentativa
+                                              // da fase em que foi conquistada (todos os
+                                              // inimigos daquela fase derrotados)
+let specialOutfitUnlocked = new Set();        // registro das fases em que a especial já foi
+                                              // conquistada (ranking/tela final): fica
+                                              // guardado, mas NUNCA veste sozinho no início
 const FLY_MAX = 3;   /* voo curto da roupa especial: 3s segurando o pular no ar,
                         soltar desce rápido (sem planagem) e pousar recarrega tudo */
 let bagreRaft = null;            // jangadinha da arena do Bagrão do Açude
@@ -726,6 +731,17 @@ const keys = { left:false, right:false, jump:false };
 let toastTimer = null;
 
 function cfg() { return LEVELS[levelIdx]; }
+/* Tira a roupa especial vestida (e o voo dela). Chamado ao começar,
+   repetir ou trocar de fase e ao voltar ao menu: toda fase começa com
+   a roupa normal do sertão e a especial tem que ser conquistada de
+   novo naquela fase. NÃO é chamado no renascimento dentro da mesma
+   tentativa (respawnRetry/restartBoss), que mantém a roupa conquistada
+   naquela tentativa. O registro specialOutfitUnlocked não é apagado. */
+function resetSpecialOutfit() {
+  specialOutfit = false; outfitShowT = 0;
+  player.flying = false; player.gliding = false; player.flewAir = false;
+  player.flyT = FLY_MAX;
+}
 function toast(msg, ms) {
   const t = $('toast'); t.textContent = msg; t.style.opacity = '1';
   clearTimeout(toastTimer);
@@ -900,7 +916,7 @@ function buildLevel(idx) {
   allCoinsBonus = false; extraHeartBonus = false; coinBonusWarned = false;
   levelEnemyTotal = 0; levelEnemiesDefeated = 0;
   shieldWarned = false;
-  specialOutfit = false; outfitShowT = 0;
+  resetSpecialOutfit();   // fase (re)montada = tentativa nova, roupa normal
   solPlat = null; groundFires = [];
 
   /* Buracos no chão (no açude viram água com jangadinha) */
@@ -1159,6 +1175,7 @@ function awardSpecialOutfit(force) {
   /* derrotou todos os inimigos da fase: veste mesmo já na arena,
      durante o início da luta contra o chefão */
   specialOutfit = true;
+  specialOutfitUnlocked.add(levelIdx);   // registro permanente, sem vestir no início
   player.flyT = FLY_MAX; player.flying = false; player.gliding = false; player.flewAir = false;
   player.maxHearts = heartCapacity();
   player.hearts = Math.min(player.maxHearts, player.hearts + 1);
@@ -1236,6 +1253,7 @@ function updateHUD() {
   }
 }
 function showMenu() {
+  resetSpecialOutfit();   // voltou ao menu: especial da tentativa anterior não fica vestida
   mode = 'menu'; bossStarted = false; boss = null; rankViewOpen = false;
   $('storyCard').classList.add('hidden');
   $('bossCard').classList.add('hidden');
@@ -1262,6 +1280,9 @@ function buildMenuButtons() {
 }
 function startLevel(i) {
   levelIdx = i;
+  /* começar, repetir ou trocar de fase: sempre roupa normal da fase,
+     mesmo voltando à mesma fase onde a especial foi conquistada */
+  resetSpecialOutfit();
   buildLevel(i);
   /* cartão de historinha: o jogo fica pausado (mode 'story') até o JOGAR.
      Renascer no checkpoint/revanche não passa por aqui, então não repete. */
@@ -1288,6 +1309,9 @@ function startLevel(i) {
 function dismissStory() {
   if (mode !== 'story') return;
   ensureAudio();
+  /* trava de segurança: a fase só começa de especial se ela foi
+     conquistada NESTA tentativa (todos os inimigos já derrotados) */
+  if (specialOutfit && levelEnemiesDefeated < levelEnemyTotal) resetSpecialOutfit();
   mode = 'playing';
   keys.left = keys.right = keys.jump = false;
   player.jumpBuf = 0;
@@ -1583,6 +1607,9 @@ function loseLevel() {
   $('ovRetry').addEventListener('click', () => { if (atBoss) restartBoss(); else respawnRetry(); });
   $('ovMenu').addEventListener('click', showMenu);
 }
+/* Renascimento dentro da MESMA tentativa: mantém a roupa especial já
+   conquistada nela (sem resetSpecialOutfit aqui nem no restartBoss).
+   O reset é só ao começar/repetir/trocar de fase ou voltar ao menu. */
 function respawnRetry() {
   $('overlay').classList.add('hidden');
   player.hearts = respawnHeartCount(); player.maxHearts = respawnHeartCount();
@@ -8452,6 +8479,7 @@ window.GS = { startLevel, showMenu, dismissStory, dismissBossIntro, spawnBoss, S
               get enemyShots() { return enemyShots; }, get levelIdx() { return levelIdx; },
               get sandalShots() { return sandalShots; },
               get specialOutfit() { return specialOutfit; },
+              get specialOutfitUnlocked() { return specialOutfitUnlocked; },
               get enemiesDefeated() { return levelEnemiesDefeated; },
               get enemiesTotal() { return levelEnemyTotal; },
               get shieldWarned() { return shieldWarned; }, isShieldEnemy, stompEnemy,
