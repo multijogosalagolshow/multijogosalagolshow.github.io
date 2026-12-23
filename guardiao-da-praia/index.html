@@ -1380,15 +1380,19 @@ function spawnBoss(){
   boss.state='swim';boss.stateT=1.45;boss.side=1;boss.face=-1;boss.dir=-1;
   boss.nextAtk='onda';boss.touchT=0;
   boss.vx=0;boss.vy=0;boss.tx=player.x+19;boss.ty=player.y+32;boss.rot=0;boss.warn=0;}
- if(levelIdx===10&&lvl.bossKind==='tubarao'){ /* Tubarão da Fase 11:
-    nasce nadando ao redor do surfista na onda gigante, arena limpa */
+ if(levelIdx===10&&lvl.bossKind==='tubarao'){ /* Tubarão da Fase 11,
+    duelo novo do Alair: a tela toda é a onda e ele nasce ESCONDIDO
+    atrás do surfista — primeiro só a barbatana cortando a água */
   enemies.forEach(function(e){e.alive=false;});eshots=[];shots=[];
   boss.hp=8;boss.maxHp=8;boss.w=240;boss.h=110;
-  boss.x=WORLD_W-470;boss.y=GROUND_Y-150;boss.baseX=boss.x;boss.baseY=boss.y;
-  boss.state='swim';boss.stateT=1.5;boss.side=1;boss.face=-1;boss.dir=-1;
-  boss.vx=0;boss.vy=0;boss.tx=player.x+19;boss.ty=player.y+32;boss.rot=0;boss.warn=0;}
+  boss.x=clamp(player.x-300,WORLD_W-1040,WORLD_W-560);
+  boss.y=clamp(player.y+22,300,GROUND_Y-92);
+  boss.baseX=boss.x;boss.baseY=boss.y;
+  boss.state='fin';boss.stateT=1.7;boss.side=1;boss.face=1;boss.dir=1;
+  boss.vx=0;boss.vy=0;boss.tx=player.x+19;boss.ty=player.y+32;boss.rot=0;boss.warn=0;
+  boss.finSpeed=185;boss.fromX=boss.x;boss.fromY=boss.y;boss.toX=boss.x;boss.toY=boss.y;}
  setFightHint((levelIdx===8&&lvl.bossKind==='peixeboi')||(levelIdx===10&&lvl.bossKind==='tubarao'),
-  lvl.bossKind==='peixeboi'?'🐋 Desvie da água • acerte com arpão 🔱':'🦈 Desvie da mordida • acerte com estrela ⭐');
+  lvl.bossKind==='peixeboi'?'🐋 Desvie da água • acerte com arpão 🔱':'🦈 Desvie do bote • acerte exposto ⭐🩴');
  bossActive=true;arenaPowerTimer=5;
  document.getElementById('bossPanel').style.display='block';
  document.getElementById('bossName').textContent=lvl.bossKind==='tubarao'?'🦈 '+lvl.boss:(lvl.bossKind==='peixeboi'?'🐋 '+lvl.boss:'⚔️ '+lvl.boss);
@@ -1781,7 +1785,7 @@ function damageBoss(amount){
    boss.warn=0;boss.rot=0;boss.retaliate=true;boss.needAtk=true;boss.needAtkT=6;
    eshots=[];sfx('turtleDizzy');floater(boss.x+boss.w/2,boss.y-24,'💫');
    if(!boss.hintedDizzy){boss.hintedDizzy=true;
-     toast('💫 Tonto rapidinho… ele vai morder! Suba ou desça na onda!',2.2);}}
+     toast('💫 Tonto rapidinho… ele mergulha e já volta no bote! Olha as borbulhas!',2.4);}}
  if(boss.kind==='eremita'){ /* tomou o golpe: fica tonto rapidinho com
     estrelinhas, invulnerável, e já vira rolando para cima do herói;
     só volta a apanhar depois que a rolagem parar */
@@ -2205,7 +2209,7 @@ function update(dt){
       reta na altura do herói e volta. Tartaruga (casco duro, só
       pisão) e obstáculos hp99 não são alvo; Peixe-boi e Tubarão
       mantêm a luta especial deles (arpão/estrela), sem sandália. */
-   var sandalX=p.x+19+p.face*32,sandalY=p.y+p.h-18;
+   var sandalX=p.x+19+p.face*32,sandalY=p.y+p.h-18; /* Tubarão: sandalhada mira nele quando ele está EXPOSTO depois do bote */
    var sBest=null,sBestKind=null,sBestScore=1150;
    enemies.forEach(function(e){
      if(!e.alive||e.hp>50||(e.type==='tartaruga'))return;
@@ -2213,7 +2217,7 @@ function update(dt){
      var sScore=Math.abs(sdx)+Math.abs(sdy)*0.55+(sdx*p.face<-30?250:0);
      if(sScore<sBestScore){sBestScore=sScore;sBest=e;sBestKind='enemy';}
    });
-   if(boss&&bossActive&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')){
+   if(boss&&bossActive&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao'&&boss.state!=='exposed')){
      var bdx=(boss.x+boss.w/2)-(p.x+19),bdy=(boss.y+boss.h/2)-sandalY;
      var bScore=Math.abs(bdx)+Math.abs(bdy)*0.55+(bdx*p.face<-30?250:0)-60;
      if(bScore<sBestScore){sBestScore=bScore;sBest=boss;sBestKind='boss';}
@@ -2291,7 +2295,7 @@ function update(dt){
       burst(hX,hY,'#e2e8f0',8);burst(hX,hY,'#ffffff',6);
     }else{p.powerCd=.38;sfx('powerShot');
        var vy=0;
-       if(boss&&winTimer<0){var dx=(boss.x+boss.w/2)-(p.x+19),dy=(boss.y+boss.h/2)-(p.y+26);vy=clamp(dy/Math.max(.25,Math.abs(dx)/600),-360,360);}
+       if(boss&&winTimer<0&&!(levelIdx===10&&boss.kind==='tubarao'&&boss.state!=='exposed')){var dx=(boss.x+boss.w/2)-(p.x+19),dy=(boss.y+boss.h/2)-(p.y+26);vy=clamp(dy/Math.max(.25,Math.abs(dx)/600),-360,360);}
        var shotX=p.x+19+p.face*30,shotY=p.y+22;
        shots.push({x:shotX,y:shotY,vx:p.face*600,vy:vy,kind:'power',icon:lvl.power,life:1.7,spin:0,age:0,trail:[],trailT:0,sparkT:0});
        burst(shotX,shotY,lvl.power==='🥥'?'#d6a05a':'#fde047',10);burst(shotX,shotY,'#ffffff',6);
@@ -2361,7 +2365,7 @@ function update(dt){
          if(!s.targetKind)blocks.forEach(function(b){if(overlap(sBox,b)){breakBlock(b);sHit=true;}}); /* mirando, passa por cima da plataforma */
          enemies.forEach(function(e){if(e.alive&&overlap(sBox,e)&&!(e.type==='tartaruga'&&e.state==='flipped')){
            if(e.hp>50)sfx('hit');else damageEnemy(e,false,'sandal');sHit=true;}});
-         if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')&&winTimer<0&&overlap(sBox,boss)){damageBoss(1);sHit=true;}
+         if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao'&&boss.state!=='exposed')&&winTimer<0&&overlap(sBox,boss)){damageBoss(1);sHit=true;}
          if(sHit){s.hitDone=true;s.returning=true;sfx('sandalHit');
            burst(s.x,s.y,'#38bdf8',14);burst(s.x,s.y,'#fde047',10);burst(s.x,s.y,'#ffffff',8);}
        }
@@ -2408,7 +2412,7 @@ function update(dt){
    var box=s.kind==='agua'?{x:s.x-32,y:s.y-25,w:64,h:50}:(s.kind==='arpao'?{x:s.x-34,y:s.y-23,w:72,h:46}:{x:s.x-27,y:s.y-27,w:54,h:54}),hit=false;
    blocks.forEach(function(b){if(overlap(box,b)){breakBlock(b);hit=true;}});
    enemies.forEach(function(e){if(e.alive&&overlap(box,e)&&!(e.type==='tartaruga'&&e.state==='flipped')){if(e.hp>50){hit=true;sfx('hit');}else{damageEnemy(e,false,'power');hit=true;}}});
-   if(boss&&!(((levelIdx===8&&boss.kind==='peixeboi'&&s.kind!=='arpao')||(levelIdx===10&&boss.kind==='tubarao'&&s.kind!=='power')))&&winTimer<0&&overlap(box,boss)){damageBoss(1);hit=true;}
+   if(boss&&!(((levelIdx===8&&boss.kind==='peixeboi'&&s.kind!=='arpao')||(levelIdx===10&&boss.kind==='tubarao'&&(s.kind!=='power'||boss.state!=='exposed'))))&&winTimer<0&&overlap(box,boss)){damageBoss(1);hit=true;}
    if(hit&&s.kind==='agua'){burst(s.x,s.y,'#38bdf8',16);burst(s.x,s.y,'#ffffff',12);
      for(var stw=0;stw<7;stw++)particles.push({x:s.x+(Math.random()-.5)*36,y:s.y-10,
        vx:(Math.random()-.5)*46,vy:-(60+Math.random()*80),life:.85,
@@ -3175,74 +3179,125 @@ function update(dt){
    }
    else if(k==='picole'){boss.x=boss.baseX-50+Math.sin(bt*1.05)*80;boss.y=groundYAt(boss.x+boss.w/2)-168-Math.abs(Math.sin(bt*2.2))*34;boss.rot=Math.sin(bt*2.2)*.06;}
    else if(k==='tubarao'&&levelIdx===10){
-     /* Tubarão da Fase 11: nada AO REDOR do surfista na onda gigante,
-        avisa de boca aberta mirando onde o herói está, avança para
-        morder/comer, e o herói desvia subindo/descendo na onda */
+     /* DUELO NOVO do Tubarão (ideia do Alair): a tela toda é a onda.
+        1) FIN: só a barbatana cortando a água, perseguindo o surfista
+           e ganhando velocidade. 2) BUBBLE: a barbatana some, a água
+           borbulha no ponto marcado — aviso justo de onde ele sobe.
+        3) BREACH: ele sobe de dentro da onda de boca aberta tentando
+           comer o herói naquele ponto; desvia surfando/pulando.
+        4) EXPOSED: caiu de volta na onda e fica exposto — janela
+           para atacar com poder ⭐ ou sandalhada 🩴. Apanhou: tonto
+        rapidinho invulnerável, mergulha, se recupera e já vem o
+        próximo bote com aviso (barbatana -> borbulhas -> bote), sem
+        bater sem parar. Submerso (fin/bubble/breach/dive) nenhum
+        golpe entra: só exposto ele apanha. */
      var scx=boss.x+boss.w/2,scy=boss.y+boss.h/2,pcx9=p.x+19,pcy9=p.y+32;
      boss.stateT-=dt;
-     if(boss.retaliate){ /* tonto, aviso e mordida de revide: sem dano encadeado */
-       boss.needAtk=true;boss.needAtkT=Math.max(boss.needAtkT,1);
-       boss.invuln=Math.max(boss.invuln,.06);}
-     if(boss.state==='dizzy'){ /* tonto rapidinho após a estrela: deriva devagar */
-       boss.warn=0;boss.invuln=Math.max(boss.invuln,.06);
-       boss.x+=Math.sin(bt*2.2)*26*dt;boss.y+=Math.cos(bt*2.7)*14*dt;
-       if(boss.stateT<=0&&boss.retaliate){ /* já avisa a mordida, mirando
-          onde o herói está, com boca aberta e linha de mira */
-         boss.state='warn';boss.stateT=.95;boss.warn=.95;boss.recover=0;
-         boss.tx=pcx9;boss.ty=pcy9;boss.face=pcx9>=scx?1:-1;boss.dir=boss.face;
-         sfx('growl');shake=Math.max(shake,2.4);
-         burst(scx+boss.face*104,scy+18,'#ffffff',10);
+     if(boss.state!=='exposed')boss.invuln=Math.max(boss.invuln,.06);
+     if(boss.retaliate){boss.needAtk=true;boss.needAtkT=Math.max(boss.needAtkT,1);}
+     if(boss.state==='dizzy'){ /* tonto rapidinho: balança e afunda devagar */
+       boss.warn=0;boss.rot=Math.sin(bt*7)*.12;
+       boss.y+=26*dt;
+       if(Math.random()<.6)particles.push({x:scx+(Math.random()-.5)*150,y:scy+34,
+         vx:(Math.random()-.5)*50,vy:-(24+Math.random()*44),life:.55,
+         color:'rgba(224,242,254,.92)',r:2.6+Math.random()*3.6});
+       if(boss.stateT<=0){boss.state='dive';boss.stateT=.55;boss.recover=0;
+         sfx('splash');burst(scx,scy+38,'#e0f2fe',16);burst(scx,scy+30,'#7dd3fc',10);}
+     }else if(boss.state==='dive'){ /* mergulha e some na onda */
+       boss.warn=0;boss.y+=118*dt;boss.rot+=dt*.9;
+       if(Math.random()<.85)particles.push({x:scx+(Math.random()-.5)*170,y:scy-6,
+         vx:(Math.random()-.5)*70,vy:-(36+Math.random()*70),life:.6,
+         color:Math.random()<.5?'#ffffff':'#bae6fd',r:2.8+Math.random()*4});
+       if(boss.stateT<=0){ /* reaparece atrás do surfista: só a barbatana */
+         boss.state='fin';boss.stateT=boss.retaliate?1.2:1.45;boss.rot=0;
+         boss.finSpeed=boss.retaliate?235:185;
+         boss.x=clamp(pcx9-430,WORLD_W-1040,WORLD_W-420)-boss.w/2;
+         boss.y=clamp(pcy9+22,300,GROUND_Y-92);
+         boss.face=1;boss.dir=1;sfx('splash');
+         burst(boss.x+boss.w/2,boss.y+boss.h/2+18,'#e0f2fe',12);
+         if(!boss.hintedFin){boss.hintedFin=true;
+           toast('🦈 Só a barbatana! Ele está te perseguindo na onda…',2.4);}}
+     }else if(boss.state==='fin'){ /* só a barbatana, ganhando velocidade */
+       boss.warn=0;boss.rot=0;
+       boss.finSpeed=Math.min(455,(boss.finSpeed||185)+150*dt);
+       var finTx=clamp(pcx9-215,WORLD_W-920,WORLD_W-260);
+       var finTy=clamp(pcy9+34,318,GROUND_Y-44);
+       var fdx=finTx-scx,fdy=finTy-scy,fdist=Math.max(1,Math.hypot(fdx,fdy));
+       var fstep=Math.min(fdist,boss.finSpeed*dt);
+       boss.x+=fdx/fdist*fstep;boss.y+=fdy/fdist*fstep*.72;
+       if(Math.abs(fdx)>18)boss.face=fdx>0?1:-1;boss.dir=boss.face;
+       /* rastro de espuma atrás da barbatana */
+       if(Math.random()<.95)particles.push({x:scx-boss.face*34,y:scy+30,
+         vx:-boss.face*(60+Math.random()*90),vy:-(18+Math.random()*46),life:.62,
+         color:Math.random()<.55?'#ffffff':'#bae6fd',r:3+Math.random()*4.6});
+       if(Math.random()<.5)particles.push({x:scx-boss.face*74,y:scy+36,
+         vx:-boss.face*(34+Math.random()*54),vy:-(10+Math.random()*30),life:.7,
+         color:'rgba(224,242,254,.9)',r:2.6+Math.random()*3.4});
+       if(boss.stateT<=0){ /* some: borbulhas marcam onde ele vai subir */
+         boss.state='bubble';boss.stateT=.95;boss.warn=.95;
+         boss.tx=clamp(pcx9,WORLD_W-900,WORLD_W-210);
+         boss.ty=clamp(pcy9,300,GROUND_Y-44);
+         boss.face=boss.tx>=scx?1:-1;boss.dir=boss.face;
+         boss.x=boss.tx-boss.face*90-boss.w/2;boss.y=boss.ty+150;
+         sfx('splash');shake=Math.max(shake,2.2);
+         burst(boss.tx,boss.ty+34,'#ffffff',14);burst(boss.tx,boss.ty+26,'#7dd3fc',10);
          if(!boss.hinted){boss.hinted=true;
-           toast('🦈 Boca aberta! Suba ou desça na onda para desviar!',2.4);}}
-       else if(boss.stateT<=0){boss.state='swim';boss.stateT=1.15;boss.recover=0;
-         boss.needAtk=false;boss.invuln=0;boss.side=scx>=pcx9?1:-1;}
-     }else if(boss.state==='warn'){ /* AVISO: parado, tremendo, boca aberta */
-       boss.warn=.95;boss.face=pcx9>=scx?1:-1;boss.dir=boss.face;
-       boss.x+=Math.sin(bt*34)*1.3;boss.y+=Math.cos(bt*29)*.8;
-       if(boss.stateT<=0){boss.state='lunge';boss.stateT=.9;boss.warn=.95;
-         if(!boss.retaliate)boss.needAtk=false;
-         sfx('growl');bossSound(lvl,true);shake=Math.max(shake,3);
-         var ldx=boss.tx-scx,ldy=boss.ty-scy,llen=Math.max(1,Math.hypot(ldx,ldy));
-         boss.vx=ldx/llen*640;boss.vy=ldy/llen*640;boss.face=boss.vx>=0?1:-1;
-         burst(scx+boss.face*110,scy+16,'#e0f2fe',16);}
-     }else if(boss.state==='lunge'){ /* avanço de boca aberta para comer */
-       boss.warn=.95;boss.x+=boss.vx*dt;boss.y+=boss.vy*dt;
-       boss.rot=clamp(Math.atan2(boss.vy,Math.abs(boss.vx))*.7,-.5,.5);
-       if(Math.random()<.9)particles.push({x:scx-boss.face*105,y:scy+22,
-         vx:-boss.vx*.22+(Math.random()-.5)*70,vy:-(30+Math.random()*90),
-         life:.55,color:Math.random()<.5?'#e0f2fe':'#ffffff',r:3+Math.random()*4.5});
-       var mouthX=scx+boss.face*118,mouthY=scy+8;
-       if(winTimer<0&&(Math.hypot(mouthX-pcx9,mouthY-pcy9)<82||
-          (Math.abs(scx-pcx9)<150&&Math.abs(scy-pcy9)<64))){
-         hurtPlayer(scx);floater(pcx9,p.y-26,'🦈 mordida!');}
-       if(boss.stateT<=0||Math.hypot(boss.tx-scx,boss.ty-scy)<46){
-         boss.state='swim';boss.stateT=1.9;boss.warn=0;boss.rot=0;
-         boss.side=(scx>=pcx9?1:-1)*-1; /* circula para o outro lado */
-         burst(scx,scy+30,'#e0f2fe',12);
-         if(boss.retaliate){ /* revide acabou: janela clara para a estrela */
-           boss.retaliate=false;boss.needAtk=false;boss.recover=0;boss.invuln=0;
-           if(!boss.hintedVuln){boss.hintedVuln=true;
-             toast('⭐ Ele passou! Acerte a estrela agora!',2.2);}}}
-     }else{ /* swim: circulando ao redor do barquinho */
-       boss.warn=0;boss.rot=Math.sin(bt*2.6)*.06;
-       var orbX=clamp(pcx9+(boss.side||1)*345,WORLD_W-900,WORLD_W-185);
-       var orbY=clamp(pcy9+Math.sin(bt*1.7)*34,GROUND_Y-150,GROUND_Y-48);
-       var odx=orbX-scx,ody=orbY-scy,odist=Math.hypot(odx,ody);
-       if(odist>14){var osp=Math.min(255,odist*1.6);
-         boss.x+=odx/odist*osp*dt;boss.y+=ody/odist*osp*dt;
-         if(Math.abs(odx)>26)boss.face=odx>0?1:-1;}
-       if(Math.random()<.45)particles.push({x:scx-boss.face*112,y:scy+26,
-         vx:-boss.face*(26+Math.random()*44),vy:-(16+Math.random()*40),
-         life:.6,color:'rgba(224,242,254,.9)',r:2.4+Math.random()*3.4});
-       if(boss.stateT<=0){boss.state='warn';boss.stateT=.95;boss.warn=.95;
-         boss.tx=pcx9;boss.ty=pcy9;boss.face=pcx9>=scx?1:-1;boss.dir=boss.face;
-         sfx('growl');shake=Math.max(shake,2.4);
-         burst(scx+boss.face*104,scy+18,'#ffffff',10);
-         if(!boss.hinted){boss.hinted=true;
-           toast('🦈 Boca aberta! Suba ou desça na onda para desviar!',2.4);}}
+           toast('🫧 Borbulhas! Ele vai subir ali de boca aberta — desvia surfando!',2.5);}}
+     }else if(boss.state==='bubble'){ /* aviso: borbulhando no ponto do bote */
+       boss.warn=.95;
+       if(Math.random()<.95)particles.push({x:boss.tx+(Math.random()-.5)*96,y:boss.ty+44,
+         vx:(Math.random()-.5)*36,vy:-(70+Math.random()*110),life:.66,
+         color:Math.random()<.5?'#ffffff':'#bae6fd',r:3+Math.random()*5});
+       if(Math.random()<.6)particles.push({x:boss.tx+(Math.random()-.5)*150,y:boss.ty+52,
+         vx:(Math.random()-.5)*90,vy:-(30+Math.random()*60),life:.55,
+         color:'rgba(224,242,254,.92)',r:2.6+Math.random()*3.6});
+       if(boss.stateT<=0){ /* BOTE: sobe de boca aberta pelo ponto marcado */
+         boss.state='breach';boss.stateT=.82;boss.warn=.95;
+         boss.fromX=boss.tx-boss.face*105;boss.fromY=boss.ty+185;
+         boss.toX=boss.tx+boss.face*165;boss.toY=boss.ty-150;
+         boss.x=boss.fromX-boss.w/2;boss.y=boss.fromY-boss.h/2;boss.vy=0;
+         sfx('growl');bossSound(lvl,true);shake=Math.max(shake,3.4);
+         burst(boss.tx,boss.ty+30,'#ffffff',22);burst(boss.tx,boss.ty+18,'#7dd3fc',16);}
+     }else if(boss.state==='breach'){ /* subindo de boca aberta para comer */
+       boss.warn=.95;
+       var bp=clamp(1-boss.stateT/.82,0,1),be=bp*bp*(3-2*bp);
+       var bcx2=boss.fromX+(boss.toX-boss.fromX)*be;
+       var bcy2=boss.fromY+(boss.toY-boss.fromY)*be-Math.sin(bp*Math.PI)*36;
+       boss.x=bcx2-boss.w/2;boss.y=bcy2-boss.h/2;
+       boss.rot=-.82+bp*1.25; /* nariz para cima, depois mergulha */
+       if(Math.random()<.95)particles.push({x:bcx2-boss.face*(40+Math.random()*90),y:bcy2+30+Math.random()*34,
+         vx:-boss.face*(40+Math.random()*90),vy:30+Math.random()*90,life:.6,
+         color:Math.random()<.5?'#ffffff':'#bae6fd',r:3+Math.random()*5});
+       var mouthX=bcx2+boss.face*104,mouthY=bcy2-30+bp*66;
+       if(winTimer<0&&Math.hypot(mouthX-pcx9,mouthY-pcy9)<76){
+         hurtPlayer(bcx2);floater(pcx9,p.y-26,'🦈 mordida!');}
+       if(boss.stateT<=0){ /* caiu na onda: EXPOSTO, janela do herói */
+         boss.state='exposed';boss.stateT=2.3;boss.warn=0;boss.rot=0;boss.vy=40;
+         boss.retaliate=false;boss.needAtk=false;boss.recover=0;boss.invuln=0;
+         boss.face=pcx9>=bcx2?1:-1;boss.dir=boss.face;
+         sfx('splash');shake=Math.max(shake,2.6);
+         burst(bcx2,bcy2+52,'#ffffff',24);burst(bcx2,bcy2+42,'#7dd3fc',16);
+         floater(bcx2,boss.y-26,'⭐ exposto!');
+         if(!boss.hintedVuln){boss.hintedVuln=true;
+           toast('⭐ Ele caiu exposto! Acerte com estrela ou sandalhada agora!',2.4);}}
+     }else{ /* exposed: na superfície da onda, vulnerável, respirando */
+       boss.warn=0;boss.rot=Math.sin(bt*2.8)*.07;
+       boss.face=pcx9>=scx?1:-1;boss.dir=boss.face;
+       boss.vy=(boss.vy||0)+760*dt;boss.y+=boss.vy*dt;
+       var surfY=clamp(pcy9+18,330,GROUND_Y-40);
+       if(scy>surfY){boss.y=surfY-boss.h/2;boss.vy=Math.min(boss.vy,0);
+         if(Math.random()<.7)particles.push({x:scx+(Math.random()-.5)*190,y:scy+40,
+           vx:(Math.random()-.5)*80,vy:-(24+Math.random()*54),life:.58,
+           color:'rgba(255,255,255,.92)',r:2.8+Math.random()*4});}
+       var expTx=clamp(pcx9+(scx>=pcx9?315:-315),WORLD_W-920,WORLD_W-260);
+       boss.x+=clamp(expTx-scx,-120*dt,120*dt);
+       if(boss.stateT<=0){boss.state='dive';boss.stateT=.55;
+         sfx('splash');burst(scx,scy+40,'#e0f2fe',16);burst(scx,scy+30,'#7dd3fc',10);
+         if(!boss.hintedDive){boss.hintedDive=true;
+           toast('🦈 Ele mergulhou! Fica de olho na barbatana…',2.2);}}
      }
-     boss.x=clamp(boss.x,WORLD_W-1020,WORLD_W-305);
-     boss.y=clamp(boss.y,GROUND_Y-185,GROUND_Y-92);
+     boss.x=clamp(boss.x,WORLD_W-1060,WORLD_W-290);
+     boss.y=clamp(boss.y,120,GROUND_Y-24);
      boss.baseX=boss.x;boss.baseY=boss.y;
    }
    else if(k==='guardasol'){boss.x=boss.baseX-120+Math.sin(bt*1.5)*150;boss.y=GROUND_Y-190+Math.sin(bt*3)*26;}
@@ -3488,11 +3543,16 @@ function update(dt){
    if(overlap(p,boss)&&!(k==='eremita'&&boss.state==='dizzy')&&!(k==='peixe'&&boss.recover>0)&&!(k==='peixeboi'&&levelIdx===8)&&!(k==='tubarao'&&levelIdx===10))hurtPlayer(boss.x+boss.w/2);
    /* poder extra aparece na arena para nunca travar a luta */
    arenaPowerTimer-=dt;
+   if(levelIdx===10&&bossActive&&powerAmmo<=0&&!specialSuit&&
+      !pickups.some(function(pk){return !pk.taken&&pk.kind==='power';}))
+     arenaPowerTimer=Math.min(arenaPowerTimer,1.2); /* poder nunca acaba sem reposição na onda */
    if(arenaPowerTimer<=0){arenaPowerTimer=9;
      if(levelIdx===1){ /* em cima de uma das 3 pedras da arena */
        var aps=platforms.slice(-3),apick=aps[Math.floor(Math.random()*3)];
        pickups.push({x:apick.x+apick.w/2,y:apick.y-46,kind:'power',taken:false,bob:0});
      }else if(levelIdx===5)pickups.push({x:200+Math.random()*520,y:CASTLE_ARENA_Y-70,kind:'power',taken:false,bob:0});
+     else if(levelIdx===10){var wavePx=WORLD_W-800+Math.random()*330;
+       pickups.push({x:wavePx,y:GROUND_Y-104,kind:'power',taken:false,bob:0});}
      else{var arenaPx=WORLD_W-760+Math.random()*260;
        pickups.push({x:arenaPx,y:groundYAt(arenaPx)-70,kind:'power',taken:false,bob:0});}}
  }
@@ -5504,7 +5564,61 @@ function drawFarolDaBarra(){
  drawSparkleShape(cx+30,towerTop-44,7,'#fff7cc');
  ctx.restore();ctx.restore();
 }
+function drawGiantWaveArena(){
+ /* ARENA DO TUBARÃO (Fase 11): a tela toda é a onda — sem areia,
+    sem praia, só a parede azul da onda com espuma, o herói surfando
+    na face dela e o Tubarão escondido na água */
+ var wg=ctx.createLinearGradient(0,0,VW*.35,VH);
+ wg.addColorStop(0,'#0ea5e9');wg.addColorStop(.34,'#0284c7');
+ wg.addColorStop(.68,'#0369a1');wg.addColorStop(1,'#082f5e');
+ ctx.fillStyle=wg;ctx.fillRect(0,0,VW,VH);
+ /* face clara da onda, em diagonal, onde o surfista desliza */
+ var face=ctx.createLinearGradient(0,VH*.18,VW,VH);
+ face.addColorStop(0,'rgba(186,230,253,.20)');face.addColorStop(.5,'rgba(56,189,248,.12)');
+ face.addColorStop(1,'rgba(2,132,199,0)');
+ ctx.fillStyle=face;ctx.beginPath();
+ ctx.moveTo(0,VH*.30);ctx.quadraticCurveTo(VW*.42,VH*.10,VW,VH*.24);
+ ctx.lineTo(VW,VH);ctx.lineTo(0,VH);ctx.closePath();ctx.fill();
+ /* crista enrolando no topo, com espuma branca */
+ ctx.fillStyle='rgba(224,242,254,.96)';ctx.beginPath();
+ ctx.moveTo(-30,64);
+ for(var cx2=0;cx2<=VW+60;cx2+=60)
+   ctx.quadraticCurveTo(cx2-30,26+Math.sin(cx2*.018+time*2.6)*13,cx2,52+Math.cos(cx2*.015+time*2.2)*11);
+ ctx.lineTo(VW+30,-30);ctx.lineTo(-30,-30);ctx.closePath();ctx.fill();
+ ctx.fillStyle='rgba(255,255,255,.98)';
+ for(var fm2=0;fm2<VW+70;fm2+=34)
+   ell(fm2-((time*64)%34),50+Math.sin(fm2*.05+time*3.4)*8,21,7,'rgba(255,255,255,.96)');
+ for(var fm3=0;fm3<VW+90;fm3+=52)
+   ell(fm3-((time*92)%52),76+Math.cos(fm3*.04+time*3)*9,16,5.4,'rgba(224,242,254,.82)');
+ /* véu de espuma caindo da crista */
+ ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=5;ctx.lineCap='round';
+ for(var vf=0;vf<9;vf++){var vfx=((vf*149-time*120)%(VW+160)+(VW+160))%(VW+160)-80;
+   ctx.beginPath();ctx.moveTo(vfx,66+((vf*37)%44));
+   ctx.quadraticCurveTo(vfx-34,132+((vf*53)%70),vfx-62,196+((vf*61)%90));ctx.stroke();}
+ /* listras de água correndo na face da onda (sensação de velocidade) */
+ for(var st2=0;st2<7;st2++){
+   var sty=128+st2*58;
+   ctx.strokeStyle=st2%2?'rgba(186,230,253,.34)':'rgba(255,255,255,.42)';
+   ctx.lineWidth=st2%2?3.4:4.6;ctx.beginPath();
+   for(var stx=0;stx<=VW;stx+=42){
+     var syy=sty+Math.sin(stx*.016+time*3.1+st2*1.7)*7-(stx/VW)*26;
+     if(stx===0)ctx.moveTo(stx,syy);else ctx.lineTo(stx,syy);}
+   ctx.stroke();}
+ /* espuma deslizando para trás, embaixo */
+ for(var sf3=0;sf3<VW+80;sf3+=44)
+   ell(sf3-((camX*.9+time*150)%44),VH-22+Math.sin(sf3*.06+time*4.2)*5,18,4.6,'rgba(255,255,255,.82)');
+ for(var sf4=0;sf4<VW+110;sf4+=64)
+   ell(sf4-((camX*.7+time*104)%64),VH-52+Math.cos(sf4*.05+time*3.6)*6,14,3.8,'rgba(186,230,253,.66)');
+ /* bolhas subindo na parede da onda */
+ for(var bb2=0;bb2<22;bb2++){
+   var bbx=((bb2*173-camX*.35)%VW+VW)%VW,bby=VH-((time*44+bb2*97)%VH);
+   circ(bbx,bby,2.6+(bb2%3)*1.7,'rgba(255,255,255,.4)');}
+ /* brilho do pôr do sol refletindo na água, sem céu nem areia */
+ for(var gl2=0;gl2<12;gl2++)
+   ell(VW*.72-90+((gl2*53+Math.sin(time*2.2+gl2)*26)%180),150+gl2*30,20-(gl2%4)*3,3,'rgba(254,215,170,.34)');
+}
 function drawBackground(){
+ if(levelIdx===10&&bossActive&&state!=='menu'){drawGiantWaveArena();return;}
  if(lvl.decor==='castelo'&&state!=='menu'){
   /* céu da subida: nuvens passam para baixo conforme o herói sobe;
      o mar de verdade fica só na base do castelo, sem fundo verde */
@@ -7719,7 +7833,7 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    /* Tubarão grande e bem desenhado: corpo cinza-azulado com degradê,
       barriga branca, barbatana dorsal, cauda batendo e boca que ABRE
       cheia de dentes no aviso e no avanço para comer o herói */
-   var mouthOpen=(warn>0||variant==='lunge'||variant==='warn')?1:0;
+   var mouthOpen=(warn>0||variant==='lunge'||variant==='warn'||variant==='breach'||variant==='exposed')?1:0;
    if(warn>0){emoji('❗',34,-92+Math.sin(t*13)*5,40);
      ctx.strokeStyle='rgba(244,63,94,.85)';ctx.lineWidth=4.4;
      ctx.beginPath();ctx.ellipse(0,0,90,50,0,0,7);ctx.stroke();}
@@ -8530,8 +8644,9 @@ function render(){
     anterior pode vazar como fantasma */
  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
  if(portrait){
-  /* fora da faixa: céu em cima e areia embaixo, nas cores da fase */
-  ctx.fillStyle=cachedGrad('portraitBg'+lvl.sky[0]+lvl.sky[1]+lvl.ground+lvl.ground2+canvas.height,function(){
+  /* fora da faixa: céu em cima e areia embaixo, nas cores da fase;
+     na arena do Tubarão, água em tudo — a tela toda é a onda */
+  ctx.fillStyle=(levelIdx===10&&bossActive)?cachedGrad('portraitWave'+canvas.height,function(){var gw=ctx.createLinearGradient(0,0,0,canvas.height);gw.addColorStop(0,'#38bdf8');gw.addColorStop(.5,'#0284c7');gw.addColorStop(1,'#082f5e');return gw;}):cachedGrad('portraitBg'+lvl.sky[0]+lvl.sky[1]+lvl.ground+lvl.ground2+canvas.height,function(){
    var g=ctx.createLinearGradient(0,0,0,canvas.height);
    g.addColorStop(0,lvl.sky[0]);g.addColorStop(.42,lvl.sky[1]);
    g.addColorStop(.8,lvl.ground);g.addColorStop(1,lvl.ground2);return g;});
@@ -8935,7 +9050,7 @@ function render(){
    var bs=boss.kind==='tubarao'?1.55:(boss.kind==='peixeboi'?1.65:(boss.kind==='eremita'?1.0:2.02));
    var bcx=boss.x+boss.w/2,bcy=boss.y+boss.h/2,faceB=boss.face||-1;
    if(boss.kind==='eremita')ell(bcx,CASTLE_ARENA_Y+8,84,11,'rgba(0,0,0,.22)');
-   else if(boss.kind!=='peixe')slopeShadow(bcx,groundYAt(bcx)+8,boss.w*.42,11,.32);
+   else if(boss.kind!=='peixe'&&!(boss.kind==='tubarao'&&levelIdx===10))slopeShadow(bcx,groundYAt(bcx)+8,boss.w*.42,11,.32);
    var bossDizzy=(boss.recover>0||(boss.kind==='eremita'&&boss.state==='dizzy'))&&winTimer<0;
    if(bossDizzy){ /* tonto se recuperando: balança e pisca */
      ctx.save();ctx.translate(bcx,bcy);ctx.rotate(Math.sin(time*9)*.08);
@@ -9010,19 +9125,52 @@ function render(){
      drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,boss.warn,boss.state);
      ctx.restore();
    }else{
-     if(boss.kind==='tubarao'&&levelIdx===10&&boss.state==='warn'){
-       /* mira do aviso: linha tracejada da boca até onde ele vai morder */
-       var aimX=bcx+faceB*118,aimY=bcy+8;
-       ctx.save();ctx.strokeStyle='rgba(244,63,94,.9)';ctx.lineWidth=4;
-       ctx.setLineDash([12,9]);ctx.lineCap='round';
-       ctx.beginPath();ctx.moveTo(aimX,aimY);ctx.lineTo(boss.tx,boss.ty);ctx.stroke();
-       ctx.setLineDash([]);
-       ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=3.4;
-       ctx.beginPath();ctx.arc(boss.tx,boss.ty,30+Math.sin(time*11)*5,0,7);ctx.stroke();
-       ctx.strokeStyle='rgba(244,63,94,.95)';
-       ctx.beginPath();ctx.arc(boss.tx,boss.ty,17,0,7);ctx.stroke();
-       ctx.restore();
+     if(boss.kind==='tubarao'&&levelIdx===10&&boss.state==='bubble'){
+       /* aviso do bote: borbulhas + anéis no ponto onde ele vai subir */
+       var bPulse=1+Math.sin(time*12)*.16;
+       ell(boss.tx,boss.ty+44,74*bPulse,17*bPulse,'rgba(255,255,255,.34)');
+       ctx.strokeStyle='rgba(255,255,255,.97)';ctx.lineWidth=4;
+       ctx.beginPath();ctx.ellipse(boss.tx,boss.ty+44,74*bPulse,17*bPulse,0,0,7);ctx.stroke();
+       ctx.strokeStyle='rgba(244,63,94,.95)';ctx.lineWidth=3.6;
+       ctx.beginPath();ctx.ellipse(boss.tx,boss.ty+44,46*bPulse,11*bPulse,0,0,7);ctx.stroke();
+       ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=3;
+       ctx.beginPath();ctx.ellipse(boss.tx,boss.ty+44,22*bPulse,6*bPulse,0,0,7);ctx.stroke();
+       for(var bub=0;bub<7;bub++){
+         var bubY=boss.ty+40-((time*96+bub*31)%92);
+         circ(boss.tx+Math.sin(bub*2.4+time*5)*44,bubY,3.4+(bub%3)*2.2,'rgba(255,255,255,.88)');}
+       emoji('❗',boss.tx+92,boss.ty-46+Math.sin(time*11)*5,40);
+       emoji('🫧',boss.tx-62,boss.ty-18+Math.sin(time*8)*4,28);
+       emoji('🫧',boss.tx+62,boss.ty-10+Math.cos(time*8)*4,28);
      }
+     if(boss.kind==='tubarao'&&levelIdx===10&&boss.state==='fin'){
+       /* SÓ A BARBATANA cortando a água, com rastro de espuma */
+       ell(bcx,bcy+34,86,13,'rgba(8,47,73,.34)'); /* sombra dele embaixo da água */
+       ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=4;ctx.lineCap='round';
+       ctx.beginPath();ctx.ellipse(bcx,bcy+32,74+Math.sin(time*6)*8,12,0,Math.PI*.08,Math.PI*.92);ctx.stroke();
+       ctx.strokeStyle='rgba(186,230,253,.85)';ctx.lineWidth=3;
+       ctx.beginPath();ctx.ellipse(bcx-faceB*44,bcy+38,52+Math.cos(time*5)*7,9,0,Math.PI*.1,Math.PI*.9);ctx.stroke();
+       ell(bcx-faceB*82,bcy+40,30,7,'rgba(255,255,255,.9)');
+       ell(bcx-faceB*126,bcy+44,22,5.6,'rgba(224,242,254,.85)');
+       ell(bcx+faceB*40,bcy+36,24,6,'rgba(255,255,255,.92)');
+       ctx.save();ctx.translate(bcx,bcy+36);ctx.scale(faceB,1);
+       ctx.rotate(Math.sin(time*5.2)*.05);
+       var finG=ctx.createLinearGradient(0,-104,0,6);
+       finG.addColorStop(0,'#647d94');finG.addColorStop(.55,'#3f5469');finG.addColorStop(1,'#26394d');
+       ctx.fillStyle=finG;ctx.beginPath();
+       ctx.moveTo(-48,5);ctx.quadraticCurveTo(-28,-62,18,-94);
+       ctx.quadraticCurveTo(34,-54,46,3);ctx.quadraticCurveTo(0,14,-48,5);
+       ctx.closePath();ctx.fill();
+       ctx.strokeStyle='rgba(255,255,255,.92)';ctx.lineWidth=4.4;ctx.stroke();
+       ctx.strokeStyle='rgba(15,23,42,.72)';ctx.lineWidth=2.2;ctx.stroke();
+       ctx.strokeStyle='rgba(255,255,255,.62)';ctx.lineWidth=3.6;
+       ctx.beginPath();ctx.moveTo(-26,-10);ctx.quadraticCurveTo(-12,-52,16,-86);ctx.stroke();
+       ell(30,2,20,6,'rgba(255,255,255,.95)');
+       circ(48,-4+Math.sin(time*9)*3,5,'rgba(255,255,255,.95)');
+       circ(-52,0+Math.cos(time*8)*3,4.4,'rgba(224,242,254,.95)');
+       ctx.restore();
+     }else if(boss.kind==='tubarao'&&levelIdx===10&&boss.state==='bubble'){
+       /* escondido: só as borbulhas do aviso, desenhadas acima */
+     }else{
      if(boss.kind==='peixeboi'&&levelIdx===8&&boss.state==='warnJet'){
        /* mira do focinho: linha tracejada até onde o jato vai */
        var mAimX=bcx+faceB*148,mAimY=bcy+8;
@@ -9049,10 +9197,21 @@ function render(){
      ctx.save();ctx.translate(bcx,bcy);
      if(boss.kind==='tubarao'||boss.kind==='peixeboi')ctx.rotate((boss.rot||0)*faceB);
      ctx.scale(faceB,1);ctx.translate(-bcx,-bcy);
-     drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,boss.warn,
+     if(boss.kind==='tubarao'&&levelIdx===10&&boss.state==='dive')
+       ctx.globalAlpha=.32+.68*clamp(boss.stateT/.55,0,1); /* sumindo na onda */
+     drawCreature(boss.kind,bcx,bcy,bs,boss.t,boss.flash,
+       (boss.kind==='tubarao'&&levelIdx===10&&(boss.state==='exposed'||boss.state==='breach'))?0:boss.warn,
        (boss.kind==='tubarao'||boss.kind==='peixeboi')?boss.state:
        (['gaivota','macaco','nuvem'].indexOf(boss.kind)>=0?'boss':undefined));
-     ctx.restore();
+     ctx.restore();ctx.globalAlpha=1;
+     if(boss.kind==='tubarao'&&levelIdx===10&&(boss.state==='exposed'||boss.state==='dizzy')){
+       /* espuma na superfície da onda ao redor dele */
+       ell(bcx,bcy+48,104,14,'rgba(255,255,255,.5)');
+       ell(bcx-72,bcy+40,34,8,'rgba(255,255,255,.92)');
+       ell(bcx+74,bcy+42,30,7.4,'rgba(224,242,254,.9)');
+       if(boss.state==='exposed')emoji('⭐',bcx,boss.y-30+Math.sin(time*5)*5,34);
+     }
+   }
    }
    if(bossDizzy){
      ctx.restore();
