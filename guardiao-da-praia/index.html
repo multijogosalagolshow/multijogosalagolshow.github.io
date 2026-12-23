@@ -298,7 +298,7 @@ var LEVELS=[
 {name:"Calçadão dos Guarda-sóis",icon:"🏖️",boss:"Gaivota Bicuda",bossKind:"gaivota",mode:"terra",power:"🥥",powerName:"Coco",enemies:["caranguejo","gaivota"],sky:["#079be8","#8fe3f7"],sea:"#0ea5e9",ground:"#f6d78a",ground2:"#d9a441",accent:"#f43f5e",decor:"calcadao",notes:[880,1175,880,1568],atk:[1400,1100]},
 {name:"Maré Subindo",icon:"🌊",boss:"Peixe Pula-Pula",bossKind:"peixe",mode:"subida",power:"🛟",powerName:"Boia",enemies:["peixinho","caranguejo"],sky:["#0891c7","#8fe3f7"],sea:"#0891b2",ground:"#f6d78a",ground2:"#d9a441",accent:"#f97316",decor:"pedras",notes:[392,523,659,784],atk:[700,500]},
 {name:"Picolé Gigante",icon:"🍦",boss:"Picolé Gigante",bossKind:"picole",mode:"terra",power:"🏓",powerName:"Bolinha",enemies:["caranguejo"],sky:["#2f9be8","#fde6a8"],sea:"#38bdf8",ground:"#f6d78a",ground2:"#d9a441",accent:"#ec4899",decor:"picole",notes:[1047,1319,1568,2093],atk:[1800,1500]},
-{name:"Cachorrinho e os Guarda-sóis",icon:"🐶",boss:"Cachorro Grande",bossKind:"cachorrao",mode:"terra",power:"🦴",powerName:"Ossinho",enemies:["caranguejo","tartaruga"],sky:["#06a8e8","#b8ecff"],sea:"#0891c7",ground:"#f6d78a",ground2:"#d9a441",accent:"#2563eb",decor:"chuva",notes:[196,147,196,98],atk:[220,160]},
+{name:"Cachorrinho e os Guarda-sóis",icon:"🐶",boss:"Cachorro Grande",bossKind:"cachorrao",mode:"terra",power:"🦴",powerName:"Ossinho",enemies:["tartaruga","caranguejo","papagaio","cachorrinho","gaivota"],sky:["#06a8e8","#b8ecff"],sea:"#0891c7",ground:"#f6d78a",ground2:"#d9a441",accent:"#2563eb",decor:"chuva",notes:[196,147,196,98],atk:[220,160]},
 {name:"Navio Pirata",icon:"🏴‍☠️",boss:"Capitão Macaco",bossKind:"macaco",mode:"terra",power:"🥥",powerName:"Coco",enemies:["macaquinho","caranguejo"],sky:["#0ea5e9","#fde68a"],sea:"#0d9488",ground:"#f2cf7e",ground2:"#b45309",accent:"#b45309",decor:"pirata",accessory:"bandana",notes:[330,392,330,523],atk:[600,450]},
 {name:"Castelo de Areia Gigante",icon:"🏰",boss:"Eremita Casca-Dura",bossKind:"eremita",mode:"subida",power:"🐚",powerName:"Concha",enemies:["gaivota","peixinho"],sky:["#079be8","#b8ecff"],sea:"#06b6d4",ground:"#f5d08a",ground2:"#c98f2e",accent:"#db2777",decor:"castelo",accessory:"concha",notes:[392,330,262,392],atk:[220,180]},
 {name:"Jet Ski",icon:"🚤",boss:"Água-viva Choquinho",bossKind:"aguaviva",mode:"veiculo",power:"🔱",powerName:"Arpão",enemies:["pedra","peixinho"],sky:["#0284c7","#8fe3f7"],sea:"#0369a1",ground:"#0284c7",ground2:"#075985",accent:"#e11d48",decor:"jetski",vehicle:"jetski",notes:[523,659,880,659],atk:[1100,1500]},
@@ -403,7 +403,7 @@ function bossSound(l,attack){if(!soundOn)return;ensureAudio();if(!audioCtx)retur
 var state='menu',levelIdx=0,lvl=LEVELS[0],time=0,camX=0,camY=0,shake=0;
 var CASTLE_ARENA_Y=-4044,CASTLE_MID_Y=-1740; /* Fase 6: topo e meio do castelo */
 var player,enemies=[],pickups=[],blocks=[],platforms=[],shots=[],eshots=[],particles=[],floaters=[];
-var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false,pinkShieldHint=false,hermitShieldHint=false;
+var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false,pinkShieldHint=false,hermitShieldHint=false,parrotHint=false,dogEnemyHint=false;
 var dog=null,umbrellasGot=0,dogHint=false,score=0,recordSaved=false,lastRecordId=0;
 var coinsTotal=0,coinsGot=0,allCoins=false,coinsBonusLevels={};
 var heartBonus=false,heartBonusLevels={};
@@ -585,7 +585,7 @@ document.getElementById('bossIntroOverlay').addEventListener('pointerdown',funct
 function startLevel(idx){
  if(typeof savePendingPhaseRecord==='function')savePendingPhaseRecord(true); /* recorde da fase pendente entra com o nome da caixinha ao avançar/rejogar */
  levelIdx=idx;lvl=LEVELS[idx];WORLD_W=LEVEL_W[idx];ensureAudio();var rand=rng(1234+idx*777);
- shells=0;stars=0;powerAmmo=4;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;pinkShieldHint=false;hermitShieldHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
+ shells=0;stars=0;powerAmmo=4;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;pinkShieldHint=false;hermitShieldHint=false;parrotHint=false;dogEnemyHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
  shots=[];eshots=[];particles=[];floaters=[];helperTimer=2;puddleHint=false;lastEnemyShotAt=-9;
  player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,comboT:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
  platforms=[];pickups=[];blocks=[];enemies=[];
@@ -694,12 +694,53 @@ function startLevel(idx){
    });
  }
  if(idx===3){
-   /* inimigos também sobre as plataformas, bem separados */
-   [1,4,7,10,13,16,19].forEach(function(pi,k){
-     var pl=platforms[pi];if(!pl)return;
-     var bx3=k%2?pl.x+18:pl.x+pl.w-64;
-     enemies.push({x:bx3,y:pl.y-40,w:46,h:40,type:'caranguejo',hp:1,baseX:bx3,baseY:pl.y-40,t:k*1.9,shootT:999,warn:0,alive:true,gray:false,pink:false,rot:0,leap:0,face:-1,onPlatform:pl,patrol:30});
+   /* FASE 4 refeita na composição aprovada pelo Alair. Antes eram
+      15 inimigos (8 caranguejos vermelhos — 4 no chão e 4 em
+      plataforma —, 6 tartarugas e 1 eremitinha; NÃO havia
+      caranguejo cinza, rosa, gaivota nem cachorrinho inimigo).
+      Ele pediu para tirar o cinza e botar um papagaio que joga
+      algo nele, depois precisou: papagaio SEMPRE pousado numa
+      árvore da fase, jogando a frutinha do galho (nada de voar
+      solto). Para não encher a fase, saíram os repetidos e ficam
+      12 no total, um desafio de cada vez e com respiro (o
+      eremitinha de concha-escudo entra logo abaixo, no chão, em
+      7200, como nas outras fases): 4 tartarugas, 2 caranguejos
+      ROSA de garra-escudo sempre no CHÃO, 2 papagaios — cada um
+      na SUA árvore (troncos em 2032 e 6752, galho a 290px do
+      topo, pés do papagaio assentados no galho) —, 2
+      cachorrinhos comuns rápidos no chão (marrons, diferentes do
+      cachorrinho preto companheiro e do Cachorro Grande), 1
+      gaivota de rasante com aviso e sombra e 1 eremitinha.
+      Plataforma estratégica antes de cada papagaio/gaivota para
+      alcançar no soco/poder; sandalhada mira no papagaio no
+      galho. Chefão, tamanho da fase, guarda-sóis, cachorrinho
+      companheiro e arena ficam iguais */
+   enemies=[];
+   [820,3150,5500,7750].forEach(function(tx4,k4){
+     enemies.push({x:tx4-31,y:GROUND_Y-44,w:62,h:44,type:'tartaruga',hp:1,
+       baseX:tx4-31,baseY:GROUND_Y-44,t:k4*1.8,shootT:999,warn:0,alive:true,
+       state:'walk',stateT:0,dir:-1,rollDir:-1,spin:0,cool:0,face:-1});
    });
+   [1420,6100].forEach(function(px4,k4){
+     enemies.push({x:px4-23,y:GROUND_Y-40,w:46,h:40,type:'caranguejo',hp:1,
+       baseX:px4-23,baseY:GROUND_Y-40,t:k4*2.2+.7,shootT:1.9+k4*.6,warn:0,
+       alive:true,gray:false,pink:true,rot:0,leap:0,face:-1});
+   });
+   [1980,6700].forEach(function(px4,k4){
+     /* papagaio pousado no galho da árvore dele: baseY+h é a altura
+        do galho (290), onde os pezinhos ficam assentados */
+     enemies.push({x:px4-23,y:GROUND_Y-226,w:46,h:44,type:'papagaio',hp:1,
+       baseX:px4-23,baseY:GROUND_Y-226,t:k4*2.6+1.1,shootT:2.1+k4*.9,warn:0,
+       alive:true,rot:0,leap:0,face:-1,treeX:px4+52,treeSeed:k4*3.7+1.3});
+   });
+   [2550,4900].forEach(function(dx4,k4){
+     enemies.push({x:dx4-27,y:GROUND_Y-42,w:54,h:42,type:'cachorrinho',hp:1,
+       baseX:dx4-27,baseY:GROUND_Y-42,t:k4*2.4+.5,shootT:999,warn:0,alive:true,
+       rot:0,leap:0,face:-1,dir:-1,state:'patrol',stateT:0,cool:0});
+   });
+   enemies.push({x:3727,y:GROUND_Y-205,w:46,h:40,type:'gaivota',hp:1,
+     baseX:3727,baseY:GROUND_Y-205,t:1.4,shootT:999,warn:0,alive:true,
+     rot:0,leap:0,face:-1,swoop:true,state:'fly',stateT:1.8});
    /* guarda-sóis roubados para recuperar pela fase */
    [760,2100,3500,5200,7000].forEach(function(ux,i){
      pickups.push({x:ux,y:i%2?GROUND_Y-128:GROUND_Y-58,kind:'guardasol',taken:false,bob:i*1.3});
@@ -977,7 +1018,8 @@ function startLevel(idx){
  }
  /* PLATAFORMAS SÓ ESTRATÉGICAS nas fases a pé (1, 3, 4, 5 e 12):
     sai a fileira de plataformas pelo caminho todo e ficam poucas,
-    cada uma com função: uma ANTES de cada pássaro/macaco alto, para
+    cada uma com função: uma ANTES de cada pássaro/macaco alto e
+    de cada papagaio na árvore (Fase 4), para
     subir e atingir ele da plataforma com soco ou poder, e algumas
     espaçadas de apoio/coletável onde não há voador. Fase 2 mantém as
     pedras (travessia sobre a água), Fase 6 mantém a espiral (subida
@@ -995,7 +1037,7 @@ function startLevel(idx){
      if(strat.some(function(pl){return Math.abs(pl.x+pl.w/2-cx)<430;}))return;
      strat.push({x:cx-90,y:(idx===2?groundYAt(cx,2):GROUND_Y)-158,w:180,h:20,strategic:true});
    };
-   enemies.filter(function(e){return e.type==='gaivota'||e.type==='macaquinho';})
+   enemies.filter(function(e){return e.type==='gaivota'||e.type==='macaquinho'||e.type==='papagaio';})
      .sort(function(a,b){return a.baseX-b.baseX;})
      .forEach(function(e){addStrat(e.baseX+e.w/2-150);});
    /* Fase 3: 6 plataformas estratégicas, uma para cada caranguejo
@@ -1175,7 +1217,7 @@ function startLevel(idx){
  document.body.classList.remove('in-menu');
  document.getElementById('bossPanel').style.display='none';setFightHint(false);
  state='play';camX=0;camY=0;
- pendingStartToast=(idx===10?'Fase 11 • 🌊 A onda gigante te leva! Suba e desça na parede dela, desvie das pedras e do Tubarão! 🦈':(idx===9?'Fase 10 • 🪁 Voe na pipa gigante: suba, desça e desvie das nuvens e raios! ⛈️':(idx===8?'Fase 9 • ⛵ Pegue a bola, entregue ao golfinho e desvie do Peixe-boi Gigante com arpão! 🐋🔱':(idx===7?'Fase 8 • 🤿 Mergulhe com ← →, suba com Nadar, desça segurando Descer e acerte com arpão! 🐢🔱':(idx===5?'Fase 6 • 🏰 Suba em espiral ao redor do castelo de areia até o Eremita Casca-Dura no topo!':(idx===6?'Fase 7 • 🚤 Acelere com →, salte com o botão Saltar e desvie das pedras e boias! ⚡ Água-viva Choquinho':(idx===1?'Fase 2 • 🌊 Pule de pedra em pedra! Cuidado com os peixes 🐟':(idx===11?'Fase 12 • 🎅 Papai Noel na Praia • 💦 Pistola de água contra o carvão! 🔥 Seu Carvão':(idx===3?'Fase 4 • 🐶 Recupere os guarda-sóis 🌂 e ache o cachorrinho!':'Fase '+(idx+1)+' • '+lvl.icon+' '+lvl.name+'  •  ⚔️ '+lvl.boss)))))))));
+ pendingStartToast=(idx===10?'Fase 11 • 🌊 A onda gigante te leva! Suba e desça na parede dela, desvie das pedras e do Tubarão! 🦈':(idx===9?'Fase 10 • 🪁 Voe na pipa gigante: suba, desça e desvie das nuvens e raios! ⛈️':(idx===8?'Fase 9 • ⛵ Pegue a bola, entregue ao golfinho e desvie do Peixe-boi Gigante com arpão! 🐋🔱':(idx===7?'Fase 8 • 🤿 Mergulhe com ← →, suba com Nadar, desça segurando Descer e acerte com arpão! 🐢🔱':(idx===5?'Fase 6 • 🏰 Suba em espiral ao redor do castelo de areia até o Eremita Casca-Dura no topo!':(idx===6?'Fase 7 • 🚤 Acelere com →, salte com o botão Saltar e desvie das pedras e boias! ⚡ Água-viva Choquinho':(idx===1?'Fase 2 • 🌊 Pule de pedra em pedra! Cuidado com os peixes 🐟':(idx===11?'Fase 12 • 🎅 Papai Noel na Praia • 💦 Pistola de água contra o carvão! 🔥 Seu Carvão':(idx===3?'Fase 4 • 🐶 Recupere os guarda-sóis 🌂 e ache o cachorrinho! 🦜 Papagaio na árvore joga frutinha!':'Fase '+(idx+1)+' • '+lvl.icon+' '+lvl.name+'  •  ⚔️ '+lvl.boss)))))))));
  showStory(idx); /* historinha da fase, jogo pausado até JOGAR */
  updateHUD();
 }
@@ -1725,6 +1767,8 @@ function damageEnemy(e,viaStomp,source){
  if(e.hp<=0){e.alive=false;shells+=2;addScore(30);enemyDefeated(e);
    if(e.type==='eremitinha'){burst(e.x+26,e.y+26,'#f2d492',16);burst(e.x+26,e.y+26,'#f97316',8);floater(e.x+26,e.y-14,'💫🐚 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='caranguejo'||e.type==='carvaozinho'){burst(e.x+23,e.y+26,e.type==='carvaozinho'?'#f97316':(e.gray?'#9ca3af':'#fca5a5'),16);floater(e.x+23,e.y-14,'💫🦀 🐚+2');sfx('turtleDizzy');}
+   else if(e.type==='papagaio'){burst(e.x+23,e.y+22,'#22c55e',14);burst(e.x+23,e.y+22,'#facc15',9);burst(e.x+23,e.y+22,'#38bdf8',8);floater(e.x+23,e.y-14,'💫🦜 🐚+2');sfx('turtleDizzy');}
+   else if(e.type==='cachorrinho'){burst(e.x+27,e.y+24,'#d6a05a',14);burst(e.x+27,e.y+24,'#ffffff',7);floater(e.x+27,e.y-14,'💫🐶 🐚+2');sfx('yip');}
    else floater(e.x+23,e.y-8,'🐚 +2');
    updateHUD();}
 }
@@ -1753,7 +1797,7 @@ function breakBlock(b){
    ou parede de forma injusta. Obstáculo fixo (pedra, ventania,
    redemoinho, boia) não sai do lugar. Chefão não entra aqui. */
 function knockbackEnemy(e,dir){
- if(!e||e.hp>50||e.type==='pedra'||e.type==='ventania'||e.type==='redemoinho')return;
+ if(!e||e.hp>50||e.type==='pedra'||e.type==='ventania'||e.type==='redemoinho'||e.type==='papagaio')return; /* papagaio segura no galho da árvore: não desliza para fora dele */
  if(e.type==='tartaruga'&&(e.state==='roll'||e.state==='flipped'))return;
  e.kbVx=dir*340;
  burst(e.x+e.w/2,e.y+e.h/2,'#fde047',10);
@@ -2258,8 +2302,47 @@ function update(dt){
    else if(e.type==='eremitinha'){ /* eremitinha anda devagarinho no chão (areia ou patamar do castelo), concha-escudo nas costas */
      e.x=e.baseX+Math.sin(e.t*.95)*(e.patrol||45);
      e.y=(e.floorY!==undefined?e.floorY:groundYAt(e.x+26))-44-Math.abs(Math.sin(e.t*4.2))*2.5;}
-   else if(e.type==='gaivota'&&e.swoop&&levelIdx===2){
-     /* gaivota da Fase 3: rasante com aviso. Voa em patrulha; com o
+   else if(e.type==='papagaio'){
+     /* papagaio SEMPRE pousado no galho da árvore dele: não voa
+        solto nem sai do lugar, só vira a cabecinha para o herói,
+        levanta a frutinha no aviso e joga de lá (tiro abaixo) */
+     e.x=e.baseX;e.y=e.baseY;
+   }
+   else if(e.type==='cachorrinho'){
+     /* cachorrinho comum rápido no chão: patrulha correndo de um
+        lado para o outro; com o herói perto, para, late e raspa a
+        patinha no aviso (0,48s) e só então corre na direção dele,
+        preso ao trecho dele para não invadir o próximo desafio */
+     e.cool=Math.max(0,(e.cool||0)-dt);
+     if(e.state==='warn'){
+       e.stateT-=dt;e.warn=.48;e.face=e.dir;
+       if(Math.random()<.7)particles.push({x:e.x+27-e.dir*22,y:GROUND_Y-4,
+         vx:-e.dir*(45+Math.random()*80),vy:-(45+Math.random()*85),life:.45,
+         color:Math.random()<.5?'#e7c98a':'#d9a441',r:2.6+Math.random()*2.6});
+       if(e.stateT<=0){e.state='dash';e.stateT=.72;e.warn=0;sfx('yip');}
+     }else if(e.state==='dash'){
+       e.stateT-=dt;e.x+=e.dir*265*dt;e.face=e.dir;
+       if(e.x<e.baseX-250){e.x=e.baseX-250;e.stateT=0;}
+       if(e.x>e.baseX+250){e.x=e.baseX+250;e.stateT=0;}
+       if(Math.random()<.55)particles.push({x:e.x+27-e.dir*24,y:GROUND_Y-4,
+         vx:-e.dir*(55+Math.random()*90),vy:-(40+Math.random()*80),life:.42,
+         color:'#e7c98a',r:2.6+Math.random()*2.8});
+       if(e.stateT<=0){e.state='patrol';e.cool=1.5;}
+     }else{
+       e.x+=e.dir*148*dt;e.face=e.dir;
+       if(e.x<e.baseX-165){e.x=e.baseX-165;e.dir=1;}
+       if(e.x>e.baseX+165){e.x=e.baseX+165;e.dir=-1;}
+       if(e.cool<=0&&dist<430&&Math.abs((p.y+32)-(e.y+21))<125&&winTimer<0&&!bossActive){
+         e.state='warn';e.stateT=.48;e.warn=.48;
+         e.dir=(p.x+19>=e.x+27)?1:-1;e.face=e.dir;sfx('bark');
+         if(!dogEnemyHint){dogEnemyHint=true;
+           toast('🐶 Cachorrinho rápido! Ele late e raspa a patinha antes de correr — pule ou desvie!',2.4);}
+       }
+     }
+     e.y=e.baseY-Math.abs(Math.sin(e.t*13))*2.5;
+   }
+   else if(e.type==='gaivota'&&e.swoop){
+     /* gaivota de rasante (Fases 3 e 4): rasante com aviso. Voa em patrulha; com o
         herói perto, para, treme com a sombra marcando onde vai
         passar (0,78s de aviso), rasante até a altura do herói e
         volta para a patrulha. Não solta cocô: rasante é o golpe
@@ -2350,7 +2433,7 @@ function update(dt){
    var mudCrab=(e.type==='caranguejo'&&e.gray); /* caranguejo cinza, em qualquer fase: garra levantada mirando e gosma preta de lama em arco */
    var pinkCrab=(e.type==='caranguejo'&&e.pink&&!bossActive); /* caranguejo rosa igual ao HD: garra levantada com bola de areia normal, em arco com sombra de aviso */
    var coalCrab=(e.type==='carvaozinho'&&!bossActive); /* caranguejo preto da Fase 12: garra levantada e carvão quente em arco */
-   var canShoot=(mudCrab||pinkCrab||coalCrab||['gaivota','pombo','macaquinho','peixinho','nuvemzinha'].indexOf(e.type)>=0)&&!e.swoop;
+   var canShoot=(mudCrab||pinkCrab||coalCrab||['gaivota','pombo','papagaio','macaquinho','peixinho','nuvemzinha'].indexOf(e.type)>=0)&&!e.swoop;
    var inRange=pinkCrab?(dist<640&&Math.abs((p.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<(levelIdx===1?460:545):dist<650));
    if(canShoot&&inRange&&winTimer<0){
      e.shootT-=dt;
@@ -2410,6 +2493,28 @@ function update(dt){
            var Tm=1.18,gM=780,mx3=e.x+23+(e.face||-1)*37,my3=e.y-28;
            eshots.push({x:mx3,y:my3,vx:((p.x+19)-mx3)/Tm,vy:((p.y+26)-my3)/Tm-.5*gM*Tm,icon:'🥥',kind:'cocoShot',life:2.6,grav:gM,spin:Math.random()*6,trailT:0});
            sfx('picoleThrow');burst(mx3,my3,'#a97c3f',6);
+         }else if(e.type==='papagaio'){
+           /* frutinha jogada do galho da árvore, em arco até onde o
+              herói está, com sombra marcando onde ela vai cair.
+              Uma por vez no ar e ritmo justo (3,1s+ entre um
+              arremesso e outro, aviso de 0,55s com a frutinha
+              levantada no bico/garra). Sem blindagem: sandalhada
+              mira nele no galho, poder da plataforma e soco/pisão
+              que alcance derrotam ele como inimigo comum */
+           if(eshots.some(function(q){return q.kind==='frutinha';})){e.shootT=.7;}
+           else{e.shootT=3.1+Math.random()*.8;
+             var Tf=1.05,gF=760,fx0=e.x+23+(e.face||-1)*30,fy0=e.y+16;
+             var fTx=p.x+19,fTy=p.y+26,fFloor=groundYAt(fTx),fBest=1e9;
+             platforms.forEach(function(pl){
+               if(fTx>pl.x-10&&fTx<pl.x+pl.w+10&&pl.y>=p.y+p.h-8&&pl.y<fBest)fBest=pl.y;});
+             if(fBest<1e9)fFloor=fBest;
+             eshots.push({x:fx0,y:fy0,vx:(fTx-fx0)/Tf,vy:(fTy-fy0)/Tf-.5*gF*Tf,
+               icon:'🍒',kind:'frutinha',life:2.6,grav:gF,targetX:fTx,floorY:fFloor,
+               spin:Math.random()*6,trailT:0});
+             sfx('picoleThrow');burst(fx0,fy0,'#fda4af',6);
+             if(!parrotHint){parrotHint=true;
+               toast('🦜 Papagaio na árvore jogando frutinha! Desvie da sombra — a sandalhada mira nele no galho 🩴',2.8);}
+           }
          }else if(e.type==='gaivota'||e.type==='pombo'){
            /* gosma branca caindo do pássaro, com sombra de aviso no chão */
            var Tg=.92;
@@ -2511,6 +2616,19 @@ function update(dt){
        if(Math.abs((p.x+19)-s.targetX)<50&&p.y+p.h>flY-86)hurtPlayer(s.x);
        return false;}
    }
+   if(s.kind==='frutinha'){
+     s.spin=(s.spin||0)+dt*8;s.trailT=(s.trailT||0)-dt;
+     if(s.trailT<=0){s.trailT=.055;
+       particles.push({x:s.x+(Math.random()-.5)*18,y:s.y+(Math.random()-.5)*16,
+         vx:-s.vx*.1+(Math.random()-.5)*24,vy:22+Math.random()*36,life:.45,
+         color:Math.random()<.5?'#fda4af':'#86efac',r:2.2+Math.random()*2.6});}
+     if(s.vy>0&&s.y>=(s.floorY!==undefined?s.floorY:GROUND_Y)-12){
+       var frY=s.floorY!==undefined?s.floorY:GROUND_Y;
+       burst(s.x,frY-8,'#f43f5e',13);burst(s.x,frY-6,'#fda4af',8);
+       burst(s.x,frY-12,'#86efac',6);sfx('splat');
+       if(Math.abs((p.x+19)-s.targetX)<48&&p.y+p.h>frY-86)hurtPlayer(s.x);
+       return false;}
+   }
    if(s.kind==='birdPoop'&&s.y>=(levelIdx===5?CASTLE_ARENA_Y:groundYAt(s.x))-8){
      var poopFloor=levelIdx===5?CASTLE_ARENA_Y:groundYAt(s.x);
      burst(s.x,poopFloor-8,'#ffffff',14);burst(s.x,poopFloor-6,'#e2e8f0',8);
@@ -2567,6 +2685,7 @@ function update(dt){
      if(s.kind==='cocoShot'&&p.hp<hpBefore){floater(p.x+19,p.y-16,'🥥 coco!');burst(p.x+19,p.y+24,'#a97c3f',14);burst(p.x+19,p.y+18,'#ffffff',7);}
      if(s.kind==='jatoPeixeBoi'&&p.hp<hpBefore){floater(p.x+19,p.y-16,'💦 jato!');burst(p.x+19,p.y+24,'#38bdf8',16);burst(p.x+19,p.y+18,'#ffffff',10);sfx('splash');}
      if((s.kind==='areia'||s.kind==='bolaAreia'||s.kind==='areiaRosa')&&p.hp<hpBefore){p.sandT=1.3;floater(p.x+19,p.y-16,'🏖️ areia no rosto!');burst(p.x+19,p.y+18,'#e7c98a',14);}
+     if(s.kind==='frutinha'&&p.hp<hpBefore){floater(p.x+19,p.y-16,'🍒 frutinha!');burst(p.x+19,p.y+20,'#f43f5e',13);burst(p.x+19,p.y+14,'#86efac',7);sfx('splat');}
      if(s.kind==='tinta'){floater(p.x+19,p.y-16,'🖤 tinta preta!');sfx('ink');
        burst(p.x+19,p.y+26,'#1e1b2e',18);burst(p.x+19,p.y+18,'#312e4a',10);}
      if(s.kind==='bolaAreia'){
@@ -6819,6 +6938,139 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    }
    ctx.beginPath();ctx.moveTo(22,-22);ctx.lineTo(36,-19);ctx.stroke();
    if(kind==='pombo'&&variant!=='white'){ctx.fillStyle='#0ea5e9';ell(20,2,10,12,'#38bdf8');}
+ }else if(kind==='papagaio'){
+   /* PAPAGAIO colorido pousado no galho (a frente é +x, o desenho
+      vira com e.face): corpo verde em pé, barriga amarela, asa
+      azul/vermelha/amarela do lado sem cobrir o rosto, rabo longo
+      azul e vermelho descendo atrás até o galho, crista colorida,
+      carinha branca com bico curvo laranja e pezinhos cinza
+      agarrados no galho (y=+22 é a altura do galho). No aviso ele
+      levanta a frutinha na frente, pronta para jogar */
+   var parDizzy=variant==='dizzy',parBob=Math.sin(t*3.4)*1.6;
+   /* rabo longo atrás, descendo até o galho */
+   ctx.lineCap='round';
+   ctx.strokeStyle='#2563eb';ctx.lineWidth=8;
+   ctx.beginPath();ctx.moveTo(-12,10);ctx.quadraticCurveTo(-24,22,-26,34);ctx.stroke();
+   ctx.strokeStyle='#dc2626';ctx.lineWidth=6.4;
+   ctx.beginPath();ctx.moveTo(-7,12);ctx.quadraticCurveTo(-16,24,-17,36);ctx.stroke();
+   ctx.strokeStyle='#facc15';ctx.lineWidth=5;
+   ctx.beginPath();ctx.moveTo(-16,8);ctx.quadraticCurveTo(-29,18,-33,30);ctx.stroke();
+   /* corpo verde em pé + barriga amarela */
+   ell(0,4+parBob*.4,19,23,'#22c55e');
+   ell(7,10+parBob*.4,12,16,'#fde047');
+   ell(-7,-8+parBob*.4,9,6,'rgba(255,255,255,.4)');
+   /* asa colorida do lado, batendo de leve (no aviso, levanta) */
+   var wingLift=warn>0?-9+Math.sin(t*15)*2.4:Math.sin(t*4.6)*2;
+   ctx.save();ctx.translate(-4,-6+parBob*.4);ctx.rotate(-.32+wingLift*.022);
+   ctx.fillStyle='#2563eb';ctx.beginPath();
+   ctx.moveTo(0,0);ctx.quadraticCurveTo(-17,4,-19,22);
+   ctx.quadraticCurveTo(-8,27,3,18);ctx.quadraticCurveTo(7,7,0,0);
+   ctx.closePath();ctx.fill();
+   ctx.fillStyle='#dc2626';ctx.beginPath();
+   ctx.moveTo(-2,5);ctx.quadraticCurveTo(-13,9,-14,20);
+   ctx.quadraticCurveTo(-6,23,2,15);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#facc15';ell(-5,9,6.5,4.6,'#facc15');
+   ctx.restore();
+   /* pezinhos cinza agarrados no galho */
+   ctx.strokeStyle='#475569';ctx.lineWidth=4.2;ctx.lineCap='round';
+   [-7,8].forEach(function(fx5){
+     ctx.beginPath();ctx.moveTo(fx5,16);ctx.lineTo(fx5,21);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(fx5-6,22);ctx.quadraticCurveTo(fx5,25.5,fx5+6,22);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(fx5-3,22);ctx.lineTo(fx5-4,25);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(fx5+3,22);ctx.lineTo(fx5+4,25);ctx.stroke();
+   });
+   /* cabeça verde com crista colorida */
+   var headY=-24+parBob;
+   ctx.lineCap='round';
+   [['#dc2626',-9,-40,-15],['#facc15',-1,-45,-4],['#2563eb',7,-42,7]].forEach(function(cr5){
+     ctx.strokeStyle=cr5[0];ctx.lineWidth=6;
+     ctx.beginPath();ctx.moveTo(cr5[1],headY-10);
+     ctx.quadraticCurveTo(cr5[1]+cr5[3]*.4,cr5[2]+8,cr5[1]+cr5[3],cr5[2]);ctx.stroke();});
+   circ(4,headY,16,'#22c55e');
+   ell(11,headY+3,11,12,'#ffffff'); /* carinha branca, bem visível */
+   ell(2,headY-9,8,5,'rgba(255,255,255,.45)');
+   /* bico curvo laranja, sem cobrir o olho */
+   var beakG2=ctx.createLinearGradient(16,headY-6,36,headY+10);
+   beakG2.addColorStop(0,'#fbbf24');beakG2.addColorStop(1,'#ea580c');
+   ctx.fillStyle=beakG2;ctx.beginPath();
+   ctx.moveTo(15,headY-8);
+   ctx.quadraticCurveTo(31,headY-9,35,headY+1);
+   ctx.quadraticCurveTo(36,headY+9,27,headY+10);
+   ctx.quadraticCurveTo(30,headY+4,22,headY+5);
+   ctx.quadraticCurveTo(16,headY+5,14,headY);
+   ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(154,52,18,.7)';ctx.lineWidth=2.2;ctx.stroke();
+   ell(20,headY+11,7,4.4,'#f97316'); /* biquinho de baixo */
+   /* olho grande (X de tonto no combo) + bochecha */
+   if(parDizzy){
+     ctx.strokeStyle='#111';ctx.lineWidth=2.8;ctx.lineCap='round';
+     ctx.beginPath();
+     ctx.moveTo(5,headY-8);ctx.lineTo(13,headY);ctx.moveTo(13,headY-8);ctx.lineTo(5,headY);
+     ctx.stroke();
+   }else{
+     circ(9,headY-4,4.6,'#ffffff');circ(10,headY-4,2.7,'#111');
+     circ(11,headY-5.4,1.1,'#ffffff');
+     ctx.strokeStyle='#14532d';ctx.lineWidth=2.8;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(3,headY-11);ctx.lineTo(14,headY-9);ctx.stroke();
+   }
+   ell(1,headY+7,5.4,3.8,'rgba(244,114,182,.8)');
+   if(warn>0){ /* frutinha levantada na frente: aviso do arremesso */
+     var frX=31,frY=10+Math.sin(t*15)*2.4;
+     ctx.strokeStyle='#16a34a';ctx.lineWidth=5;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(12,8);ctx.quadraticCurveTo(22,12,frX-4,frY+4);ctx.stroke();
+     circ(frX,frY,9,'#f43f5e');circ(frX-3,frY-3,3,'rgba(255,255,255,.9)');
+     ctx.strokeStyle='#7c2d12';ctx.lineWidth=2.4;
+     ctx.beginPath();ctx.moveTo(frX,frY-8);ctx.quadraticCurveTo(frX+3,frY-13,frX+7,frY-14);ctx.stroke();
+     ell(frX+9,frY-13,6,3.4,'#22c55e');
+   }
+ }else if(kind==='cachorrinho'){
+   /* CACHORRINHO comum rápido (marrom, coleira azul — diferente do
+      companheiro preto e do Cachorro Grande): corpo baixinho,
+      orelha caída, focinho claro, língua de fora correndo, rabo
+      abanando e patinhas em movimento. A frente é +x */
+   var dogDizzy=variant==='dizzy',dogDash=variant==='dash',dogWarn=variant==='warn';
+   var legRun=Math.sin(t*(dogDash?19:15))*(dogWarn?2.4:7);
+   /* rabo abanando atrás */
+   ctx.strokeStyle='#92400e';ctx.lineWidth=6.4;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(-24,-8);
+   ctx.quadraticCurveTo(-38,-20,-34,-32+Math.sin(t*13)*6);ctx.stroke();
+   circ(-34,-32+Math.sin(t*13)*6,4.6,'#fff7ed');
+   /* patinhas correndo */
+   ctx.strokeStyle='#92400e';ctx.lineWidth=6.6;
+   ctx.beginPath();ctx.moveTo(-15,8);ctx.lineTo(-17+legRun,21);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(13,8);ctx.lineTo(15-legRun,21);ctx.stroke();
+   ell(-17+legRun,22,6,3.2,'#fff7ed');ell(15-legRun,22,6,3.2,'#fff7ed');
+   /* corpo marrom com barriga e mancha branca */
+   ell(0,-2,27,16,'#b45309');ell(3,6,19,9,'#fde68a');
+   ell(-13,-11,11,6,'rgba(255,255,255,.35)');
+   ell(-19,-4,8,9,'#fff7ed');
+   /* coleira azul com medalhinha */
+   ctx.strokeStyle='#2563eb';ctx.lineWidth=6;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(17,-18);ctx.quadraticCurveTo(24,-8,21,3);ctx.stroke();
+   circ(22,6,4.6,'#facc15');
+   /* cabeça com orelha caída e focinho claro */
+   circ(27,-16,15,'#b45309');
+   ctx.fillStyle='#78350f';ctx.beginPath();
+   ctx.moveTo(17,-28);ctx.quadraticCurveTo(7,-24,10,-8);
+   ctx.quadraticCurveTo(18,-4,21,-14);ctx.closePath();ctx.fill();
+   ell(39,-9,11,8,'#fde68a');ell(48,-12,5.4,4.2,'#1c1917');
+   circ(46,-13.6,1.8,'rgba(255,255,255,.85)');
+   if(dogDizzy){
+     ctx.strokeStyle='#111';ctx.lineWidth=2.6;ctx.lineCap='round';
+     ctx.beginPath();
+     ctx.moveTo(27,-23);ctx.lineTo(34,-16);ctx.moveTo(34,-23);ctx.lineTo(27,-16);
+     ctx.stroke();
+     ell(40,1,5.4,8,'#f472b6'); /* língua de fora, tonto */
+   }else{
+     circ(31,-19,4.2,'#ffffff');circ(32.4,-19,2.4,'#111');
+     circ(33.4,-20.2,1,'#ffffff');
+     ctx.strokeStyle='#451a03';ctx.lineWidth=2.8;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(25,-26);ctx.lineTo(36,-24);ctx.stroke();
+     if(dogDash||dogWarn)ell(41,0,5.4,8.4,'#f472b6'); /* língua correndo/latindo */
+     else{ctx.strokeStyle='#451a03';ctx.lineWidth=2.6;
+       ctx.beginPath();ctx.arc(39,-5,6,.15*Math.PI,.8*Math.PI);ctx.stroke();}
+   }
+   ell(20,-7,5.4,3.8,'rgba(244,114,182,.65)');
  }else if(kind==='peixe'||kind==='peixinho'){
    var bossFish=kind==='peixe'&&variant==='boss';
    if(bossFish){
@@ -7618,6 +7870,67 @@ function drawTurtle(e){
  }
  creatureOutline=false;
 }
+/* ÁRVORE do papagaio da Fase 4: cada papagaio tem a sua, desenhada
+   no cenário atrás de plataformas, blocos, coletáveis, inimigos e
+   herói (nada fica escondido atrás dela e ela não bloqueia a
+   passagem: tronco estreito no fundo, herói passa na frente).
+   O galho principal sai do tronco na altura dos pezinhos do
+   papagaio (baseY+h=290), para ele ficar assentado nele, sem
+   flutuar; copa verde em camadas com frutinhas, balançando leve */
+function drawParrotTree(e){
+ var tx=e.treeX,branchY=e.baseY+e.h,seed=e.treeSeed||1;
+ var sway=Math.sin(time*1.6+seed)*3;
+ ell(tx,GROUND_Y+7,86,11,'rgba(0,40,70,.20)');
+ ell(tx-34,GROUND_Y+4,44,7,'rgba(231,201,138,.8)');
+ /* raízes e tronco estreito, levemente curvado */
+ ctx.fillStyle='#7c4a21';
+ ctx.beginPath();
+ ctx.moveTo(tx-17,GROUND_Y+6);
+ ctx.quadraticCurveTo(tx-13,branchY+86,tx-9,branchY+6);
+ ctx.lineTo(tx+11,branchY+6);
+ ctx.quadraticCurveTo(tx+15,branchY+92,tx+19,GROUND_Y+6);
+ ctx.quadraticCurveTo(tx,GROUND_Y-6,tx-17,GROUND_Y+6);
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(69,26,3,.55)';ctx.lineWidth=2.6;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(tx-5,GROUND_Y-8);
+ ctx.quadraticCurveTo(tx-8,branchY+78,tx-3,branchY+22);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(tx+7,GROUND_Y-14);
+ ctx.quadraticCurveTo(tx+5,branchY+70,tx+7,branchY+28);ctx.stroke();
+ ell(tx-24,GROUND_Y+2,20,6,'#8a5a2b');ell(tx+26,GROUND_Y+2,20,6,'#8a5a2b');
+ /* galho principal: do tronco até passar do papagaio, na altura
+    exata dos pezinhos dele, com pontinha e folhinhas */
+ ctx.strokeStyle='#7c4a21';ctx.lineWidth=13;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(tx+4,branchY+12);
+ ctx.quadraticCurveTo(tx-44,branchY+3,e.baseX-42,branchY+2);ctx.stroke();
+ ctx.strokeStyle='#96602c';ctx.lineWidth=6;
+ ctx.beginPath();ctx.moveTo(tx+2,branchY+8);
+ ctx.quadraticCurveTo(tx-44,branchY,e.baseX-40,branchY-1);ctx.stroke();
+ ctx.strokeStyle='#7c4a21';ctx.lineWidth=9;
+ ctx.beginPath();ctx.moveTo(tx+6,branchY+16);
+ ctx.quadraticCurveTo(tx+42,branchY-8,tx+66,branchY-34);ctx.stroke();
+ /* copa em camadas atrás do papagaio, sem tampar o rosto dele
+    (o papagaio é desenhado depois, na frente da copa) */
+ var crown=[[tx-58,branchY-72,52],[tx+2,branchY-104,62],[tx+60,branchY-70,50],
+   [tx-24,branchY-128,48],[tx+38,branchY-122,46],[tx+4,branchY-62,54]];
+ crown.forEach(function(c5,ci){
+   ell(c5[0]+sway*(ci%2?1:.55),c5[1],c5[2],c5[2]*.72,
+     ci%2?'rgba(34,160,80,.92)':'rgba(22,128,61,.94)');
+ });
+ crown.forEach(function(c5,ci){
+   ell(c5[0]-14+sway*(ci%2?1:.55),c5[1]-14,c5[2]*.52,c5[2]*.34,
+     'rgba(134,239,172,.75)');
+ });
+ /* frutinhas na copa, combinando com a que ele joga */
+ [[-72,-96],[-30,-142],[24,-150],[70,-104],[48,-58],[-58,-52]].forEach(function(f5,fi){
+   var fx6=tx+f5[0]+sway, fy6=branchY+f5[1]+Math.sin(time*2.2+seed+fi)*2;
+   circ(fx6,fy6,6.4,'#f43f5e');circ(fx6-2,fy6-2,2,'rgba(255,255,255,.9)');
+   ell(fx6+6,fy6-6,5,2.8,'#22c55e');
+ });
+ /* folhinhas na ponta do galho, longe do papagaio */
+ ell(e.baseX-52+sway*.4,branchY-12,20,11,'rgba(34,160,80,.92)');
+ ell(e.baseX-66+sway*.4,branchY-2,15,8,'rgba(22,128,61,.92)');
+ ell(tx+74+sway,branchY-44,22,12,'rgba(34,160,80,.92)');
+}
 function drawDog(x,y,t,dir,scared,digging,sitting){
  creatureOutline=true;
  ctx.save();ctx.translate(x,y);
@@ -7810,6 +8123,13 @@ function render(){
    ctx.translate(-(PUDDLE.x+PUDDLE.w-14),-(GROUND_Y-10));
    drawShellPickup(PUDDLE.x+PUDDLE.w-14,GROUND_Y-10,3);ctx.restore();
  }
+ /* árvores dos papagaios da Fase 4, no fundo da cena: desenhadas
+    antes de plataformas, blocos, coletáveis, inimigos e herói,
+    para nunca cobrir ninguém nem bloquear a passagem. A árvore
+    fica mesmo depois que o papagaio cai */
+ if(state!=='menu'&&levelIdx===3)enemies.forEach(function(e){
+   if(e.type==='papagaio'&&e.treeX>camX-240&&e.treeX<camX+VW+240)drawParrotTree(e);
+ });
  /* plataformas (na Fase 6, as de trás do castelo, o castelo e as da
     frente: a subida contorna a torre em espiral) */
  if(levelIdx===5&&state!=='menu'){
@@ -7933,7 +8253,15 @@ function render(){
  /* sombras de aviso: onde os restinhos de picolé vão cair */
  eshots.forEach(function(s){
    if(s.kind==='carvaoGrande'&&!s.falling)return;
-   if(s.kind!=='picoleChunk'&&s.kind!=='bomba'&&s.kind!=='birdPoop'&&s.kind!=='choque'&&s.kind!=='carvaoGrande'&&s.kind!=='bolaAreia'&&s.kind!=='areiaRosa')return;
+   if(s.kind!=='picoleChunk'&&s.kind!=='bomba'&&s.kind!=='birdPoop'&&s.kind!=='choque'&&s.kind!=='carvaoGrande'&&s.kind!=='bolaAreia'&&s.kind!=='areiaRosa'&&s.kind!=='frutinha')return;
+   if(s.kind==='frutinha'){
+     /* sombra na areia/plataforma: é ali que a frutinha vai cair */
+     var fpulse=1+Math.sin(time*11)*.16,fFloor2=(s.floorY!==undefined?s.floorY:groundYAt(s.targetX))+7;
+     drawSlopeEllipse(s.targetX,fFloor2,28*fpulse,8.6*fpulse,'rgba(159,18,57,.42)','rgba(255,255,255,.95)',2.5);
+     drawSlopeEllipse(s.targetX,fFloor2,15*fpulse,4.8*fpulse,null,'rgba(220,38,38,.9)',2.4);
+     drawSlopeEllipse(s.targetX,fFloor2,6.4*fpulse,2.4*fpulse,'rgba(255,228,230,.92)',null);
+     return;
+   }
    if(s.kind==='areiaRosa'){
      /* sombra na areia/plataforma: é ali que a bola de areia vai cair */
      var spulse=1+Math.sin(time*11)*.16,sFloor=(s.floorY!==undefined?s.floorY:groundYAt(s.targetX))+7;
@@ -8073,16 +8401,19 @@ function render(){
      }
      else slopeShadow(cxE,groundYAt(cxE)+6,28,6,.3);
    }
-   if(levelIdx===2&&(e.type==='gaivota'||e.type==='pombo')){
-     /* sombra do voador colada na areia inclinada; no aviso do
-        rasante ela marca onde a gaivota vai passar, pulsando */
+   if(e.type==='gaivota'||e.type==='pombo'){
+     /* sombra do voador colada na areia (inclinada na Fase 3); no
+        aviso do rasante ela marca onde a gaivota vai passar,
+        pulsando — vale na Fase 3 e na Fase 4 */
      if(e.swoop&&(e.state==='warn'||e.state==='swoop')){
        var swPulse=1+Math.sin(time*11)*.16,swFloor=groundYAt(e.targetX)+7;
        drawSlopeEllipse(e.targetX,swFloor,34*swPulse,10*swPulse,'rgba(220,38,38,.4)','rgba(255,255,255,.95)',2.6);
        drawSlopeEllipse(e.targetX,swFloor,19*swPulse,6*swPulse,null,'rgba(220,38,38,.92)',2.4);
        if(e.state==='warn')emoji('❗',cxE,e.y-34+Math.sin(time*9)*4,26);
-     }else slopeShadow(cxE,groundYAt(cxE)+6,30,7,.26);
+     }else if(levelIdx===2||levelIdx===3)slopeShadow(cxE,groundYAt(cxE)+6,30,7,.26);
    }
+   if(e.type==='cachorrinho')slopeShadow(cxE,GROUND_Y+6,30,6.5,.3);
+   if(e.type==='papagaio')ell(cxE,e.baseY+e.h+7,26,5,'rgba(0,40,70,.18)'); /* sombra assentada no galho */
    if(e.type==='macaquinho'){
      /* sentado na verga do mastro: corda na mão e pé apoiado na madeira */
      var mastX=e.palmX!==undefined?e.palmX:e.baseX-15;
@@ -8099,13 +8430,21 @@ function render(){
    }
    ctx.save();
    if(e.squashT>0){ /* achatado pelo pisão: largo, baixinho e tonto */
-     var sqBase=e.floorY!==undefined?e.floorY:(e.onPlatform?e.onPlatform.y:groundYAt(cxE));
+     var sqBase=e.type==='papagaio'?e.baseY+e.h:(e.floorY!==undefined?e.floorY:(e.onPlatform?e.onPlatform.y:groundYAt(cxE)));
      var sqP=Math.sin(Math.min(1,(0.62-e.squashT)/0.62)*Math.PI);
      ctx.translate(cxE,sqBase);ctx.scale(faceE*(1.32+.18*sqP),.4+.1*(1-sqP));
      ctx.translate(-cxE,-sqBase);
    }else{ctx.translate(cxE,cyE);if(e.dizzyT>0)ctx.rotate(Math.sin(time*9)*.07);ctx.scale(faceE,1);ctx.translate(-cxE,-cyE);
      if(e.type==='carvaozinho'&&e.dizzyT>0)ctx.globalAlpha=.55+.45*Math.abs(Math.sin(time*10)); /* pisca enquanto está tonto entre os golpes */}
-   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.white?'white':(e.gray?(e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray')):(e.pink?('pink'+(e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'')):(e.type==='eremitinha'?((e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'')):(e.type==='carvaozinho'?(e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null)):null)))));
+   var enemyVariant=null;
+   if(e.white)enemyVariant='white';
+   else if(e.gray)enemyVariant=e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray');
+   else if(e.pink)enemyVariant='pink'+(e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'');
+   else if(e.type==='eremitinha')enemyVariant=(e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'');
+   else if(e.type==='carvaozinho')enemyVariant=e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null);
+   else if(e.type==='papagaio')enemyVariant=e.dizzyT>0?'dizzy':null;
+   else if(e.type==='cachorrinho')enemyVariant=e.dizzyT>0?'dizzy':e.state;
+   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,enemyVariant);
    ctx.restore();
    if(e.squashT>0||e.dizzyT>0)for(var sqs=0;sqs<3;sqs++){
      var sqa=time*5.2+sqs*2.1;
@@ -8401,6 +8740,19 @@ function render(){
      ctx.strokeStyle='rgba(146,84,0,.75)';ctx.lineWidth=2.6;ctx.stroke();
      circ(-6,-4,2.8,'rgba(146,84,0,.55)');circ(6,3,3.4,'rgba(146,84,0,.45)');
      circ(1,-9,2.4,'rgba(255,255,255,.85)');circ(-3,8,3,'rgba(180,120,40,.6)');
+     ctx.restore();
+   }else if(s.kind==='frutinha'){
+     /* frutinha vermelha girando em arco, com folhinha */
+     circ(s.x,s.y,21,'rgba(244,63,94,.35)');
+     ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.spin||0);
+     var frG=ctx.createRadialGradient(-5,-6,3,0,0,15);
+     frG.addColorStop(0,'#fda4af');frG.addColorStop(.55,'#f43f5e');frG.addColorStop(1,'#be123c');
+     ctx.fillStyle=frG;ctx.beginPath();ctx.arc(0,0,13.5,0,7);ctx.fill();
+     ctx.strokeStyle='rgba(136,19,55,.75)';ctx.lineWidth=2.4;ctx.stroke();
+     circ(-5,-5,3.6,'rgba(255,255,255,.9)');
+     ctx.strokeStyle='#7c2d12';ctx.lineWidth=2.6;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(0,-12);ctx.quadraticCurveTo(3,-18,8,-19);ctx.stroke();
+     ell(11,-18,7,3.8,'#22c55e');
      ctx.restore();
    }else if(s.kind==='areia'){
      ell(s.x,s.y,19,13,'#e7c98a');ell(s.x-13,s.y+6,12,9,'#d9a441');ell(s.x+13,s.y+6,11,8,'#f2d492');
