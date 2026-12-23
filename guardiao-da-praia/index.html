@@ -1062,36 +1062,34 @@ function startLevel(idx){
   });
  }
  if(idx===4){
-   /* FASE 5 (Navio Pirata): papagaio inimigo igual ao da Fase 4,
-      pedido do Alair ("na fase 5 acrescenta o inimigo papagaio").
-      Antes eram 13 inimigos: 6 macaquinhos na verga dos mastros,
-      6 caranguejos vermelhos no convés e 1 eremitinha no começo
-      do convés (430, entra logo abaixo). Para a fase não encher,
-      saem 2 caranguejos repetidos (o 2º e o 5º, em 2873 e 6715)
-      e entram 2 papagaios nesses mesmos pontos, um em cada
-      árvore plantada em vaso-barril no convés (troncos em 2948 e
-      6790, galho a 290px do topo, pezinhos assentados no galho):
-      total continua 13 (6 macaquinhos, 4 caranguejos, 2
-      papagaios e 1 eremitinha), um desafio de cada vez, com
-      550px+ de respiro para o macaquinho/caranguejo vizinho.
-      Mesmo padrão da Fase 4: pousado no galho sem voar solto,
-      jogando frutinha em arco com aviso de 0,55s e sombra onde
-      ela vai cair, uma por vez no ar e ritmo justo; sem
-      blindagem — cai com sandalhada mirando nele no galho,
-      poder da plataforma estratégica que nasce antes dele
-      (regra das plataformas abaixo) ou golpe que alcance.
+   /* FASE 5 (Navio Pirata): ARARA AZUL voando pelo convés, pedido
+      do Alair ("no navio pirata tira esse papagaio e cria um
+      diferente no caso a arara azul ela fica voando e tenta me da
+      bicada"). Antes eram 2 papagaios pousados em árvores em
+      vaso-barril jogando frutinha, nos pontos dos caranguejos
+      repetidos removidos (centros ~2896 e ~6738). Agora, nesses
+      mesmos pontos bem espaçados, entram 2 araras azuis VOANDO:
+      patrulha no alto do convés e, com o herói perto, aviso justo
+      (treme, ❗ e sombra vermelha marcando onde ela vai passar no
+      convés, 0,78s) e rasante de BICADA até a altura do herói,
+      voltando para a patrulha — mesmo ciclo de rasante da gaivota
+      das Fases 3, 4 e 10, sem jogar nada. Sem blindagem: cai com
+      sandalhada mirando nela no ar, poder da plataforma
+      estratégica que nasce antes dela, pisão ou soco que alcance.
+      Papagaio na árvore continua só na Fase 4; na Fase 5 não há
+      papagaio nem árvore de papagaio no convés. Total continua 13
+      (6 macaquinhos, 4 caranguejos, 2 araras e 1 eremitinha),
       Capitão Macaco, tamanho da fase, historinha, ranking e
-      coletáveis ficam iguais; a árvore é fundo, não bloqueia
-      a passagem pelo convés (herói passa na frente do vaso) */
+      coletáveis iguais */
    var crabs5=enemies.filter(function(e){return e.type==='caranguejo';})
      .sort(function(a,b){return a.baseX-b.baseX;});
    [crabs5[1],crabs5[4]].forEach(function(crab5,k5){
      if(!crab5)return;
      enemies.splice(enemies.indexOf(crab5),1);
-     var px5=crab5.baseX+23;
-     enemies.push({x:px5-23,y:GROUND_Y-226,w:46,h:44,type:'papagaio',hp:1,
-       baseX:px5-23,baseY:GROUND_Y-226,t:k5*2.6+1.1,shootT:2.1+k5*.9,warn:0,
-       alive:true,rot:0,leap:0,face:-1,treeX:px5+52,treeSeed:k5*3.7+2.9});
+     var ax5=crab5.baseX+23;
+     enemies.push({x:ax5-26,y:GROUND_Y-212,w:52,h:42,type:'arara',hp:1,
+       baseX:ax5-26,baseY:GROUND_Y-212,t:k5*2.6+1.1,shootT:999,warn:0,
+       alive:true,rot:0,leap:0,face:-1,swoop:true,state:'fly',stateT:1.8+k5*.7});
    });
  }
  /* EREMITINHA de concha-escudo (inimigo comum novo, aprovado pelo
@@ -1123,7 +1121,7 @@ function startLevel(idx){
  /* PLATAFORMAS SÓ ESTRATÉGICAS nas fases a pé (1, 3, 4, 5 e 12):
     sai a fileira de plataformas pelo caminho todo e ficam poucas,
     cada uma com função: uma ANTES de cada pássaro/macaco alto e
-    de cada papagaio na árvore (Fases 4 e 5), para
+    de cada papagaio na árvore (Fase 4) e arara azul (Fase 5), para
     subir e atingir ele da plataforma com soco ou poder, e algumas
     espaçadas de apoio/coletável onde não há voador. Fase 2 mantém as
     pedras (travessia sobre a água), Fase 6 mantém a espiral (subida
@@ -1141,7 +1139,7 @@ function startLevel(idx){
      if(strat.some(function(pl){return Math.abs(pl.x+pl.w/2-cx)<430;}))return;
      strat.push({x:cx-90,y:(idx===2?groundYAt(cx,2):GROUND_Y)-158,w:180,h:20,strategic:true});
    };
-   enemies.filter(function(e){return e.type==='gaivota'||e.type==='macaquinho'||e.type==='papagaio';})
+   enemies.filter(function(e){return e.type==='gaivota'||e.type==='macaquinho'||e.type==='papagaio'||e.type==='arara';})
      .sort(function(a,b){return a.baseX-b.baseX;})
      .forEach(function(e){addStrat(e.baseX+e.w/2-150);});
    /* Fase 3: 6 plataformas estratégicas, uma para cada caranguejo
@@ -1305,14 +1303,13 @@ function startLevel(idx){
    });
  }
  if(idx===4){
-   /* caixas longe da copa/tronco das árvores dos papagaios da
-      Fase 5: os pares que caíam bem embaixo do galho (a
-      plataforma estratégica nova empurrava um deles para cima
-      da árvore) mudam de trecho livre do convés, juntos e na
-      mesma altura de sempre, sem sumir nem ficar inalcançáveis
-      e sem cair em cima de plataforma, outra caixa ou inimigo */
-   var parZones=enemies.filter(function(e){return e.type==='papagaio';})
-     .map(function(e){return [e.baseX-46,e.treeX+150];});
+   /* caixas longe da patrulha das araras azuis da Fase 5: os pares
+      que caíam bem embaixo do rasante de bicada mudam de trecho
+      livre do convés, juntos e na mesma altura de sempre, sem
+      sumir nem ficar inalcançáveis e sem cair em cima de
+      plataforma, outra caixa ou inimigo */
+   var parZones=enemies.filter(function(e){return e.type==='arara';})
+     .map(function(e){return [e.baseX-120,e.baseX+e.w+120];});
    parZones.forEach(function(zone){
      var group=blocks.filter(function(b){
        return b.y<GROUND_Y-100&&b.x+b.w>zone[0]&&b.x<zone[1];});
@@ -1382,7 +1379,7 @@ function startLevel(idx){
  document.body.classList.remove('in-menu');
  document.getElementById('bossPanel').style.display='none';setFightHint(false);
  state='play';camX=0;camY=0;
- pendingStartToast=(idx===10?'Fase 11 • 🌊 A onda gigante te leva! Suba e desça na parede dela, desvie das pedras e do Tubarão! 🦈':(idx===9?'Fase 10 • 🪁 Voe na pipa gigante: suba, desça e desvie das nuvens e raios! ⛈️':(idx===8?'Fase 9 • ⛵ Pegue a bola, entregue ao golfinho e desvie do Peixe-boi Gigante com arpão! 🐋🔱':(idx===7?'Fase 8 • 🤿 Mergulhe com ← →, suba com Nadar, desça segurando Descer e acerte com arpão! 🐢🔱':(idx===5?'Fase 6 • 🏰 Suba em espiral ao redor do castelo de areia até o Eremita Casca-Dura no topo!':(idx===6?'Fase 7 • 🚤 Acelere com →, salte com o botão Saltar e desvie das pedras e boias! ⚡ Água-viva Choquinho':(idx===1?'Fase 2 • 🌊 Pule de pedra em pedra! Cuidado com os peixes 🐟':(idx===11?'Fase 12 • 🎅 Papai Noel na Praia • 💦 Pistola de água contra o carvão! 🔥 Seu Carvão':(idx===3?'Fase 4 • 🐶 Recupere os guarda-sóis 🌂 e ache o cachorrinho! 🦜 Papagaio na árvore joga frutinha!':(idx===4?'Fase 5 • 🏴‍☠️ Navio Pirata • 🦜 Papagaio na árvore do convés joga frutinha!':'Fase '+(idx+1)+' • '+lvl.icon+' '+lvl.name+'  •  ⚔️ '+lvl.boss))))))))));
+ pendingStartToast=(idx===10?'Fase 11 • 🌊 A onda gigante te leva! Suba e desça na parede dela, desvie das pedras e do Tubarão! 🦈':(idx===9?'Fase 10 • 🪁 Voe na pipa gigante: suba, desça e desvie das nuvens e raios! ⛈️':(idx===8?'Fase 9 • ⛵ Pegue a bola, entregue ao golfinho e desvie do Peixe-boi Gigante com arpão! 🐋🔱':(idx===7?'Fase 8 • 🤿 Mergulhe com ← →, suba com Nadar, desça segurando Descer e acerte com arpão! 🐢🔱':(idx===5?'Fase 6 • 🏰 Suba em espiral ao redor do castelo de areia até o Eremita Casca-Dura no topo!':(idx===6?'Fase 7 • 🚤 Acelere com →, salte com o botão Saltar e desvie das pedras e boias! ⚡ Água-viva Choquinho':(idx===1?'Fase 2 • 🌊 Pule de pedra em pedra! Cuidado com os peixes 🐟':(idx===11?'Fase 12 • 🎅 Papai Noel na Praia • 💦 Pistola de água contra o carvão! 🔥 Seu Carvão':(idx===3?'Fase 4 • 🐶 Recupere os guarda-sóis 🌂 e ache o cachorrinho! 🦜 Papagaio na árvore joga frutinha!':(idx===4?'Fase 5 • 🏴‍☠️ Navio Pirata • 🦜💙 Arara azul voando tenta te dar bicada! Saia da sombra dela!':'Fase '+(idx+1)+' • '+lvl.icon+' '+lvl.name+'  •  ⚔️ '+lvl.boss))))))))));
  showStory(idx); /* historinha da fase, jogo pausado até JOGAR */
  updateHUD();
 }
@@ -1963,6 +1960,7 @@ function damageEnemy(e,viaStomp,source){
    if(e.type==='eremitinha'){burst(e.x+26,e.y+26,'#f2d492',16);burst(e.x+26,e.y+26,'#f97316',8);floater(e.x+26,e.y-14,'💫🐚 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='caranguejo'||e.type==='carvaozinho'){burst(e.x+23,e.y+26,e.type==='carvaozinho'?'#f97316':(e.gray?'#9ca3af':'#fca5a5'),16);floater(e.x+23,e.y-14,'💫🦀 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='papagaio'){burst(e.x+23,e.y+22,'#22c55e',14);burst(e.x+23,e.y+22,'#facc15',9);burst(e.x+23,e.y+22,'#38bdf8',8);floater(e.x+23,e.y-14,'💫🦜 🐚+2');sfx('turtleDizzy');}
+   else if(e.type==='arara'){burst(e.x+26,e.y+21,'#2563eb',15);burst(e.x+26,e.y+21,'#facc15',9);burst(e.x+26,e.y+21,'#38bdf8',9);floater(e.x+26,e.y-14,'💫🦜💙 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='cachorrinho'){burst(e.x+27,e.y+24,'#d6a05a',14);burst(e.x+27,e.y+24,'#ffffff',7);floater(e.x+27,e.y-14,'💫🐶 🐚+2');sfx('yip');}
    else if(e.type==='lagartixa'){burst(e.x+28,e.y+22,'#84cc16',14);burst(e.x+28,e.y+26,'#e7c98a',10);floater(e.x+28,e.y-14,'💫🦎 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='siri'){burst(e.x+27,e.y+24,'#0284c7',16);burst(e.x+27,e.y+24,'#bae6fd',9);floater(e.x+27,e.y-14,'💫🦀💙 🐚+2');sfx('turtleDizzy');}
@@ -2621,8 +2619,9 @@ function update(dt){
      }
      e.y=e.baseY-Math.abs(Math.sin(e.t*13))*2.5;
    }
-   else if(e.type==='gaivota'&&e.swoop){
-     /* gaivota de rasante (Fases 3, 4 e 10): rasante com aviso. Voa em patrulha; com o
+   else if((e.type==='gaivota'||e.type==='arara')&&e.swoop){
+     /* gaivota de rasante (Fases 3, 4 e 10) e arara azul de
+        bicada (Fase 5, navio pirata): rasante com aviso. Voa em patrulha; com o
         herói perto, para, treme com a sombra marcando onde vai
         passar (0,78s de aviso), rasante até a altura do herói e
         volta para a patrulha. Não solta cocô: rasante é o golpe
@@ -2645,7 +2644,7 @@ function update(dt){
          e.targetY=levelIdx===9?clamp(p.y+12,e.baseY-170,e.baseY+170):undefined;
          e.face=e.targetX>=e.x+23?1:-1;sfx('fly');
          if(!e.hinted){e.hinted=true;
-           toast(levelIdx===9?'🕊️ Gaivota de rasante! Saia da sombra dela — suba ou desça a pipa!':'🕊️ Gaivota de rasante! Saia da sombra dela na areia!',2.2);}
+           toast(e.type==='arara'?'🦜💙 Arara azul de bicada! Saia da sombra dela no convés — sandalhada mira nela no ar 🩴':(levelIdx===9?'🕊️ Gaivota de rasante! Saia da sombra dela — suba ou desça a pipa!':'🕊️ Gaivota de rasante! Saia da sombra dela na areia!'),2.4);}
        }
      }else if(e.state==='warn'){
        e.x=patrolX;e.y=e.baseY-16+Math.sin(e.t*16)*3;e.warn=.78;
@@ -4814,8 +4813,8 @@ function drawPirateShip(){
  /* navio pirata inteiro (Fase 5), em coordenadas do mundo:
     mastros com velas e bandeira, cordas para subir, balaustrada,
     barris, canhões, baú do tesouro e rede de pesca no convés.
-    Sem papagaio decorativo no fundo: papagaio na Fase 5 é só o
-    inimigo na árvore do convés, para não confundir */
+    Sem papagaio no navio: na Fase 5 quem voa pelo convés é a
+    arara azul de bicada, para não confundir */
  var gy=GROUND_Y;
  /* balaustrada do convés, atrás do herói */
  ctx.strokeStyle='#6b3a16';ctx.lineCap='round';
@@ -4939,7 +4938,7 @@ function drawPirateShip(){
     cortiça, pesos embaixo e uma estrelinha presa nela (no lugar
     do antigo papagaio decorativo do fundo, a pedido do Alair:
     "tira o papagaio do fundo do cenário e coloca outra coisa
-    ali" — assim o único papagaio da fase é o inimigo na árvore) */
+    ali" — e hoje nem papagaio inimigo há no navio: é a arara azul) */
  [540,1900,3240].forEach(function(px4){
    if(px4<camX-110||px4>camX+VW+110)return;
    var sway4=Math.sin(time*2.2+px4)*3,topY=gy-82,botY=gy-8;
@@ -7786,6 +7785,90 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    }
    ctx.beginPath();ctx.moveTo(22,-22);ctx.lineTo(36,-19);ctx.stroke();
    if(kind==='pombo'&&variant!=='white'){ctx.fillStyle='#0ea5e9';ell(20,2,10,12,'#38bdf8');}
+ }else if(kind==='arara'){
+   /* ARARA AZUL voando (Fase 5, navio pirata; a frente é +x, o
+      desenho vira com e.face): corpo azul royal, peito dourado,
+      asas grandes azuis batendo, rabo longo azul descendo atrás,
+      carinha branca com listrinhas, bico grande curvo preto —
+      aberto no aviso e no rasante de bicada, fechado na patrulha.
+      Sem blindagem, mesmo tamanho de desafio dos outros voadores */
+   var araDizzy=variant==='dizzy',araWarn=variant==='warn'||warn>0,
+       araSwoop=variant==='swoop',
+       araFlap=Math.sin(t*(araSwoop?15:11))*(araSwoop?10:16),
+       araBob=Math.sin(t*5.2)*2;
+   /* rabo longo azul atrás, com pena dourada no meio */
+   ctx.lineCap='round';
+   ctx.strokeStyle='#1d4ed8';ctx.lineWidth=8;
+   ctx.beginPath();ctx.moveTo(-24,8+araBob);
+   ctx.quadraticCurveTo(-46,22+araBob,-58,42+araBob);ctx.stroke();
+   ctx.strokeStyle='#2563eb';ctx.lineWidth=6;
+   ctx.beginPath();ctx.moveTo(-20,12+araBob);
+   ctx.quadraticCurveTo(-38,28+araBob,-46,50+araBob);ctx.stroke();
+   ctx.strokeStyle='#facc15';ctx.lineWidth=4.6;
+   ctx.beginPath();ctx.moveTo(-16,13+araBob);
+   ctx.quadraticCurveTo(-30,28+araBob,-34,46+araBob);ctx.stroke();
+   /* asa de trás, mais escura */
+   ctx.fillStyle='#1e40af';ctx.beginPath();
+   ctx.moveTo(-4,-6+araBob);
+   ctx.quadraticCurveTo(-30,-34-araFlap+araBob,-52,-24-araFlap+araBob);
+   ctx.quadraticCurveTo(-34,-4+araBob,-8,4+araBob);
+   ctx.closePath();ctx.fill();
+   /* corpo azul com peito dourado */
+   ell(0,2+araBob,31,19,'#2563eb');
+   ell(10,9+araBob,20,12,'#facc15');
+   ell(-8,-8+araBob,13,6,'rgba(255,255,255,.4)');
+   /* asa da frente batendo, penas azuis em camadas */
+   ctx.fillStyle='#1d4ed8';ctx.beginPath();
+   ctx.moveTo(2,-8+araBob);
+   ctx.quadraticCurveTo(28,-42-araFlap+araBob,54,-30-araFlap+araBob);
+   ctx.quadraticCurveTo(36,-6+araBob,8,3+araBob);
+   ctx.closePath();ctx.fill();
+   ctx.fillStyle='#38bdf8';ctx.beginPath();
+   ctx.moveTo(4,-6+araBob);
+   ctx.quadraticCurveTo(24,-30-araFlap*.8+araBob,42,-22-araFlap*.8+araBob);
+   ctx.quadraticCurveTo(28,-4+araBob,8,1+araBob);
+   ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(30,64,175,.65)';ctx.lineWidth=2.2;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(10,-8+araBob);
+   ctx.quadraticCurveTo(28,-24-araFlap*.8+araBob,42,-22-araFlap*.8+araBob);ctx.stroke();
+   /* pezinhos cinza recolhidos no voo */
+   ctx.strokeStyle='#475569';ctx.lineWidth=4;
+   ctx.beginPath();ctx.moveTo(6,17+araBob);ctx.quadraticCurveTo(12,22+araBob,18,20+araBob);ctx.stroke();
+   /* cabeça azul, carinha branca com listrinhas pretas */
+   circ(28,-12+araBob,16,'#2563eb');
+   ell(35,-8+araBob,11,12,'#ffffff');
+   ctx.strokeStyle='rgba(15,23,42,.55)';ctx.lineWidth=1.8;
+   [-2,2,6].forEach(function(sy5){
+     ctx.beginPath();ctx.moveTo(29,-12+sy5+araBob);
+     ctx.quadraticCurveTo(35,-10+sy5+araBob,41,-12+sy5+araBob);ctx.stroke();});
+   ell(22,-21+araBob,8,5,'rgba(255,255,255,.45)');
+   /* bico grande curvo preto: aberto na bicada, fechado na patrulha */
+   var beakOpen=(araWarn||araSwoop)?7:0;
+   ctx.fillStyle='#1c1917';ctx.beginPath();
+   ctx.moveTo(41,-18+araBob);
+   ctx.quadraticCurveTo(60,-19+araBob,64,-7+araBob);
+   ctx.quadraticCurveTo(65,2+araBob,55,3+araBob);
+   ctx.quadraticCurveTo(58,-3+araBob,49,-2+araBob);
+   ctx.quadraticCurveTo(43,-1+araBob,40,-6+araBob);
+   ctx.closePath();ctx.fill();
+   ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(45,-15+araBob);
+   ctx.quadraticCurveTo(56,-15+araBob,61,-8+araBob);ctx.stroke();
+   ell(47,5+beakOpen+araBob,8,4.6,'#292524'); /* bico de baixo */
+   if(beakOpen)ell(50,1+araBob,7,3.6,'#7f1d1d'); /* boca aberta da bicada */
+   /* olho grande (X de tonto no combo) + sobrancelha brava */
+   if(araDizzy){
+     ctx.strokeStyle='#111';ctx.lineWidth=2.8;ctx.lineCap='round';
+     ctx.beginPath();
+     ctx.moveTo(28,-19+araBob);ctx.lineTo(36,-11+araBob);
+     ctx.moveTo(36,-19+araBob);ctx.lineTo(28,-11+araBob);ctx.stroke();
+   }else{
+     circ(32,-15+araBob,4.6,'#ffffff');circ(33,-15+araBob,2.7,'#111');
+     circ(34,-16.4+araBob,1.1,'#ffffff');
+     ctx.strokeStyle='#172554';ctx.lineWidth=3;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(25,-23+araBob);ctx.lineTo(38,-20+araBob);ctx.stroke();
+   }
+   ell(24,-3+araBob,5.4,3.8,'rgba(244,114,182,.65)');
  }else if(kind==='papagaio'){
    /* PAPAGAIO colorido pousado no galho (a frente é +x, o desenho
       vira com e.face): corpo verde em pé, barriga amarela, asa
@@ -8718,7 +8801,7 @@ function drawTurtle(e){
  }
  creatureOutline=false;
 }
-/* ÁRVORE do papagaio das Fases 4 e 5: cada papagaio tem a sua, desenhada
+/* ÁRVORE do papagaio da Fase 4: cada papagaio tem a sua, desenhada
    no cenário atrás de plataformas, blocos, coletáveis, inimigos e
    herói (nada fica escondido atrás dela e ela não bloqueia a
    passagem: tronco estreito no fundo, herói passa na frente).
@@ -9003,12 +9086,11 @@ function render(){
    ctx.translate(-(PUDDLE.x+PUDDLE.w-14),-(GROUND_Y-10));
    drawShellPickup(PUDDLE.x+PUDDLE.w-14,GROUND_Y-10,3);ctx.restore();
  }
- /* árvores dos papagaios das Fases 4 e 5, no fundo da cena:
+ /* árvores dos papagaios da Fase 4, no fundo da cena:
     desenhadas antes de plataformas, blocos, coletáveis, inimigos
     e herói, para nunca cobrir ninguém nem bloquear a passagem.
-    A árvore fica mesmo depois que o papagaio cai. Na Fase 5 ela
-    é desenhada logo depois do navio (abaixo), para o vaso-barril
-    ficar na frente da balaustrada do convés */
+    A árvore fica mesmo depois que o papagaio cai. Na Fase 5
+    (navio) não há papagaio nem árvore: quem voa é a arara azul */
  if(state!=='menu'&&levelIdx===3)enemies.forEach(function(e){
    if(e.type==='papagaio'&&e.treeX>camX-240&&e.treeX<camX+VW+240)drawParrotTree(e);
  });
@@ -9067,10 +9149,7 @@ function render(){
    }
    /* sem faixa de texto no meio da arena: o cenário é só do chefão */
  }else{
-   if(state!=='menu'&&levelIdx===4){drawPirateShip();
-     enemies.forEach(function(e){
-       if(e.type==='papagaio'&&e.treeX>camX-240&&e.treeX<camX+VW+240)drawParrotTree(e);
-     });}
+   if(state!=='menu'&&levelIdx===4)drawPirateShip();
    platforms.forEach(function(pl){
      if(pl.x+pl.w<camX-40||pl.x>camX+VW+40||pl.y<camY-140||pl.y>camY+VH+140)return;
      drawPlatformColinas(pl);
@@ -9286,8 +9365,8 @@ function render(){
      }
      else slopeShadow(cxE,groundYAt(cxE)+6,28,6,.3);
    }
-   if(e.type==='gaivota'||e.type==='pombo'){
-     /* sombra do voador colada na areia (inclinada na Fase 3); no
+   if(e.type==='gaivota'||e.type==='pombo'||e.type==='arara'){
+     /* sombra do voador colada na areia/convés (inclinada na Fase 3); no
         aviso do rasante ela marca onde a gaivota vai passar,
         pulsando — vale nas Fases 3 e 4 (na areia) e na Fase 10
         (no ar, na altura do voo que ela vai cruzar, já que na
@@ -9298,7 +9377,7 @@ function render(){
        drawSlopeEllipse(e.targetX,swFloor,34*swPulse,10*swPulse,'rgba(220,38,38,.4)','rgba(255,255,255,.95)',2.6);
        drawSlopeEllipse(e.targetX,swFloor,19*swPulse,6*swPulse,null,'rgba(220,38,38,.92)',2.4);
        if(e.state==='warn')emoji('❗',cxE,e.y-34+Math.sin(time*9)*4,26);
-     }else if(levelIdx===2||levelIdx===3)slopeShadow(cxE,groundYAt(cxE)+6,30,7,.26);
+     }else if(levelIdx===2||levelIdx===3||levelIdx===4)slopeShadow(cxE,groundYAt(cxE)+6,30,7,.26);
    }
    if(e.type==='cachorrinho')slopeShadow(cxE,GROUND_Y+6,30,6.5,.3);
    if(e.type==='lagartixa'){
@@ -9343,6 +9422,7 @@ function render(){
    else if(e.type==='eremitinha')enemyVariant=(e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'');
    else if(e.type==='carvaozinho')enemyVariant=e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null);
    else if(e.type==='papagaio')enemyVariant=e.dizzyT>0?'dizzy':null;
+   else if(e.type==='arara')enemyVariant=e.dizzyT>0?'dizzy':e.state;
    else if(e.type==='cachorrinho')enemyVariant=e.dizzyT>0?'dizzy':e.state;
    else if(e.type==='lagartixa')enemyVariant=e.squashT>0?'lunge':e.state;
    else if(e.type==='siri')enemyVariant=e.dizzyT>0?'dizzy':(e.cracked?'cracked':null);
