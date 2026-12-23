@@ -685,9 +685,9 @@ function maxHearts(){return 3+(allCoins?1:0)+(heartBonus?1:0)+(specialSuit?1:0);
    suitLevels fica só como registro do que já foi desbloqueado
    (ranking/tela final), sem vestir automaticamente no início */
 function enemyDefeated(e){
- if(!e||e.counted||e.hp>50||bossActive)return;
+ if(!e||e.counted||e.hp>50||e.type==='pinauna')return; /* pinauna nunca entra na conta */
  e.counted=true;enemiesDown++;
- if(!specialSuit&&enemiesTotal>0&&enemiesDown>=enemiesTotal&&state==='play'){
+ if(!specialSuit&&enemiesTotal>0&&enemiesDown>=enemiesTotal){
   specialSuit=true;suitLevels[levelIdx]=true;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;
   player.hp=maxHearts();player.invuln=Math.max(player.invuln,3.2);
   suitShowT=2.8;shake=Math.max(shake,5);
@@ -1765,7 +1765,7 @@ function startLevel(idx){
  specialSuit=false;
  /* inimigos derrotáveis da fase (pedra/boia/redemoinho/ventania são
     obstáculos indestrutíveis e não entram na conta da roupa especial) */
- enemiesTotal=enemies.filter(function(e){return e.hp<=50;}).length;
+ enemiesTotal=enemies.filter(function(e){return e.hp<=50&&e.type!=='pinauna';}).length; /* pinauna NAO conta como inimigo da roupa especial (relato do Alair) */
  enemiesDown=0;
  player.hp=maxHearts();
  document.getElementById('powerIcon').textContent=lvl.power;
@@ -13068,6 +13068,91 @@ setInterval(function(){
  }catch(e){}
 },600);
 window.__guardiaoGaleria={unlock:unlock,unlockBoss:unlockBoss,data:function(){return data;},renderGallery:renderGallery,renderAch:renderAch};
+})();
+</script>
+
+
+<!-- PINAUNA_ROUPA_ESPECIAL_V1: pinauna fora da conta + aviso/marcador dos inimigos que faltam (relato do Alair) -->
+<script>
+(function(){
+'use strict';
+if(window.__pinaunaRoupaV1)return;window.__pinaunaRoupaV1=true;
+var LANG_ORDER=['pt','en','es','it','de','ru','zh','ja'];
+function lang(){try{return (window.__guardiaoI18n&&window.__guardiaoI18n.lang)||'pt';}catch(e){return 'pt';}}
+var MSG={
+ one:['⚔️ Falta 1 inimigo para a roupa especial — a pinaúna não conta! 🦔','⚔️ 1 enemy left for the special outfit — the sea urchin does not count! 🦔','⚔️ Falta 1 enemigo para el traje especial: ¡el erizo no cuenta! 🦔','⚔️ Manca 1 nemico per la tuta speciale: il riccio non conta! 🦔','⚔️ Noch 1 Gegner für den Spezialanzug — der Seeigel zählt nicht! 🦔','⚔️ Остался 1 враг до особого костюма — морской ёж не считается! 🦔','⚔️ 还差1个敌人就能穿特殊服装——海胆不算！🦔','⚔️ スペシャルスーツまであと敵1体——ウニは数に入らないよ！🦔'],
+ many:['⚔️ Faltam {n} inimigos para a roupa especial — a pinaúna não conta! 🦔','⚔️ {n} enemies left for the special outfit — the sea urchin does not count! 🦔','⚔️ Faltan {n} enemigos para el traje especial: ¡el erizo no cuenta! 🦔','⚔️ Mancano {n} nemici per la tuta speciale: il riccio non conta! 🦔','⚔️ Noch {n} Gegner für den Spezialanzug — der Seeigel zählt nicht! 🦔','⚔️ Осталось врагов до особого костюма: {n} — морской ёж не считается! 🦔','⚔️ 还差{n}个敌人就能穿特殊服装——海胆不算！🦔','⚔️ スペシャルスーツまであと敵{n}体——ウニは数に入らないよ！🦔']
+};
+function msg(n){var i=LANG_ORDER.indexOf(lang());if(i<0)i=0;return (n===1?MSG.one[i]:MSG.many[i].replace('{n}',n));}
+function remaining(){
+ if(typeof enemies==='undefined'||typeof enemiesTotal==='undefined'||!enemiesTotal)return[];
+ return enemies.filter(function(e){return e.alive&&e.hp<=50&&e.type!=='pinauna'&&!e.counted;});
+}
+var warnedLevel=-1,warnedCount=-1;
+if(typeof startLevel==='function'){
+ var origStart=startLevel;
+ startLevel=function(idx){var r=origStart.apply(this,arguments);warnedLevel=-1;warnedCount=-1;return r;};
+}
+setInterval(function(){
+ try{
+  if(typeof state==='undefined'||state!=='play'||typeof player==='undefined'||!player)return;
+  /* rechecagem: completou a conta, veste na hora (nenhum estado trava) */
+  if(!specialSuit&&enemiesTotal>0&&enemiesDown>=enemiesTotal&&typeof enemyDefeated==='function'){
+   specialSuit=true;suitLevels[levelIdx]=true;player.flyT=FLY_MAX;
+   player.hp=maxHearts();player.invuln=Math.max(player.invuln,3.2);
+   suitShowT=2.8;shake=Math.max(shake,5);sfx('win');sfx('power');
+   burst(player.x+19,player.y+26,'#38bdf8',22);updateHUD();return;
+  }
+  if(specialSuit||bossActive||winTimer>=0)return;
+  var left=remaining();
+  if(!left.length)return;
+  /* perto do fim da fase (antes da mae/chefao): avisa quantos faltam,
+     para nao entrar na arena e perder a roupa especial da tentativa */
+  if(player.x>WORLD_W-1750&&(warnedLevel!==levelIdx||warnedCount!==left.length)){
+   warnedLevel=levelIdx;warnedCount=left.length;
+   toast(msg(left.length),3.6);
+  }
+ }catch(e){}
+},500);
+/* marcador ⚔️ pulando em cima dos ultimos inimigos que faltam (<=4),
+   com seta na borda da tela se ele ficou para tras: a pinauna nunca
+   ganha marcador, porque ela nao conta */
+if(typeof render==='function'){
+ var origRender=render;
+ render=function(){
+  var r=origRender.apply(this,arguments);
+  try{
+   if(state==='play'&&!specialSuit&&!bossActive&&enemiesTotal>0){
+    var left=remaining();
+    if(left.length&&left.length<=4){
+     var bob=Math.sin(time*5)*5;
+     left.forEach(function(e){
+      var sx=e.x+e.w/2-camX,sy=e.y-camY-26+bob;
+      ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+      if(sx<-30||sx>VW+30){
+       var ex=sx<-30?34:VW-34;
+       ctx.font='900 30px "Baloo 2",sans-serif';
+       ctx.fillStyle='rgba(8,47,73,.78)';
+       ctx.beginPath();ctx.arc(ex,120,26,0,7);ctx.fill();
+       ctx.strokeStyle='#facc15';ctx.lineWidth=3;ctx.stroke();
+       ctx.fillStyle='#fff';ctx.fillText(sx<-30?'◀':'▶',ex,122);
+       ctx.font='900 19px "Baloo 2",sans-serif';ctx.fillText('⚔️',ex,92);
+      }else{
+       ctx.font='900 27px "Baloo 2",sans-serif';
+       ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;
+       ctx.fillText('⚔️',sx,sy);
+       ctx.fillStyle='#facc15';
+       ctx.beginPath();ctx.moveTo(sx-8,sy+16);ctx.lineTo(sx+8,sy+16);ctx.lineTo(sx,sy+28);ctx.closePath();ctx.fill();
+      }
+      ctx.restore();
+     });
+    }
+   }
+  }catch(e){}
+  return r;
+ };
+}
+window.__pinaunaRoupa={remaining:remaining,msg:msg};
 })();
 </script>
 
