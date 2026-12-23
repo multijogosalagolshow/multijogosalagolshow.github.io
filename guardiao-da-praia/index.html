@@ -417,6 +417,58 @@ function bossSound(l,attack){if(!soundOn)return;ensureAudio();if(!audioCtx)retur
  seq.forEach(function(f,i){tone(f,attack?.16:.26,(l.bossKind==='nuvem'||l.bossKind==='carvao')?'sawtooth':'triangle',.13,i*(attack?.09:.16),attack?f*.7:null);});
  if(l.bossKind==='nuvem'&&!attack)tone(60,.7,'sawtooth',.16,.1,35);}
 
+/* ===== Música básica por fase (pedido do Alair) =====
+   Melodia simples gerada no próprio jogo, sem arquivo externo:
+   cada fase tem andamento, timbre e melodia do seu tema, em loop
+   e volume baixo para não cobrir efeitos nem avisos. No chefão a
+   mesma música acelera e fica mais tensa. Só toca depois da
+   primeira interação (o navegador exige) e o botão ♪ Som
+   liga/desliga música e efeitos juntos. */
+var MUSIC=[
+ /* 1 Praia da Barra: ensolarada */ {bpm:112,root:261.63,wave:'triangle',vol:.034,mel:[0,null,4,null,7,null,4,null,9,null,7,null,4,2,0,null],bass:[0,7,9,7]},
+ /* 2 Maré Alta: balanço de onda */ {bpm:92,root:293.66,wave:'sine',vol:.04,mel:[0,4,7,11,7,4,2,4,0,4,7,11,12,11,7,4],bass:[0,7,5,7]},
+ /* 3 Calor da Zorra: quente e animada */ {bpm:132,root:329.63,wave:'square',vol:.016,mel:[0,0,7,0,9,7,4,7,0,0,7,0,12,11,9,7],bass:[0,0,7,7]},
+ /* 4 Guarda-Sóis: brincalhona */ {bpm:118,root:392,wave:'triangle',vol:.032,mel:[0,null,7,null,4,null,9,null,7,null,4,null,2,4,0,null],bass:[0,9,5,7]},
+ /* 5 Navio Pirata: clima pirata */ {bpm:104,root:220,wave:'triangle',vol:.036,mel:[0,null,3,null,7,null,12,null,10,null,7,null,3,2,0,null],bass:[0,0,8,7]},
+ /* 6 Jet Ski: rápida */ {bpm:148,root:293.66,wave:'triangle',vol:.03,mel:[0,7,12,7,0,7,12,14,12,7,9,7,4,2,0,null],bass:[0,0,7,7]},
+ /* 7 Castelo de Areia: subida */ {bpm:100,root:261.63,wave:'triangle',vol:.034,mel:[0,2,4,7,9,7,4,2,4,7,9,12,11,9,7,4],bass:[0,5,9,7]},
+ /* 8 Subaquático: calma e borbulhante */ {bpm:72,root:220,wave:'sine',vol:.042,mel:[0,null,null,7,null,null,4,null,null,9,null,null,7,null,4,null],bass:[0,9,5,7],sparkle:true},
+ /* 9 Mar Aberto: ampla */ {bpm:96,root:261.63,wave:'triangle',vol:.034,mel:[0,null,7,null,12,null,7,null,9,null,7,null,4,2,0,null],bass:[0,7,9,7]},
+ /* 10 Tempestade: tensa */ {bpm:124,root:196,wave:'sawtooth',vol:.018,mel:[0,null,0,6,null,0,null,3,null,0,null,6,5,3,2,null],bass:[0,0,6,3]},
+ /* 11 Surf é Vida: energia de surfe */ {bpm:128,root:329.63,wave:'triangle',vol:.032,mel:[0,4,7,12,11,7,9,12,0,4,7,12,14,12,11,7],bass:[0,7,9,11]},
+ /* 12 Meu Território: final */ {bpm:116,root:261.63,wave:'triangle',vol:.036,mel:[0,null,4,7,12,null,11,9,7,null,9,11,12,null,7,0],bass:[0,5,7,0]}
+];
+var musicKey='',musicStep=0,musicNext=0;
+function musicTone(freq,when,dur,type,vol){
+ var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type;o.frequency.setValueAtTime(freq,when);
+ g.gain.setValueAtTime(.0001,when);
+ g.gain.exponentialRampToValueAtTime(vol,when+.015);
+ g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+ o.connect(g);g.connect(audioCtx.destination);
+ o.start(when);o.stop(when+dur+.03);
+}
+function musicTick(){
+ if(!soundOn||!audioCtx||audioCtx.state!=='running'||typeof state==='undefined'||state!=='play'||storyOpen||bossIntroOpen){musicKey='';return;}
+ var boss=bossActive,key=levelIdx+(boss?'-chefe':'');
+ if(key!==musicKey){musicKey=key;musicStep=0;musicNext=audioCtx.currentTime+.06;}
+ var tr=MUSIC[levelIdx];if(!tr)return;
+ var bpm=boss?tr.bpm*1.18:tr.bpm,stepDur=60/bpm/2;
+ while(musicNext<audioCtx.currentTime+.22){
+  var s=musicStep%16,when=Math.max(musicNext,audioCtx.currentTime+.01);
+  var semi=tr.mel[s];
+  if(semi!==null&&semi!==undefined)
+   musicTone(tr.root*Math.pow(2,semi/12),when,stepDur*1.7,boss?'sawtooth':tr.wave,boss?.02:tr.vol);
+  if(s%4===0||(boss&&s%2===0)){
+   var b=tr.bass[Math.floor(s/4)%4];
+   musicTone(tr.root/2*Math.pow(2,b/12),when,stepDur*3.4,'triangle',boss?.034:.028);
+  }
+  if(tr.sparkle&&s%8===4)musicTone(1174.66,when,.18,'sine',.012);
+  musicStep++;musicNext+=stepDur;
+ }
+}
+setInterval(musicTick,90);
+
 var state='intro',levelIdx=0,lvl=LEVELS[0],time=0,camX=0,camY=0,shake=0;
 var CASTLE_ARENA_Y=-4044,CASTLE_MID_Y=-1740; /* Fase 7: topo e meio do castelo */
 var player,enemies=[],pickups=[],blocks=[],platforms=[],shots=[],eshots=[],particles=[],floaters=[];
@@ -1515,7 +1567,7 @@ document.querySelectorAll('.pad-btn').forEach(function(btn){
 var keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',ArrowDown:'down',KeyS:'down',Space:'jump',KeyZ:'punch',KeyX:'sandal',KeyC:'power'};
 window.addEventListener('keydown',function(e){if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;if((storyOpen||bossIntroOpen)&&(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space')){e.preventDefault();if(bossIntroOpen)dismissBossIntro();else dismissStory();return;}var k=keyMap[e.code];if(!k)return;e.preventDefault();ensureAudio();if(!keys[k]&&!e.repeat)pressed[k]=true;keys[k]=true;});
 window.addEventListener('keyup',function(e){var k=keyMap[e.code];if(k)keys[k]=false;});
-document.getElementById('soundBtn').addEventListener('click',function(){soundOn=!soundOn;this.textContent=soundOn?'♪ Som ✓':'♪ Som ✕';if(soundOn){ensureAudio();sfx('coin');}});
+document.getElementById('soundBtn').addEventListener('click',function(){soundOn=!soundOn;this.textContent=soundOn?'♪ Som ✓':'♪ Som ✕';musicKey='';if(soundOn){ensureAudio();sfx('coin');}});
 document.getElementById('restartBtn').addEventListener('click',function(){if(state!=='menu')startLevel(levelIdx);});
 function goMenu(){if(typeof savePendingPhaseRecord==='function')savePendingPhaseRecord(true);menuRankPhase=levelIdx;state='menu';camY=0;bossActive=false;specialSuit=false;suitShowT=0;storyOpen=false;pendingStartToast=null;bossIntroOpen=false;pendingBossToast=null;document.getElementById('storyOverlay').classList.remove('show');document.getElementById('bossIntroOverlay').classList.remove('show');document.getElementById('winOverlay').classList.remove('show');document.getElementById('loseOverlay').classList.remove('show');document.getElementById('menu').classList.add('show');document.body.classList.add('in-menu');document.getElementById('bossPanel').style.display='none';setFightHint(false);}
 document.getElementById('menuBtn').addEventListener('click',goMenu);
