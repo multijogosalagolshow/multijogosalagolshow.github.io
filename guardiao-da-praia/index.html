@@ -309,6 +309,28 @@ var LEVELS=[
 {name:"Papai Noel na Praia",icon:"🎅",boss:"Seu Carvão",bossKind:"carvao",mode:"terra",power:"💦",powerName:"Água",enemies:["carvaozinho","caranguejo"],sky:["#172f7a","#38bdf8"],sea:"#155e75",ground:"#f6d78a",ground2:"#d9a441",accent:"#dc2626",decor:"natal",accessory:"gorro",notes:[262,262,330,262],atk:[300,220]}];
 var GROUND_Y=472,WORLD_W=9450;
 var LEVEL_W=[9450,9450,9450,9450,9450,9450,10200,9450,10200,10200,10200,9450];
+/* Fase 3 (Picolé Gigante): ladeira de areia no meio da fase, subindo
+   e descendo, e subida final até a arena do chefão lá no alto.
+   Mesmo tamanho de fase (9450) e mesma distância até o chefão:
+   só o chão muda de altura. Perfil suave (smoothstep, sem degrau
+   nem buraco): calçada plana até 2450, sobe até o patamar do meio
+   (332), desce para o vale (422) e sobe de novo até o patamar alto
+   da arena (322) do 7900 até o fim. Nas outras fases o chão é o
+   GROUND_Y de sempre: a ladeira não vaza para nenhuma outra. */
+var PHASE3_PROFILE=[[0,472],[2450,472],[4150,332],[4750,332],[6100,422],[6800,422],[7900,322],[9450,322]];
+function groundYAt(x,idx){
+ if((idx===undefined?levelIdx:idx)!==2)return GROUND_Y;
+ if(x<=PHASE3_PROFILE[0][0])return PHASE3_PROFILE[0][1];
+ for(var i=1;i<PHASE3_PROFILE.length;i++){
+  var a=PHASE3_PROFILE[i-1],b=PHASE3_PROFILE[i];
+  if(x<=b[0]){var t=(x-a[0])/(b[0]-a[0]);t=t*t*(3-2*t);
+   return a[1]+(b[1]-a[1])*t;}
+ }
+ return PHASE3_PROFILE[PHASE3_PROFILE.length-1][1];
+}
+function groundSlopeAt(x,idx){
+ return (groundYAt(x+24,idx)-groundYAt(x-24,idx))/48;
+}
 /* poça de água do mar no meio da Fase 1: dentro dela o herói anda lento */
 var PUDDLE={x:1760,w:540};
 var puddleHint=false,lastEnemyShotAt=-9;
@@ -445,7 +467,7 @@ function toast(msg,secs){var el=document.getElementById('toast');el.textContent=
 var STORIES=[
 'O sol nasceu na Barra e os guarda-sóis já estão abertos no calçadão. Mas a Gaivota Bicuda quer tomar a praia: proteja todo mundo, herói!',
 'A maré subiu e cobriu a areia, deixando só as pedras perto do Forte de São Marcelo. Pule de pedra em pedra: o Peixe Pula-Pula está esperando no mar aberto!',
-'O calor apertou na calçada do Elevador Lacerda e do Mercado Modelo. O Picolé Gigante derreteu de raiva e quer gelar a cidade inteira!',
+'O calor apertou na calçada do Elevador Lacerda e do Mercado Modelo. Suba a ladeira de areia: o Picolé Gigante derreteu de raiva e espera lá no alto querendo gelar a cidade inteira!',
 'O vento espalhou os guarda-sóis da praia e o cachorrinho se perdeu perto do quiosque. Recupere os guarda-sóis e ache o amiguinho antes do Cachorro Grande!',
 'Um navio pirata ancorou na praia e a tripulação de macaquinhos fez bagunça no convés. Suba a bordo e encare o Capitão Macaco!',
 'Alguém levantou um castelo de areia gigante na beira do mar. Suba em espiral até o topo, onde o Eremita Casca-Dura espera lá em cima!',
@@ -648,18 +670,23 @@ function startLevel(idx){
  });
  if(idx===2){
    /* regra do Alair: caranguejo ROSA sempre no CHÃO (areia), nunca em
-      plataforma; caranguejo CINZA fica em PLATAFORMA. Os 7 rosas vão
+      plataforma; caranguejo CINZA fica em PLATAFORMA. Os 5 rosas vão
       para a areia, bem espaçados e alternando com os cinzas, sem
       juntar com outro inimigo nem fechar a passagem (dá para passar
       por cima pulando ou encarar no soco); os 6 cinzas nascem
       marcados para plataforma e o remanejamento das plataformas
       estratégicas abaixo coloca cada um na sua plataforma (centros
       1400, 2600, 3800, 5000, 6200 e 7400), na pontinha dela, com o
-      resto da plataforma livre para pousar. Quantidades mantidas:
-      7 rosas no chão + 6 cinzas em plataforma */
+      resto da plataforma livre para pousar. Com a ladeira e os 2
+      voadores novos (gaivota de rasante na subida e pombo branco no
+      vale, adicionados depois do filtro de aglomerado), saíram 2
+      rosas repetidos (os de 3200 e 6800, justamente onde entram os
+      voadores) para a fase não ficar cheia nem injusta: total igual
+      ao de antes, 14 inimigos (5 rosas no chão + 6 cinzas em
+      plataforma + 1 eremitinha + 2 voadores) */
    enemies=enemies.filter(function(e){return e.type!=='caranguejo';});
-   [800,2000,3200,4300,5600,6800,8000].forEach(function(px2,k){
-     enemies.push({x:px2,y:GROUND_Y-40,w:46,h:40,type:'caranguejo',hp:1,baseX:px2,baseY:GROUND_Y-40,t:k*1.7,shootT:1.6+k*.35,warn:0,alive:true,gray:false,pink:true,rot:0,leap:0,face:-1});
+   [800,2000,4300,5600,8000].forEach(function(px2,k){
+     enemies.push({x:px2,y:groundYAt(px2+23,2)-40,w:46,h:40,type:'caranguejo',hp:1,baseX:px2,baseY:groundYAt(px2+23,2)-40,t:k*1.7,shootT:1.6+k*.35,warn:0,alive:true,gray:false,pink:true,rot:0,leap:0,face:-1});
    });
    [1,4,7,10,13,16].forEach(function(pi,k){
      var pl=platforms[pi];if(!pl)return;
@@ -966,13 +993,15 @@ function startLevel(idx){
    var addStrat=function(cx){
      if(cx<470||cx>WORLD_W-1080)return;
      if(strat.some(function(pl){return Math.abs(pl.x+pl.w/2-cx)<430;}))return;
-     strat.push({x:cx-90,y:GROUND_Y-158,w:180,h:20,strategic:true});
+     strat.push({x:cx-90,y:(idx===2?groundYAt(cx,2):GROUND_Y)-158,w:180,h:20,strategic:true});
    };
    enemies.filter(function(e){return e.type==='gaivota'||e.type==='macaquinho';})
      .sort(function(a,b){return a.baseX-b.baseX;})
      .forEach(function(e){addStrat(e.baseX+e.w/2-150);});
    /* Fase 3: 6 plataformas estratégicas, uma para cada caranguejo
-      cinza (rosa fica no chão, entre uma plataforma e outra) */
+      cinza (rosa fica no chão, entre uma plataforma e outra); na
+      subida da ladeira elas acompanham a altura do chão (158px
+      acima da areia inclinada, mesma altura de sempre) */
    if(idx===2)[1400,2600,3800,5000,6200,7400].forEach(addStrat);
    if(idx===3)[1500,3100,4700,6200,7600].forEach(addStrat);
    if(idx===11)[1600,3400,5200,7000].forEach(addStrat);
@@ -1028,6 +1057,19 @@ function startLevel(idx){
    });
    enemies=kept;
  })();
+ /* Fase 3: inimigos voadores novos, poucos e espaçados (1 gaivota
+    de rasante na subida da ladeira e 1 pombo branco no vale, só
+    soltando cocô, sem rasante), para a sandalhada mirar no ar.
+    Entram depois do filtro de aglomerado, nos vãos abertos pela
+    saída dos 2 rosas repetidos, longe da arena do Picolé. */
+ if(idx===2){
+   enemies.push({x:3500,y:groundYAt(3523,2)-205,w:46,h:40,type:'gaivota',hp:1,
+     baseX:3500,baseY:groundYAt(3523,2)-205,t:1.1,shootT:999,warn:0,alive:true,
+     rot:0,leap:0,face:-1,swoop:true,state:'fly',stateT:1.8});
+   enemies.push({x:6550,y:groundYAt(6573,2)-205,w:46,h:40,type:'pombo',hp:1,
+     baseX:6550,baseY:groundYAt(6573,2)-205,t:2.6,shootT:2.4,warn:0,alive:true,
+     rot:0,leap:0,face:-1,white:true});
+ }
  /* regra do Alair: inimigo que JOGA coisa fica em cima de plataforma
     própria da fase; se a fase não tiver plataforma adequada, fica no
     chão. Conferência do capítulo: caranguejo cinza já fica em
@@ -1094,6 +1136,21 @@ function startLevel(idx){
      b.x=fx2;b.y=GROUND_Y-186;return true;
    });
  }
+ /* Fase 3: caixas e coletáveis do chão assentados na ladeira (mesma
+    altura de sempre em relação ao chão: caixa 186px acima da areia,
+    conchinha 44px, coração 118px); os de plataforma estratégica
+    ficam onde estão, alcançáveis pulando da areia inclinada. */
+ if(idx===2){
+   blocks.forEach(function(b){b.y=groundYAt(b.x+b.w/2,2)-186;});
+   pickups.forEach(function(pk){
+     if(pk.kind==='heart'){pk.y=groundYAt(pk.x,2)-118;return;}
+     if(pk.kind!=='shell'&&pk.kind!=='star')return;
+     var onPlat=platforms.some(function(pl){
+       return pk.x>pl.x-8&&pk.x<pl.x+pl.w+8&&
+         (Math.abs(pk.y-(pl.y-42))<26||Math.abs(pk.y-(pl.y-54))<26);});
+     if(!onPlat)pk.y=groundYAt(pk.x,2)-44;
+   });
+ }
  /* moedas da fase (conchinhas 🐚 colocadas no caminho): pegar TODAS
     dá +1 coração (fica com 4) e ele renasce sempre com 4 nessa fase;
     se também já pegou o coração extra da fase, os bônus somam e ele
@@ -1127,6 +1184,9 @@ function setFightHint(on,text){var h=document.getElementById('fightHint');if(h){
 function spawnBoss(){
  var hp=6+Math.floor(levelIdx/2);
  boss={x:WORLD_W-340,y:GROUND_Y-160,w:135,h:125,kind:lvl.bossKind,hp:hp,maxHp:hp,t:0,atkT:1.55,warn:0,invuln:0,flash:0,recover:0,needAtk:false,needAtkT:0,baseX:WORLD_W-340,baseY:GROUND_Y-160,restT:0,state:'idle',stateT:1.7,dir:-1,nextAtk:'dig',hinted:false,rot:0,face:-1};
+ if(levelIdx===2){ /* Picolé Gigante no alto da ladeira: mesma arena,
+    mesma luta, só o chão da arena é o patamar alto (322) */
+  boss.y=groundYAt(boss.x+boss.w/2)-160;boss.baseY=boss.y;}
  if(levelIdx===5){ /* Eremita Casca-Dura nasce do lado oposto do herói, na arena limpa:
     nenhum inimigo extra nem tiro velho atrapalha a luta */
   enemies.forEach(function(e){e.alive=false;});eshots=[];
@@ -1251,13 +1311,13 @@ function respawnAtBoss(){
  else if(levelIdx===8){player.x=WORLD_W-880;player.y=GROUND_Y-130;if(f9)f9.stage='peixeboi';}
  else if(levelIdx===9){player.x=WORLD_W-880;player.y=210;}
  else if(levelIdx===10){player.x=WORLD_W-880;player.y=GROUND_Y-150;}
- else{player.x=WORLD_W-880;player.y=GROUND_Y-64;}
+ else{player.x=WORLD_W-880;player.y=groundYAt(WORLD_W-880+19)-64;}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;
  player.onGround=true;player.punchT=0;player.punchStep=0;player.comboT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
- camY=levelIdx===5?CASTLE_ARENA_Y-340:0;
+ camY=levelIdx===5?CASTLE_ARENA_Y-340:(levelIdx===2?groundYAt(player.x+19)-GROUND_Y:0);
  spawnBoss(); /* chefão novinho, vida cheia */
  burst(player.x+19,player.y+30,'#fde047',16);
  updateHUD();
@@ -1273,13 +1333,13 @@ function respawnAtCheckpoint(){
    player.x=best.x+best.w/2-19;player.y=best.y-64;player.safeX=player.x;player.safeY=player.y;
  }
  else{player.x=checkpointX;
-   player.y=levelIdx===7?225:(levelIdx===9?210:(levelIdx===8?GROUND_Y-130:(levelIdx===10?GROUND_Y-150:GROUND_Y-64)));}
+   player.y=levelIdx===7?225:(levelIdx===9?210:(levelIdx===8?GROUND_Y-130:(levelIdx===10?GROUND_Y-150:(levelIdx===2?groundYAt(checkpointX+19)-64:GROUND_Y-64))));}
  player.vx=0;player.vy=0;player.face=1;player.hp=maxHearts();player.invuln=2;player.onGround=true;
  player.punchT=0;player.punchStep=0;player.comboT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
  camX=levelIdx===5?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
- camY=levelIdx===5?clamp(player.y-VH*.58,CASTLE_ARENA_Y-340,0):0;
+ camY=levelIdx===5?clamp(player.y-VH*.58,CASTLE_ARENA_Y-340,0):(levelIdx===2?groundYAt(player.x+19)-GROUND_Y:0);
  burst(player.x+19,player.y+30,'#4ade80',14);updateHUD();
 }
 document.getElementById('retryBtn').addEventListener('click',function(){
@@ -1828,7 +1888,12 @@ function update(dt){
  if(levelIdx===10){p.y=clamp(p.y,272,GROUND_Y-p.h-8);
    if(!bossActive&&winTimer<0)p.vx=Math.max(p.vx,120); /* a onda leva para frente, mas dá para frear com ← e esquivar */}
  p.onGround=false;
- if(levelIdx!==1&&levelIdx!==8&&levelIdx!==9&&levelIdx!==10&&lvl.mode!=='agua'&&p.y+p.h>=GROUND_Y){p.y=GROUND_Y-p.h;p.vy=0;p.onGround=true;}
+ if(levelIdx===2){ /* ladeira da Fase 3: assenta na areia inclinada
+    subindo e descendo, sem flutuar nem travar; só pousa vindo de
+    cima (prevBottom perto do chão), para não grudar por baixo */
+   var slopeY=groundYAt(p.x+19);
+   if(p.vy>=0&&prevBottom<=slopeY+24&&p.y+p.h>=slopeY){p.y=slopeY-p.h;p.vy=0;p.onGround=true;}
+ }else if(levelIdx!==1&&levelIdx!==8&&levelIdx!==9&&levelIdx!==10&&lvl.mode!=='agua'&&p.y+p.h>=GROUND_Y){p.y=GROUND_Y-p.h;p.vy=0;p.onGround=true;}
  if(p.vy>=0)platforms.forEach(function(pl){
    if(p.x+p.w>pl.x+4&&p.x<pl.x+pl.w-4&&prevBottom<=pl.y+12&&p.y+p.h>=pl.y){
      p.y=pl.y-p.h;p.vy=0;p.onGround=true;
@@ -2132,6 +2197,7 @@ function update(dt){
        color:s.kind==='agua'?(Math.random()<.5?'#38bdf8':'#ffffff'):(s.kind==='arpao'?(Math.random()<.5?'#e0f2fe':'#ffffff'):(Math.random()<.5?'#fde047':'#ffffff')),r:2.4+Math.random()*2.6});}
    s.x+=s.vx*dt;s.y+=s.vy*dt;if(s.grav)s.vy+=s.grav*dt;s.spin+=dt*13;
    if(s.life<=0||s.x<camX-80||s.x>camX+VW+120)return false;
+   if(levelIdx===2&&s.y>groundYAt(s.x)-6){burst(s.x,groundYAt(s.x)-10,'#fde047',8);return false;}
    if(s.kind==='agua'){ /* o jato apaga carvão quente no caminho */
      var apagou=false;
      eshots=eshots.filter(function(q){
@@ -2168,6 +2234,9 @@ function update(dt){
       ou poder) mata ele */
      e.dizzyT-=dt;e.warn=0;
      e.x+=stepKnockback(e,dt);clampKnockbackPos(e); /* empurrão do gancho desliza mesmo tonto */
+     if(e.onPlatform)e.y=e.onPlatform.y-e.h;
+     else if(e.type==='caranguejo'||e.type==='eremitinha')
+       e.y=(e.floorY!==undefined?e.floorY:groundYAt(e.x+e.w/2))-e.h;
      if(overlap(p,e)&&p.vy>110&&p.y+p.h-e.y<36){
        if(((e.type==='caranguejo'&&e.pink)||e.type==='eremitinha')&&!specialSuit){ /* pisão no inimigo de escudo tonto: fura igual, não mata nem fura o escudo */
          hurtPlayer(e.x+e.w/2);p.vy=Math.min(p.vy,-320);
@@ -2185,10 +2254,54 @@ function update(dt){
    else if(e.type==='caranguejo'&&e.onPlatform){e.x=e.baseX+Math.sin(e.t*1.15)*(e.patrol||30);e.y=e.onPlatform.y-40-Math.abs(Math.sin(e.t*5))*3;}
    else if(e.type==='carvaozinho'&&e.onPlatform){ /* caranguejo preto na plataforma dele: patrulha curta sem sair dela, jogando carvão com o mesmo aviso e ritmo */e.x=e.baseX+Math.sin(e.t*1.7)*(e.patrol||26);e.y=e.onPlatform.y-40-Math.abs(Math.sin(e.t*6))*3;}
    else if(e.type==='carvaozinho'){e.x=e.baseX+Math.sin(e.t*1.7)*76;e.y=GROUND_Y-40-Math.abs(Math.sin(e.t*6))*3;}
-   else if(e.type==='caranguejo'){e.x=e.baseX+Math.sin(e.t*1.45)*70;e.y=GROUND_Y-40-Math.abs(Math.sin(e.t*5))*4;}
+   else if(e.type==='caranguejo'){e.x=e.baseX+Math.sin(e.t*1.45)*70;e.y=groundYAt(e.x+23)-40-Math.abs(Math.sin(e.t*5))*4;}
    else if(e.type==='eremitinha'){ /* eremitinha anda devagarinho no chão (areia ou patamar do castelo), concha-escudo nas costas */
      e.x=e.baseX+Math.sin(e.t*.95)*(e.patrol||45);
-     e.y=(e.floorY!==undefined?e.floorY:GROUND_Y)-44-Math.abs(Math.sin(e.t*4.2))*2.5;}
+     e.y=(e.floorY!==undefined?e.floorY:groundYAt(e.x+26))-44-Math.abs(Math.sin(e.t*4.2))*2.5;}
+   else if(e.type==='gaivota'&&e.swoop&&levelIdx===2){
+     /* gaivota da Fase 3: rasante com aviso. Voa em patrulha; com o
+        herói perto, para, treme com a sombra marcando onde vai
+        passar (0,78s de aviso), rasante até a altura do herói e
+        volta para a patrulha. Não solta cocô: rasante é o golpe
+        dela (cocô é do pombo branco). */
+     e.stateT-=dt;
+     var patrolX=e.baseX+Math.sin(e.t*1.15)*110,
+         patrolY=e.baseY+Math.sin(e.t*2.4)*22;
+     if(e.state==='fly'){
+       e.x=patrolX;e.y=patrolY;e.warn=0;
+       if(e.stateT<=0&&dist<540&&winTimer<0&&!bossActive){
+         e.state='warn';e.stateT=.78;e.warn=.78;
+         e.targetX=clamp(p.x+19,e.baseX-330,e.baseX+330);
+         e.face=e.targetX>=e.x+23?1:-1;sfx('fly');
+         if(!e.hinted){e.hinted=true;
+           toast('🕊️ Gaivota de rasante! Saia da sombra dela na areia!',2.2);}
+       }
+     }else if(e.state==='warn'){
+       e.x=patrolX;e.y=e.baseY-16+Math.sin(e.t*16)*3;e.warn=.78;
+       e.face=e.targetX>=e.x+23?1:-1;
+       if(e.stateT<=0){
+         e.state='swoop';e.stateT=.85;e.warn=.5;
+         e.sx=e.x;e.sy=e.y;
+         e.dir=e.targetX>=e.x+23?1:-1;e.face=e.dir;
+         e.ex=e.targetX+e.dir*270-23;e.ey=e.baseY;
+         e.ty=groundYAt(e.targetX)-62;
+         sfx('fly');
+       }
+     }else if(e.state==='swoop'){
+       var pr=1-Math.max(0,e.stateT)/.85;
+       var ctrlY=2*e.ty-(e.sy+e.ey)/2;
+       e.x=e.sx+(e.ex-e.sx)*pr;
+       e.y=(1-pr)*(1-pr)*e.sy+2*(1-pr)*pr*ctrlY+pr*pr*e.ey;
+       e.warn=.5;e.face=e.dir;
+       if(e.stateT<=0){e.state='return';e.stateT=.8;e.rx=e.x;e.ry=e.y;e.warn=0;}
+     }else{ /* return: volta para a patrulha sem teleportar */
+       var rp=1-Math.max(0,e.stateT)/.8;
+       e.x=e.rx+(patrolX-e.rx)*rp;
+       e.y=e.ry+(patrolY-e.ry)*rp-Math.sin(rp*Math.PI)*26;
+       e.warn=0;
+       if(e.stateT<=0){e.state='fly';e.stateT=2.4;}
+     }
+   }
    else if(e.type==='gaivota'||e.type==='pombo'){e.x=e.baseX+Math.sin(e.t*1.15)*110;e.y=e.baseY+Math.sin(e.t*2.4)*22;}
    else if(e.type==='macaquinho'){ /* na verga do mastro, rindo e balançando nas cordas */
      e.x=e.baseX+Math.sin(e.t*1.6)*5;e.y=e.baseY+Math.abs(Math.sin(e.t*3))*3;}
@@ -2237,7 +2350,7 @@ function update(dt){
    var mudCrab=(e.type==='caranguejo'&&e.gray); /* caranguejo cinza, em qualquer fase: garra levantada mirando e gosma preta de lama em arco */
    var pinkCrab=(e.type==='caranguejo'&&e.pink&&!bossActive); /* caranguejo rosa igual ao HD: garra levantada com bola de areia normal, em arco com sombra de aviso */
    var coalCrab=(e.type==='carvaozinho'&&!bossActive); /* caranguejo preto da Fase 12: garra levantada e carvão quente em arco */
-   var canShoot=mudCrab||pinkCrab||coalCrab||['gaivota','pombo','macaquinho','peixinho','nuvemzinha'].indexOf(e.type)>=0;
+   var canShoot=(mudCrab||pinkCrab||coalCrab||['gaivota','pombo','macaquinho','peixinho','nuvemzinha'].indexOf(e.type)>=0)&&!e.swoop;
    var inRange=pinkCrab?(dist<640&&Math.abs((p.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<(levelIdx===1?460:545):dist<650));
    if(canShoot&&inRange&&winTimer<0){
      e.shootT-=dt;
@@ -2253,7 +2366,7 @@ function update(dt){
          if(eshots.some(function(q){return q.kind==='areiaRosa';})){e.shootT=.7;}
          else{e.shootT=3.3+Math.random()*.8;
            var Tp=1.15,gP=780,px0=e.x+23+(e.face||-1)*35,py0=e.y-30;
-           var pTx=p.x+19,pTy=p.y+26,pFloor=GROUND_Y,bestFloor=1e9;
+           var pTx=p.x+19,pTy=p.y+26,pFloor=groundYAt(pTx),bestFloor=1e9;
            platforms.forEach(function(pl){
              if(pTx>pl.x-10&&pTx<pl.x+pl.w+10&&pl.y>=p.y+p.h-8&&pl.y<bestFloor)bestFloor=pl.y;});
            if(bestFloor<1e9)pFloor=bestFloor;
@@ -2310,7 +2423,8 @@ function update(dt){
      }
    }else e.warn=0;
    /* rosto sempre para o lado do movimento; ao atacar, para o herói */
-   if(e.warn>0||(canShoot&&inRange)||e.type==='macaquinho'||e.type==='pedra')
+   if(e.swoop&&e.state==='swoop')e.face=e.dir;
+   else if(e.warn>0||(canShoot&&inRange)||e.type==='macaquinho'||e.type==='pedra')
      e.face=(p.x+19>=e.x+23)?1:-1;
    else if(Math.abs(e.x-prevEX)>.04)e.face=e.x>prevEX?1:-1;
    if(e.type!=='redemoinho'&&e.type!=='ventania'&&overlap(p,e)){
@@ -2397,10 +2511,18 @@ function update(dt){
        if(Math.abs((p.x+19)-s.targetX)<50&&p.y+p.h>flY-86)hurtPlayer(s.x);
        return false;}
    }
-   if(s.kind==='birdPoop'&&s.y>=(levelIdx===5?CASTLE_ARENA_Y:GROUND_Y)-8){
-     burst(s.x,GROUND_Y-8,'#ffffff',14);burst(s.x,GROUND_Y-6,'#e2e8f0',8);
-     ell(s.x,GROUND_Y+2,24,6,'rgba(255,255,255,.9)');sfx('splat');return false;}
-   if(s.kind==='picoleChunk'&&s.y>=GROUND_Y-10){burst(s.x,GROUND_Y-8,'#f9a8d4',12);burst(s.x,GROUND_Y-8,'#fff',6);sfx('splash');return false;}
+   if(s.kind==='birdPoop'&&s.y>=(levelIdx===5?CASTLE_ARENA_Y:groundYAt(s.x))-8){
+     var poopFloor=levelIdx===5?CASTLE_ARENA_Y:groundYAt(s.x);
+     burst(s.x,poopFloor-8,'#ffffff',14);burst(s.x,poopFloor-6,'#e2e8f0',8);
+     ell(s.x,poopFloor+2,24,6,'rgba(255,255,255,.9)');sfx('splat');return false;}
+   if(s.kind==='picoleChunk'&&s.y>=groundYAt(s.targetX!==undefined?s.targetX:s.x)-10){
+     var chunkFloor=groundYAt(s.targetX!==undefined?s.targetX:s.x);
+     burst(s.x,chunkFloor-8,'#f9a8d4',12);burst(s.x,chunkFloor-8,'#fff',6);sfx('splash');return false;}
+   if(levelIdx===2&&s.vy>0&&s.y>=groundYAt(s.x)-10&&s.kind!=='areiaRosa'){
+     /* lama e outros tiros param na areia inclinada, sem atravessar */
+     burst(s.x,groundYAt(s.x)-8,s.kind==='lama'?'#292524':'#bae6fd',8);
+     if(s.kind==='lama')sfx('splat');
+     return false;}
    if(s.kind==='choque'&&s.y>=GROUND_Y-16){
      burst(s.targetX,GROUND_Y-18,'#fde047',22);burst(s.targetX,GROUND_Y-12,'#ffffff',12);
      burst(s.targetX,GROUND_Y-24,'#facc15',14);shake=Math.max(shake,3.5);sfx('zap');
@@ -2467,7 +2589,7 @@ function update(dt){
  pickups.forEach(function(pk){
    if(pk.taken)return;
    if(pk.vy!==undefined){pk.y+=pk.vy*dt;pk.vy+=700*dt;
-     var landY=GROUND_Y-60;
+     var landY=groundYAt(pk.x)-60;
      if(levelIdx===1){var stPk=platforms.filter(function(pl){return pk.x>pl.x&&pk.x<pl.x+pl.w;})[0];
        if(stPk)landY=stPk.y-36;}
      if(pk.vy>0&&pk.y>landY){pk.y=landY;delete pk.vy;}}
@@ -2687,7 +2809,7 @@ function update(dt){
      boss.x=boss.baseX-110+Math.sin(bt*.9)*58;
      boss.y=GROUND_Y-176+Math.abs(Math.sin(bt*2.6))*3;
    }
-   else if(k==='picole'){boss.x=boss.baseX-50+Math.sin(bt*1.05)*80;boss.y=GROUND_Y-168-Math.abs(Math.sin(bt*2.2))*34;boss.rot=Math.sin(bt*2.2)*.06;}
+   else if(k==='picole'){boss.x=boss.baseX-50+Math.sin(bt*1.05)*80;boss.y=groundYAt(boss.x+boss.w/2)-168-Math.abs(Math.sin(bt*2.2))*34;boss.rot=Math.sin(bt*2.2)*.06;}
    else if(k==='tubarao'&&levelIdx===10){
      /* Tubarão da Fase 11: nada AO REDOR do surfista na onda gigante,
         avisa de boca aberta mirando onde o herói está, avança para
@@ -3003,7 +3125,9 @@ function update(dt){
      if(levelIdx===1){ /* em cima de uma das 3 pedras da arena */
        var aps=platforms.slice(-3),apick=aps[Math.floor(Math.random()*3)];
        pickups.push({x:apick.x+apick.w/2,y:apick.y-46,kind:'power',taken:false,bob:0});
-     }else pickups.push(levelIdx===5?{x:200+Math.random()*520,y:CASTLE_ARENA_Y-70,kind:'power',taken:false,bob:0}:{x:WORLD_W-760+Math.random()*260,y:GROUND_Y-70,kind:'power',taken:false,bob:0});}
+     }else if(levelIdx===5)pickups.push({x:200+Math.random()*520,y:CASTLE_ARENA_Y-70,kind:'power',taken:false,bob:0});
+     else{var arenaPx=WORLD_W-760+Math.random()*260;
+       pickups.push({x:arenaPx,y:groundYAt(arenaPx)-70,kind:'power',taken:false,bob:0});}}
  }
  if(winTimer>=0){
    winTimer-=dt;
@@ -3053,7 +3177,7 @@ function update(dt){
  camX+=(targetCam-camX)*Math.min(1,dt*6);
  if(Math.abs(targetCam-camX)<.08)camX=targetCam;
  /* câmera acompanha a subida do castelo (Fase 6) */
- var targetCamY=levelIdx===5?clamp(p.y-VH*.58,CASTLE_ARENA_Y-340,0):0;
+ var targetCamY=levelIdx===5?clamp(p.y-VH*.58,CASTLE_ARENA_Y-340,0):(levelIdx===2?groundYAt(p.x+19)-GROUND_Y:0);
  camY+=(targetCamY-camY)*Math.min(1,dt*5);
  if(Math.abs(targetCamY-camY)<.08)camY=targetCamY;
  shake=Math.max(0,shake-dt*26);
@@ -3076,6 +3200,68 @@ function softShadow(x,y,rx,ry,alpha){
  var pa=ctx.globalAlpha;ctx.globalAlpha=pa*alpha;
  ctx.drawImage(shadowSprite,x-rx,y-ry,rx*2,ry*2);ctx.globalAlpha=pa;
 }
+/* sombra colada no chão inclinado da Fase 3: elipse girada no
+   ângulo da ladeira naquele ponto */
+function slopeShadow(x,y,rx,ry,alpha){
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan(groundSlopeAt(x)));
+ softShadow(0,0,rx,ry,alpha);ctx.restore();
+}
+function drawSlopeEllipse(x,y,rx,ry,fill,stroke,lw){
+ ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan(groundSlopeAt(x)));
+ ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,7);
+ if(fill){ctx.fillStyle=fill;ctx.fill();}
+ if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||2.5;ctx.stroke();}
+ ctx.restore();
+}
+/* ladeira de areia da Fase 3, em coordenadas do mundo: do começo da
+   subida (2450) até o fim da arena alta, cobrindo a calçada plana
+   do fundo. Topo claro seguindo o perfil, ondinhas e pontinhos. */
+function drawPhase3Slope(){
+ if(levelIdx!==2||state==='menu')return;
+ var x0=Math.max(2450,camX-70),x1=Math.min(WORLD_W,camX+VW+70);
+ if(x1<=x0)return;
+ var bottom=camY+VH+90;
+ var g=ctx.createLinearGradient(0,300,0,580);
+ g.addColorStop(0,'#f7dc9f');g.addColorStop(.45,'#f2d492');g.addColorStop(1,'#d9a441');
+ ctx.fillStyle=g;ctx.beginPath();
+ for(var x=x0;x<=x1;x+=36){
+   var y=groundYAt(x);
+   if(x===x0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ }
+ ctx.lineTo(x1,groundYAt(x1));ctx.lineTo(x1,bottom);ctx.lineTo(x0,bottom);
+ ctx.closePath();ctx.fill();
+ /* faixa clara do topo, colada no perfil */
+ ctx.fillStyle='rgba(255,243,214,.95)';ctx.beginPath();
+ for(var tx=x0;tx<=x1;tx+=36){
+   if(tx===x0)ctx.moveTo(tx,groundYAt(tx));else ctx.lineTo(tx,groundYAt(tx));
+ }
+ for(var bx=x1;bx>=x0;bx-=36)ctx.lineTo(bx,groundYAt(bx)+11);
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle='rgba(146,84,0,.5)';ctx.lineWidth=2.6;ctx.lineCap='round';
+ ctx.beginPath();
+ for(var ex=x0;ex<=x1;ex+=36){
+   if(ex===x0)ctx.moveTo(ex,groundYAt(ex)+1);else ctx.lineTo(ex,groundYAt(ex)+1);
+ }
+ ctx.stroke();
+ /* ondinhas da areia acompanhando a inclinação */
+ [30,58,90].forEach(function(off,ri){
+   ctx.strokeStyle='rgba(180,120,40,.34)';ctx.lineWidth=3;
+   ctx.beginPath();
+   for(var wx=x0;wx<=x1;wx+=30){
+     var wy=groundYAt(wx)+off+Math.sin((wx+ri*140)*.045)*3.4;
+     if(wx===x0)ctx.moveTo(wx,wy);else ctx.lineTo(wx,wy);
+   }
+   ctx.stroke();
+ });
+ /* pontinhos e tufinhos na areia */
+ for(var k=Math.floor(x0/54);k<=Math.ceil(x1/54);k++){
+   var sx=k*54+hashN(k*3.3)*30;
+   if(sx<x0||sx>x1)continue;
+   ell(sx,groundYAt(sx)+18+hashN(k*7.7)*64,3.6,2.4,'rgba(146,84,0,.32)');
+   ell(sx+18,groundYAt(sx+18)+14+hashN(k*11.1)*52,2.8,1.9,'rgba(255,243,214,.65)');
+   if(hashN(k*5.9)>.8)drawGrassTuft(sx+8,groundYAt(sx+8)+2,.8,'#6aa84f',k*3+1);
+ }
+}
 function drawSparkleShape(x,y,r,color){ctx.save();ctx.translate(x,y);ctx.rotate(time*2.6);ctx.fillStyle=color;ctx.shadowColor='rgba(255,214,64,.9)';ctx.shadowBlur=PERF.low?0:8;ctx.beginPath();ctx.moveTo(0,-r);ctx.quadraticCurveTo(r*.18,-r*.18,r,0);ctx.quadraticCurveTo(r*.18,r*.18,0,r);ctx.quadraticCurveTo(-r*.18,r*.18,-r,0);ctx.quadraticCurveTo(-r*.18,-r*.18,0,-r);ctx.fill();ctx.restore();}
 /* blocos igual aos das Colinas Verdes (foto do herói): dourado quadrado
    com ? grande, moldura laranja/marrom, parafusinhos nos 4 cantos,
@@ -3086,7 +3272,8 @@ function drawBlockPraia(b){
  var stone=(b.kind==='stone'||b.broken),used=b.broken;
  var pulse=.5+Math.sin(time*3.6+b.x*.05)*.5;
  ctx.save();
- ell(x+w/2,y+h+6,w*.42,5.5,'rgba(0,40,70,.22)');
+ if(levelIdx===2)slopeShadow(x+w/2,groundYAt(x+w/2)+6,w*.42,5.5,.3);
+ else ell(x+w/2,y+h+6,w*.42,5.5,'rgba(0,40,70,.22)');
  if(!stone)circ(x+w/2,y+h/2,w*.72+pulse*5,'rgba(250,204,21,.20)');
  ctx.shadowColor=stone?'rgba(15,40,60,.35)':'rgba(255,190,20,'+(.5+pulse*.4)+')';
  ctx.shadowBlur=PERF.low?0:(stone?9:18+pulse*10);ctx.shadowOffsetY=stone?4:0;
@@ -3990,7 +4177,8 @@ function drawPlatformColinas(pl){
  var rock=(lvl.decor==='pedras'||lvl.decor==='farol');
  var sand=(lvl.decor==='castelo'||lvl.decor==='pirata'||lvl.decor==='natal'||lvl.decor==='calcadao'||lvl.decor==='picole'||lvl.decor==='chuva');
  var bodyH=54;
- softShadow(pl.x+pl.w/2,pl.y+bodyH+14,pl.w*.46,9,.3);
+ if(levelIdx===2)slopeShadow(pl.x+pl.w/2,groundYAt(pl.x+pl.w/2)+7,pl.w*.46,9,.3);
+ else softShadow(pl.x+pl.w/2,pl.y+bodyH+14,pl.w*.46,9,.3);
  if(lvl.mode==='agua'){
   ctx.fillStyle='#155e75';rr(pl.x,pl.y+6,pl.w,bodyH,14);ctx.fill();
   ctx.fillStyle='#0e7490';rr(pl.x,pl.y,pl.w,18,9);ctx.fill();
@@ -6592,9 +6780,9 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    ctx.strokeStyle='#7c2d12';ctx.lineWidth=2.4;ctx.lineCap='round';
    ctx.beginPath();ctx.arc(23,2,5,Math.PI*.15,Math.PI*.8);ctx.stroke(); /* sorrisinho */
  }else if(kind==='gaivota'||kind==='pombo'){
-   var flap=Math.sin(t*11)*16,bodyC=kind==='pombo'?'#94a3b8':'#f8fafc';
+   var flap=Math.sin(t*11)*16,bodyC=kind==='pombo'?(variant==='white'?'#ffffff':'#94a3b8'):'#f8fafc';
    ell(0,4,30,19,bodyC);ell(8,12,20,11,'#e2e8f0');
-   ctx.fillStyle=kind==='pombo'?'#64748b':'#cbd5e1';
+   ctx.fillStyle=kind==='pombo'?(variant==='white'?'#e2e8f0':'#64748b'):'#cbd5e1';
    ctx.beginPath();ctx.moveTo(-6,-4);ctx.quadraticCurveTo(-44,-30-flap,-58,-8-flap);ctx.quadraticCurveTo(-30,4,-6,6);ctx.closePath();ctx.fill();
    ctx.beginPath();ctx.moveTo(6,-6);ctx.quadraticCurveTo(34,-38-flap,52,-22-flap);ctx.quadraticCurveTo(30,2,6,4);ctx.closePath();ctx.fill();
    circ(28,-10,15,bodyC);
@@ -6630,7 +6818,7 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
      ctx.beginPath();ctx.ellipse(-2,30+Math.sin(t*16)*2,9,12,0,0,7);ctx.stroke();
    }
    ctx.beginPath();ctx.moveTo(22,-22);ctx.lineTo(36,-19);ctx.stroke();
-   if(kind==='pombo'){ctx.fillStyle='#0ea5e9';ell(20,2,10,12,'#38bdf8');}
+   if(kind==='pombo'&&variant!=='white'){ctx.fillStyle='#0ea5e9';ell(20,2,10,12,'#38bdf8');}
  }else if(kind==='peixe'||kind==='peixinho'){
    var bossFish=kind==='peixe'&&variant==='boss';
    if(bossFish){
@@ -7588,6 +7776,7 @@ function render(){
  ctx.translate(shx,shy);
  drawBackground();
  ctx.save();ctx.translate(-camX,-camY);
+ drawPhase3Slope(); /* ladeira de areia da Fase 3 (só nela) */
  /* poça de água do mar no meio da Fase 1 */
  if(state!=='menu'&&levelIdx===0&&PUDDLE.x+PUDDLE.w>camX-60&&PUDDLE.x<camX+VW+60){
    var pcx=PUDDLE.x+PUDDLE.w/2,pcy=GROUND_Y+9;
@@ -7684,7 +7873,7 @@ function render(){
  }
  /* checkpoint + placa do chefão (só quando estão na tela) */
  if(levelIdx!==5&&(WORLD_W/2-200>camX-260&&WORLD_W/2-200<camX+VW+260||WORLD_W-920>camX-280&&WORLD_W-920<camX+VW+280)){
- var cpx=WORLD_W/2-200,cpBase=GROUND_Y;
+ var cpx=WORLD_W/2-200,cpBase=groundYAt(cpx);
  if(levelIdx===1){var cpStone=platforms.filter(function(pl){
    return cpx+30>pl.x&&cpx+30<pl.x+pl.w;})[0];if(cpStone)cpBase=cpStone.y;}
  ctx.strokeStyle='#78716c';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(cpx,cpBase);ctx.lineTo(cpx,cpBase-92);ctx.stroke();
@@ -7692,12 +7881,13 @@ function render(){
  ctx.beginPath();ctx.moveTo(cpx,cpBase-92);ctx.lineTo(cpx+42,cpBase-78+Math.sin(time*6)*3);ctx.lineTo(cpx,cpBase-62);ctx.closePath();ctx.fill();
  /* placa do chefão fincada no chão da arena (some durante a luta) */
  if(!((levelIdx===8||levelIdx===10)&&bossActive)){
- ctx.fillStyle='#8a5a2b';ctx.fillRect(WORLD_W-926,GROUND_Y-48,12,48);
- emoji(levelIdx===8?'🐋':(levelIdx===10?'🦈':'⚔️'),WORLD_W-920,GROUND_Y-104+Math.sin(time*3)*4,36);
- ctx.fillStyle='rgba(8,47,73,.82)';rr(WORLD_W-1006,GROUND_Y-86,172,38,12);ctx.fill();
- ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=2.4;rr(WORLD_W-1006,GROUND_Y-86,172,38,12);ctx.stroke();
+ var signBase=groundYAt(WORLD_W-920);
+ ctx.fillStyle='#8a5a2b';ctx.fillRect(WORLD_W-926,signBase-48,12,48);
+ emoji(levelIdx===8?'🐋':(levelIdx===10?'🦈':'⚔️'),WORLD_W-920,signBase-104+Math.sin(time*3)*4,36);
+ ctx.fillStyle='rgba(8,47,73,.82)';rr(WORLD_W-1006,signBase-86,172,38,12);ctx.fill();
+ ctx.strokeStyle='rgba(255,255,255,.65)';ctx.lineWidth=2.4;rr(WORLD_W-1006,signBase-86,172,38,12);ctx.stroke();
  ctx.fillStyle='#fff';ctx.font='800 17px "Baloo 2",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.fillText(levelIdx===8?'🐋 Peixe-boi à frente!':(levelIdx===10?'🦈 Tubarão à frente!':'⚔️ Chefão à frente!'),WORLD_W-920,GROUND_Y-66);
+ ctx.fillText(levelIdx===8?'🐋 Peixe-boi à frente!':(levelIdx===10?'🦈 Tubarão à frente!':'⚔️ Chefão à frente!'),WORLD_W-920,signBase-66);
  }
  }
  /* blocos dourados ? e de pedra, lado a lado (o dourado já usado
@@ -7746,22 +7936,17 @@ function render(){
    if(s.kind!=='picoleChunk'&&s.kind!=='bomba'&&s.kind!=='birdPoop'&&s.kind!=='choque'&&s.kind!=='carvaoGrande'&&s.kind!=='bolaAreia'&&s.kind!=='areiaRosa')return;
    if(s.kind==='areiaRosa'){
      /* sombra na areia/plataforma: é ali que a bola de areia vai cair */
-     var spulse=1+Math.sin(time*11)*.16,sFloor=(s.floorY!==undefined?s.floorY:GROUND_Y)+7;
-     ell(s.targetX,sFloor,30*spulse,9*spulse,'rgba(146,84,0,.5)');
-     ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2.5;
-     ctx.beginPath();ctx.ellipse(s.targetX,sFloor,30*spulse,9*spulse,0,0,7);ctx.stroke();
-     ctx.strokeStyle='rgba(220,38,38,.9)';ctx.lineWidth=2.4;
-     ctx.beginPath();ctx.ellipse(s.targetX,sFloor,17*spulse,5.2*spulse,0,0,7);ctx.stroke();
-     ell(s.targetX,sFloor,7*spulse,2.6*spulse,'rgba(255,243,214,.92)');
+     var spulse=1+Math.sin(time*11)*.16,sFloor=(s.floorY!==undefined?s.floorY:groundYAt(s.targetX))+7;
+     drawSlopeEllipse(s.targetX,sFloor,30*spulse,9*spulse,'rgba(146,84,0,.5)','rgba(255,255,255,.95)',2.5);
+     drawSlopeEllipse(s.targetX,sFloor,17*spulse,5.2*spulse,null,'rgba(220,38,38,.9)',2.4);
+     drawSlopeEllipse(s.targetX,sFloor,7*spulse,2.6*spulse,'rgba(255,243,214,.92)',null);
      return;
    }
    if(s.kind==='birdPoop'){
      var gpulse=1+Math.sin(time*11)*.16,gx2=(s.targetX!==undefined?s.targetX:s.x);
-     var gFloor=(levelIdx===5?CASTLE_ARENA_Y:GROUND_Y)+7;
-     ell(gx2,gFloor,27*gpulse,8*gpulse,'rgba(71,85,105,.42)');
-     ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2.5;
-     ctx.beginPath();ctx.ellipse(gx2,gFloor,27*gpulse,8*gpulse,0,0,7);ctx.stroke();
-     ell(gx2,gFloor,11*gpulse,3.6*gpulse,'rgba(255,255,255,.85)');
+     var gFloor=(levelIdx===5?CASTLE_ARENA_Y:groundYAt(gx2))+7;
+     drawSlopeEllipse(gx2,gFloor,27*gpulse,8*gpulse,'rgba(71,85,105,.42)','rgba(255,255,255,.95)',2.5);
+     drawSlopeEllipse(gx2,gFloor,11*gpulse,3.6*gpulse,'rgba(255,255,255,.85)',null);
      return;
    }
    if(s.kind==='raio'&&s.delay>0){
@@ -7785,14 +7970,12 @@ function render(){
      return;
    }
    var pulse=1+Math.sin(time*10)*.14,isBomb=s.kind==='bomba',isHot=s.kind==='carvaoGrande';
-   ell(s.targetX,GROUND_Y+7,(isBomb||isHot?38:30)*pulse,9*pulse,isHot?'rgba(249,115,22,.52)':(isBomb?'rgba(220,38,38,.45)':'rgba(190,24,93,.4)'));
-   ctx.strokeStyle='rgba(255,255,255,.95)';ctx.lineWidth=2.5;
-   ctx.beginPath();ctx.ellipse(s.targetX,GROUND_Y+7,(isBomb?38:30)*pulse,9*pulse,0,0,7);ctx.stroke();
-   if(isBomb||isHot){ctx.strokeStyle=isHot?'rgba(239,68,68,.95)':'rgba(249,115,22,.9)';ctx.beginPath();
-     ctx.ellipse(s.targetX,GROUND_Y+7,20*pulse,5.5*pulse,0,0,7);ctx.stroke();}
-   if(isHot)emoji('🔥',s.targetX,GROUND_Y-26+Math.sin(time*11)*4,27);
+   var warnFloor=groundYAt(s.targetX)+7;
+   drawSlopeEllipse(s.targetX,warnFloor,(isBomb||isHot?38:30)*pulse,9*pulse,isHot?'rgba(249,115,22,.52)':(isBomb?'rgba(220,38,38,.45)':'rgba(190,24,93,.4)'),'rgba(255,255,255,.95)',2.5);
+   if(isBomb||isHot)drawSlopeEllipse(s.targetX,warnFloor,20*pulse,5.5*pulse,null,isHot?'rgba(239,68,68,.95)':'rgba(249,115,22,.9)',2.5);
+   if(isHot)emoji('🔥',s.targetX,warnFloor-33+Math.sin(time*11)*4,27);
    if(s.delay<=0&&s.vy>0){ctx.strokeStyle=isHot?'rgba(249,115,22,.45)':(isBomb?'rgba(220,38,38,.4)':'rgba(236,72,153,.35)');ctx.setLineDash([5,7]);ctx.lineWidth=2.5;
-     ctx.beginPath();ctx.moveTo(s.x,s.y+16);ctx.lineTo(s.targetX,GROUND_Y);ctx.stroke();ctx.setLineDash([]);}
+     ctx.beginPath();ctx.moveTo(s.x,s.y+16);ctx.lineTo(s.targetX,warnFloor-7);ctx.stroke();ctx.setLineDash([]);}
  });
  if(levelIdx===8&&f9){
    /* bola colorida flutuando no mar, com brilho e setinha */
@@ -7888,7 +8071,17 @@ function render(){
        ell(cxE,GROUND_Y+3,62,14,'#f2d492');ell(cxE,GROUND_Y-2,44,10,'#f7dc9f');
        ell(cxE,GROUND_Y+5,28,6,'rgba(0,40,70,.18)');
      }
-     else ell(cxE,GROUND_Y+6,28,6,'rgba(0,40,70,.2)');
+     else slopeShadow(cxE,groundYAt(cxE)+6,28,6,.3);
+   }
+   if(levelIdx===2&&(e.type==='gaivota'||e.type==='pombo')){
+     /* sombra do voador colada na areia inclinada; no aviso do
+        rasante ela marca onde a gaivota vai passar, pulsando */
+     if(e.swoop&&(e.state==='warn'||e.state==='swoop')){
+       var swPulse=1+Math.sin(time*11)*.16,swFloor=groundYAt(e.targetX)+7;
+       drawSlopeEllipse(e.targetX,swFloor,34*swPulse,10*swPulse,'rgba(220,38,38,.4)','rgba(255,255,255,.95)',2.6);
+       drawSlopeEllipse(e.targetX,swFloor,19*swPulse,6*swPulse,null,'rgba(220,38,38,.92)',2.4);
+       if(e.state==='warn')emoji('❗',cxE,e.y-34+Math.sin(time*9)*4,26);
+     }else slopeShadow(cxE,groundYAt(cxE)+6,30,7,.26);
    }
    if(e.type==='macaquinho'){
      /* sentado na verga do mastro: corda na mão e pé apoiado na madeira */
@@ -7906,13 +8099,13 @@ function render(){
    }
    ctx.save();
    if(e.squashT>0){ /* achatado pelo pisão: largo, baixinho e tonto */
-     var sqBase=e.floorY!==undefined?e.floorY:(e.onPlatform?e.onPlatform.y:GROUND_Y);
+     var sqBase=e.floorY!==undefined?e.floorY:(e.onPlatform?e.onPlatform.y:groundYAt(cxE));
      var sqP=Math.sin(Math.min(1,(0.62-e.squashT)/0.62)*Math.PI);
      ctx.translate(cxE,sqBase);ctx.scale(faceE*(1.32+.18*sqP),.4+.1*(1-sqP));
      ctx.translate(-cxE,-sqBase);
    }else{ctx.translate(cxE,cyE);if(e.dizzyT>0)ctx.rotate(Math.sin(time*9)*.07);ctx.scale(faceE,1);ctx.translate(-cxE,-cyE);
      if(e.type==='carvaozinho'&&e.dizzyT>0)ctx.globalAlpha=.55+.45*Math.abs(Math.sin(time*10)); /* pisca enquanto está tonto entre os golpes */}
-   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.gray?(e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray')):(e.pink?('pink'+(e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'')):(e.type==='eremitinha'?((e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'')):(e.type==='carvaozinho'?(e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null)):null))));
+   drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,e.white?'white':(e.gray?(e.dizzyT>0?'grayDizzy':(e.cracked?'grayCracked':'gray')):(e.pink?('pink'+(e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'')):(e.type==='eremitinha'?((e.dizzyT>0?'Dizzy':'')+((e.shieldT&&time-e.shieldT<.38)?'Shield':'')):(e.type==='carvaozinho'?(e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null)):null)))));
    ctx.restore();
    if(e.squashT>0||e.dizzyT>0)for(var sqs=0;sqs<3;sqs++){
      var sqa=time*5.2+sqs*2.1;
@@ -7924,7 +8117,7 @@ function render(){
    var bs=boss.kind==='tubarao'?1.55:(boss.kind==='peixeboi'?1.65:(boss.kind==='eremita'?1.0:2.02));
    var bcx=boss.x+boss.w/2,bcy=boss.y+boss.h/2,faceB=boss.face||-1;
    if(boss.kind==='eremita')ell(bcx,CASTLE_ARENA_Y+8,84,11,'rgba(0,0,0,.22)');
-   else if(boss.kind!=='peixe')ell(bcx,GROUND_Y+8,boss.w*.42,11,'rgba(0,0,0,.22)');
+   else if(boss.kind!=='peixe')slopeShadow(bcx,groundYAt(bcx)+8,boss.w*.42,11,.32);
    var bossDizzy=(boss.recover>0||(boss.kind==='eremita'&&boss.state==='dizzy'))&&winTimer<0;
    if(bossDizzy){ /* tonto se recuperando: balança e pisca */
      ctx.save();ctx.translate(bcx,bcy);ctx.rotate(Math.sin(time*9)*.08);
@@ -8225,7 +8418,8 @@ function render(){
        drawHero(92,menuFeet-60,1,0,0,null,null);
        ctx.restore();
      }else{
-       softShadow(player.x+19,player.y+70,30,7.5,.34);
+       if(levelIdx===2&&player.onGround)slopeShadow(player.x+19,groundYAt(player.x+19)+6,30,7.5,.34);
+       else softShadow(player.x+19,player.y+70,30,7.5,.34);
        if(levelIdx===10){
      /* onda gigante enrolando atrás do herói, levando ele para frente */
      var wvx=player.x+19,wvy=player.y+64;
