@@ -4768,7 +4768,10 @@ function drawGroundColinas(){
  var sand=(lvl.decor==='castelo'||lvl.decor==='natal'||lvl.decor==='calcadao'||lvl.decor==='picole'||lvl.decor==='chuva');
  if(lvl.decor==='picole'){
   /* Fase 3: calçada de pedra portuguesa da Cidade Baixa, com as
-     ondas pretas e brancas, em vez de areia (só o desenho do chão) */
+     ondas pretas e brancas, em vez de areia (só o desenho do chão).
+     Só até o começo da ladeira (2450): depois quem cobre é a areia
+     inclinada, sem faixa plana aparecendo atrás da subida */
+  ctx.save();ctx.beginPath();ctx.rect(0,0,Math.max(0,2450-camX),VH);ctx.clip();
   var pg3=ctx.createLinearGradient(0,gy,0,VH);
   pg3.addColorStop(0,'#f5f0e6');pg3.addColorStop(.45,'#ddd3bd');pg3.addColorStop(1,'#a89a7d');
   ctx.fillStyle=pg3;ctx.fillRect(0,gy,VW,VH-gy);
@@ -4785,6 +4788,7 @@ function drawGroundColinas(){
    ell(sx4,gy+10+hashN(spk3*7.7)*(VH-gy-18),3.6,2.4,'rgba(120,104,76,.45)');
    ell(sx4+18,gy+8+hashN(spk3*11.1)*(VH-gy-16),2.8,1.9,'rgba(255,255,255,.6)');}
   ctx.fillStyle='rgba(68,58,42,.35)';ctx.fillRect(0,VH-8,VW,8);
+  ctx.restore();
  }else{
   drawCheckerEarth(-8,gy+10,VW+16,VH-gy+8,camX-8,rock,sand);
   drawGrassFringe(-8,gy,VW+16,camX-8,sand,true);
@@ -5161,9 +5165,10 @@ function drawElevadorMercado(){
     No começo não se vê o mar; andando, a cidade vai abrindo e a baía
     aparece com a cidade ao longe, o Forte e os saveiros. O calor é
     forte, combinando com o Picolé Gigante. */
- var p=clamp((camX-2400)/2800,0,1),cityA=1-p;
+ var p=clamp((camX-2200)/700,0,1),cityA=1-clamp((camX-1500)/700,0,1); /* cidade sai antes de a baia abrir: sem dupla exposicao na ladeira */
+ var bgShift=-camY*.45; /* fundo desce conforme o heroi sobe a ladeira */
  if(cityA>0.01){
-  ctx.save();ctx.globalAlpha*=cityA;
+  ctx.save();ctx.translate(0,bgShift);ctx.globalAlpha*=cityA;
   /* véu de calor sobre a cidade */
   var haze=ctx.createLinearGradient(0,240,0,GROUND_Y);
   haze.addColorStop(0,'rgba(253,224,171,0)');
@@ -5308,7 +5313,7 @@ function drawElevadorMercado(){
  }
  if(p>0.01){
   /* a baía se abre: cidade ao longe, Forte e saveiros */
-  ctx.save();ctx.globalAlpha*=p;
+  ctx.save();ctx.translate(0,bgShift);ctx.globalAlpha*=p;
   drawCidadeAlta(336,.07,1);
   drawForteSaoMarcelo(VW*.7-camX*.015,368,94);
   drawSaveiro(VW*.34-camX*.02,376,.78,'#0d9488','#ffffff',4.2);
@@ -5320,27 +5325,27 @@ function drawElevadorMercado(){
     carrinhos de picolé (o calor pede!) */
  var tOff=camX*.5;
  for(var tk=Math.floor((tOff-260)/620);tk<=Math.ceil((tOff+VW+260)/620);tk++){
-  var tx2=tk*620-tOff-430;
+  var tx2=tk*620-tOff-430,ty2=groundYAt(camX+tx2)-camY;
   ctx.strokeStyle='#6b4a2a';ctx.lineWidth=11;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(tx2,GROUND_Y);
-  ctx.quadraticCurveTo(tx2+6,GROUND_Y-70,tx2-4,GROUND_Y-118);ctx.stroke();
-  ell(tx2-38,GROUND_Y-138,58,40,'#227a45');
-  ell(tx2+40,GROUND_Y-142,54,38,'#2e8b57');
-  ell(tx2,GROUND_Y-168,66,44,'#359b52');
-  ell(tx2-22,GROUND_Y-182,36,22,'rgba(140,230,160,.55)');
+  ctx.beginPath();ctx.moveTo(tx2,ty2);
+  ctx.quadraticCurveTo(tx2+6,ty2-70,tx2-4,ty2-118);ctx.stroke();
+  ell(tx2-38,ty2-138,58,40,'#227a45');
+  ell(tx2+40,ty2-142,54,38,'#2e8b57');
+  ell(tx2,ty2-168,66,44,'#359b52');
+  ell(tx2-22,ty2-182,36,22,'rgba(140,230,160,.55)');
  }
  var lOff=camX*.55;
  for(var lk=Math.floor((lOff-200)/520);lk<=Math.ceil((lOff+VW+200)/520);lk++){
-  var lx=lk*520-lOff-240;
+  var lx=lk*520-lOff-240,ly=groundYAt(camX+lx)-camY;
   ctx.strokeStyle='#334155';ctx.lineWidth=6;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(lx,GROUND_Y);ctx.lineTo(lx,GROUND_Y-128);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(lx,GROUND_Y-128);
-  ctx.quadraticCurveTo(lx+26,GROUND_Y-138,lx+40,GROUND_Y-126);ctx.stroke();
-  circ(lx+42,GROUND_Y-122,9,'#fef08a');
-  circ(lx+42,GROUND_Y-122,16,'rgba(254,240,138,.35)');
+  ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx,ly-128);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(lx,ly-128);
+  ctx.quadraticCurveTo(lx+26,ly-138,lx+40,ly-126);ctx.stroke();
+  circ(lx+42,ly-122,9,'#fef08a');
+  circ(lx+42,ly-122,16,'rgba(254,240,138,.35)');
  }
  for(var ck=Math.floor((lOff-300)/980);ck<=Math.ceil((lOff+VW+300)/980);ck++){
-  var cx2=ck*980-lOff-300,cy2=GROUND_Y;
+  var cx2=ck*980-lOff-300,cy2=groundYAt(camX+cx2)-camY;
   ell(cx2,cy2+3,58,8,'rgba(0,50,80,.2)');
   ctx.strokeStyle='#78716c';ctx.lineWidth=5;ctx.lineCap='round';
   ctx.beginPath();ctx.moveTo(cx2+6,cy2-52);ctx.lineTo(cx2+10,cy2-108);ctx.stroke();
@@ -6062,11 +6067,12 @@ function drawBackground(){
  /* mar brilhando */
  if(lvl.mode!=='agua'){
   var seaTop=(lvl.decor==='jetski'||lvl.decor==='maraberto')?300:(lvl.decor==='farol'?386:(lvl.decor==='pirata'?348:330));
+  if(lvl.decor==='picole')seaTop+=-camY*.45; /* subindo a ladeira, o horizonte desce */
   var seaClip=false;
   if(lvl.decor==='picole'){
    /* Fase 3 começa na calçada do Elevador, sem ver o mar: a baía só
       aparece conforme o herói anda, abrindo da direita para a esquerda */
-   var p3=clamp((camX-2400)/2800,0,1),seaEdge=VW+180-p3*(VW*.66+180);
+   var p3=clamp((camX-2200)/700,0,1),seaEdge=VW+180-p3*(VW+360);
    ctx.save();ctx.beginPath();
    ctx.rect(seaEdge,seaTop-8,VW-seaEdge+12,GROUND_Y-seaTop+16);ctx.clip();
    seaClip=true;
@@ -6076,9 +6082,9 @@ function drawBackground(){
   ctx.fillStyle=seaG;ctx.fillRect(0,seaTop,VW,GROUND_Y-seaTop);
   for(var gl=0;gl<16;gl++){
    var gx=((lvl.decor==='calcadao'||lvl.decor==='pedras')?VW*.74:VW-104)-70+((gl*47+Math.sin(time*2+gl)*22)%140);
-   ell(gx,344+gl*8,16-(gl%4)*2.4,2.6,'rgba(254,240,138,.32)');}
+   ell(gx,seaTop+14+gl*8,16-(gl%4)*2.4,2.6,'rgba(254,240,138,.32)');}
   ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=3;ctx.lineCap='round';
-  for(var wv=0;wv<8;wv++){var wy=352+wv*15;ctx.beginPath();
+  for(var wv=0;wv<8;wv++){var wy=seaTop+22+wv*15;ctx.beginPath();
    for(var wx=0;wx<=VW;wx+=36){var yy=wy+Math.sin(wx*.03+time*2.4+wv)*3;
     if(wx===0)ctx.moveTo(wx,yy);else ctx.lineTo(wx,yy);}ctx.stroke();}
   for(var fm=0;fm<VW+40;fm+=44)
