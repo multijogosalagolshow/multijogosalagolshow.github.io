@@ -1310,8 +1310,16 @@ function startLevel(idx){
     else enemies.push({x:ox11,y:GROUND_Y-(oi11%4===1?84:150),w:44,h:46,type:'boia',hp:99,baseX:ox11,baseY:GROUND_Y-(oi11%4===1?84:150),
       t:ox11*.01,shootT:999,warn:0,alive:true,rot:0,leap:0,face:-1});
   }
+  /* conchas TODAS alcançáveis surfando (relato do Alair: "tem
+     algumas conchas que não pego"): antes a fileira alta ficava em
+     y=248 e o herói surfando antes do chefão só sobe até o centro
+     y=304 — 56px de distância, fora do raio de coleta de 52px, ou
+     seja 2 conchas e a estrela eram impossíveis. Agora as três
+     alturas são 368/330/292 (centro do herói vai de 304 a 432):
+     continua pedindo subir e descer na onda, espaçadas de 820px
+     uma da outra e longe das pedras/boias, sem juntar com o bote */
   for(var sh11=0;sh11<11;sh11++)
-    pickups.push({x:620+sh11*820,y:GROUND_Y-120-(sh11%3)*52,kind:sh11===5?'star':'shell',taken:false,bob:sh11});
+    pickups.push({x:620+sh11*820,y:GROUND_Y-104-(sh11%3)*38,kind:sh11===5?'star':'shell',taken:false,bob:sh11});
   [1750,4550,7350].forEach(function(bx11,bi11){
     blocks.push({x:bx11,y:GROUND_Y-132,w:54,h:54,broken:false,bump:0,kind:'question'});
     if(bi11===0)blocks.push({x:bx11+62,y:GROUND_Y-132,w:54,h:54,broken:false,bump:0,kind:'stone'});
@@ -7203,14 +7211,15 @@ function drawForeground(){
    no braço, bermuda azul de praia e chinelos azuis. */
 function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
  var feetY=y+60;
- var walking=Math.abs(walkT)>0,walkPhase=walkT;
+ var onKite=vehicle==='pipa';
+ var walking=!onKite&&Math.abs(walkT)>0,walkPhase=walkT;
  var airborne=(state!=='menu'&&player&&!player.onGround&&!vehicle&&lvl.mode!=='agua');
  var rising=airborne&&player.vy<-40;
  var sliding=false;
  var diving=accessory==='mergulho';
  var suit=(typeof specialSuit!=='undefined'&&specialSuit&&state!=='menu');
  var flyingSuit=suit&&player&&player.flying,glidingSuit=suit&&player&&player.gliding;
- var bob=vehicle==='jetski'?Math.sin(time*3.2)*2.5:(diving?Math.sin(time*2.6)*2.2:(walking?Math.abs(Math.sin(walkPhase))*3.6:Math.sin(time*2.4)*1.3));
+ var bob=onKite?Math.sin(time*2.2)*2.2:(vehicle==='jetski'?Math.sin(time*3.2)*2.5:(diving?Math.sin(time*2.6)*2.2:(walking?Math.abs(Math.sin(walkPhase))*3.6:Math.sin(time*2.4)*1.3)));
  var punching=punchT>0;
  /* combo de soco: 0 direto, 1 cruzado, 2 gancho, cada um com
     duração e pose próprias; o rosto fica livre nos três */
@@ -7221,10 +7230,10 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
  var sandalExt=sandalT>0?Math.sin((.34-Math.min(.34,sandalT))/.34*Math.PI):0;
  var stompT=(player&&player.stompT)||0,stompProg=stompT>0?1-stompT/.45:0;
  var swing=walking?Math.sin(walkPhase):0;
- var lean=(walking?.04:.015)-punchExt*(punchStep===1?.1:(punchStep===2?.02:.06))-sandalExt*.08+(rising?-.03:(airborne?.05:0));
+ var lean=onKite?0:((walking?.04:.015)-punchExt*(punchStep===1?.1:(punchStep===2?.02:.06))-sandalExt*.08+(rising?-.03:(airborne?.05:0)));
  /* veículo embaixo do boneco, sem mudar o boneco */
  if(vehicle){
-  ctx.save();ctx.translate(x,feetY-(vehicle==='jetski'?bob:0));ctx.scale(face,1);
+  ctx.save();ctx.translate(x,feetY-((vehicle==='jetski'||onKite)?bob:0));ctx.scale(face,1);
   softShadow(0,16,62,10,.3);
   if(vehicle==='jetski'){
    /* jet ski azul e branco bem desenhado: casco afunilado com bico,
@@ -7371,9 +7380,17 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
    ctx.beginPath();ctx.moveTo(kTop[0],kTop[1]);ctx.lineTo(kBot[0],kBot[1]);
    ctx.moveTo(kL[0],kL[1]);ctx.lineTo(kR[0],kR[1]);ctx.stroke();
    circ(kC[0],kC[1],11,'#ffffff');circ(kC[0],kC[1],6,'#f43f5e');
-   /* barra que o herói segura */
+   /* cintas prendendo o herói na pipa: da barra até a cintura */
+   ctx.strokeStyle='rgba(30,27,75,.92)';ctx.lineWidth=6;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(-30,-35);ctx.quadraticCurveTo(-24,-20,-15,-8);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(36,-39);ctx.quadraticCurveTo(27,-22,16,-8);ctx.stroke();
+   ctx.strokeStyle='rgba(250,204,21,.95)';ctx.lineWidth=2.2;
+   ctx.beginPath();ctx.moveTo(-30,-35);ctx.quadraticCurveTo(-24,-20,-15,-8);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(36,-39);ctx.quadraticCurveTo(27,-22,16,-8);ctx.stroke();
+   /* barra que o herói segura com as duas mãos */
    ctx.strokeStyle='#7c4a12';ctx.lineWidth=7;ctx.lineCap='round';
-   ctx.beginPath();ctx.moveTo(-34,-34);ctx.lineTo(40,-40);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(-50,-32.7);ctx.lineTo(56,-41.3);ctx.stroke();
+   circ(-50,-32.7,5.5,'#f43f5e');circ(56,-41.3,5.5,'#f43f5e');
   }else if(vehicle==='barco'){
    /* barquinho bonito: casco vermelho e branco, mastro com vela e bandeirinha */
    ell(-66,25,34,7,'rgba(255,255,255,.85)');ell(58,24,26,6,'rgba(255,255,255,.9)');
@@ -7446,6 +7463,11 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
    var sqz=Math.sin(stompProg*Math.PI);
    ctx.translate(0,-68);ctx.rotate(-stompProg*Math.PI*2);ctx.translate(0,68);
    ctx.scale(1-.1*sqz,1+.14*sqz);
+ }
+ if(onKite){ /* preso na pipa: só balanço leve do corpo no vento,
+    girando pertinho da barra para as mãos não soltarem */
+   var kiteSway=Math.sin(time*2.6)*.028+((state!=='menu'&&player)?clamp(player.vy*.00022,-.07,.08):0);
+   ctx.translate(3,-91);ctx.rotate(kiteSway);ctx.translate(-3,91);
  }
  ctx.rotate(lean);
  if(diving){ /* corpo inclinado nadando, cabeça para frente */
@@ -7575,6 +7597,12 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
       kneeX = hipX + 3; kneeY = hipY + 27 + kickPh * 5;
       footX = hipX + 1; footY = -2 + kickPh * 13;
       lift = Math.max(0, kickPh);
+    } else if (vehicle === 'pipa') {
+      /* preso/pendurado na pipa: pernas paradinhas, levemente
+         dobradas e penduradas — nada de correr no ar */
+      if (front) { kneeX = hipX + 8; kneeY = -30; footX = hipX + 3; footY = 2; }
+      else { kneeX = hipX - 5; kneeY = -31; footX = hipX - 8; footY = 0; }
+      lift = 0;
     } else if (vehicle === 'jetski') {
       /* sentado pilotando: joelho dobrado para frente, pé no apoio */
       kneeX = hipX + 32; kneeY = -34; footX = hipX + 15; footY = -12;
@@ -7781,6 +7809,9 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
        gancho a guarda fecha mais, protegendo o rosto */
     bElX = bShX - 6; bElY = bShY + 20;
     bHandX = punchStep === 2 ? -6 : -12; bHandY = punchStep === 2 ? -80 : -74;
+  } else if (vehicle === 'pipa' && !punching) {
+    /* mão de trás firme na ponta da barra da pipa */
+    bElX = -34; bElY = -76; bHandX = -44; bHandY = -87;
   } else if (diving) {
     bElX = bShX - 12; bElY = bShY + 24; bHandX = bShX - 4; bHandY = bShY + 46;
   } else if (vehicle === 'jetski') {
@@ -7963,6 +7994,9 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
     var strokePh = Math.sin(time * 4.4);
     fElX = fShX + 24; fElY = fShY + 8 + strokePh * 7;
     fHandX = fShX + 46; fHandY = fShY - 4 + strokePh * 13;
+  } else if (vehicle === 'pipa') {
+    /* mão da frente firme na outra ponta da barra da pipa */
+    fElX = 38; fElY = -78; fHandX = 51; fHandY = -95;
   } else if (vehicle === 'jetski') {
     fElX = 38; fElY = -78; fHandX = 54; fHandY = -72;
   } else if (sliding) {
