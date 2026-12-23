@@ -420,7 +420,7 @@ function bossSound(l,attack){if(!soundOn)return;ensureAudio();if(!audioCtx)retur
 var state='intro',levelIdx=0,lvl=LEVELS[0],time=0,camX=0,camY=0,shake=0;
 var CASTLE_ARENA_Y=-4044,CASTLE_MID_Y=-1740; /* Fase 7: topo e meio do castelo */
 var player,enemies=[],pickups=[],blocks=[],platforms=[],shots=[],eshots=[],particles=[],floaters=[];
-var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false,pinkShieldHint=false,hermitShieldHint=false,parrotHint=false,dogEnemyHint=false,lagartixaHint=false,siriHint=false;
+var f9=null;var turtles8=null; /* Fase 8: resgate das 5 tartaruguinhas */var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false,pinkShieldHint=false,hermitShieldHint=false,parrotHint=false,dogEnemyHint=false,lagartixaHint=false,siriHint=false;
 var dog=null,umbrellasGot=0,dogHint=false,score=0,recordSaved=false,lastRecordId=0;
 var coinsTotal=0,coinsGot=0,allCoins=false,coinsBonusLevels={};
 var heartBonus=false,heartBonusLevels={};
@@ -495,7 +495,7 @@ var STORIES=[
 'Um navio pirata ancorou na praia e a tripulação de macaquinhos fez bagunça no convés. Suba a bordo e encare o Capitão Macaco!',
 'O mar está perfeito para acelerar de jet ski entre as boias. Cuidado com o choque da Água-viva Choquinho no caminho!',
 'Alguém levantou um castelo de areia gigante na beira do mar. Suba em espiral até o topo, onde o Eremita Casca-Dura espera lá em cima!',
-'As tartaruguinhas se perderam no fundo do mar, entre corais e lixo. Mergulhe, guie as pequenas e enfrente o Polvo Abraçador!',
+'Cinco tartaruguinhas estão presas em redes no fundo do mar! Chegue perto para soltar cada uma, leve todas até a mãe perto do Polvo Abraçador e ganhe um presente!',
 'O golfinho amigo quer brincar de bola perto do barquinho. Entregue a bola para ele e depois desvie do Peixe-boi Gigante!',
 'A pipa gigante subiu, mas a tempestade chegou junto. Voe entre nuvens e raios até encarar a Nuvem Carregada!',
 'A onda gigante perfeita apareceu na praia! Surfe até o fim dela, mas o Tubarão está de olho em você.',
@@ -608,7 +608,7 @@ document.getElementById('bossIntroOverlay').addEventListener('pointerdown',funct
 function startLevel(idx){
  if(typeof savePendingPhaseRecord==='function')savePendingPhaseRecord(true); /* recorde da fase pendente entra com o nome da caixinha ao avançar/rejogar */
  levelIdx=idx;lvl=LEVELS[idx];WORLD_W=LEVEL_W[idx];ensureAudio();var rand=rng(1234+idx*777);
- shells=0;stars=0;powerAmmo=4;suitShowT=0;specialSuit=false;enemiesDown=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;pinkShieldHint=false;hermitShieldHint=false;parrotHint=false;dogEnemyHint=false;lagartixaHint=false;siriHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
+ shells=0;stars=0;powerAmmo=4;suitShowT=0;specialSuit=false;enemiesDown=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;pinkShieldHint=false;hermitShieldHint=false;parrotHint=false;dogEnemyHint=false;lagartixaHint=false;siriHint=false;umbrellasGot=0;dog=null;dogHint=false;turtles8=null;score=0;recordSaved=false;lastRecordId=0;
  shots=[];eshots=[];particles=[];floaters=[];helperTimer=2;puddleHint=false;lastEnemyShotAt=-9;
  player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,comboT:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
  platforms=[];pickups=[];blocks=[];enemies=[];
@@ -959,6 +959,17 @@ function startLevel(idx){
   for(var lx2=1350,li2=0;lx2<WORLD_W-1150;lx2+=1100,li2++)
     enemies.push({x:lx2,y:80,w:44,h:44,type:'lixo',hp:1,baseX:lx2,baseY:80,
       t:li2*2.3,shootT:999,warn:0,alive:true,rot:0,leap:li2*.9,face:-1});
+  /* missão de resgate do Alair: exatamente 5 tartaruguinhas presas
+     em redes no fundo do mar, bem espaçadas e alcançáveis nadando
+     baixo. Só de chegar perto ela se solta e segue o herói em
+     fila; a mãe espera perto do chefão, pega os filhotes e dá
+     estrela ou coração de presente conforme os corações dele */
+  turtles8={rescued:0,delivered:false,scene:0,sceneT:0,gift:null,
+    hinted:false,motherHinted:false,
+    mother:{x:WORLD_W-620,y:300,face:-1,t:0,state:'wait'},
+    list:[[1150,398],[2750,362],[4350,405],[5950,368],[7550,398]].map(function(tp,ti){
+      return {x:tp[0],y:tp[1],homeX:tp[0],homeY:tp[1],state:'trapped',
+        t:ti*1.37,face:1,order:-1};})};
  }
  if(idx===5){
   /* Fase 6: mar inteiro pelo caminho todo, NENHUMA plataforma
@@ -1379,7 +1390,7 @@ function startLevel(idx){
  document.body.classList.remove('in-menu');
  document.getElementById('bossPanel').style.display='none';setFightHint(false);
  state='play';camX=0;camY=0;
- pendingStartToast=(idx===10?'Fase 11 • 🏄 Surf é Vida • 🌊 A onda gigante te leva! Suba e desça na parede dela e desvie do bote!':(idx===9?'Fase 10 • 🪁 Voe na pipa gigante: suba, desça e desvie das nuvens e raios! ⛈️':(idx===8?'Fase 9 • 🐬 Mar Aberto • ⛵ Pegue a bola, entregue ao golfinho e desvie com arpão! 🔱':(idx===7?'Fase 8 • 🤿 Mergulhe com ← →, suba com Nadar, desça segurando Descer e acerte com arpão! 🐢🔱':(idx===6?'Fase 7 • 🏰 Castelo de Areia • Suba em espiral ao redor do castelo de areia até o topo!':(idx===5?'Fase 6 • 🚤 Acelere com →, salte com o botão Saltar e desvie das pedras e boias! ⚡ Água-viva Choquinho':(idx===1?'Fase 2 • 🌊 Pule de pedra em pedra! Cuidado com os peixes 🐟':(idx===11?'Fase 12 • 🎅 Meu Território • 💦 Pistola de água contra o carvão! 🔥 Seu Carvão':(idx===3?'Fase 4 • 🐶 Recupere os guarda-sóis 🌂 e ache o cachorrinho! 🦜 Papagaio na árvore joga frutinha!':(idx===4?'Fase 5 • 🏴‍☠️ Navio Pirata • 🦜💙 Arara azul voando tenta te dar bicada! Saia da sombra dela!':'Fase '+(idx+1)+' • '+lvl.icon+' '+lvl.name+'  •  ⚔️ '+lvl.boss))))))))));
+ pendingStartToast=(idx===10?'Fase 11 • 🏄 Surf é Vida • 🌊 A onda gigante te leva! Suba e desça na parede dela e desvie do bote!':(idx===9?'Fase 10 • 🪁 Voe na pipa gigante: suba, desça e desvie das nuvens e raios! ⛈️':(idx===8?'Fase 9 • 🐬 Mar Aberto • ⛵ Pegue a bola, entregue ao golfinho e desvie com arpão! 🔱':(idx===7?'Fase 8 • 🤿 Resgate as 5 tartaruguinhas das redes 🐢 e leve até a mãe! Arpão 🔱':(idx===6?'Fase 7 • 🏰 Castelo de Areia • Suba em espiral ao redor do castelo de areia até o topo!':(idx===5?'Fase 6 • 🚤 Acelere com →, salte com o botão Saltar e desvie das pedras e boias! ⚡ Água-viva Choquinho':(idx===1?'Fase 2 • 🌊 Pule de pedra em pedra! Cuidado com os peixes 🐟':(idx===11?'Fase 12 • 🎅 Meu Território • 💦 Pistola de água contra o carvão! 🔥 Seu Carvão':(idx===3?'Fase 4 • 🐶 Recupere os guarda-sóis 🌂 e ache o cachorrinho! 🦜 Papagaio na árvore joga frutinha!':(idx===4?'Fase 5 • 🏴‍☠️ Navio Pirata • 🦜💙 Arara azul voando tenta te dar bicada! Saia da sombra dela!':'Fase '+(idx+1)+' • '+lvl.icon+' '+lvl.name+'  •  ⚔️ '+lvl.boss))))))))));
  showStory(idx); /* historinha da fase, jogo pausado até JOGAR */
  updateHUD();
 }
@@ -1487,6 +1498,7 @@ function updateHUD(){
  if(coinsTotal>0)chips+='<span class="chip">🐚 '+(allCoins?coinsTotal:coinsGot)+'/'+coinsTotal+(allCoins?' ✓ ❤️×'+maxHearts():'')+'</span>';
  if(checkpointOn&&!(levelIdx===8&&bossActive))chips+='<span class="chip">🚩 ✓</span>';
  if(levelIdx===8&&f9&&!bossActive)chips+='<span class="chip">'+(f9.stage==='bola'?'🏐 Pegue a bola!':(f9.stage==='golfinho'?'🐬 Entregue a bola ao golfinho!':'🐋 Siga em frente!'))+'</span>';
+ if(levelIdx===7&&turtles8)chips+='<span class="chip">🐢 '+turtles8.rescued+'/5'+(turtles8.delivered?' ✓':'')+'</span>';
  if(levelIdx===3)chips+='<span class="chip">🌂 '+umbrellasGot+'/5</span>'+(dog&&dog.following?'<span class="chip">🐶 ✓</span>':'');
  document.getElementById('powers').innerHTML=chips;
  if(boss){var bh='';for(var j=0;j<boss.maxHp;j++)bh+=j<boss.hp?'♥':'♡';
@@ -1529,6 +1541,7 @@ function respawnAtBoss(){
  player.onGround=true;player.punchT=0;player.punchStep=0;player.comboT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
+ repositionTurtles8();
  camX=levelIdx===6?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
  camY=levelIdx===6?CASTLE_ARENA_Y-340:(levelIdx===2?groundYAt(player.x+19)-GROUND_Y:0);
  spawnBoss(); /* chefão novinho, vida cheia */
@@ -1551,6 +1564,7 @@ function respawnAtCheckpoint(){
  player.punchT=0;player.punchStep=0;player.comboT=0;player.sandalT=0;player.sandalCd=0;player.stompT=0;player.waterT=0;player.harpoonT=0;
  player.mudT=0;player.sandT=0;player.gooT=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;player.wasFlying=false;player.flyBaseY=player.y;
  if(dog&&dog.following){dog.x=player.x-56;dog.y=GROUND_Y;dog.dir=1;}
+ repositionTurtles8(); /* resgatadas continuam com ele no checkpoint */
  camX=levelIdx===6?0:clamp(player.x-VW*.38,0,WORLD_W-VW);
  camY=levelIdx===6?clamp(player.y-VH*.58,CASTLE_ARENA_Y-340,0):(levelIdx===2?groundYAt(player.x+19)-GROUND_Y:0);
  burst(player.x+19,player.y+30,'#4ade80',14);updateHUD();
@@ -2055,6 +2069,186 @@ function clampKnockbackPos(e){
   }
  }
 }
+
+/* ===== Fase 8 Subaquático: resgate das 5 tartaruguinhas =====
+   Presas em redes no fundo do mar; só de chegar perto cada uma se
+   solta e segue o herói em fila, sem colidir nem atrapalhar. A mãe
+   espera perto do chefão: ao chegar, ela vem até o herói, pega os
+   filhotes resgatados, vai embora com eles e dá um presente —
+   coração se ele não estiver cheio, estrela se estiver cheio.
+   Morreu e voltou ao checkpoint: as resgatadas continuam com ele
+   (repositionTurtles8). Morreu sem checkpoint e repetiu a fase:
+   todas voltam para as redes, como o resto da fase. */
+function repositionTurtles8(){
+ if(levelIdx!==7||!turtles8)return;
+ var n=0;
+ turtles8.list.forEach(function(tb){
+   if(tb.state==='follow'){tb.x=player.x+19-player.face*(70+n*46);
+     tb.y=player.y+34+n*7;n++;}});
+}
+function moveTurtleTo(tb,tx,ty,dt,speed){
+ var dx=tx-tb.x,dy=ty-tb.y,d=Math.hypot(dx,dy);
+ if(d>700){tb.x=tx;tb.y=ty;return d;}
+ if(d>4){var step=Math.min(d,speed*dt);tb.x+=dx/d*step;tb.y+=dy/d*step;
+   if(Math.abs(dx)>6)tb.face=dx>0?1:-1;}
+ return d;
+}
+function updateTurtles8(dt){
+ var T=turtles8,pcx=player.x+19,pcy=player.y+32;
+ T.mother.t+=dt;
+ T.list.forEach(function(tb){tb.t+=dt;});
+ if(T.scene===1){ /* mãe vem até o herói buscar os filhotes */
+   T.sceneT+=dt;
+   var md=moveTurtleTo(T.mother,pcx+118,pcy+6,dt,300);
+   T.mother.face=-1;
+   var queue=T.list.filter(function(tb){return tb.state==='mother';});
+   queue.forEach(function(tb,qi){
+     moveTurtleTo(tb,T.mother.x+74+qi*44,T.mother.y+30+qi*6,dt,340);});
+   if((md<26&&T.sceneT>.7)||T.sceneT>3.2){
+     if(T.rescued>0&&!T.gift){
+       if(player.hp<maxHearts()){player.hp++;T.gift='heart';
+         floater(pcx,player.y-34,'❤️ Presente da mãe! +1 coração');
+         toast('🐢💚 A mãe pegou os filhotes e te deu um coração de presente! ❤️',3.4);}
+       else{stars++;addScore(150);T.gift='star';
+         floater(pcx,player.y-34,'⭐ Presente da mãe! +150');
+         toast('🐢💚 A mãe pegou os filhotes e te deu uma estrela de presente! ⭐',3.4);}
+       sfx('win');burst(pcx,pcy-10,'#fde047',18);
+       burst(T.mother.x,T.mother.y,'#86efac',14);
+     }else if(!T.gift){T.gift='none';
+       toast('🐢 A mãe procurou os filhotes nas redes... Resgate as 5 na próxima! 💚',3.4);}
+     T.scene=2;T.sceneT=0;updateHUD();
+   }
+   return;
+ }
+ if(T.scene===2){ /* mãe vai embora com os filhotes em fila */
+   T.sceneT+=dt;T.mother.face=1;
+   moveTurtleTo(T.mother,WORLD_W-90,150,dt,330);
+   T.list.filter(function(tb){return tb.state==='mother';})
+     .forEach(function(tb,qi){
+       moveTurtleTo(tb,T.mother.x-78-qi*44,T.mother.y+30+qi*6,dt,380);});
+   if(T.sceneT>2.6||T.mother.x>WORLD_W-150){
+     T.scene=0;T.delivered=true;T.mother.state='gone';
+     T.list.forEach(function(tb){if(tb.state==='mother')tb.state='gone';});
+     updateHUD();
+   }
+   return;
+ }
+ /* mãe esperando perto do chefão, balançando na água */
+ if(T.mother.state==='wait'){
+   T.mother.y=300+Math.sin(T.mother.t*1.8)*10;T.mother.face=-1;
+   if(!T.motherHinted&&pcx>WORLD_W-1550){
+     T.motherHinted=true;
+     if(T.rescued<5)toast('🐢 A mãe espera ali perto do chefão! Faltam '+(5-T.rescued)+' tartaruguinha(s) nas redes 💚',3.2);
+     else toast('🐢 A mãe está ali! Leve os 5 filhotes até ela 💚',3);
+   }
+   if(!T.delivered&&pcx>WORLD_W-1020){
+     T.scene=1;T.sceneT=0;T.mother.state='come';
+     T.list.forEach(function(tb){if(tb.state==='follow')tb.state='mother';});
+     sfx('checkpoint');
+     return;
+   }
+ }
+ /* resgate: só de chegar perto, ela se solta da rede */
+ T.list.forEach(function(tb){
+   if(tb.state==='trapped'){
+     tb.x=tb.homeX;tb.y=tb.homeY+Math.sin(tb.t*2.2)*5;
+     if(Math.hypot(tb.x-pcx,tb.y-pcy)<98){
+       tb.state='follow';tb.order=T.rescued;T.rescued++;
+       addScore(50);sfx('coin');
+       burst(tb.x,tb.y,'#86efac',14);burst(tb.x,tb.y,'#e0f2fe',8);
+       floater(tb.x,tb.y-44,'🐢 Resgatada! '+T.rescued+'/5');
+       if(!T.hinted){T.hinted=true;
+         toast('🐢 Você soltou a tartaruguinha da rede! Ela segue você: leve as 5 até a mãe 💚',3.4);}
+       else if(T.rescued>=5)toast('🐢💚 Todas as 5 resgatadas! Leve os filhotes até a mãe, perto do chefão!',3.4);
+       updateHUD();
+     }
+   }
+ });
+ /* fila atrás do herói, uma atrás da outra, sem colidir */
+ var fila=T.list.filter(function(tb){return tb.state==='follow';})
+   .sort(function(a,b){return a.order-b.order;});
+ fila.forEach(function(tb,qi){
+   var tx,ty;
+   if(qi===0){tx=pcx-player.face*78;ty=pcy+16+Math.sin(tb.t*3.4)*6;}
+   else{var prev=fila[qi-1];tx=prev.x-player.face*56;
+     ty=prev.y+7+Math.sin(tb.t*3.4)*5;}
+   moveTurtleTo(tb,tx,ty,dt,360);
+ });
+}
+function drawBabyTurtle(x,y,s,face,t,mother){
+ ctx.save();ctx.translate(x,y);ctx.scale(face*s,s);
+ var flap=Math.sin(t*7)*.55;
+ /* nadadeiras */
+ ctx.save();ctx.translate(-16,10);ctx.rotate(.5+flap*.6);
+ ell(-8,4,13,6,'#4e9a4a');ctx.restore();
+ ctx.save();ctx.translate(16,12);ctx.rotate(-.4-flap*.6);
+ ell(8,4,13,6,'#57ab52');ctx.restore();
+ /* casco */
+ var sg=ctx.createRadialGradient(-8,-12,4,0,0,30);
+ sg.addColorStop(0,'#5fd68c');sg.addColorStop(.6,'#2fae5f');sg.addColorStop(1,'#17663a');
+ ctx.fillStyle=sg;ellipsePath(0,0,27,19);ctx.fill();
+ ctx.strokeStyle='rgba(18,92,50,.85)';ctx.lineWidth=2.4;ctx.stroke();
+ ell(0,3,21,12,'#fff3cf');
+ ell(-9,-7,8,5.4,'#37b96a');ell(8,-8,8,5.4,'#27965a');ell(0,1,7.4,4.8,'#43c878');
+ ell(-11,-13,9,4,'rgba(255,255,255,.55)');
+ /* cabeça fofa */
+ circ(28,-4,11,'#7cc96f');ell(33,1,7,5,'#c2ecab');
+ circ(31,-7,2.6,'#0f2e1a');circ(32,-8,1,'#fff');
+ ell(27,2,4.4,2.8,'rgba(244,114,182,.75)');
+ ctx.strokeStyle='#14532d';ctx.lineWidth=2;ctx.lineCap='round';
+ ctx.beginPath();ctx.arc(34,0,4.6,.2,1.5);ctx.stroke();
+ if(mother){ /* florzinha e cílios da mãe */
+   for(var pt=0;pt<5;pt++){var pa=pt/5*Math.PI*2-Math.PI/2;
+     ell(20+Math.cos(pa)*6,-17+Math.sin(pa)*6,4.6,4.6,'#ff8fb8');}
+   circ(20,-17,3.6,'#ffd93d');
+   ctx.strokeStyle='#0f2e1a';ctx.lineWidth=1.8;
+   ctx.beginPath();ctx.moveTo(33,-10);ctx.lineTo(36,-13);
+   ctx.moveTo(30,-11);ctx.lineTo(32,-14);ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawTurtles8(){
+ var T=turtles8;
+ /* redes com as presas, no fundo do mar */
+ T.list.forEach(function(tb){
+   if(tb.x<camX-160||tb.x>camX+VW+160)return;
+   if(tb.state==='trapped'){
+     ell(tb.x,GROUND_Y+8,44,8,'rgba(0,40,70,.25)');
+     drawBabyTurtle(tb.x,tb.y,1.08,Math.sin(tb.t*1.6)>0?1:-1,tb.t,false);
+     /* rede por cima, com corda e boias */
+     ctx.save();
+     ctx.beginPath();ctx.ellipse(tb.x,tb.y,52,44,0,0,7);ctx.clip();
+     ctx.strokeStyle='rgba(226,232,240,.72)';ctx.lineWidth=2;
+     for(var nx=-4;nx<=4;nx++){ctx.beginPath();
+       ctx.moveTo(tb.x+nx*16-26,tb.y-48);ctx.lineTo(tb.x+nx*16+26,tb.y+48);ctx.stroke();
+       ctx.beginPath();
+       ctx.moveTo(tb.x+nx*16+26,tb.y-48);ctx.lineTo(tb.x+nx*16-26,tb.y+48);ctx.stroke();}
+     ctx.restore();
+     ctx.strokeStyle='rgba(120,82,40,.95)';ctx.lineWidth=3.4;
+     ctx.beginPath();ctx.ellipse(tb.x,tb.y,52,44,0,0,7);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(tb.x,tb.y-44);
+     ctx.quadraticCurveTo(tb.x+14,tb.y-78,tb.x+34,GROUND_Y+6);ctx.stroke();
+     circ(tb.x-38,tb.y-30,7,'#f97316');circ(tb.x+38,tb.y-30,7,'#facc15');
+     circ(tb.x,tb.y-46,7,'#ef4444');
+     /* pedido de socorro bem visível */
+     var bobY=tb.y-76+Math.sin(time*4.4+tb.t)*5;
+     circ(tb.x,bobY,16,'rgba(255,255,255,.95)');
+     ctx.strokeStyle='rgba(220,38,38,.9)';ctx.lineWidth=3;
+     ctx.beginPath();ctx.arc(tb.x,bobY,16,0,7);ctx.stroke();
+     emoji('❗',tb.x,bobY+1,24);
+   }else if(tb.state==='follow'||tb.state==='mother'){
+     drawBabyTurtle(tb.x,tb.y,.8,tb.face,tb.t,false);
+     if(Math.random()<.06)particles.push({x:tb.x-20*tb.face,y:tb.y-8,
+       vx:-tb.face*16,vy:-42,life:.7,color:'rgba(224,242,254,.9)',r:2.2});
+   }
+ });
+ /* mãe esperando / vindo / indo embora com os filhotes */
+ if(T.mother.state!=='gone'&&T.mother.x>camX-220&&T.mother.x<camX+VW+220){
+   drawBabyTurtle(T.mother.x,T.mother.y,1.65,T.mother.face,T.mother.t,true);
+   if(T.mother.state==='wait')
+     emoji('💚',T.mother.x,T.mother.y-64+Math.sin(time*3.6)*5,30);
+ }
+}
 function update(dt){
  time+=dt;
  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.getElementById('toast').style.opacity='0';}
@@ -2069,6 +2263,9 @@ function update(dt){
  if(storyOpen){pressed={};player.vx=0;return;}
  /* apresentação do chefão: pausado e invulnerável até LUTAR */
  if(bossIntroOpen){pressed={};player.vx=0;player.invuln=Math.max(player.invuln,.5);return;}
+ if(levelIdx===7&&turtles8){updateTurtles8(dt);
+   if(turtles8.scene>0){pressed={};player.vx=0;player.vy=0;
+     player.invuln=Math.max(player.invuln,.5);return;}}
  var p=player;
  p.invuln=Math.max(0,p.invuln-dt);p.mudT=Math.max(0,(p.mudT||0)-dt);p.sandT=Math.max(0,(p.sandT||0)-dt);p.punchCd=0;p.comboT=Math.max(0,(p.comboT||0)-dt);p.sandalCd-=dt;p.powerCd-=dt;p.punchT=Math.max(0,p.punchT-dt);p.sandalT=Math.max(0,(p.sandalT||0)-dt);p.gooT=Math.max(0,(p.gooT||0)-dt);p.stompT=Math.max(0,(p.stompT||0)-dt);p.waterT=Math.max(0,(p.waterT||0)-dt);p.harpoonT=Math.max(0,(p.harpoonT||0)-dt);
  /* poça de água do mar (Fase 1): atravessando dentro dela, anda lento */
@@ -2217,7 +2414,7 @@ function update(dt){
      burst(f9.dolphinX,GROUND_Y-150,'#38bdf8',22);burst(f9.dolphinX,GROUND_Y-170,'#facc15',14);
      toast('🐬 O golfinho adorou! Siga em frente: o Peixe-boi Gigante vem aí 🐋🔱',3);updateHUD();}
  }
- if(!bossActive&&(levelIdx===6?p.y<CASTLE_ARENA_Y+30:(levelIdx===8?(f9&&f9.stage==='peixeboi'&&p.x>WORLD_W-900):p.x>WORLD_W-900)))spawnBoss();
+ if(!bossActive&&!(levelIdx===7&&turtles8&&!turtles8.delivered)&&(levelIdx===6?p.y<CASTLE_ARENA_Y+30:(levelIdx===8?(f9&&f9.stage==='peixeboi'&&p.x>WORLD_W-900):p.x>WORLD_W-900)))spawnBoss();
  /* combo de soco: apertar soco repetido faz a sequência rápida
     direto -> cruzado -> gancho (e volta ao direto se continuar
     apertando), cada um com animação própria no drawHero. Sem
@@ -9229,10 +9426,7 @@ function render(){
      else if(winTimer>=0)emoji('❤️',dog.x,GROUND_Y-78+Math.sin(time*6)*5,26);
      if(dog.state==='dig'){ell(dog.x+dog.dir*34,GROUND_Y+2,24,8,'#e7c98a');ell(dog.x+dog.dir*24,GROUND_Y-3,14,6,'#f2d492');}
    }
-   if(lvl.decor==='fundo'){ /* tartaruguinhas seguindo o mergulhador */
-     for(var tb=0;tb<3;tb++)emoji('🐢',player.x+19-player.face*(76+tb*54),
-       player.y+30+Math.sin(time*3+tb)*9+tb*7,36);
-   }
+   if(levelIdx===7&&turtles8)drawTurtles8(); /* redes, fila e mãe */
    if(lvl.decor==='chuva'){ /* guarda-sóis bons voando no vento */
      for(var gu=0;gu<3;gu++){var gux=((gu*700+time*130)%(WORLD_W));if(gux>camX-80&&gux<camX+VW+80)drawUmbrella(gux,190+gu*60+Math.sin(time*2+gu)*16,.8,['#f43f5e','#22c55e','#f59e0b'][gu]);}
    }
