@@ -2977,7 +2977,7 @@ function update(dt){
  }
  /* poder da fase */
  if(pressed.power&&p.powerCd<=0&&winTimer<0){
-   if(specialSuit||powerAmmo>0){if(!specialSuit)powerAmmo--;updateHUD();
+   if(specialSuit||powerAmmo>0){if(!specialSuit)powerAmmo--;updateHUD();if(window.__guardiaoPowerUsed)window.__guardiaoPowerUsed();
      if(levelIdx===11){ /* pistola de água: jato azul grande mirando
         o inimigo mais perto ou o chefão, apagando carvão quente */
        p.powerCd=.34;p.waterT=.55;sfx('waterJet');
@@ -3890,11 +3890,11 @@ function update(dt){
    if(d<52){pk.taken=true;
      if(pk.kind==='shell'){shells++;addScore(25);sfx('coin');floater(pk.x,pk.y-18,'🐚 +25');
        if(pk.coin&&!allCoins){coinsGot++;
-         if(coinsTotal>0&&coinsGot>=coinsTotal){allCoins=true;coinsBonusLevels[levelIdx]=true;p.hp=maxHearts();
+         if(coinsTotal>0&&coinsGot>=coinsTotal){allCoins=true;coinsBonusLevels[levelIdx]=true;p.hp=maxHearts();if(window.__guardiaoAllShells)window.__guardiaoAllShells();
            sfx('checkpoint');burst(p.x+19,p.y+26,'#ff4d6d',18);burst(pk.x,pk.y,'#fde047',14);
            floater(p.x+19,p.y-30,'❤️ '+maxHearts()+' corações!');
            toast('🐚 Você pegou TODAS as conchinhas da fase! Agora tem '+maxHearts()+' corações e renasce sempre com '+maxHearts()+' nessa fase!',3.6);}}}
-     else if(pk.kind==='star'){stars++;addScore(50);sfx('star');floater(pk.x,pk.y-18,'⭐ +50');}
+     else if(pk.kind==='star'){stars++;addScore(50);sfx('star');floater(pk.x,pk.y-18,'⭐ +50');if(window.__guardiaoStarPickup)window.__guardiaoStarPickup(pk);}
      else if(pk.kind==='ring'){stars++;shells+=2;addScore(50);sfx('star');floater(pk.x,pk.y-18,'⭕ ⭐ +50');burst(pk.x,pk.y,'#facc15',12);}
      else if(pk.kind==='heart'){addScore(25);sfx('checkpoint');
        if(!heartBonus){ /* coração extra da fase: +1 no total, somando com
@@ -12729,7 +12729,7 @@ requestAnimationFrame(poll);
 })();
 </script>
 
-<!-- GALERIA_CONQUISTAS_CAP1_V1: galeria de chefões + conquistas estilo Steam (pedido do Alair) -->
+<!-- GALERIA_CONQUISTAS_CAP1_V2: galeria de chefões + 19 conquistas estilo Steam revisadas pelo Alair (12 chefões + 7) -->
 <style>
 #gaRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(1020px,96vw);margin:10px auto 0}
 #gaRow button{flex:1 1 150px;max-width:320px;min-height:48px;border:3px solid rgba(255,255,255,.9);border-radius:999px;cursor:pointer;color:#fff;font-family:"Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;font-weight:800;font-size:17px;padding:8px 14px;box-shadow:0 5px 0 rgba(0,0,0,.22),0 10px 20px rgba(0,40,80,.3);margin:0!important;width:auto!important}
@@ -12819,26 +12819,39 @@ var UI={
 function t(k){var a=UI[k];var i=LANG_ORDER.indexOf(lang());return a[i<0?0:i];}
 /* nome/descrição: pt,en,es,it,de,ru,zh,ja */
 var ACH=[
- {id:'boss1',icon:'🪶',name:['Primeiro duelo','First duel','Primer duelo','Primo duello','Erstes Duell','Первая дуэль','第一次对决','最初の対決'],desc:['Derrote a Gaivota Bicuda na Fase 1.','Defeat Bicuda Seagull in Level 1.','Derrota a la Gaviota Picuda en la Fase 1.','Sconfiggi il Gabbiano Becco nel Livello 1.','Besiege die Schnabelmöwe in Level 1.','Победи Чайку-Клюв на уровне 1.','在第1关打败尖嘴海鸥。','ステージ1でクチバシカモメを倒そう。']},
- {id:'boss6',icon:'🪼',name:['Meio da praia','Halfway along the beach','Mitad de la playa','Metà spiaggia','Halbzeit am Strand','Середина пляжа','海滩过半','ビーチの半分'],desc:['Derrote a Água-viva Choquinho na Fase 6.','Defeat Sparky Jellyfish in Level 6.','Derrota a la Medusa Chispa en la Fase 6.','Sconfiggi la Medusa Scossa nel Livello 6.','Besiege die Blitzqualle in Level 6.','Победи Медузу-Искру на уровне 6.','在第6关打败电击水母。','ステージ6でビリビリクラゲを倒そう。']},
- {id:'boss12',icon:'🦀',name:['Praia salva!','Beach saved!','¡Playa salvada!','Spiaggia salvata!','Strand gerettet!','Пляж спасён!','海滩得救了！','ビーチを救った！'],desc:['Derrote o Seu Carvão e zere o Capítulo 1.','Defeat Mr. Charcoal and finish Chapter 1.','Derrota a Don Carbón y termina el Capítulo 1.','Sconfiggi il Signor Carbone e finisci il Capitolo 1.','Besiege Herrn Kohle und beende Kapitel 1.','Победи Господина Угля и пройди главу 1.','打败炭先生，通关第1章。','スミさんを倒して第1章をクリアしよう。']},
- {id:'gallery12',icon:'🖼️',name:['Colecionador de duelos','Duel collector','Coleccionista de duelos','Collezionista di duelli','Duell-Sammler','Коллекционер дуэлей','对决收藏家','対決コレクター'],desc:['Desbloqueie as 12 ilustrações da galeria.','Unlock all 12 gallery illustrations.','Desbloquea las 12 ilustraciones de la galería.','Sblocca tutte le 12 illustrazioni della galleria.','Schalte alle 12 Galerie-Illustrationen frei.','Открой все 12 иллюстраций в галерее.','解锁画廊的全部12幅插图。','ギャラリーのイラスト12枚すべてを解放しよう。']},
- {id:'shells',icon:'🐚',name:['Todas as conchinhas','Every little shell','Todas las conchitas','Tutte le conchiglie','Alle Muscheln','Все ракушки','全部贝壳','貝がら全部'],desc:['Pegue todas as conchinhas de uma fase.','Collect every shell in one level.','Recoge todas las conchitas de una fase.','Raccogli tutte le conchiglie di un livello.','Sammle alle Muscheln in einem Level.','Собери все ракушки на одном уровне.','收集一关的全部贝壳。','1つのステージの貝がらを全部集めよう。']},
- {id:'suit',icon:'⚡',name:['Roupa especial','Special outfit','Traje especial','Tuta speciale','Spezialanzug','Особый костюм','特殊服装','スペシャルスーツ'],desc:['Derrote todos os inimigos antes do chefão e vista a roupa especial.','Defeat every enemy before the boss and wear the special outfit.','Derrota a todos los enemigos antes del jefe y ponte el traje especial.','Sconfiggi tutti i nemici prima del boss e indossa la tuta speciale.','Besiege alle Gegner vor dem Boss und trage den Spezialanzug.','Победи всех врагов до босса и надень особый костюм.','在首领前打败全部敌人，穿上特殊服装。','ボスの前に敵を全員倒してスペシャルスーツを着よう。']},
- {id:'turtles',icon:'🐢',name:['Resgate das tartaruguinhas','Baby turtle rescue','Rescate de tortuguitas','Salvataggio delle tartarughine','Babyschildkröten-Rettung','Спасение черепашат','拯救小海龟','子ガメレスキュー'],desc:['Resgate as 5 tartaruguinhas das redes na Fase 8.','Rescue the 5 baby turtles from the nets in Level 8.','Rescata a las 5 tortuguitas de las redes en la Fase 8.','Salva le 5 tartarughine dalle reti nel Livello 8.','Rette die 5 Babyschildkröten aus den Netzen in Level 8.','Спаси 5 черепашат из сетей на уровне 8.','在第8关从渔网中救出5只小海龟。','ステージ8で網から子ガメ5匹を助けよう。']},
- {id:'dolphin',icon:'🐬',name:['Amigo do golfinho','Dolphin friend','Amigo del delfín','Amico del delfino','Delfinfreund','Друг дельфина','海豚的朋友','イルカの友だち'],desc:['Entregue a bola ao golfinho na Fase 9.','Give the ball to the dolphin in Level 9.','Entrega la pelota al delfín en la Fase 9.','Consegna la palla al delfino nel Livello 9.','Gib dem Delfin den Ball in Level 9.','Отдай мяч дельфину на уровне 9.','在第9关把球交给海豚。','ステージ9でイルカにボールを渡そう。']},
- {id:'shield',icon:'🥊',name:['Quebra-escudo','Shield breaker','Rompeescudos','Rompi-scudo','Schildbrecher','Разрушитель щита','破盾高手','シールドブレイカー'],desc:['Derrote um inimigo blindado com o combo de 3 socos.','Defeat a shielded enemy with the 3-punch combo.','Derrota a un enemigo blindado con el combo de 3 puñetazos.','Sconfiggi un nemico corazzato con la combo di 3 pugni.','Besiege einen gepanzerten Gegner mit der 3-Schläge-Kombo.','Победи бронированного врага комбо из 3 ударов.','用三连拳打败一个带盾敌人。','3連続パンチで盾の敵を倒そう。']},
- {id:'sandal',icon:'🩴',name:['Sandalhada certeira','Perfect sandal throw','Chancletazo certero','Ciabattata perfetta','Perfekter Sandalenwurf','Точный бросок сандалии','拖鞋神射手','サンダル命中'],desc:['Derrote um inimigo com a sandalhada.','Defeat an enemy with the flying sandal.','Derrota a un enemigo con la chancleta voladora.','Sconfiggi un nemico con la ciabatta volante.','Besiege einen Gegner mit der fliegenden Sandale.','Победи врага летящей сандалией.','用飞拖鞋打败一个敌人。','飛ぶサンダルで敵を倒そう。']},
- {id:'nodamage',icon:'❤️',name:['Intocável','Untouchable','Intocable','Intoccabile','Unberührbar','Неприкосновенный','无伤通关','ノーダメージ'],desc:['Vença uma fase sem perder nenhum coração.','Beat a level without losing a single heart.','Gana una fase sin perder ningún corazón.','Vinci un livello senza perdere nessun cuore.','Schaffe ein Level, ohne ein Herz zu verlieren.','Пройди уровень, не потеряв ни одного сердца.','不损失任何一颗心通关一关。','ハートを1つも失わずにステージをクリアしよう。']},
- {id:'top10',icon:'🏆',name:['Top 10','Top 10','Top 10','Top 10','Top 10','Топ-10','前十名','トップ10'],desc:['Entre no Top 10 do ranking de uma fase.','Reach a level’s Top 10 ranking.','Entra en el Top 10 de una fase.','Entra nella Top 10 di un livello.','Schaffe es in die Top 10 eines Levels.','Попади в топ-10 одного уровня.','进入一关的前十名排行榜。','ステージのトップ10に入ろう。']},
- {id:'lang',icon:'🌍',name:['Poliglota da praia','Beach polyglot','Políglota de la playa','Poliglotta della spiaggia','Strand-Polyglott','Пляжный полиглот','海滩语言家','ビーチの語学王'],desc:['Jogue uma fase em outro idioma.','Play a level in another language.','Juega una fase en otro idioma.','Gioca un livello in un’altra lingua.','Spiele ein Level in einer anderen Sprache.','Сыграй уровень на другом языке.','用另一种语言玩一关。','別の言語でステージをプレイしよう。']},
- {id:'gamepad',icon:'🎮',name:['Controle na mão','Controller in hand','Mando en mano','Controller in mano','Controller in der Hand','Геймпад в руках','手柄在手','コントローラー参上'],desc:['Conecte um controle e jogue com ele.','Connect a controller and play with it.','Conecta un mando y juega con él.','Collega un controller e giocaci.','Verbinde einen Controller und spiele damit.','Подключи геймпад и играй с ним.','连接手柄并用它玩。','コントローラーをつないでプレイしよう。']}
+ {"id":"boss1","icon":"🪶","name":["Gaivota Bicuda","Big-Beak Seagull","Gaviota Picuda","Gabbiano Beccogrosso","Großschnabel-Möwe","Чайка Клювастая","大嘴海鸥","デカくちカモメ"],"desc":["Derrote a Gaivota Bicuda na Fase 1.","Defeat Big-Beak Seagull in Level 1.","Derrota a Gaviota Picuda en la Fase 1.","Sconfiggi Gabbiano Beccogrosso nel Livello 1.","Besiege Großschnabel-Möwe in Level 1.","Победи: Чайка Клювастая — уровень 1.","在第1关打败大嘴海鸥。","ステージ1でデカくちカモメを倒そう。"]},
+ {"id":"boss2","icon":"🐟","name":["Peixe Pula-Pula","Jumping Fish","Pez Saltarín","Pesce Saltellante","Hüpfender Fisch","Рыба Прыгунья","跳跳鱼","ピョンピョン魚"],"desc":["Derrote o Peixe Pula-Pula na Fase 2.","Defeat Jumping Fish in Level 2.","Derrota a Pez Saltarín en la Fase 2.","Sconfiggi Pesce Saltellante nel Livello 2.","Besiege Hüpfender Fisch in Level 2.","Победи: Рыба Прыгунья — уровень 2.","在第2关打败跳跳鱼。","ステージ2でピョンピョン魚を倒そう。"]},
+ {"id":"boss3","icon":"🍦","name":["Picolé Gigante","Giant Popsicle","Helado Gigante","Ghiacciolo Gigante","Riesen-Eis","Гигантское эскимо","巨型冰棍","巨大アイス"],"desc":["Derrote o Picolé Gigante na Fase 3.","Defeat Giant Popsicle in Level 3.","Derrota a Helado Gigante en la Fase 3.","Sconfiggi Ghiacciolo Gigante nel Livello 3.","Besiege Riesen-Eis in Level 3.","Победи: Гигантское эскимо — уровень 3.","在第3关打败巨型冰棍。","ステージ3で巨大アイスを倒そう。"]},
+ {"id":"boss4","icon":"🐶","name":["Cachorro Grande","Big Dog","Perro Grande","Cane Grande","Großer Hund","Большая собака","大狗狗","大きな犬"],"desc":["Derrote o Cachorro Grande na Fase 4.","Defeat Big Dog in Level 4.","Derrota a Perro Grande en la Fase 4.","Sconfiggi Cane Grande nel Livello 4.","Besiege Großer Hund in Level 4.","Победи: Большая собака — уровень 4.","在第4关打败大狗狗。","ステージ4で大きな犬を倒そう。"]},
+ {"id":"boss5","icon":"🐵","name":["Capitão Macaco","Captain Monkey","Capitán Mono","Capitan Scimmia","Kapitän Affe","Капитан Обезьяна","猴子船长","サル船長"],"desc":["Derrote o Capitão Macaco na Fase 5.","Defeat Captain Monkey in Level 5.","Derrota a Capitán Mono en la Fase 5.","Sconfiggi Capitan Scimmia nel Livello 5.","Besiege Kapitän Affe in Level 5.","Победи: Капитан Обезьяна — уровень 5.","在第5关打败猴子船长。","ステージ5でサル船長を倒そう。"]},
+ {"id":"boss6","icon":"🪼","name":["Água-viva Choquinho","Sparky Jellyfish","Medusa Chispita","Medusa Scintilla","Funkenqualle","Медуза Искорка","小电水母","ビリビリクラゲ"],"desc":["Derrote a Água-viva Choquinho na Fase 6.","Defeat Sparky Jellyfish in Level 6.","Derrota a Medusa Chispita en la Fase 6.","Sconfiggi Medusa Scintilla nel Livello 6.","Besiege Funkenqualle in Level 6.","Победи: Медуза Искорка — уровень 6.","在第6关打败小电水母。","ステージ6でビリビリクラゲを倒そう。"]},
+ {"id":"boss7","icon":"🐚","name":["Eremita Casca-Dura","Hard-Shell Hermit","Ermitaño Caparazón Duro","Eremita Guscio Duro","Harte-Schale-Einsiedler","Отшельник Твёрдая Раковина","硬壳寄居蟹","カタイ殻ヤドカリ"],"desc":["Derrote o Eremita Casca-Dura na Fase 7.","Defeat Hard-Shell Hermit in Level 7.","Derrota a Ermitaño Caparazón Duro en la Fase 7.","Sconfiggi Eremita Guscio Duro nel Livello 7.","Besiege Harte-Schale-Einsiedler in Level 7.","Победи: Отшельник Твёрдая Раковина — уровень 7.","在第7关打败硬壳寄居蟹。","ステージ7でカタイ殻ヤドカリを倒そう。"]},
+ {"id":"boss8","icon":"🐙","name":["Polvo Abraçador","Hugging Octopus","Pulpo Abrazador","Polpo Abbraccione","Umarmender Oktopus","Осьминог Обнимашка","爱抱抱章鱼","ハグ好きタコ"],"desc":["Derrote o Polvo Abraçador na Fase 8.","Defeat Hugging Octopus in Level 8.","Derrota a Pulpo Abrazador en la Fase 8.","Sconfiggi Polpo Abbraccione nel Livello 8.","Besiege Umarmender Oktopus in Level 8.","Победи: Осьминог Обнимашка — уровень 8.","在第8关打败爱抱抱章鱼。","ステージ8でハグ好きタコを倒そう。"]},
+ {"id":"boss9","icon":"🐋","name":["Peixe-boi Gigante","Giant Manatee","Manatí Gigante","Lamantino Gigante","Riesen-Seekuh","Гигантский ламантин","巨型海牛","巨大マナティー"],"desc":["Derrote o Peixe-boi Gigante na Fase 9.","Defeat Giant Manatee in Level 9.","Derrota a Manatí Gigante en la Fase 9.","Sconfiggi Lamantino Gigante nel Livello 9.","Besiege Riesen-Seekuh in Level 9.","Победи: Гигантский ламантин — уровень 9.","在第9关打败巨型海牛。","ステージ9で巨大マナティーを倒そう。"]},
+ {"id":"boss10","icon":"⛈️","name":["Nuvem Carregada","Storm Cloud","Nube Cargada","Nuvola Carica","Gewitterwolke","Грозовая туча","带电乌云","カミナリ雲"],"desc":["Derrote a Nuvem Carregada na Fase 10.","Defeat Storm Cloud in Level 10.","Derrota a Nube Cargada en la Fase 10.","Sconfiggi Nuvola Carica nel Livello 10.","Besiege Gewitterwolke in Level 10.","Победи: Грозовая туча — уровень 10.","在第10关打败带电乌云。","ステージ10でカミナリ雲を倒そう。"]},
+ {"id":"boss11","icon":"🦈","name":["Tubarão","Shark","Tiburón","Squalo","Hai","Акула","鲨鱼","サメ"],"desc":["Derrote o Tubarão na Fase 11.","Defeat Shark in Level 11.","Derrota a Tiburón en la Fase 11.","Sconfiggi Squalo nel Livello 11.","Besiege Hai in Level 11.","Победи: Акула — уровень 11.","在第11关打败鲨鱼。","ステージ11でサメを倒そう。"]},
+ {"id":"boss12","icon":"🦀","name":["Seu Carvão","Mr. Charcoal","Don Carbón","Signor Carbone","Herr Kohle","Господин Уголь","炭先生","炭おじさん"],"desc":["Derrote o Seu Carvão na Fase 12.","Defeat Mr. Charcoal in Level 12.","Derrota a Don Carbón en la Fase 12.","Sconfiggi Signor Carbone nel Livello 12.","Besiege Herr Kohle in Level 12.","Победи: Господин Уголь — уровень 12.","在第12关打败炭先生。","ステージ12で炭おじさんを倒そう。"]},
+ {"id":"shells","icon":"🐚","name":["Todas as conchinhas","Every little shell","Todas las conchitas","Tutte le conchiglie","Alle Muscheln","Все ракушки","全部贝壳","貝がら全部"],"desc":["Pegue todas as conchas de qualquer fase.","Collect every shell in any level.","Recoge todas las conchas de cualquier fase.","Raccogli tutte le conchiglie di un livello qualsiasi.","Sammle alle Muscheln in einem beliebigen Level.","Собери все ракушки на любом уровне.","在任意一关收集全部贝壳。","どのステージでも貝がらを全部集めよう。"]},
+ {"id":"suit","icon":"⚡","name":["Virou herói!","Became a hero!","¡Se convirtió en héroe!","È diventato un eroe!","Zum Helden geworden!","Стал героем!","变成英雄了！","ヒーローになった！"],"desc":["Derrote todos os inimigos antes do chefão e vista a roupa especial em qualquer fase.","Defeat every enemy before the boss and wear the special outfit in any level.","Derrota a todos los enemigos antes del jefe y ponte el traje especial en cualquier fase.","Sconfiggi tutti i nemici prima del boss e indossa la tuta speciale in un livello qualsiasi.","Besiege alle Gegner vor dem Boss und trage den Spezialanzug in einem beliebigen Level.","Победи всех врагов до босса и надень особый костюм на любом уровне.","在任意一关打败首领前的全部敌人，穿上特殊服装。","どのステージでもボスの前の敵を全員倒して、スペシャルスーツを着よう。"]},
+ {"id":"starsAll","icon":"⭐","name":["Todas as estrelas","Every star","Todas las estrellas","Tutte le stelle","Alle Sterne","Все звёзды","全部星星","星を全部"],"desc":["Pegue as 21 estrelas ⭐ colocadas nas 12 fases.","Collect the 21 ⭐ stars placed across the 12 levels.","Recoge las 21 estrellas ⭐ repartidas en las 12 fases.","Raccogli le 21 stelle ⭐ sparse nei 12 livelli.","Sammle die 21 ⭐ Sterne in den 12 Levels.","Собери 21 звезду ⭐ на всех 12 уровнях.","收集12关里的21颗⭐星星。","12ステージにある21個の⭐を全部集めよう。"]},
+ {"id":"noPowerBoss","icon":"🥊","name":["Só soco e sandalhada","Punches and sandal only","Solo puños y chancletazo","Solo pugni e ciabattata","Nur Faust und Sandale","Только кулаки и сандалия","只用拳头和拖鞋","パンチとサンダルだけ"],"desc":["Chegue a qualquer chefão sem usar o poder no caminho: só soco e sandalhada. Chegando no chefão, pode usar o poder!","Reach any boss without using your power on the way: punches and sandal only. Once you reach the boss, power is allowed!","Llega a cualquier jefe sin usar el poder en el camino: solo puños y chancletazo. Al llegar al jefe, ¡puedes usar el poder!","Raggiungi un boss qualsiasi senza usare il potere lungo la strada: solo pugni e ciabattata. Arrivato al boss, il potere è permesso!","Erreiche einen beliebigen Boss, ohne unterwegs deine Kraft zu nutzen: nur Faust und Sandale. Beim Boss darfst du die Kraft nutzen!","Дойди до любого босса, не используя силу по пути: только кулаки и сандалия. У босса силу использовать можно!","不用能量走到任意首领面前：只能用拳头和拖鞋。到了首领那里，就可以用能量了！","パワーを使わずにボスまで行こう。パンチとサンダルだけ。ボスのところに着いたらパワーを使ってOK！"]},
+ {"id":"bossNoHeart","icon":"❤️","name":["Chefão sem perder coração","Boss without losing a heart","Jefe sin perder un corazón","Boss senza perdere un cuore","Boss ohne Herzverlust","Босс без потери сердца","打首领不掉心","ボスでハートを失わない"],"desc":["Derrote qualquer chefão sem perder 1 coração durante a luta.","Defeat any boss without losing a single heart during the fight.","Derrota a cualquier jefe sin perder 1 corazón durante la pelea.","Sconfiggi un boss qualsiasi senza perdere 1 cuore durante la lotta.","Besiege einen beliebigen Boss, ohne im Kampf 1 Herz zu verlieren.","Победи любого босса, не потеряв ни одного сердца в бою.","打败任意首领，战斗中一颗心都不掉。","どのボスでも、戦いでハートを1つも失わずに倒そう。"]},
+ {"id":"finishGame","icon":"🏆","name":["Zerou o jogo!","Finished the game!","¡Terminó el juego!","Ha finito il gioco!","Spiel durchgespielt!","Прошёл игру!","通关了！","ゲームクリア！"],"desc":["Zere o jogo 1 vez: derrote o Seu Carvão e termine o Capítulo 1: Praia.","Finish the game once: defeat Mr. Charcoal and complete Chapter 1: Beach.","Termina el juego 1 vez: derrota a Don Carbón y completa el Capítulo 1: Playa.","Finisci il gioco 1 volta: sconfiggi il Signor Carbone e completa il Capitolo 1: Spiaggia.","Spiele das Spiel 1 Mal durch: Besiege Herr Kohle und schließe Kapitel 1: Strand ab.","Пройди игру 1 раз: победи господина Угля и заверши главу 1 «Пляж».","通关1次：打败炭先生，完成第1章“海滩”。","ゲームを1回クリアしよう。炭おじさんを倒して第1章「ビーチ」を終わらせよう。"]},
+ {"id":"gallery12","icon":"🖼️","name":["Colecionador de duelos","Duel collector","Coleccionista de duelos","Collezionista di duelli","Duell-Sammler","Коллекционер дуэлей","对决收藏家","対決コレクター"],"desc":["Conquiste todas as 12 ilustrações de chefões da galeria.","Collect all 12 boss illustrations in the gallery.","Consigue las 12 ilustraciones de jefes de la galería.","Colleziona tutte le 12 illustrazioni dei boss nella galleria.","Sammle alle 12 Boss-Illustrationen in der Galerie.","Собери все 12 иллюстраций боссов в галерее.","收集画廊里全部12幅首领插图。","ギャラリーのボスイラスト12枚を全部集めよう。"]}
 ];
-function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')return{bosses:v.bosses||{},ach:v.ach||{}};}catch(e){}return{bosses:{},ach:{}};}
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')return{bosses:v.bosses||{},ach:v.ach||{},stars:v.stars||{}};}catch(e){}return{bosses:{},ach:{},stars:{}};}
 var data=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
 function bossCount(){var n=0;for(var i=0;i<12;i++)if(data.bosses[i])n++;return n;}
 function achCount(){var n=0;ACH.forEach(function(a){if(a.id in data.ach)n++;});return n;}
+/* estrelas ⭐ COLOCADAS nas fases (contadas no código, fase a fase):
+   argola do jet ski, estrela de bloco ? e ⭐ do chefão não contam */
+var STAR_TOTALS=[2,3,2,2,2,1,3,1,1,1,1,2];
+function starTotalFor(i){var r=data.stars&&data.stars[i];return (r&&r.total)?r.total:STAR_TOTALS[i];}
+function starGotFor(i){var r=data.stars&&data.stars[i];if(!r||!Array.isArray(r.got))return 0;var seen={},n=0;r.got.forEach(function(x){if(!seen[x]){seen[x]=1;n++;}});return Math.min(n,starTotalFor(i));}
+function starGotCount(){var n=0;for(var i=0;i<12;i++)n+=starGotFor(i);return n;}
+function starTotalCount(){var n=0;for(var i=0;i<12;i++)n+=starTotalFor(i);return n;}
+function starsComplete(){for(var i=0;i<12;i++)if(starGotFor(i)<starTotalFor(i))return false;return true;}
 function esc(s){return String(s).replace(/[<>&"]/g,'');}
 function phaseLabel(i){var l=LEVELS[i];return t('phase')+' '+(i+1)+t('phaseSuffix')+' — '+l.icon+' '+l.name+' • '+l.boss;}
 /* quem já venceu fases antes não perde: melhor placar ou Top 10 da fase
@@ -12853,12 +12866,16 @@ function phaseLabel(i){var l=LEVELS[i];return t('phase')+' '+(i+1)+t('phaseSuffi
    if(done&&!data.bosses[i]){data.bosses[i]='antes';changed=true;}
   }
  }catch(e){}
- function silent(id){if(!(id in data.ach)){data.ach[id]=null;changed=true;}}
- if(data.bosses[0])silent('boss1');
- if(data.bosses[5])silent('boss6');
- if(data.bosses[11])silent('boss12');
+ function silent(id,date){if(!(id in data.ach)){data.ach[id]=date||null;changed=true;}}
+ /* revisão do Alair: 1 conquista por chefão, com o nome dele; quem já
+    derrotou não perde, e a data antiga de boss1/boss6/boss12 fica */
+ for(var bi=0;bi<12;bi++)if(data.bosses[bi])silent('boss'+(bi+1),(typeof data.bosses[bi]==='string'&&data.bosses[bi]!=='antes')?data.bosses[bi]:null);
+ if(data.bosses[11]||('boss12' in data.ach))silent('finishGame',data.ach.boss12||null);
  if(bossCount()>=12)silent('gallery12');
- try{for(var j=0;j<12;j++)if(typeof loadPhaseRank==='function'&&loadPhaseRank(j).length){silent('top10');break;}}catch(e){}
+ /* antiga 'Intocável' (fase inteira sem perder coração) também prova
+    chefão sem perder coração: migra com a mesma data */
+ if('nodamage' in data.ach)silent('bossNoHeart',data.ach.nodamage);
+ if(starsComplete())silent('starsAll');
  if(changed)save();
 })();
 /* ---------- aviso estilo Steam no canto, em fila, sem travar o jogo ---------- */
@@ -12892,9 +12909,8 @@ function unlockBoss(i){
  data.bosses[i]=new Date().toISOString();save();refreshButtons();
  pendingGalleryNotice=true;
  showToast('🖼️',t('newArt'),phaseLabel(i),'');
- if(i===0)unlock('boss1');
- if(i===5)unlock('boss6');
- if(i===11)unlock('boss12');
+ unlock('boss'+(i+1));
+ if(i===11)unlock('finishGame');
  if(bossCount()>=12)unlock('gallery12');
  return true;
 }
@@ -12972,7 +12988,8 @@ function renderAch(){
   +'<button type="button" class="ga-close">'+esc(t('close'))+'</button></div><div id="gaAchList">';
  ACH.forEach(function(a){
   var got=a.id in data.ach;
-  html+='<div class="ga-ach'+(got?'':' locked')+'"><div class="ic">'+a.icon+'</div><div class="tx"><div class="nm2">'+esc(achText(a,'name'))+'</div><div class="ds">'+esc(achText(a,'desc'))+'</div></div><div class="st">'+esc(got?fmtDate(data.ach[a.id]):t('locked'))+'</div></div>';
+  var extra=a.id==='starsAll'?' ⭐ '+starGotCount()+'/'+starTotalCount():(a.id==='gallery12'?' 🖼️ '+bossCount()+'/12':'');
+   html+='<div class="ga-ach'+(got?'':' locked')+'"><div class="ic">'+a.icon+'</div><div class="tx"><div class="nm2">'+esc(achText(a,'name'))+'</div><div class="ds">'+esc(achText(a,'desc')+extra)+'</div></div><div class="st">'+esc(got?fmtDate(data.ach[a.id]):t('locked'))+'</div></div>';
  });
  html+='</div>';
  achScreen.innerHTML=html;
@@ -12996,13 +13013,51 @@ document.querySelectorAll('.lang-btn').forEach(function(b){
 });
 refreshButtons();
 /* ---------- ganchos no jogo (sem mudar regra nenhuma) ---------- */
-var attemptHurt=false;
+/* tentativa da fase: usou o poder ANTES de chegar no chefão?
+   Soco e sandalhada pode; chegando no chefão, poder libera.
+   Morrer e voltar do checkpoint mantém a marca; revanche no chefão
+   não apaga o que já aconteceu no caminho. */
+var attemptPowerUsed=false;
+var bossFightHurt=false; /* perdeu coração NESTA luta de chefão */
+function recordStar(pk){
+ try{
+  if(!pk||pk.__achStarIdx===undefined||typeof levelIdx==='undefined')return;
+  if(!data.stars)data.stars={};
+  var rec=data.stars[levelIdx]||{got:[],total:STAR_TOTALS[levelIdx]};
+  if(!Array.isArray(rec.got))rec.got=[];
+  if(rec.got.indexOf(pk.__achStarIdx)<0){rec.got.push(pk.__achStarIdx);data.stars[levelIdx]=rec;save();}
+  if(starsComplete())unlock('starsAll');
+ }catch(e){}
+}
+window.__guardiaoPowerUsed=function(){
+ try{if(typeof state!=='undefined'&&state==='play'&&typeof bossActive!=='undefined'&&!bossActive)attemptPowerUsed=true;}catch(e){}
+};
+window.__guardiaoAllShells=function(){unlock('shells');};
+window.__guardiaoStarPickup=function(pk){recordStar(pk);};
 if(typeof startLevel==='function'){
  var origStart=startLevel;
  startLevel=function(idx){
   var r=origStart.apply(this,arguments);
-  attemptHurt=false;pendingGalleryNotice=false;
-  if(lang()!=='pt')unlock('lang');
+  attemptPowerUsed=false;bossFightHurt=false;pendingGalleryNotice=false;
+  /* marca cada estrela ⭐ colocada da fase com número fixo, para a
+     mesma estrela não contar 2x ao rejogar a fase */
+  try{
+   var si=0;
+   if(typeof pickups!=='undefined')pickups.forEach(function(pk){if(pk.kind==='star')pk.__achStarIdx=si++;});
+   if(!data.stars)data.stars={};
+   var rec=data.stars[idx]||{got:[],total:si};
+   if(!Array.isArray(rec.got))rec.got=[];
+   rec.total=si;data.stars[idx]=rec;save();
+  }catch(e){}
+  return r;
+ };
+}
+if(typeof spawnBoss==='function'){
+ var origSpawnBoss=spawnBoss;
+ spawnBoss=function(){
+  var r=origSpawnBoss.apply(this,arguments);
+  bossFightHurt=false; /* luta nova (inclusive revanche): conta do zero */
+  if(!attemptPowerUsed)unlock('noPowerBoss');
   return r;
  };
 }
@@ -13011,7 +13066,7 @@ if(typeof hurtPlayer==='function'){
  hurtPlayer=function(){
   var before=player?player.hp:null;
   var r=origHurt.apply(this,arguments);
-  if(player&&before!==null&&player.hp<before)attemptHurt=true;
+  if(player&&before!==null&&player.hp<before&&typeof bossActive!=='undefined'&&bossActive)bossFightHurt=true;
   return r;
  };
 }
@@ -13022,19 +13077,9 @@ if(typeof damageBoss==='function'){
   var r=origDamageBoss.apply(this,arguments);
   if(boss&&before!==null&&before>0&&boss.hp<=0){
    unlockBoss(levelIdx);
-   if(!attemptHurt)unlock('nodamage');
-  }
-  return r;
- };
-}
-if(typeof damageEnemy==='function'){
- var origDamageEnemy=damageEnemy;
- damageEnemy=function(e,viaStomp,source){
-  var before=e?e.hp:null;
-  var r=origDamageEnemy.apply(this,arguments);
-  if(e&&before!==null&&before>0&&before<=50&&e.hp<=0){
-   if(source==='punch'&&((e.type==='caranguejo'&&e.pink)||e.type==='eremitinha'))unlock('shield');
-   if(source==='sandal')unlock('sandal');
+   if(!bossFightHurt)unlock('bossNoHeart');
+   if(typeof allCoins!=='undefined'&&allCoins)unlock('shells');
+   if(typeof specialSuit!=='undefined'&&specialSuit)unlock('suit');
   }
   return r;
  };
@@ -13043,7 +13088,6 @@ if(typeof setupPhaseRankOnWin==='function'){
  var origSetupRank=setupPhaseRankOnWin;
  setupPhaseRankOnWin=function(){
   var r=origSetupRank.apply(this,arguments);
-  try{if(pendingPhase)unlock('top10');}catch(e){}
   if(pendingGalleryNotice){
    pendingGalleryNotice=false;
    var wt=document.getElementById('winText');
@@ -13052,22 +13096,16 @@ if(typeof setupPhaseRankOnWin==='function'){
   return r;
  };
 }
-window.addEventListener('gamepadconnected',function(){unlock('gamepad');});
 setInterval(function(){
  try{
   if(typeof state!=='undefined'&&state==='play'){
-   if(typeof allCoins!=='undefined'&&allCoins&&typeof coinsTotal!=='undefined'&&coinsTotal>0&&coinsGot>=coinsTotal)unlock('shells');
+   if(typeof allCoins!=='undefined'&&allCoins&&typeof coinsTotal!=='undefined'&&coinsTotal>0)unlock('shells');
    if(typeof specialSuit!=='undefined'&&specialSuit)unlock('suit');
-   if(levelIdx===7&&typeof turtles8!=='undefined'&&turtles8&&turtles8.rescued>=5)unlock('turtles');
-   if(levelIdx===8&&typeof f9!=='undefined'&&f9&&f9.heartGiven)unlock('dolphin');
-  }
-  if(navigator.getGamepads){
-   var pads=navigator.getGamepads();
-   for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){unlock('gamepad');break;}
+   if(typeof pickups!=='undefined')pickups.forEach(function(pk){if(pk.kind==='star'&&pk.taken)recordStar(pk);});
   }
  }catch(e){}
-},600);
-window.__guardiaoGaleria={unlock:unlock,unlockBoss:unlockBoss,data:function(){return data;},renderGallery:renderGallery,renderAch:renderAch};
+},300);
+window.__guardiaoGaleria={unlock:unlock,unlockBoss:unlockBoss,data:function(){return data;},renderGallery:renderGallery,renderAch:renderAch,ach:function(){return ACH;},starProgress:function(){return{got:starGotCount(),total:starTotalCount(),totals:STAR_TOTALS.slice()};},attempt:function(){return{powerUsed:attemptPowerUsed,bossFightHurt:bossFightHurt};}};
 })();
 </script>
 
