@@ -570,7 +570,7 @@ const KIND = {
   bezerro:    { w:84, h:76, beh:'charger', hp:1 },
   vacaBranca: { w:88, h:80, beh:'charger', hp:2 },   /* vaca branca: 2 golpes */
   vacaMarrom: { w:92, h:84, beh:'charger', hp:3 },   /* vaca marrom: 3 golpes */
-  galo:       { w:72, h:82, beh:'charger', hp:2 },   /* colorido: vem para cima bicando */
+  galo:       { w:72, h:82, beh:'shield', hp:2, shield:true },   /* ROBÔ BLINDADO pequeno (upgrade do robô comum): placa de metal no peito, imune a poder/sandalhada/pisão normal — só morre no combo de 3 socos (ou pisão do super). O chefão Robozão usa o mesmo desenho SEM placa (boss:true) e a luta dele é hitBoss, fora daqui */
   tatu:       { w:84, h:60, beh:'charger', hp:2, low:true },
   calango:    { w:72, h:60, beh:'shooter', hp:1, shot:'cenoura' },   /* coelho branco: joga cenoura */
   lagarto:    { w:72, h:60, beh:'shooter', hp:1, shot:'cenoura' },   /* coelho bege: joga cenoura */
@@ -630,6 +630,7 @@ let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBo
    O pisão do super mata qualquer inimigo de uma vez; no chefão, continua
    tirando 1 de life por golpe, igual a antes. */
 let levelEnemyTotal = 0, enemiesDefeated = 0, specialOutfit = false;
+let shieldWarned = false;   /* aviso "Imune! Só no soco" do robô blindado: só na 1ª vez de cada fase */
 let outfitShowT = 0;                 // apresentação da roupa: pausa breve com o herói no centro
 const OUTFIT_SHOW_DUR = 2.7;
 const FLY_MAX = 3;          // segundos de voo da capa, recarrega pousando
@@ -762,6 +763,7 @@ function sfx(name) {
     case 'hurt': tone(420, .25, 'sawtooth', .16, 140); break;
     case 'block': noiseHit(.16, .35, 700); tone(180, .14, 'triangle', .25, 90); break;
     case 'clang': tone(1400, .12, 'square', .1, 900); break;
+    case 'shieldClang': tone(1560, .15, 'square', .14, 880); tone(2340, .11, 'triangle', .1, 1560, .03); noiseHit(.08, .16, 3200); break;
     case 'power': tone(660, .1, 'triangle', .2); tone(990, .16, 'triangle', .2, null, .08); break;
     case 'heart': [523, 659, 784].forEach((f, i) => tone(f, .16, 'triangle', .2, null, i * .09)); break;
     case 'checkpoint': [392, 523, 659, 784].forEach((f, i) => tone(f, .18, 'triangle', .2, null, i * .1)); break;
@@ -914,6 +916,18 @@ function placePlayerStart() {
    plats: [x, y, largura, estilo, extra] · terrain: [x, y, largura, estilo]
    enemies: [tipo, x] no chão · [tipo, x, 'p', índice da plataforma]
             [tipo, x, 't', índice do terreno] · ['bagre', x, 'gap']
+   REGRA DO DIRETOR: quem joga coisa (shooter) fica em cima de
+   plataforma/terreno elevado próprio da fase, perto do ponto dele,
+   sem juntar vários no mesmo ponto e sem bloquear a passagem.
+   Onde a fase não tem plataforma adequada perto (só plataforma de
+   travessia ocupada, elevador/órbita mexendo, porta estreita ou
+   plataforma longe demais), o atirador fica no chão: F1 galinhas
+   3280/4250, F4 lagarto 6100, F5 galinha 600 e dancarino 6650,
+   F6 galinha 560, lagarto 4750 e galinha 5900, F9 calango 2050,
+   F10 caranguejo 7850, F11 galinha 600, cangaceiro 4450 e
+   dancarino 6850, F12 cangaceiro 4950. Voadores que jogam coisa
+   (balao/OVNI, corujaMini/estrela, urubuFogo/nave) continuam
+   voando, e o robô blindado (galo) continua sempre no chão.
    ================================================================ */
 const SPACE_LAYOUTS = [
   { /* 1 Base de Lançamento — só plataforma estratégica antes de cada voador */
@@ -926,7 +940,7 @@ const SPACE_LAYOUTS = [
     ],
     blocks: [2050, 4050, 5000, 7200, 7850],
     stars: [[1205,262],[2310,262],[4700,364],[6055,262],[8060,340]],
-    enemies: [['urubu',1500],['calango',900],['calango',2200],['urubu',2700],['galinha',3280],
+    enemies: [['urubu',1500],['calango',0,'p',0],['calango',0,'p',1],['urubu',2700],['galinha',3280],
               ['galinha',4250],['galo',5050],['urubu',6350],['bode',7450]],
   },
   { /* 2 Lua — crateras no chão e plataforma só antes dos voadores (+1 do inimiguinho) */
@@ -936,8 +950,8 @@ const SPACE_LAYOUTS = [
     plats: [[1850,300,150,'lua'],[4280,300,150,'lua'],[6180,300,150,'lua']],
     blocks: [1240, 3380, 4780, 5940, 7520],
     stars: [[1350,364],[1925,230],[3520,364],[6255,230],[8060,340]],
-    enemies: [['galinha',1350],['galinha',0,'p',1],['garca',2100],['sapo',3520],['sapo',4250],
-              ['calango',6100],['garca',6600],['calango',6800],['sapo',7650]],
+    enemies: [['galinha',0,'t',1],['galinha',0,'p',1],['garca',2100],['sapo',3520],['sapo',4250],
+              ['calango',0,'p',2],['garca',6600],['calango',0,'t',6],['galo',7650]],
   },
   { /* 3 Marte — as mesas são a plataforma; só uma extra antes do primeiro voador
        (o segundo voador fica sobre a mesa de 5660, dá para atingir dela) */
@@ -946,8 +960,8 @@ const SPACE_LAYOUTS = [
     plats: [[1880,332,170,'canyon']],
     blocks: [520, 3820, 4300, 4820, 7700],
     stars: [[1400,252],[2940,212],[5990,252],[7060,212],[8060,340]],
-    enemies: [['dancarino',0,'t',0],['espiga',1740],['pombo',2300],['lagarto',3600],['vacaBranca',4100],
-              ['dancarino',0,'t',2],['pombo',6200],['lagarto',0,'t',3],['vacaMarrom',7950]],
+    enemies: [['dancarino',0,'t',0],['espiga',0,'p',0],['pombo',2300],['lagarto',430,'t',1],['vacaBranca',4100],
+              ['dancarino',0,'t',2],['pombo',6200],['lagarto',0,'t',3],['galo',7880]],
   },
   { /* 4 Cinturão de Asteroides — travessia: 2 asteroides largos por vão */
     grounds: [[-200,900],[1600,520],[2880,520],[4200,800],[5800,520],[7120,2580]],
@@ -961,8 +975,8 @@ const SPACE_LAYOUTS = [
     ],
     blocks: [1720, 3000, 4780, 5920, 7600],
     stars: [[1250,262],[2670,262],[4650,364],[5550,262],[8060,340]],
-    enemies: [['pedraViva',0,'p',0],['lagarto',1950],['morcego',2550],['lagarto',3140],['pedraViva',0,'p',5],
-              ['morcego',5450],['lagarto',6100],['pedraViva',0,'p',8],['tatu',7750]],
+    enemies: [['pedraViva',0,'p',0],['lagarto',0,'p',2],['morcego',2550],['lagarto',0,'p',4],['pedraViva',0,'p',5],
+              ['morcego',5450],['lagarto',6100],['pedraViva',0,'p',8],['galo',7750]],
   },
   { /* 5 Estação Espacial — deck do inimiguinho, plataforma antes de cada voador e deck do meio */
     pits: [[2520, 150], [5580, 150]],
@@ -975,7 +989,7 @@ const SPACE_LAYOUTS = [
     ],
     blocks: [420, 2140, 4320, 7300, 7850],
     stars: [[1240,262],[2450,262],[4700,364],[5900,262],[8060,340]],
-    enemies: [['galinha',600],['dancarino',0,'p',0],['gaviao',2700],['bode',3950],['galo',5050],
+    enemies: [['galinha',600],['dancarino',0,'p',0],['gaviao',2700],['galo',3950],['bode',5050],
               ['sanfoninha',0,'p',2],['gaviao',6200],['dancarino',6650],['bode',7600]],
   },
   { /* 6 Planeta de Cristal — plataforma antes de cada voador e uma do inimiguinho */
@@ -989,7 +1003,7 @@ const SPACE_LAYOUTS = [
     blocks: [420, 3080, 4520, 5920, 7620],
     stars: [[1700,262],[2980,262],[4700,364],[5250,262],[8060,340]],
     enemies: [['galinha',560],['garca',2000],['caranguejo',0,'p',1],['sapo',3150],['lagarto',4750],
-              ['lagarto',5250],['garca',5550],['galinha',5900],['sapo',7650]],
+              ['lagarto',0,'p',2],['garca',5550],['galinha',5900],['galo',7650]],
   },
   { /* 7 Cometa — travessia pela cauda: trechos largos e uma plataforma antes do voador do meio */
     grounds: [[-200,900],[2840,560],[4300,800],[5540,560],[7120,2580]],
@@ -1003,8 +1017,8 @@ const SPACE_LAYOUTS = [
     ],
     blocks: [420, 3000, 5700, 7620, 7920],
     stars: [[1200,262],[3800,262],[4700,364],[6500,262],[8060,340]],
-    enemies: [['lagarto',0,'p',0],['chama',1800],['lagarto',3050],['sapo',0,'p',2],['chama',4600],
-              ['bode',5800],['sapo',0,'p',4],['gaviao',6600],['bode',7750]],
+    enemies: [['lagarto',0,'p',0],['chama',1800],['lagarto',720,'p',1],['sapo',0,'p',2],['chama',4600],
+              ['bode',5800],['sapo',0,'p',4],['gaviao',6600],['galo',7750]],
   },
   { /* 8 Planeta Robô — esteiras do tema e engrenagem antes de cada voador */
     pits: [[2720, 160], [6000, 160]],
@@ -1019,7 +1033,7 @@ const SPACE_LAYOUTS = [
     ],
     blocks: [420, 1860, 3660, 5320, 7620],
     stars: [[2120,232],[4500,232],[4700,364],[6340,232],[8060,340]],
-    enemies: [['dancarino',0,'t',0],['pintinho',0,'p',0],['balao',2400],['espantalho',0,'t',1],['bode',5000],
+    enemies: [['dancarino',0,'t',0],['pintinho',0,'p',0],['balao',2400],['espantalho',0,'t',1],['galo',5750],
               ['cacto',0,'p',4],['balao',6600],['dancarino',0,'t',2],['galo',7900]],
   },
   { /* 9 Noite das Estrelas — travessia: 2 plataformas largas por vão */
@@ -1034,8 +1048,8 @@ const SPACE_LAYOUTS = [
     ],
     blocks: [420, 1880, 4780, 6180, 7620],
     stars: [[1000,262],[2600,262],[4700,364],[5700,262],[8060,340]],
-    enemies: [['morcego',1300],['calango',2050],['corujaMini',2900],['corujinha',0,'p',2],['lagarto',3650],
-              ['chama',4400],['corujaMini',5600],['calango',6350],['morcego',7050]],
+    enemies: [['morcego',1300],['calango',2050],['corujaMini',2900],['corujinha',0,'p',2],['lagarto',0,'p',4],
+              ['chama',4400],['corujaMini',5600],['galo',6350],['morcego',7050]],
   },
   { /* 10 Buraco Negro — travessia orbitando: plataformas mais largas, menos quantidade */
     grounds: [[-200,900],[4300,800],[7120,1160]],
@@ -1053,7 +1067,7 @@ const SPACE_LAYOUTS = [
                [3700,300,5,320],[5180,300,5,320],[5860,300,5,320],[6540,300,5,320]],
     stars: [[1640,270],[3080,270],[4700,364],[6020,270],[8060,340]],
     power: [8150, 408],
-    enemies: [['corujaMini',1500],['bagre',990,'gap'],['bagre',2590,'gap'],['corujaMini',3200],['sapo',4550],
+    enemies: [['corujaMini',1500],['bagre',990,'gap'],['bagre',2590,'gap'],['corujaMini',3200],['galo',4550],
               ['bagre',5490,'gap'],['corujaMini',5800],['bagre',6390,'gap'],['sapo',7450],['caranguejo',7850]],
   },
   { /* 11 Nave Mãe — deck do inimiguinho, elevador antes de cada voador e deck do meio */
@@ -1070,7 +1084,7 @@ const SPACE_LAYOUTS = [
     blocks: [420, 1560, 3640, 4720, 7120, 7620],
     stars: [[1170,262],[1900,262],[3270,262],[6260,262],[8060,340]],
     enemies: [['galinha',600],['dancarino',0,'p',0],['urubuFogo',2300],['bode',3300],['cangaceiro',4450],
-              ['sanfoninha',0,'p',4],['urubuFogo',6500],['dancarino',6850],['bode',7750]],
+              ['sanfoninha',0,'p',4],['urubuFogo',6500],['dancarino',6850],['galo',7750]],
   },
   { /* 12 Planeta Final — escadaria do Imperador e plataforma antes de cada voador */
     pits: [[5120, 150]],
@@ -1082,7 +1096,7 @@ const SPACE_LAYOUTS = [
     blocks: [420, 3320, 4520, 4820, 7620],
     stars: [[1935,134],[3690,230],[4700,364],[6335,134],[8060,340]],
     enemies: [['calango',0,'t',2],['urubuFogo',2000],['chama',3900],['bode',4300],['cangaceiro',4950],
-              ['calango',0,'t',7],['urubuFogo',6400],['chama',7600],['bode',8000]],
+              ['calango',0,'t',7],['urubuFogo',6400],['chama',7600],['galo',8000]],
   },
 ];
 
@@ -1092,6 +1106,7 @@ function buildLevel(idx) {
   solids = []; blocks = []; coins = []; stars = []; pickups = []; enemies = [];
   pits = []; particles = []; floaters = []; shots = []; enemyShots = []; beams = []; sandalShots = [];
   checkpointOn = false; bossStarted = false; boss = null; shake = 0; bagreRaft = null;
+  shieldWarned = false;   /* fase nova: o aviso do robô blindado pode aparecer 1 vez */
   blocksBroken = 0; solidsCache = null; solidsCacheKey = '';
   solPlat = null; groundFires = [];
 
@@ -1212,10 +1227,11 @@ function buildLevel(idx) {
     const kind = en[0];
     if (en[2] === 'p') {
       const plat = platSolids[en[3]];
-      addEnemy(kind, plat.x + plat.w / 2 - KIND[kind].w / 2, plat);
+      /* en[1] > 0 = deslocamento dentro de plataforma larga; 0 = centro */
+      addEnemy(kind, en[1] ? plat.x + en[1] : plat.x + plat.w / 2 - KIND[kind].w / 2, plat);
     } else if (en[2] === 't') {
       const terr = terrainSolids[en[3]];
-      addEnemy(kind, terr.x + terr.w / 2 - KIND[kind].w / 2, terr);
+      addEnemy(kind, en[1] ? terr.x + en[1] : terr.x + terr.w / 2 - KIND[kind].w / 2, terr);
     } else if (en[2] === 'gap') {
       const e = addEnemy(kind, en[1] + 27);
       e.swimAmp = 16;
@@ -2047,6 +2063,7 @@ function sandalShotHit(s) {
   };
   for (const e of enemies) {
     if (!e.dead && e.state !== 'squash' && !(s.age < 0.3 && s.ignore && s.ignore.includes(e)) && overlap(box, e)) {
+      if (KIND[e.kind].shield) { hitEnemy(e, 1, s.vx > 0 ? 1 : -1); return true; }   /* placa: clang e a sandália volta */
       landed(); hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
       floater(e.x + e.w / 2, e.y - 18, 'Sandalhada voadora! 🩴💥', '#bae6fd');
       return true;
@@ -2281,6 +2298,28 @@ function hurtPlayer(fromX) {
   burst(player.x + 16, player.y + 28, '#ff6b8a', 10, 3);
   if (player.hearts <= 0) { player.dead = true; setTimeout(loseLevel, 650); }
 }
+/* Robô blindado (galo comum): poder, sandalhada e pisão normal batem
+   na placa de metal do peito e ricocheteiam com faísca e clang, sem
+   dano nenhum e sem contar para a roupa especial. O aviso aparece
+   só na primeira vez de cada fase. Só o combo de 3 socos mata
+   (hitEnemy com opts.punch) e o pisão com a roupa especial (super). */
+function shieldBlock(e, dir) {
+  const d = dir || 1;
+  const px = e.x + e.w / 2 - d * e.w * 0.34, py = e.y + e.h * 0.42;
+  e.shieldFlash = 0.2;
+  sfx('shieldClang');
+  burst(px, py, '#ffe45e', 10, 3.6);
+  burst(px, py, '#ffffff', 6, 3);
+  for (let i = 0; i < 7; i++)   /* faíscas ricocheteando de volta para quem atacou */
+    particles.push({ x: px, y: py, vx: -d * (2 + Math.random() * 3.4),
+      vy: -2.4 + Math.random() * 3, life: .38 + Math.random() * .18, t: 0,
+      color: i % 2 ? '#9be7ff' : '#ffe45e', r: 2.4 + Math.random() * 1.8, grav: .18 });
+  if (!shieldWarned) {
+    shieldWarned = true;
+    floater(e.x + e.w / 2, e.y - 24, 'Imune! Só no soco 🥊', '#ffe45e');
+    toast('🛡️ Imune! Só no soco 🥊', 2600);
+  }
+}
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
      Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
@@ -2289,6 +2328,11 @@ function stompEnemy(e) {
      inimigo de uma vez, tenha ele a vida que tiver. Chefão não entra
      nisso: pisão nele continua hitBoss(1) — 1 de life por golpe. */
   if (e.dead || e.state === 'squash') return;
+  /* robô blindado: pisão normal bate na placa e ricocheteia (o herói
+     quica de volta pelo caller), sem dano e sem perder coração — antes
+     o pisão machucava ele (hp 2). Com a roupa especial (super), o
+     pisão mata de uma vez, regra geral, e cai no squash abaixo. */
+  if (KIND[e.kind].shield && !specialOutfit) { shieldBlock(e, player.x + player.w / 2 < e.x + e.w / 2 ? 1 : -1); return; }
   if (e.hp > 1 && !specialOutfit) {
     e.hp--; e.flash = 0.22; e.hitT = 0.38;
     sfx('stomp'); sfx('dizzy'); shake = Math.max(shake, 3);
@@ -2353,6 +2397,10 @@ function pushEnemySafe(e, amount, dir) {
 function hitEnemy(e, dmg, dir, opts) {
   if (e.dead || e.state === 'squash') return;
   opts = opts || {};
+  /* robô blindado: tudo que não é soco (poder, sandalhada de perto ou
+     voadora, explosão, orbe) ricocheteia na placa, sem dano — a carga
+     de poder gasta continua gasta. Só o combo de soco entra. */
+  if (KIND[e.kind].shield && !opts.punch) { shieldBlock(e, dir); return; }
   /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
      no lugar, 2º mantém no combo (forte trinca aqui, -1 de vida) e
      só o 3º em diante mata quem tem 1 de vida — comum só morre no
@@ -2726,6 +2774,7 @@ function updateEnemies(dt) {
       return;
     }
     e.flash = Math.max(0, e.flash - dt);
+    e.shieldFlash = Math.max(0, (e.shieldFlash || 0) - dt);
     e.hitT = Math.max(0, (e.hitT || 0) - dt);
     const comboHeld = e.comboHoldT > 0 && !(e.kbT > 0);
     if (comboHeld) { e.comboHoldT -= dt; if (e.comboHoldT <= 0) e.comboHits = 0; }
@@ -2759,6 +2808,17 @@ function updateEnemies(dt) {
       else if (e.state === 'dash') { e.x += e.dir * (d.fast ? 6.4 : 5.2); if (e.t <= 0) { e.state = 'rest'; e.t = 1.1; } }
       else if (e.state === 'rest') { if (e.t <= 0) e.state = 'patrol'; }
       else { e.dir = e.x < e.baseX - 150 ? 1 : (e.x > e.baseX + 150 ? -1 : e.dir); e.x += e.dir * (d.fast ? 2.0 : 1.5); }
+    }
+    else if (d.beh === 'shield') {
+      /* robô blindado pesado: patrulha devagar e vem andando para o
+         herói de perto, sem dash nem tiro — luta justa de combo.
+         enemySpotSafe segura ele antes de buraco, borda e parede. */
+      const chase = adist < 380 && adist > 64;
+      e.dir = chase ? facePlayer
+        : (e.x < e.baseX - 110 ? 1 : (e.x > e.baseX + 110 ? -1 : e.dir));
+      const nx = e.x + e.dir * (chase ? 1.25 : 0.85);
+      if (enemySpotSafe(e, nx, e.dir)) e.x = nx;
+      else if (!chase) e.dir *= -1;
     }
     else if (d.beh === 'charger') {
       if (adist < 380 && e.state === 'patrol') { e.state = 'warn'; e.t = 0.6; e.dir = facePlayer; sfx('warn'); }
@@ -7325,6 +7385,24 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     if (o.boss) starShape(0, -86, 9.4, '#ffd93b');       // estrela dourada acima do núcleo
     circ(0, -65, 13, '#4cc9f0', 3);                     // núcleo brilhando
     circ(-4, -69, 4.4, 'rgba(255,255,255,.95)');
+    if (!o.boss) {
+      /* PLACA DE METAL do robô blindado comum: escudo bem visível no
+         peito, abaixo da cabeça/sensores, com parafusos e brilho.
+         O chefão Robozão (boss:true) NÃO ganha placa. */
+      const plateFlash = (o.shieldFlash || 0) > 0;
+      poly([[-30, -90], [30, -90], [26, -38], [0, -28], [-26, -38]],
+           plateFlash ? '#f2f7ff' : '#d6e2f0', 4);
+      poly([[-30, -90], [30, -90], [28, -72], [-28, -72]], plateFlash ? '#ffffff' : '#aebfd6');
+      line(-26, -72, 26, -72, '#5a6a85', 3);
+      poly([[-22, -66], [-6, -66], [-14, -40], [-22, -44]], 'rgba(255,255,255,.65)');
+      circ(0, -58, 10, plateFlash ? '#ffe45e' : '#ffd93b', 3);   // brasão da placa
+      starShape(0, -58, 6.4, '#f77f00');
+      [[-23, -83], [23, -83], [-19, -44], [19, -44]].forEach(pt => {
+        circ(pt[0], pt[1], 3.4, '#5a6a85', 2);
+        line(pt[0] - 2, pt[1], pt[0] + 2, pt[1], '#d6e2f0', 1.6);
+      });
+      if (plateFlash) starShape(0, -86, 13, 'rgba(255,228,94,.9)');
+    }
     line(-34, -78, -58, -52, '#8a97ad', 14); circ(-60, -50, 10, '#5a6a85', 3);
     if (o.state === 'warn') {
       line(34, -78, 56, -108, '#8a97ad', 14); circ(58, -110, 10, '#5a6a85', 3);
@@ -7920,7 +7998,7 @@ function drawEnemies() {
     if (!fly && e.kind !== 'bagre')
       ell(cx, (e.plat ? e.plat.y : GROUND_Y) + 8, e.w * 0.42, 7.4, 'rgba(70,120,180,.32)');
     drawCreature(e.kind, cx, e.y + e.h, e.w, e.h, e.dir,
-      { state: e.state, ph: e.ph, flash: e.flash, squash: e.state === 'squash', hitT: e.hitT || 0 });
+      { state: e.state, ph: e.ph, flash: e.flash, squash: e.state === 'squash', hitT: e.hitT || 0, shieldFlash: e.shieldFlash || 0 });
     /* capacete de vidro: todo bicho do espaço respira assim */
     if (e.state !== 'squash') {
       const hr = Math.min(e.w, e.h) * 0.42, hy = e.y + e.h * 0.30;

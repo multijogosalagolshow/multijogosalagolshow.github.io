@@ -590,7 +590,7 @@ var grounds,platforms,blocks,pickups,enemies,particles,floaters,shots,eshots;
 var hero,cam,state,elapsed,shellCount,starCount,starTotal,starsGot,suitFx,collectTotal,collectGot,hearts,maxHearts;
 var cocoAmmo,specialSuit,suitAnnounced,boss,bossActive,winTimer,arenaPowerTimer;
 var score,heartBonus,allCoins,enemiesTotal;
-var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,crabHint,lastGooAt;
+var checkpointOn,checkpointX,diedAtBoss,toastText,toastTimer,shake,puddleHint,turtleHint,gooHint,crabHint,pinkShieldHint=false,lastGooAt;
 
 function buildLevel(){
   /* Fase 1 do jogo O Guardião 2 em HD (Calçadão dos Guarda-sóis),
@@ -673,7 +673,12 @@ function buildLevel(){
     platforms.push({x:14380+st1*225,y:GY-42-st1*31,w:272,type:"stair"});
   pickups.push({x:14120,y:GY-92,kind:"power",taken:false,phase:1,vy:0});
   pickups.push({x:15280,y:GY-292,kind:"power",taken:false,phase:2,vy:0});
-  /* caranguejos e gaivotas alternados, nos lugares do original */
+  /* caranguejos e gaivotas alternados, nos lugares do original.
+     POSIÇÃO (Alair): caranguejo rosa SEMPRE no chão, nunca em
+     plataforma — aqui ele patrulha no calçadão/areia (GY-53),
+     com as plataformas só por cima para o herói. Não há
+     caranguejo cinza nesta fase. O pombo branco solta cocô
+     voando (posição é o voo dele, exceção registrada). */
   var ex=1040,ei=0;
   while(ex<10840){
     var kind=ei%2===0?"crab":"gull";
@@ -733,8 +738,9 @@ function buildLevel2(){
      2 cores entre as pedras, bem separados e sempre com aviso:
      laranja só pula em arco, cinza emerge e solta jato de água.
      Caranguejo cinza aguenta 2 golpes (o 1º trinca a casca e
-     deixa tonto) e solta lama; caranguejo rosa solta areia
-     igual ao HD da Fase 1. No fim, a arena do Peixe Pula-Pula:
+     deixa tonto) e solta lama; caranguejo rosa de garra-escudo
+     solta areia igual ao HD da Fase 1, imune a poder e
+     sandalhada e só morre nos 3 socos do combo. No fim, a arena do Peixe Pula-Pula:
      3 pedras grandes no mar com ondas batendo. 5 estrelas:
      pegou todas, roupa especial. Cair na água tira coração
      e volta para a última pedra. */
@@ -802,7 +808,14 @@ function buildLevel2(){
       fi++;
     }
   }
-  /* caranguejos nas pedras: cinza (2 golpes, lama) e rosa (areia) */
+  /* caranguejos nas pedras: cinza (2 golpes, lama) e rosa de
+     garra-escudo (areia). POSIÇÃO (Alair): rosa sempre no chão
+     e cinza em plataforma — esta fase não tem plataformas, as
+     pedras sobre a água SÃO o chão dela, então o rosa fica no
+     topo das pedras-chão e o cinza também fica nas pedras
+     (não se força plataforma nova numa fase só de pedras).
+     Peixe cinza idem: joga água de dentro da água, entre as
+     pedras — exceção aquática registrada. */
   function crabOn(idx,variant){
     var r=rocks[Math.min(idx,rocks.length-5)];
     var cx=r.x+r.w/2-31;
@@ -835,7 +848,8 @@ function buildLevel3(){
      estratégicas (uma antes de cada pombo), caixas bonitas
      ?/pedra sobre o chão e só um conjunto bem alto sobre
      plataforma. Inimigos com os golpes permanentes: caranguejo
-     rosa só sandalhada/coco (pisão tira coração) e bola de
+     rosa de garra-escudo, imune a poder/sandalhada e só
+     morre nos 3 socos do combo (pisão tira coração), bola de
      areia, cinza 2 golpes e lama, pombo branco só cocô,
      tartaruga rola. */
   WORLD_W=15600;ARENA_X=WORLD_W-1300;CHECK_X=7200;
@@ -899,6 +913,8 @@ function buildLevel3(){
   /* inimigos próprios da Baía (escolha de Alair): siri do porto,
      caixa de mercadoria rolando, garça-do-cais e gaivota do
      Elevador — um desafio de cada vez, arena livre */
+  /* sem arremessador de chão aqui: siri/caixa/garça são de
+     perto e a gaivota solta cocô voando (exceção do voo) */
   enemy3("siri",2250);enemy3("trashbag",3650,"caixa");enemy3("garca",4950);
   enemy3("gull",6200);enemy3("siri",8000);enemy3("trashbag",9700,"caixa");
   enemy3("garca",11200);enemy3("gull",12450);enemy3("siri",13350);
@@ -974,6 +990,8 @@ function buildLevel4(){
   boxSet4(900,GY-248,["question","stone","question"]);
   boxSet4(4650,GY-248,["question","stone"]);
   shellArc4(2620);shellArc4(3350);
+  /* sem arremessador nesta fase: gato pula, pombo/morcego dão
+     rasante e o tambor rola — nada de plataforma para eles */
   enemy4("gato",2250);
   enemy4("pigeon",4350);
   /* ladeira: conchas acompanhando a subida e a estrela 2 no
@@ -1088,7 +1106,9 @@ function buildLevel5(){
   [3200,7200,10200,13000].forEach(function(px){
     pickups.push({x:px,y:groundY5(px)-72,kind:"power",taken:false,phase:px,vy:0});
   });
-  /* inimigos urbanos bem separados, um desafio de cada vez */
+  /* inimigos urbanos bem separados, um desafio de cada vez;
+     sem arremessador nesta fase (investida, picada, rasante
+     e rolamento são os golpes deles) */
   enemy5("rat",2350);
   enemy5("mosquito",4250);
   enemy5("pigeon",5100);
@@ -1179,7 +1199,9 @@ function buildLevel6(){
   [3300,7300,11900].forEach(function(px){
     pickups.push({x:px,y:GY-80,kind:"power",taken:false,phase:px,vy:0});
   });
-  /* inimigos aquáticos bem separados, um desafio de cada vez */
+  /* inimigos aquáticos bem separados, um desafio de cada vez;
+     o peixe cinza joga água de dentro do dique (exceção
+     aquática: plataforma o tiraria da água) */
   enemy6("fish",2350,"orange");
   enemy6("fish",3250,"orange");
   enemy6("pato",4050);
@@ -1270,7 +1292,9 @@ function buildLevel7(){
   [3300,7300,11900].forEach(function(px){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});
   });
-  /* inimigos novos bem separados, um desafio de cada vez */
+  /* inimigos novos bem separados, um desafio de cada vez;
+     sem arremessador: a água-viva solta choque em anel no
+     raso, sem sair da poça dela (exceção registrada) */
   enemy7("siri",2300);
   enemy7("estrela",3400);
   enemy7("garca",4500);
@@ -1362,7 +1386,9 @@ function buildLevel8(){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});
   });
   /* inimigos do Alair bem separados, um desafio de cada vez;
-     a barata-da-praia vem em grupinho de 3, como ele pediu */
+     a barata-da-praia vem em grupinho de 3, como ele pediu.
+     Sem arremessador de chão: o coco-bomba cai da copa do
+     coqueiro, já no alto (exceção registrada) */
   enemy8("ourico",2350);
   enemy8("siri",3450);
   enemy8("barataPraia",4620);enemy8("barataPraia",4750);enemy8("barataPraia",4880);
@@ -1411,11 +1437,16 @@ function buildLevel9(){
     blocks.push({x:x+i*82,y:GY-248,w:72,h:72,used:false,bump:0,kind:kinds[i]});}
   function shellArc9(x,y){for(var j=0;j<3;j++)
     pickups.push({x:x+j*69,y:(y||GY)-59-Math.sin(j/2*Math.PI)*19,kind:"shell",taken:false,phase:j+x,vy:0});}
-  function enemy9(kind,x){
+  function enemy9(kind,x,platAbove,platX0,platX1){
     var w=kind==="cavalo"?150:kind==="traira"?92:kind==="bagre"?96:kind==="sapo"?72:kind==="cocoBomba"?86:64;
     var h=kind==="cavalo"?128:kind==="traira"?56:kind==="bagre"?54:kind==="sapo"?58:kind==="cocoBomba"?86:52;
-    var ey=(kind==="marimbondo"||kind==="libelula")?GY-232:kind==="cocoBomba"?GY-332:(kind==="traira"||kind==="bagre")?GY-26:GY-h;
-    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,dir:-1,
+    /* POSIÇÃO (Alair): quem joga coisa fica em cima de plataforma
+       da fase — o sapo que cospe lama fica na plataforma da
+       lagoa (platAbove), com o chão dele sendo o topo dela */
+    var ey=platAbove?GY-platAbove-h:(kind==="marimbondo"||kind==="libelula")?GY-232:kind==="cocoBomba"?GY-332:(kind==="traira"||kind==="bagre")?GY-26:GY-h;
+    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,
+      groundY:platAbove?GY-platAbove:GY,onPlat:!!platAbove,
+      perchX0:platX0,perchX1:platX1,dir:-1,
       t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,shootT:0.6+rand()*0.4,
       leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
       hp:kind==="cavalo"?2:1,variant:null,dizzy:0,nextAtk:"coice",
@@ -1447,10 +1478,17 @@ function buildLevel9(){
   enemy9("cavalo",5750);
   enemy9("marimbondo",6850);
   enemy9("cocoBomba",7750);
-  /* metade lagoa: só bicho de lago, bem separados */
+  /* metade lagoa: só bicho de lago, bem separados.
+     POSIÇÃO (Alair): sapo que cospe lama em cima da plataforma
+     da lagoa em 11800 (centrado nela, pula só dentro dela);
+     bagre fica no fundo da lagoa jogando lama de lá (bicho
+     aquático, plataforma o deixaria fora da água) e o cavalo
+     das dunas não é arremessador: o golpe é o coice de perto,
+     a lama é o respingo dele — os dois são exceções registradas.
+     Coco-bomba idem: cai da copa do coqueiro, já no alto. */
   enemy9("traira",9050);
   enemy9("bagre",10250);
-  enemy9("sapo",11350);
+  enemy9("sapo",11929,175,11800,12130);
   enemy9("libelula",12450);
   enemy9("traira",13450);
   enemy9("bagre",14450);
@@ -1486,11 +1524,14 @@ function buildLevel10(){
     blocks.push({x:x+i*82,y:GY-248,w:72,h:72,used:false,bump:0,kind:kinds[i]});}
   function shellArc10(x){for(var j=0;j<3;j++)
     pickups.push({x:x+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,kind:"shell",taken:false,phase:j+x,vy:0});}
-  function enemy10(kind,x){
+  function enemy10(kind,x,platAbove){
     var w=kind==="jacare10"?150:kind==="ciclista"?110:kind==="sagui"?64:56;
     var h=kind==="jacare10"?62:kind==="ciclista"?118:kind==="sagui"?72:96;
-    var ey=kind==="sagui"?GY-286:kind==="cobra"?GY-300:GY-h;
-    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,dir:-1,
+    /* POSIÇÃO (Alair): sagui que joga fruta fica em cima de
+       plataforma da fase (platAbove = altura dela) */
+    var ey=platAbove?GY-platAbove-h:kind==="sagui"?GY-286:kind==="cobra"?GY-300:GY-h;
+    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,
+      onPlat:!!platAbove,dir:-1,
       t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,shootT:0.6+rand()*0.4,
       leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
       hp:kind==="jacare10"?2:1,variant:null,dizzy:0,nextAtk:"fruta",
@@ -1513,9 +1554,16 @@ function buildLevel10(){
   pickups.push({x:8680,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
   [3300,7300,11200,14300].forEach(function(px){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});});
-  enemy10("sagui",1750);enemy10("ciclista",3600);enemy10("cobra",4700);
+  /* saguis arremessadores centrados nas plataformas da fase
+     (1500 e 14000, patrulha de ±54 sem sair delas). EXCEÇÃO
+     registrada: o sagui do meio (8600) fica no galho da árvore,
+     já no alto e nunca no chão, porque a plataforma mais perto
+     (9200) o juntaria com o ciclista de 9700 e a de 6600 com o
+     jacaré de 6400 — sem plataforma adequada perto, sem juntar
+     dois desafios no mesmo ponto. */
+  enemy10("sagui",1623,165);enemy10("ciclista",3600);enemy10("cobra",4700);
   enemy10("jacare10",6400);enemy10("sagui",8600);enemy10("ciclista",9700);
-  enemy10("cobra",11600);enemy10("jacare10",12400);enemy10("sagui",13800);
+  enemy10("cobra",11600);enemy10("jacare10",12400);enemy10("sagui",14128,165);
   enemy10("ciclista",14700);
   enemies.sort(function(a,b){return a.x-b.x});
   collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
@@ -1575,6 +1623,8 @@ function buildLevel11(){
   pickups.push({x:8680,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
   [3300,7300,11200,14300].forEach(function(px){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});});
+  /* sem arremessador nesta fase: gato pula, aranha avança e
+     gaivota/morcego dão rasante */
   enemy11("gato",1750);enemy11("aranha",3600);enemy11("gaivota11",4700);
   enemy11("morcego",6400);enemy11("gato",8600);enemy11("aranha",9700);
   enemy11("gaivota11",11600);enemy11("aranha",12400);enemy11("morcego",13800);
@@ -1634,6 +1684,8 @@ function buildLevel12(){
   pickups.push({x:8480,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
   [3000,7000,11000,14400].forEach(function(px){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});});
+  /* sem arremessador nesta fase: rato/carrinho vêm rolando ou
+     investindo e mosca/pombo/barata atacam voando */
   enemy12("rat",1750);enemy12("mosca",2300);enemy12("pigeon",2850);enemy12("cockroach",4450);
   enemy12("carrinhoFeira",5650);enemy12("rat",6750);enemy12("pigeon",7850);
   enemy12("mosca",8400);enemy12("cockroach",8950);enemy12("carrinhoFeira",10050);enemy12("rat",11150);
@@ -1669,12 +1721,15 @@ function buildLevel13(){
     blocks.push({x:x+i*82,y:GY-248,w:72,h:72,used:false,bump:0,kind:kinds[i]});}
   function shellArc13(x){for(var j=0;j<3;j++)
     pickups.push({x:x+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,kind:"shell",taken:false,phase:j+x,vy:0});}
-  function enemy13(kind,x){
+  function enemy13(kind,x,platAbove){
     var w=kind==="tartarugaZoo"?83:kind==="porcoEspinho"?88:kind==="jiboia"?92:76;
     var h=kind==="tartarugaZoo"?59:kind==="porcoEspinho"?62:kind==="macacoPrego"?84:kind==="jiboia"?96:56;
-    var ey=(kind==="macacoPrego")?GY-292:(kind==="araraAzul"||kind==="marimbondo")?GY-252:
+    /* POSIÇÃO (Alair): macaco-prego que joga banana fica em
+       cima de plataforma da fase (platAbove = altura dela) */
+    var ey=platAbove?GY-platAbove-h:(kind==="macacoPrego")?GY-292:(kind==="araraAzul"||kind==="marimbondo")?GY-252:
       kind==="jiboia"?GY-300:GY-h;
-    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,dir:-1,
+    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,
+      onPlat:!!platAbove,dir:-1,
       t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,shootT:0.6+rand()*0.4,
       leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
       hp:1,variant:null,dizzy:0,nextAtk:"banana",
@@ -1695,7 +1750,10 @@ function buildLevel13(){
   [3000,7100,9200,12400,14200].forEach(function(px){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});});
   /* setor 1: Alameda das Árvores */
-  enemy13("macacoPrego",1850);enemy13("araraAzul",2800);enemy13("macacoPrego",3750);
+  /* macacos arremessadores centrados nas plataformas da fase
+     (1500 e 3400, patrulha de ±54 sem sair delas, arara no
+     meio bem separada dos dois) */
+  enemy13("macacoPrego",1617,165);enemy13("araraAzul",2800);enemy13("macacoPrego",3527,175);
   /* caminho curto com inimigos entre um subchefe e o próximo */
   /* setor 2: Ponte dos Lagos */
   enemy13("jiboia",6550);enemy13("tartarugaZoo",7350);enemy13("jiboia",8150);
@@ -1730,11 +1788,14 @@ function buildLevel14(){
     blocks.push({x:x+i*82,y:GY-248,w:72,h:72,used:false,bump:0,kind:kinds[i]});}
   function shellArc14(x){for(var j=0;j<3;j++)
     pickups.push({x:x+j*69,y:GY-59-Math.sin(j/2*Math.PI)*19,kind:"shell",taken:false,phase:j+x,vy:0});}
-  function enemy14(kind,x){
+  function enemy14(kind,x,platAbove){
     var w=kind==="tambor14"?104:kind==="pigeon"?76:84;
     var h=kind==="tambor14"?104:kind==="pigeon"?56:118;
-    var ey=kind==="pigeon"?GY-252:GY-h;
-    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,dir:-1,
+    /* POSIÇÃO (Alair): vendedor que joga fitinha fica em cima
+       de plataforma da fase (platAbove = altura dela) */
+    var ey=platAbove?GY-platAbove-h:kind==="pigeon"?GY-252:GY-h;
+    enemies.push({kind:kind,x:x,y:ey,w:w,h:h,baseX:x,baseY:ey,groundY:GY,
+      onPlat:!!platAbove,dir:-1,
       t:rand()*6,phase:0,alive:true,squash:0,fly:0,vx:0,vy:0,shootT:0.6+rand()*0.4,
       leap:rand()*3,warn:0,state:"walk",stateT:0,rollDir:-1,spin:0,cool:0,ricT:0,
       hp:1,variant:null,dizzy:0,nextAtk:"fitinha",
@@ -1755,9 +1816,12 @@ function buildLevel14(){
   pickups.push({x:8680,y:GY-157,kind:"heart",taken:false,phase:1,vy:0});
   [3300,7300,11000,14300].forEach(function(px){
     pickups.push({x:px,y:GY-72,kind:"power",taken:false,phase:px,vy:0});});
-  enemy14("vendedor14",1850);enemy14("pigeon",2900);enemy14("tambor14",4100);
-  enemy14("baiana14",5400);enemy14("vendedor14",6800);enemy14("pigeon",8000);
-  enemy14("tambor14",9300);enemy14("baiana14",10600);enemy14("vendedor14",11900);
+  /* vendedores arremessadores centrados nas plataformas da
+     fase (1500, 6600 e 11800, patrulha de ±54 sem sair delas,
+     bem separados de pombos, tambores e baianas no chão) */
+  enemy14("vendedor14",1613,165);enemy14("pigeon",2900);enemy14("tambor14",4100);
+  enemy14("baiana14",5400);enemy14("vendedor14",6718,165);enemy14("pigeon",8000);
+  enemy14("tambor14",9300);enemy14("baiana14",10600);enemy14("vendedor14",11918,165);
   enemy14("pigeon",13100);enemy14("tambor14",14300);
   enemies.sort(function(a,b){return a.x-b.x});
   collectTotal=pickups.filter(function(pk){return pk.kind==="shell"}).length;
@@ -1793,7 +1857,7 @@ function resetGame(lv){
   boss=null;bossActive=false;winTimer=-1;arenaPowerTimer=5;
   checkpointOn=false;checkpointX=160;diedAtBoss=false;
   bossIntroSeen=false;vatapaPools=[];slipHint=false;hideBossIntro();
-  toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;crabHint=false;lastGooAt=-9;
+  toastText="";toastTimer=0;shake=0;puddleHint=false;turtleHint=false;gooHint=false;crabHint=false;pinkShieldHint=false;lastGooAt=-9;
   clearVictoryRanking();
   document.getElementById("overlay").classList.remove("show");
   /* cartão da historinha no início da fase (não no menu inicial
@@ -2237,6 +2301,31 @@ function enemyHasSupport(x,feet,w){
   for(li=0;li<lists.length;li++)for(oi=0;oi<lists[li].length;oi++){o=lists[li][oi];
     if(cx>o.x+6&&cx<o.x+o.w-6&&Math.abs(o.y-feet)<=34)return true}
   return false;
+}
+function isPinkCrab(e){
+  /* caranguejo rosa da areia: na Fase 2 ele vem com
+     variant:"pink"; na Fase 1 os caranguejos da areia (sem
+     variant, hp 1) são o mesmo bicho rosa da regra permanente.
+     O de casca dura que solta lama é o variant:"gray" (2 golpes,
+     inclusive do super) e NÃO ganha escudo. */
+  return !!e&&e.kind==="crab"&&e.variant!=="gray";
+}
+function pinkShieldBlock(e,s){
+  /* garra-escudo do rosa: poder e sandalhada batem nela e
+     ricocheteiam com faísca, sem machucar, sem trinca e sem
+     contar morto/estrela. A carga do poder já foi gasta no
+     disparo (como nos outros alvos imunes) e a sandalhada
+     volta para o herói. O aviso escrito aparece só na 1ª vez
+     da fase; depois ficam só a faísca e o som do ricochete. */
+  var dir=(s&&s.vx)?(s.vx>0?-1:1):(hero.x+26<e.x+e.w/2?-1:1);
+  e.shieldHitAt=elapsed;e.shieldDir=dir;
+  sfx.ricochet();
+  burst(e.x+e.w/2+dir*52,e.y+16,["#ffffff","#ffd32a","#ff8fb8","#bdf1ff"],16,220,420);
+  if(!pinkShieldHint){
+    pinkShieldHint=true;
+    floater(e.x+e.w/2,e.y-34,"Imune! Só no soco 🥊","#ffd32a");
+    toast("Imune! Só no soco 🥊 A garra grande do caranguejo rosa é um escudo: poder e sandalhada ricocheteiam nela — acerte 3 socos seguidos nele!",3.8);
+  }
 }
 function comboHoldPunch(e){
   /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
@@ -3218,7 +3307,8 @@ function update(dt){
      disso, volta ao direto. Depois do gancho, o próximo aperto
      recomeça o combo. Dano de cada soco = soco comum de sempre
      (1 golpe; forte de 2 golpes trinca no 1º e cai no 2º, casca
-     dura/espinhos continuam imunes ao soco) e os três quebram
+     dura/espinhos continuam imunes ao soco; o caranguejo rosa
+     de garra-escudo só cai aqui, no 3º soco) e os três quebram
      blocos/caixas igual. O 3º empurra o inimigo comum para trás
      (comboKnockback / voo mais longe ao derrotar). Chefão: o
      damageBoss continua com a invulnerabilidade do ciclo
@@ -3236,8 +3326,20 @@ function update(dt){
       if(e.alive&&e.squash<=0&&e.fly<=0&&overlap(fist,e)){
         var hpBeforePunch=e.hp||1;
         if(e.kind==="turtle")turtleHit(e,false);
+        else if(isPinkCrab(e)){
+          /* ROSA DE GARRA-ESCUDO: imune a poder e sandalhada
+             (ver tiros), ele SÓ morre na sequência dos 3 socos
+             do combo — 1º segura tonto, 2º mantém, 3º gancho
+             mata e empurra voando. Parou no meio, o comboHoldT
+             acaba, a contagem zera e ele se recupera. */
+          if(comboHoldPunch(e)){
+            e.state="walk";e.warn=0;
+            e.atkT=Math.max(e.atkT||0,1.1);
+          }else defeatEnemy(e,true,3);
+        }
         else if(e.kind==="crab"){
-          /* casca dura: soco nao mata, so sandalhada ou coco */
+          /* casca dura (cinza/lama): soco nao mata, so
+             sandalhada ou coco, 2 golpes inclusive do super */
           if(elapsed-e.ricT>0.5){e.ricT=elapsed;sfx.ricochet();
             burst(e.x+31,e.y+14,["#ffd9a8","#ffffff"],10,150,420);
             floater(e.x+31,e.y-22,"casca dura! sandália ou coco!","#ffd9a8");}
@@ -3617,7 +3719,16 @@ function update(dt){
       if((s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores"||s.kind==="buzio"||s.kind==="lanterna"||s.kind==="campainha"||s.kind==="pandeiro"||s.kind==="dende"||s.kind==="flash"||s.kind==="fitinha")&&s.hitSet.indexOf(e)>=0)continue;
       if(e.kind==="turtle"&&e.state==="flipped")continue;
       if(overlap(box,e)){
-        if((e.kind==="crab"||e.kind==="gator"||e.kind==="siri"||e.kind==="garca"||e.kind==="cavalo"||e.kind==="jacare10"||e.kind==="aranha"||e.kind==="morcego"||e.kind==="moreia")&&(e.hp||1)>1){
+        if(isPinkCrab(e)){
+          /* bateu na garra-escudo: ricocheteia sem dano.
+             Sandalhada volta; poder é consumido (carga gasta,
+             sem devolução); poder que atravessa marca o alvo
+             para não repetir a faísca a cada quadro. */
+          pinkShieldBlock(e,s);
+          if(s.kind==="sandal"){s.hitDone=true;s.returning=true}
+          else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores"||s.kind==="buzio"||s.kind==="lanterna"||s.kind==="campainha"||s.kind==="pandeiro"||s.kind==="dende"||s.kind==="flash"||s.kind==="fitinha")s.hitSet.push(e);
+          else consumed=true;
+        }else if((e.kind==="crab"||e.kind==="gator"||e.kind==="siri"||e.kind==="garca"||e.kind==="cavalo"||e.kind==="jacare10"||e.kind==="aranha"||e.kind==="morcego"||e.kind==="moreia")&&(e.hp||1)>1){
           if(e.kind==="gator"||e.kind==="jacare10")crackGator(e);else if(e.kind==="siri"||e.kind==="garca")crackRio(e);else if(e.kind==="cavalo")crackCavalo(e);else if(e.kind==="aranha")crackAranha(e);else if(e.kind==="morcego")crackMorcego(e);else if(e.kind==="cockroach"&&(e.hp||1)>1)crackBarata(e);else if(e.kind==="moreia"&&(e.hp||1)>1)crackMoreia(e);else crackGrayCrab(e);
           if(s.kind==="sandal"){s.hitDone=true;s.returning=true;sfx.sandalHit()}
           else if(s.kind==="berimbau"||s.kind==="apito"||s.kind==="remo"||s.kind==="flores")s.hitSet.push(e);
@@ -4202,18 +4313,25 @@ function update(dt){
             e.targetX=hero.x+26;sfx.turtleWarn();
             if(!bagreHint){bagreHint=true;toast("Bagre do fundo da lagoa: lama na sombra e ferrão nas costas — pular em cima fura e tira coração! Acerte com lanterna (C)!",3.6)}}}}
       }else if(e.kind==="sapo"){
-        if(e.state==="warn"){e.warn=0.5;e.y=aGY-e.h;e.dir=e.targetX>acx?1:-1;e.stateT-=dt;
+        /* chão do sapo = topo da plataforma da lagoa (e.groundY);
+           a lama continua caindo no chão de verdade (aGY), com a
+           velocidade horizontal menor para pousar na mesma
+           distância da sombra de aviso, mesmo cuspindo do alto */
+        var sGY=e.groundY||aGY;
+        if(e.state==="warn"){e.warn=0.5;e.y=sGY-e.h;e.dir=e.targetX>acx?1:-1;e.stateT-=dt;
           if(e.stateT<=0){e.state="hop";e.stateT=0.5;e.warn=0;
-            e.fromX=e.x;e.toX=clamp(e.x+e.dir*190,8450,WORLD_W-1400);sfx.splash();
-            eshots.push({kind:"mud",x:acx+e.dir*36,y:e.y+18,vx:e.dir*475,vy:-300,life:2.2,grav:900,delay:0,targetX:acx+e.dir*300,groundY:aGY,spin:0})}}
+            e.fromX=e.x;e.toX=clamp(e.x+e.dir*190,
+              e.perchX0!=null?e.perchX0+48:8450,
+              e.perchX1!=null?e.perchX1-e.w-48:WORLD_W-1400);sfx.splash();
+            eshots.push({kind:"mud",x:acx+e.dir*36,y:e.y+18,vx:e.dir*(e.onPlat?330:475),vy:-300,life:2.2,grav:900,delay:0,targetX:acx+e.dir*300,groundY:aGY,spin:0})}}
         else if(e.state==="hop"){var hp9=1-Math.max(0,e.stateT)/0.5;
-          e.x=e.fromX+(e.toX-e.fromX)*hp9;e.y=aGY-e.h-Math.sin(hp9*Math.PI)*120;
-          e.stateT-=dt;if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=1.2;e.y=aGY-e.h}}
-        else{e.state="walk";e.warn=0;e.x=e.baseX+Math.sin(e.t*1.6)*40;e.y=aGY-e.h;
+          e.x=e.fromX+(e.toX-e.fromX)*hp9;e.y=sGY-e.h-Math.sin(hp9*Math.PI)*120;
+          e.stateT-=dt;if(e.stateT<=0){e.state="walk";e.baseX=e.x;e.atkT=1.2;e.y=sGY-e.h}}
+        else{e.state="walk";e.warn=0;e.x=e.baseX+Math.sin(e.t*1.6)*40;e.y=sGY-e.h;
           e.dir=aNear?(adx9<0?-1:1):-1;
           if(aNear){e.atkT-=dt;if(e.atkT<=0){e.state="warn";e.stateT=0.55;e.warn=0.5;
             e.targetX=hero.x+26;sfx.turtleWarn();
-            if(!sapoHint){sapoHint=true;toast("Sapo da margem cospe lama e pula de folha em folha! Acerte com lanterna (C)!",3.2)}}}}
+            if(!sapoHint){sapoHint=true;toast("Sapo na plataforma da lagoa cospe lama! Saia da sombra ou acerte com lanterna (C)!",3.2)}}}}
       }else{ /* libélula da noite */
         if(e.state==="warn"){e.warn=0.5;e.dir=e.targetX>acx?1:-1;
           e.x+=(e.baseX+Math.sin(e.t*11)*26-e.x)*Math.min(1,dt*5);
@@ -4267,9 +4385,9 @@ function update(dt){
           e.y=e.baseY+Math.sin(e.t*3.4)*10;e.dir=nNear?(ndx<0?-1:1):(e.x>prevX?1:-1);
           if(nNear){e.atkT-=dt;if(e.atkT<=0){e.state="warn";e.stateT=0.6;e.warn=0.5;
             e.targetX=hero.x+26;sfx.turtleWarn();
-            if(e.kind==="vendedor14"&&!vendedorHint){vendedorHint=true;toast("Vendedor de fitinha jogando fitinhas coloridas! Saia da sombra ou acerte com fitinha (C)!",3.2)}
-            else if(e.kind==="macacoPrego"&&!macacoHint){macacoHint=true;toast("Macaco-prego nos galhos vai jogar banana! Saia da sombra ou atordoe com flash (C)!",3.2)}
-            else if(e.kind==="sagui"&&!saguiHint){saguiHint=true;toast("Sagui na árvore vai jogar fruta! Saia da sombra ou acerte com campainha (C)!",3.2)}}}}
+            if(e.kind==="vendedor14"&&!vendedorHint){vendedorHint=true;toast("Vendedor de fitinha na plataforma jogando fitinhas coloridas! Saia da sombra ou acerte com fitinha (C)!",3.2)}
+            else if(e.kind==="macacoPrego"&&!macacoHint){macacoHint=true;toast("Macaco-prego na plataforma vai jogar banana! Saia da sombra ou atordoe com flash (C)!",3.2)}
+            else if(e.kind==="sagui"&&!saguiHint){saguiHint=true;toast("Sagui vai jogar fruta! Saia da sombra ou acerte com campainha (C)!",3.2)}}}}
       }else if(e.kind==="jacare10"){
         if(e.state==="warn"){e.warn=0.5;e.y=nGY-e.h;e.dir=e.targetX>ncx?1:-1;e.stateT-=dt;
           if(Math.random()<0.6)burst(ncx-e.dir*60,nGY-6,["#bdf1ff","#ffffff"],1,90,340);
@@ -4576,13 +4694,15 @@ function update(dt){
       }
     }
     else if(e.kind==="crab"){
-      /* Caranguejo igual ao cinza da lama do jogo antigo: SEM garra
-         gigante. Ele avisa (cava a areia, "!" e sombra fixa no alvo),
-         depois atira UMA bola de areia de tamanho normal em arco e
-         espera um intervalo justo antes de atirar de novo. Só uma
-         bola de areia por vez na tela inteira. E ele só morre com
-         sandalhada ou coco: pular em cima tira coração do herói,
-         soco quica na casca dura. */
+      /* Caranguejo: avisa (cava a areia, "!" e sombra fixa no
+         alvo), depois atira UMA bola de tamanho normal em arco
+         (areia do rosa, lama do cinza) e espera um intervalo
+         justo antes de atirar de novo. Só uma bola por vez na
+         tela inteira. ROSA: a garra grande é escudo — imune a
+         poder e sandalhada, só morre nos 3 socos do combo;
+         pular em cima tira coração e o pisão do super mata de
+         uma vez, como nos inimigos comuns. CINZA de casca
+         dura: 2 golpes inclusive do super, soco quica nele. */
       var gY=e.groundY||GY,pat=e.patrol||93;
       var ccx=e.x+31,cdx=(hero.x+26)-ccx,cadx=Math.abs(cdx);
       var nearC=winTimer<0&&cadx<Math.max(600,W*0.68)&&Math.abs(hero.y+hero.h-gY)<340;
@@ -4633,7 +4753,7 @@ function update(dt){
               if(e.variant==="gray"&&!mudHint){mudHint=true;
                 toast(level===2?"Caranguejo laranja de casca dura solta lama e aguenta 2 golpes, até do super: o 1º trinca a casca e deixa tonto!":"Caranguejo cinza solta lama e aguenta 2 golpes, até do super: o 1º trinca a casca e deixa tonto!",3.6)}
               else if(!crabHint){crabHint=true;
-                toast(specialSuit?level===2?"Super, seu pisão mata o caranguejo! Só o laranja de casca dura aguenta 2 golpes.":"Super, seu pisão mata o caranguejo! Só o cinza aguenta 2 golpes.":"Caranguejo de casca dura! Pular em cima tira coração: ele só morre com sandália (X) ou coco (C)!",3.6)}
+                toast(specialSuit?level===2?"Super, seu pisão mata o caranguejo rosa de garra-escudo! Só o laranja de casca dura aguenta 2 golpes.":"Super, seu pisão mata o caranguejo rosa de garra-escudo! Só o cinza aguenta 2 golpes.":"Caranguejo rosa de garra-escudo! Poder e sandalhada ricocheteiam: só morre com 3 socos seguidos (Z) — e pular em cima tira coração!",3.6)}
             }
           }
         }
@@ -12958,8 +13078,8 @@ function drawZoo13(e){
   softShadow(0,8,e.w*0.52,0.24);
   if(e.kind==="macacoPrego"){
     var sway=Math.sin(elapsed*3.4+e.t)*5;
-    ctx.strokeStyle="#6d4520";ctx.lineWidth=15;ctx.lineCap="round";
-    ctx.beginPath();ctx.moveTo(-120,6);ctx.quadraticCurveTo(0,-14,124,2);ctx.stroke();
+    if(!e.onPlat){ctx.strokeStyle="#6d4520";ctx.lineWidth=15;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(-120,6);ctx.quadraticCurveTo(0,-14,124,2);ctx.stroke();} /* na plataforma, sem galho por cima dela */
     ctx.strokeStyle="#4a3220";ctx.lineWidth=11;
     ctx.beginPath();ctx.moveTo(-28,-64);ctx.quadraticCurveTo(-84,-58+sway,-76,-116+sway);ctx.stroke();
     strokePath([[-14,-38],[-34,-12],[-22,-2]],15,"#7c5c3a");
@@ -14430,7 +14550,7 @@ function drawPituaçu10(e){
   if(dead)ctx.globalAlpha=clamp(Math.max(e.squash,e.fly)/0.55,0,1);
   if(e.fly>0){ctx.translate(cx,e.y+e.h/2);ctx.rotate(elapsed*9);ctx.translate(-cx,-(e.y+e.h/2));}
   if(e.kind==="sagui"){
-    drawTree10(e.baseX+e.w/2,GY+2,300,e.baseX%7+2);
+    if(!e.onPlat)drawTree10(e.baseX+e.w/2,GY+2,300,e.baseX%7+2); /* na plataforma, sem árvore atravessando */
     drawMicoShape(cx,e.y+e.h,0.78,e.dir,{raise:e.state==="warn",fruit:"#ff8a2a",shadow:false,dizzy:e.dizzy>0,flash:e.dizzy>0});
   }else if(e.kind==="jacare10"){
     ctx.save();ctx.translate(cx,GY);ctx.scale(e.dir,1);
@@ -16006,6 +16126,8 @@ function drawCrab(e){
     {light:"#eef6fd",mid:"#6e8aa5",dark:"#3d5a78",deep:"#243d56",belly:"#d7e6f2"}):
     e.variant==="pink"?{light:"#ffc2d9",mid:"#ff6b9d",dark:"#e7548c",deep:"#c23a72",belly:"#ffe3ee"}:
     {light:"#ff8a7a",mid:"#f43f4e",dark:"#c92a35",deep:"#b81f2e",belly:"#ffd9a8"};
+  var pinkCrab=isPinkCrab(e);
+  var shieldSide=e.dir<0?-1:1; /* garra-escudo do lado que ele encara */
   if(x<-180||x>W+180)return;
   if(e.squash>0){
     /* achatado com estrelinhas, desvanecendo até sumir de vez */
@@ -16043,8 +16165,11 @@ function drawCrab(e){
     fillEll(-57+lp*7,-1,4.2,3.2,pal.deep);
     fillEll(57-lp*7,-1,4.2,3.2,pal.deep);
   }
-  /* garras sempre do tamanho normal; no aviso ele cava a areia
-     com as duas antes de atirar a bola */
+  /* garra comum do tamanho normal; no aviso ele cava a areia
+     antes de atirar a bola. No rosa, a garra do lado que ele
+     encara é a GRANDE de escudo (desenhada na frente do corpo,
+     mais abaixo); aqui só entra a garra comum do outro lado.
+     No cinza de casca dura as duas continuam comuns. */
   function claw(side,open){
     var px=side*46,py=-34-open*7;
     if(e.state==="sandWarn"&&e.fly<=0){px=side*52;py=-40-open*10}
@@ -16073,12 +16198,14 @@ function drawCrab(e){
     fillEll(-side*7,-9,8,5,"rgba(255,255,255,0.65)");
     ctx.restore();
   }
-  strokePath([[-26,-22],[-44,-32]],11,pal.dark);
-  strokePath([[26,-22],[44,-32]],11,pal.dark);
+  if(!pinkCrab||shieldSide>0)strokePath([[-26,-22],[-44,-32]],11,pal.dark);
+  if(!pinkCrab||shieldSide<0)strokePath([[26,-22],[44,-32]],11,pal.dark);
   if(e.state==="sandWarn"){
     var dig=Math.abs(Math.sin(elapsed*16));
-    claw(-1,dig);claw(1,1-dig);
-  }else{claw(-1,snap);claw(1,1-snap)}
+    if(!pinkCrab){claw(-1,dig);claw(1,1-dig)}
+    else claw(-shieldSide,dig);
+  }else if(!pinkCrab){claw(-1,snap);claw(1,1-snap)}
+  else claw(-shieldSide,1-snap);
   /* corpo */
   ctx.fillStyle=rgrad(-12,-42,6,58,[[0,pal.light],[0.5,pal.mid],[1,pal.dark]]);
   ell(0,-20,40,27);ctx.fill();outline(4.5);
@@ -16104,9 +16231,78 @@ function drawCrab(e){
   fillEll(-15,-42,14,6,"rgba(255,255,255,0.78)");
   fillEll(-20,-45,6,3,"rgba(255,255,255,0.9)");
   fillEll(-27,-18,7,5,"rgba(255,150,170,0.75)");fillEll(27,-18,7,5,"rgba(255,150,170,0.75)");
+  if(pinkCrab){
+    /* GARRA/MÃO GRANDE-ESCUDO do rosa, na frente do corpo e do
+       lado que ele encara (acompanha a virada e as animações:
+       balança andando, sobe cavando no aviso da areia, murcha
+       tonta no combo e pulsa com faísca quando o poder ou a
+       sandalhada ricocheteia). Mesmo acabamento cartoon do HD
+       e dentro do tamanho geral de sempre: a ponta fica onde
+       a garra comum já chegava e o topo para abaixo dos olhos,
+       sem cobrir o rosto. */
+    var shBob=(e.state==="sandWarn"&&e.fly<=0)?Math.abs(Math.sin(elapsed*16))*4:Math.sin(e.phase*0.72)*2.5;
+    var shDroop=e.comboHoldT>0?7:0;
+    var shHit=elapsed-(e.shieldHitAt==null?-9:e.shieldHitAt);
+    var shPulse=shHit<0.28?1+Math.sin(shHit/0.28*Math.PI)*0.09:1;
+    ctx.save();
+    ctx.translate(shieldSide*32,-19-shBob+shDroop);
+    ctx.rotate(shieldSide*(0.10+(e.comboHoldT>0?0.16:0)+Math.sin(e.phase*0.72)*0.045));
+    ctx.scale(shPulse,shPulse);
+    /* braço grosso ligando a garra ao corpo */
+    strokePath([[-shieldSide*30,7],[-shieldSide*12,2]],14,pal.dark);
+    strokePath([[-shieldSide*30,7],[-shieldSide*12,2]],7,pal.mid);
+    /* dedinhos da mão grande no topo, atrás da palma */
+    [[-17,-19,12,11],[0,-24,13,12],[17,-19,12,11]].forEach(function(fg){
+      ctx.fillStyle=rgrad(fg[0]-4,fg[1]-5,3,20,[[0,pal.light],[0.55,pal.mid],[1,pal.dark]]);
+      ell(fg[0],fg[1],fg[2],fg[3]);ctx.fill();outline(3.6);
+      fillEll(fg[0]-4,fg[1]-5,4.5,3,"rgba(255,255,255,0.7)");
+    });
+    /* palma redondona do escudo, com degradê e sombra embaixo */
+    ctx.fillStyle=rgrad(-10,-14,4,42,[[0,pal.light],[0.45,pal.mid],[0.82,pal.dark],[1,pal.deep]]);
+    ell(0,0,29,27);ctx.fill();outline(4.5);
+    ctx.save();ell(0,0,29,27);ctx.clip();
+    ctx.fillStyle="rgba(0,0,0,0.20)";ell(0,20,30,12);ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,0.5)";ell(-shieldSide*11,-16,13,6);ctx.fill();
+    ctx.restore();
+    /* pinça grande abrindo para fora, na frente */
+    ctx.fillStyle=vgrad(-2,18,[[0,pal.belly],[1,pal.mid]]);
+    ctx.beginPath();ctx.moveTo(shieldSide*14,2);
+    ctx.quadraticCurveTo(shieldSide*40,2,shieldSide*42,14);
+    ctx.quadraticCurveTo(shieldSide*26,18,shieldSide*14,11);
+    ctx.quadraticCurveTo(shieldSide*24,7,shieldSide*14,2);ctx.fill();outline(3.2);
+    ctx.save();ctx.translate(shieldSide*15,-7);ctx.rotate(-shieldSide*(0.35+snap*0.3));
+    ctx.fillStyle=vgrad(-16,6,[[0,"#fff1e8"],[1,pal.belly]]);
+    ctx.beginPath();ctx.moveTo(0,-8);
+    ctx.quadraticCurveTo(shieldSide*26,-15,shieldSide*29,-2);
+    ctx.quadraticCurveTo(shieldSide*13,2,0,4);
+    ctx.quadraticCurveTo(shieldSide*10,-3,0,-8);ctx.fill();outline(3.2);
+    ctx.restore();
+    /* placa do escudo com estrela e rebites, bem visível */
+    ctx.fillStyle=vgrad(-18,18,[[0,"rgba(255,255,255,0.42)"],[1,"rgba(255,255,255,0.10)"]]);
+    ell(-shieldSide*3,0,19,17);ctx.fill();
+    ctx.strokeStyle=pal.deep;ctx.lineWidth=3;ell(-shieldSide*3,0,19,17);ctx.stroke();
+    drawStarShape(-shieldSide*3,0,10.5,Math.sin(e.phase*0.72)*0.12);
+    [[-16,-11],[10,-14],[14,9],[-13,13]].forEach(function(rv){
+      fillEll(rv[0],rv[1],2.6,2.6,"#fff3c4");circ(rv[0],rv[1],2.6);outline(1.8);});
+    fillEll(-shieldSide*13,-15,9,4.5,"rgba(255,255,255,0.75)");
+    if(shHit<0.28){
+      /* faísca do ricochete: anel e raios saindo do escudo */
+      ctx.save();ctx.globalAlpha=1-shHit/0.28;
+      ctx.strokeStyle="#ffd32a";ctx.lineWidth=5;ctx.lineCap="round";
+      ell(0,0,35+shHit*26,32+shHit*24);ctx.stroke();
+      ctx.strokeStyle="#ffffff";ctx.lineWidth=3.4;
+      for(var rk=0;rk<6;rk++){var ra=rk/6*Math.PI*2+0.4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ra)*32,Math.sin(ra)*29);
+        ctx.lineTo(Math.cos(ra)*(44+shHit*30),Math.sin(ra)*(40+shHit*28));
+        ctx.stroke();}
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   /* olhos bravos */
   var look=hero.x>e.x?3:-3;
-  var crabDizzy=e.dizzy>0;
+  var crabDizzy=e.dizzy>0||e.comboHoldT>0; /* tonto no combo de soco */
   strokePath([[-14,-42],[-15,-58]],7.5,pal.dark);
   strokePath([[14,-42],[15,-58]],7.5,pal.dark);
   fillEll(-15,-64,13,14,"#ffffff");fillEll(15,-64,13,14,"#ffffff");
@@ -16145,11 +16341,12 @@ function drawCrab(e){
     ctx.save();ctx.globalAlpha=0.62;ctx.fillStyle="#ffffff";
     ell(0,-20,41,28);ctx.fill();
     ell(-46,-34,26,22);ctx.fill();ell(46,-34,26,22);ctx.fill();
+    if(pinkCrab){ell(shieldSide*32,-19,30,28);ctx.fill()}
     circ(-15,-64,13);ctx.fill();circ(15,-64,13);ctx.fill();
     ctx.restore();
   }
   ctx.restore();
-  if(e.dizzy>0)for(var ds=0;ds<3;ds++){
+  if(e.dizzy>0||e.comboHoldT>0)for(var ds=0;ds<3;ds++){
     var da=elapsed*5+ds*2.1;
     drawStarShape(x+Math.cos(da)*38,y-96+Math.sin(da)*8,9,da);
   }

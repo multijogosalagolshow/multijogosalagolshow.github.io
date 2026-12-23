@@ -575,9 +575,21 @@ const KIND = {
   urubuFogo:  { w:76, h:54, beh:'fly',     hp:2, shot:'fogo' },
   corvo:      { w:68, h:48, beh:'fly',     hp:1 },
   /* bichinhos pequenos de plataforma: jogam poder com aviso (4 patas é só no chão) */
-  cacto:      { w:56, h:64, beh:'shooter', hp:1, shot:'espinho' },
+  /* BONEQUINHO DE NEVE DE ESCUDO (upgrade do bonequinho de plataforma
+     que era o kind 'cacto' nas Fases 1 e 5): agora ele fica sempre no
+     CHÃO, andando devagarinho, com a barriga de gelo duro como escudo
+     de cristal. Poder e sandalhada ricocheteiam sem dano e pisão
+     normal não mata: só morre nos 3 socos do combo (o super/roupa
+     especial mata no pisão, regra geral). Ver shieldBlock/hitEnemy. */
+  bonecoEscudo:{ w:68, h:84, beh:'walker', hp:1, shield:true, speed:0.9, amp:80 },
   galinhaMilho:{ w:60, h:58, beh:'shooter', hp:1, shot:'ovo', white:true },   /* branca na plataforma: ovo */
   pintinho:   { w:52, h:50, beh:'shooter', hp:1, shot:'milho' },
+  /* SEM caranguejo rosa neste capítulo: o kind 'caranguejo' aqui é só
+     nome interno reaproveitado para a FOQUINHA cinza-azulada de
+     plataforma (desenho junto do 'sapo'/Foca, jato de água com aviso,
+     sem areia, sem garra) — ela NÃO é o inimigo de escudo e continua
+     igualzinha. O escudo da Neve é o bonequinho de neve de barriga
+     de gelo (bonecoEscudo, acima), sempre no chão. */
   caranguejo: { w:64, h:48, beh:'shooter', hp:1, shot:'agua' },
   espiga:     { w:54, h:66, beh:'shooter', hp:1, shot:'milho' },
   pedraViva:  { w:60, h:54, beh:'shooter', hp:2, shot:'pedra' },
@@ -587,8 +599,19 @@ const KIND = {
   solzinho:   { w:60, h:60, beh:'shooter', hp:1, shot:'fogo' },
 };
 /* inimiguinho de plataforma de cada fase, combinando com o lugar */
-const PLAT_KIND = ['cacto','galinhaMilho','espiga','pedraViva','cacto','caranguejo',
+const PLAT_KIND = ['espiga','galinhaMilho','espiga','pedraViva','corujinha','caranguejo',
                    'corujinha','pintinho','corujinha','caranguejo','pedraViva','solzinho'];
+/* Onde entra o bonequinho de escudo em cada fase (x do plano de
+   inimigos): ele ocupa o lugar de um inimigo do elenco
+   naquela posição já espaçada do plano — a fase não aperta, o total
+   de inimigos (roupa especial) não muda e ele fica sempre no chão,
+   com espaço para lutar de perto, longe de buraco e de outros
+   inimigos. 1 nas fases iniciais, 2 nos Iglus, no Castelo e no Topo.
+   Fase 10 Rio Gelado fica sem: lá só há plataforma sobre a água, e
+   escudo é luta de perto no chão firme. */
+const SHIELD_SLOTS = { 0:[1750], 1:[3350], 2:[5150], 3:[5150], 4:[5150],
+                       5:[3350,5150], 6:[3350], 7:[3350], 8:[7520],
+                       10:[3350,5150], 11:[1750,3350] };
 
 
 /* ---------------- Estado do jogo ---------------- */
@@ -605,6 +628,7 @@ let levelCoinTotal = 0, levelCoinsTaken = 0, allCoinsHeart = false, extraHeartBo
    veste o herói (moletom branco, camiseta preta MAG, capa vermelha),
    o poder fica ilimitado e soma +1 coração com os outros bônus. */
 let levelEnemyTotal = 0, enemiesDefeated = 0, specialOutfit = false;
+let shieldHintShown = false;   // aviso "Imune! Só no soco" só na 1ª vez por fase
 let outfitShowT = 0;                 // apresentação da roupa: pausa breve com o herói no centro
 const OUTFIT_SHOW_DUR = 2.7;
 let blocksBroken = 0, solidsCache = null, solidsCacheKey = '';
@@ -919,6 +943,7 @@ function buildLevel(idx) {
   solids = []; blocks = []; coins = []; stars = []; pickups = []; enemies = [];
   pits = []; particles = []; floaters = []; shots = []; enemyShots = []; beams = []; sandalShots = [];
   checkpointOn = false; bossStarted = false; boss = null; shake = 0; bagreRaft = null;
+  shieldHintShown = false;
   bossIntroShown = false;
   blocksBroken = 0; solidsCache = null; solidsCacheKey = '';
   solPlat = null; groundFires = [];
@@ -979,6 +1004,35 @@ function buildLevel(idx) {
     !flyerPlatXs.some(fx => x < fx + 180 && x + 180 > fx));   // se encosta na do voador, é a mesma plataforma
   flyerPlatXs.concat(shooterPlatXs).sort((a, b) => a - b).forEach(x => {
     addPlat(x, 332, 180); coinLine(x + 26, 282, 3);
+  });
+  /* Bonequinho de escudo no lugar de um inimigo do elenco (SHIELD_SLOTS):
+     sempre no chão, nunca em plataforma. A troca é depois das
+     plataformas dos voadores para não apagar plataforma nem moeda
+     da fase quando o inimigo trocado era um voador. */
+  (SHIELD_SLOTS[idx] || []).forEach(sx => {
+    const slot = enemyPlan.find(e => e.x === sx);
+    if (slot) slot.kind = 'bonecoEscudo';
+  });
+  /* Regra do diretor: inimigo que JOGA COISA (coelho da cenoura,
+     pinguim da bola de neve, duende, dançarino da pedra, pedra de
+     gelo viva, pintinho...) fica em cima de plataforma própria da
+     fase — uma para cada um, na posição já espaçada dele no plano,
+     sem juntar dois no mesmo ponto. A plataforma (topo em 332) não
+     bloqueia a passagem: o herói passa andando por baixo e pula
+     para cima dela quando quiser lutar de perto; o aviso e a sombra
+     do projétil continuam os mesmos. Se a plataforma cairia sobre
+     buraco ou encostada em outra, o arremessador fica no chão
+     (não acontece nas posições atuais do plano). O bonequinho de
+     escudo é o contrário: sempre no chão. Voador que joga coisa
+     continua voando e o castor continua na água. */
+  enemyPlan.forEach(e => {
+    if (KIND[e.kind].beh !== 'shooter') return;
+    const px = Math.round(e.x + KIND[e.kind].w / 2 - 90);
+    if (pits.some(p => px < p.x + p.w && px + 180 > p.x)) return;
+    if (solids.some(s => s.plat && px < s.x + s.w + 24 && px + 180 > s.x - 24)) return;
+    const plat = { x: px, y: 332, w: 180, h: 34, plat: true, throwerPlat: true };
+    solids.push(plat);
+    e.platRef = plat;
   });
   /* cristais em cima de plataformas de voador que existem NESTA fase:
      a mais perto do meio do caminho e a mais perto do trecho final */
@@ -1052,11 +1106,11 @@ function buildLevel(idx) {
 
   /* Inimigos bem separados: um desafio de cada vez, nas posições do
      plano montado acima (as mesmas que posicionaram as plataformas) */
-  enemyPlan.forEach(e => addEnemy(e.kind, e.x));
+  enemyPlan.forEach(e => addEnemy(e.kind, e.x, e.platRef || null));
   /* Plataforma é lugar de bichinho pequeno que joga poder com aviso;
      animal de 4 patas fica sempre no chão */
   const platKinds = idx === 7 ? ['sanfoninha', 'dancarino'] : [PLAT_KIND[idx]];
-  const platCands = solids.filter(s => s.plat && s.w >= 150 && s.y <= 332)
+  const platCands = solids.filter(s => s.plat && !s.throwerPlat && s.w >= 150 && s.y <= 332)
     .sort((a, b) => a.x - b.x);
   const usedPlat = new Set();
   [1450, 4490].forEach((tx, ti) => {   // centros das 2 plataformas dos atiradores
@@ -1068,7 +1122,7 @@ function buildLevel(idx) {
     });
     if (!best || bestD > 620) return;
     const ex = best.x + best.w / 2 - 36;
-    if (enemies.some(e => !e.plat && KIND[e.kind].beh !== 'fly' && Math.abs(e.x - ex) < 300)) return;
+    if (enemies.some(e => KIND[e.kind].beh !== 'fly' && Math.abs(e.x - ex) < 300)) return;
     if (blocks.some(b => ex < b.x + b.w && ex + 72 > b.x && best.y - 110 < b.y + b.h && best.y > b.y)) return;
     usedPlat.add(best);
     addEnemy(platKinds[ti % platKinds.length], ex, best);
@@ -1849,9 +1903,9 @@ function sandalShotHit(s) {
   }
   for (const e of enemies) {
     if (e.dead || e.state === 'squash') continue;
-    if (s.age < 0.3 && s.ignore.includes(e)) continue;   // já levou o chute de perto
+    if (s.ignore.includes(e) && (s.age < 0.3 || KIND[e.kind].shield)) continue;   // já levou o chute de perto (no escudo, já ricocheteou)
     if (overlap(box, e)) {
-      floater(e.x + e.w / 2, e.y - 18, '🩴 Sandalhada voadora!', '#7dd3fc');
+      if (!KIND[e.kind].shield) floater(e.x + e.w / 2, e.y - 18, '🩴 Sandalhada voadora!', '#7dd3fc');
       hitEnemy(e, 1, s.vx >= 0 ? 1 : -1);
       return landed();
     }
@@ -1994,6 +2048,30 @@ function hurtPlayer(fromX) {
   burst(player.x + 16, player.y + 28, '#ff6b8a', 10, 3);
   if (player.hearts <= 0) { player.dead = true; setTimeout(loseLevel, 650); }
 }
+/* Escudo de gelo do bonequinho: poder, sandalhada e pisão normal
+   batem na barriga de gelo duro e ricocheteiam com faísca e som,
+   sem dano, sem trinca e sem contar morto para a roupa especial.
+   A carga de poder gasta continua gasta. O aviso escrito aparece
+   só na primeira vez da fase; depois, só faísca e som. */
+function shieldBlock(e, dir, top) {
+  const cx = e.x + e.w / 2;
+  const ix = top ? cx : cx - (dir || 1) * 26;
+  const iy = top ? e.y + 16 : e.y + e.h * 0.58;
+  e.flash = 0.18; e.hitT = Math.max(e.hitT || 0, 0.2);
+  sfx('clang'); tone(1560, .16, 'square', .12, 760);
+  burst(ix, iy, '#ffffff', 9, 3.6);
+  burst(ix, iy, '#bfeaff', 8, 3.2);
+  burst(ix, iy, '#ffd93b', 6, 3);
+  for (let i = 0; i < 6 && particles.length < particleCap; i++)
+    particles.push({ x: ix, y: iy, vx: -(dir || 1) * (2 + Math.random() * 2.4),
+      vy: -1.6 - Math.random() * 1.8, life: .4, t: 0,
+      color: i % 2 ? '#bfeaff' : '#ffffff', r: 3, grav: .12 });
+  if (!shieldHintShown) {
+    shieldHintShown = true;
+    floater(cx, e.y - 20, 'Imune! Só no soco 🥊', '#ffd93b');
+    toast('Imune! Só no soco 🥊 A barriga de gelo duro é um escudo: poder e sandalhada ricocheteiam — acerte 3 socos seguidos nele!', 3800);
+  }
+}
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
      Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
@@ -2002,6 +2080,14 @@ function stompEnemy(e) {
      tenha ele 2 ou 3 de vida. Chefão não passa por aqui: continua
      tirando life golpe a golpe (hitBoss(1) no contato com o chefão). */
   if (e.dead || e.state === 'squash') return;
+  /* bonequinho de escudo: pisão normal NÃO mata nem fura a barriga
+     de gelo (antes do upgrade ele morria no pisão) — quica com
+     faísca, sem tirar coração do herói. Super/roupa especial mata
+     de uma vez no pisão, regra geral (cai no squash abaixo). */
+  if (KIND[e.kind].shield && !specialOutfit) {
+    shieldBlock(e, player.x + player.w / 2 < e.x + e.w / 2 ? 1 : -1, true);
+    return;
+  }
   if (e.hp > 1 && !specialOutfit) {
     e.hp--; e.flash = 0.22; e.hitT = 0.38;
     sfx('stomp'); sfx('dizzy'); shake = Math.max(shake, 3);
@@ -2052,6 +2138,12 @@ function hitEnemy(e, dmg, dir, knockDist, knockSlide) {
      gancho, que empurra. Parou, ele se recupera e a contagem zera.
      Sandalhada, poder e pisão continuam como sempre. */
   const isPunch = knockDist != null;
+  /* bonequinho de escudo: tudo que não é soco (poder direto ou em
+     área, sandalhada de perto ou voadora) ricocheteia na barriga
+     de gelo, sem dano. Só o combo de 3 socos mata: 1º segura
+     tonto, 2º mantém, 3º gancho mata e empurra; parou no meio,
+     ele se recupera (comboHoldT zera a contagem). */
+  if (KIND[e.kind].shield && !isPunch) { shieldBlock(e, dir); return; }
   if (isPunch) {
     if (!(e.comboHoldT > 0)) e.comboHits = 0;
     e.comboHits = (e.comboHits || 0) + 1;
@@ -2402,8 +2494,9 @@ function updateEnemies(dt) {
     else if (comboHeld) { /* tonto no combo: segurado, sem andar nem atacar */ }
     else if (e.state === 'stun') { if (e.t <= 0) e.state = 'patrol'; }
     else if (d.beh === 'walker') {
-      e.dir = e.x < e.baseX - 130 ? 1 : (e.x > e.baseX + 130 ? -1 : e.dir);
-      e.x += e.dir * 1.15;
+      const amp = d.amp || 130;
+      e.dir = e.x < e.baseX - amp ? 1 : (e.x > e.baseX + amp ? -1 : e.dir);
+      e.x += e.dir * (d.speed || 1.15);
     }
     else if (d.beh === 'low') {
       if (adist < 300 && e.state === 'patrol') { e.state = 'warn'; e.t = 0.45; e.dir = facePlayer; sfx('warn'); }
@@ -2566,6 +2659,10 @@ function updateShots(dt) {
   shots = shots.filter(s => {
     s.life -= dt; s.rot += dt * 14;
     s.trail.push({ x: s.x, y: s.y }); if (s.trail.length > 9) s.trail.shift();
+    if (s.ricochet) {   /* ricocheteou no escudo de gelo: volta inofensivo e some */
+      s.vy += s.grav; s.x += s.vx; s.y += s.vy;
+      return s.life > 0 && s.y < GROUND_Y + 20;
+    }
     if (s.kind === 'estrela' && boss && bossStarted && boss.kind !== 'coruja') {
       const tx = boss.x + boss.w / 2, ty = boss.y + boss.h / 2;
       s.vx += clamp(tx - s.x, -1, 1) * 0.22; s.vy += clamp(ty - s.y, -1, 1) * 0.22;
@@ -2634,6 +2731,15 @@ function updateShots(dt) {
     }
     for (const e of enemies) {
       if (!e.dead && e.state !== 'squash' && s.x > e.x - 8 && s.x < e.x + e.w + 8 && s.y > e.y - 8 && s.y < e.y + e.h + 8) {
+        if (KIND[e.kind].shield) {
+          /* bateu na barriga de gelo: ricocheteia de volta, sem dano
+             e sem explodir (nem o presente) */
+          hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
+          s.ricochet = true;
+          s.vx = (s.vx > 0 ? -1 : 1) * 5.4; s.vy = -4.4; s.grav = 0.3;
+          s.life = Math.min(s.life, 0.55);
+          return true;
+        }
         if (s.kind === 'presente') { explodeShot(s); return false; }
         hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
         if (s.kind === 'laco' && !e.dead) { e.state = 'stun'; e.t = 2.2; floater(e.x + e.w/2, e.y - 14, '🪢', '#fff'); }
@@ -7124,19 +7230,51 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
       line(8, -24, 6, -8, '#f4841a', 5); line(20, -24, 22, -8, '#f4841a', 5);
     }
   }
-  else if (kind === 'cacto') {
-    /* bonequinho de neve de plataforma */
-    circ(0, -24, 27, '#ffffff', 3.6);
-    circ(0, -64, 20, '#ffffff', 3.6);
-    circ(-7, -68, 3.4, '#22344f'); circ(7, -68, 3.4, '#22344f');
-    poly([[0, -64], [28, -58], [0, -53]], '#f4841a', 2.8);
-    ell(0, -46, 19, 8, '#4cc9f0', 3);
-    circ(0, -30, 4, '#22344f'); circ(0, -16, 4, '#22344f');
-    line(-20, -36, -42, -56, '#7a4e26', 6);
-    if (o.state === 'warn') { line(20, -36, 38, -66, '#7a4e26', 6); snowballHand(42, -78); }
-    else line(20, -36, 42, -48, '#7a4e26', 6);
-    ell(0, -84, 15, 7, '#e63946', 2.8);
-    circ(0, -92, 7, '#ffffff', 2.4);
+  else if (kind === 'bonecoEscudo') {
+    /* BONEQUINHO DE NEVE DE ESCUDO: o bonequinho pequeno de sempre,
+       agora no chão, com a BARRIGA DE GELO DURO bem visível como
+       escudo de cristal (placa azul facetada com brilho, sem cobrir
+       o rosto). Bem menor e sem chapéu/luva dourada: não confundir
+       com o chefão Bonecão de Neve da Fase 1. */
+    const wob = Math.sin(time * 6 + ph * 3) * 2;
+    ctx.translate(0, wob * 0.4);
+    /* bracinhos de galho atrás do escudo */
+    line(-24, -44, -48, -62 + wob, '#7a4e26', 6.4);
+    line(-48, -62 + wob, -58, -74 + wob, '#7a4e26', 4);
+    line(-48, -62 + wob, -40, -76 + wob, '#7a4e26', 4);
+    line(24, -44, 48, -56 - wob, '#7a4e26', 6.4);
+    line(48, -56 - wob, 58, -68 - wob, '#7a4e26', 4);
+    line(48, -56 - wob, 40, -70 - wob, '#7a4e26', 4);
+    circ(0, -30, 32, '#ffffff', 3.8);          // barriga de neve
+    ell(-13, -48, 11, 7, 'rgba(190,225,250,.8)');
+    /* escudo de gelo duro na barriga: placa de cristal facetada */
+    poly([[-21, -54], [21, -54], [27, -36], [17, -11], [0, -4], [-17, -11], [-27, -36]],
+         '#a8dcf5', 4);
+    poly([[-21, -54], [0, -54], [-4, -30], [-17, -11], [-27, -36]], '#dff4ff');
+    poly([[21, -54], [27, -36], [17, -11], [4, -30], [0, -54]], '#7fc4ee');
+    poly([[-4, -30], [4, -30], [0, -6]], '#bfeaff');
+    line(-21, -54, 21, -54, 'rgba(255,255,255,.95)', 4);
+    line(-14, -50, -8, -34, 'rgba(255,255,255,.9)', 5);   // brilho do cristal
+    circ(0, -34, 6.4, '#4cc9f0', 2.8);                    // cristal no centro
+    circ(-2, -36.4, 2, 'rgba(255,255,255,.95)');
+    if (Math.sin(time * 3.2 + ph * 2) > 0.35) starShape(16, -48, 6.4, '#ffffff');
+    /* cachecol e cabeça, rosto livre */
+    ell(0, -56, 21, 8.4, '#4cc9f0', 3.2);
+    poly([[13, -52], [22, -34], [9, -32]], '#4cc9f0', 2.8);
+    circ(0, -78, 22, '#ffffff', 3.8);
+    ell(-8, -90, 8, 5.4, 'rgba(190,225,250,.8)');
+    circ(-7.4, -82, 3.6, '#22344f'); circ(7.4, -82, 3.6, '#22344f');
+    circ(-8.6, -83.4, 1.3, '#fff'); circ(6.2, -83.4, 1.3, '#fff');
+    if (o.hitT > 0) {   // apanhou: sobrancelha brava
+      line(-14, -90, -3, -86, '#22344f', 3.8);
+      line(14, -90, 3, -86, '#22344f', 3.8);
+    }
+    poly([[0, -78], [30, -72], [0, -66]], '#f4841a', 2.8);   // nariz de cenoura
+    ctx.beginPath(); ctx.arc(-2, -68, 8.4, 0.3, Math.PI - 0.3);
+    ctx.strokeStyle = '#22344f'; ctx.lineWidth = 2.8; ctx.stroke();
+    ell(-14, -70, 6, 4.2, 'rgba(255,150,130,.6)');
+    ell(0, -98, 16, 7.4, '#e63946', 3);       // gorro vermelho
+    circ(0, -106, 7, '#ffffff', 2.6);         // pompom
   }
   else if (kind === 'espiga') {
     /* pinheirinho vivo de plataforma */
@@ -8778,7 +8916,8 @@ window.GS = { startLevel, showMenu, beginPlay, beginBossFight, STORIES, BOSS_TAL
               get pickups() { return pickups; },
               get coins() { return coins; }, collectCheck,
               get coinGoal() { return { total: levelCoinTotal, taken: levelCoinsTaken, allCoinsHeart, extraHeartBonus, heartsOnRetry: heartsOnRetry() }; },
-              defeatEnemy, unlockSpecialOutfit,
+              defeatEnemy, unlockSpecialOutfit, hitEnemy, stompEnemy, updateEnemies, updateShots, updateSandalShots,
+              get shieldHintShown() { return shieldHintShown; }, get shots() { return shots; },
               get outfit() { return { specialOutfit, enemiesDefeated, levelEnemyTotal, outfitShowT, heartsOnRetry: heartsOnRetry() }; },
               get flight() { return { flyT: player.flyT, flying: player.flying, gliding: player.gliding, FLY_MAX }; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },

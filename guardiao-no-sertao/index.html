@@ -641,7 +641,11 @@ const KIND = {
   vacaBranca: { w:88, h:80, beh:'charger', hp:2 },   /* vaca branca: 2 golpes */
   vacaMarrom: { w:92, h:84, beh:'charger', hp:3 },   /* vaca marrom: 3 golpes */
   galo:       { w:72, h:82, beh:'charger', hp:2 },   /* colorido: vem para cima bicando */
-  tatu:       { w:84, h:60, beh:'charger', hp:2, low:true },
+  /* Tatu-bola comum FECHADO e blindado (upgrade do tatu que já existia
+     no chão da Serra, sem duplicar e sem mexer no chefão Tatu-Bola
+     Fugão): imune a poder, sandalhada e pisão comum — só cai no combo
+     de 3 socos (ver hitEnemy). Não é mais 'low': o soco alcança ele. */
+  tatu:       { w:88, h:64, beh:'shield', hp:1, shield:true },
   calango:    { w:72, h:36, beh:'low',     hp:1, low:true, fast:true },
   lagarto:    { w:72, h:36, beh:'low',     hp:1, low:true },
   cobra:      { w:72, h:40, beh:'shooter', hp:1, low:true, shot:'veneno' },
@@ -695,6 +699,7 @@ let blocksBroken = 0, solidsCache = null, solidsCacheKey = '';
 let levelCoinTotal = 0, levelCoinsCollected = 0;
 let allCoinsBonus = false, extraHeartBonus = false, coinBonusWarned = false;
 let levelEnemyTotal = 0, levelEnemiesDefeated = 0;
+let shieldWarned = false;   // aviso 'Imune! Só no soco' do tatu blindado: 1x por fase
 let specialOutfit = false, outfitShowT = 0;   // roupa especial: todos os inimigos derrotados
 const FLY_MAX = 3;   /* voo curto da roupa especial: 3s segurando o pular no ar,
                         soltar desce rápido (sem planagem) e pousar recarrega tudo */
@@ -894,6 +899,7 @@ function buildLevel(idx) {
   levelCoinTotal = 0; levelCoinsCollected = 0;
   allCoinsBonus = false; extraHeartBonus = false; coinBonusWarned = false;
   levelEnemyTotal = 0; levelEnemiesDefeated = 0;
+  shieldWarned = false;
   specialOutfit = false; outfitShowT = 0;
   solPlat = null; groundFires = [];
 
@@ -976,6 +982,29 @@ function buildLevel(idx) {
     for (let i = 0; i < 3; i++) addPlat(4200 + i * 210, 368 - i * 58, 180, 34, true);
     coinArc(4230, 330, 5, 540);
   }
+  /* Regra do Alair: inimigo que joga coisa fica em cima de plataforma
+     própria da fase (mesmo material das outras plataformas dela:
+     barro, pedra, madeira...), na mesma altura das plataformas de
+     bichinho (y=332, dá para passar andando por baixo e pular para
+     cima). Vale para os atiradores do roster que ficavam no chão —
+     cobra, galinha, espantalho, cangaceiro e dançarino — mantendo
+     posição, quantidade, aviso e projétil de cada um. Os bichinhos de
+     plataforma (cacto, caranguejinho do açude e equivalentes) já
+     nasciam em cima das plataformas deles e continuam lá; voador que
+     joga coisa (coruja, balão, urubu de fogo) continua voando, e o
+     bagre continua na água. Se a plataforma não couber (buraco ou
+     outra plataforma no mesmo ponto), o atirador fica no chão mesmo,
+     sem juntar dois no mesmo lugar nem bloquear a passagem. O tatu
+     blindado não joga nada: ele continua sempre no chão. */
+  const shooterPlats = {};
+  enemySlots.forEach(sl => {
+    if (KIND[sl.kind].beh !== 'shooter') return;
+    const platX = sl.x + KIND[sl.kind].w / 2 - 90;
+    if (solids.some(sd => sd.plat && Math.abs(sd.y - 332) < 40 &&
+        platX < sd.x + sd.w && platX + 180 > sd.x)) return;   // já tem plataforma ali: fica no chão
+    const plat = addPlat(platX, 332, 180, 34);
+    if (plat) shooterPlats[sl.x] = plat;
+  });
   /* Blocos dourados com interrogação + blocos de pedra (estilo Colinas),
      altos: acima da cabeça do herói, para pular e dar a cabeçada */
   const blockContents = [['stone','?coin','stone'], ['?power','stone','?coin'], ['stone','?star','stone'], ['?coin','stone','?heart'], ['stone','?power','stone']];
@@ -1043,14 +1072,15 @@ function buildLevel(idx) {
 
   /* Inimigos bem separados: um desafio de cada vez, nas posições
      reais já calculadas para as plataformas dos voadores */
-  enemySlots.forEach(s => addEnemy(s.kind, s.x));
+  enemySlots.forEach(s => addEnemy(s.kind, s.x, shooterPlats[s.x] || null));
   /* Bagre só na água do açude */
   if (c.water) pits.forEach(p => addEnemy('bagre', p.x + p.w / 2 - 31));
   /* Voador próprio da fase, circulando com aviso antes do rasante */
   extraFlyerXs.forEach(x => addEnemy(c.fly, x));
-  /* Plataforma é lugar de bichinho pequeno que joga poder com aviso;
-     animal de 4 patas fica sempre no chão. Só nas duas plataformas de
-     bichinho: as dos voadores ficam livres para o herói subir. */
+  /* Bichinhos pequenos que jogam poder com aviso, nas duas plataformas
+     de bichinho da fase (cacto, caranguejinho do açude etc.), como já
+     era. As plataformas dos voadores ficam livres para o herói subir,
+     e animal de 4 patas e o tatu blindado ficam sempre no chão. */
   const platKinds = idx === 10 ? ['sanfoninha', 'dancarino'] : [PLAT_KIND[idx]];
   perchPlats.forEach((s, ti) => {
     const ex = s.x + s.w / 2 - 36;
@@ -1058,6 +1088,25 @@ function buildLevel(idx) {
     if (blocks.some(b => ex < b.x + b.w && ex + 72 > b.x && s.y - 110 < b.y + b.h && s.y > b.y)) return;
     addEnemy(platKinds[ti % platKinds.length], ex, s);
   });
+
+  /* Tatu-bola blindado: 1 por fase, sempre no chão seco, em trecho
+     aberto para lutar de perto — longe de buraco, checkpoint e dos
+     outros inimigos. Onde ele entra: x=620 na Caatinga, no Rio Seco e
+     na Vaquejada (trecho aberto do começo, antes do 1º inimigo em
+     980, já ensinando o combo); x=6600 na Feira, no Açude, na Festa,
+     na Chuva e no Sol (entre os buracos de 5750 e 7050, vizinhos de
+     chão em 5150 e 7520); x=6720 no Cangaço (mesmo trecho, um pouco
+     mais para lá para não ficar colado no voador de 6350); x=2620 na
+     Noite e no Forró (depois do 1º buraco, longe dos voadores de
+     1750/3350). Na Serra (Fase 6) ele já existia em dobro no roster
+     (980 e 5150): é o mesmo inimigo com upgrade, sem um terceiro. */
+  const shieldX = [620, 620, 6600, 6600, 6600, null,
+                   620, 6720, 2620, 6600, 2620, 6600][idx];
+  if (shieldX != null &&
+      !pits.some(pt => shieldX > pt.x - 300 && shieldX < pt.x + pt.w + 300) &&
+      Math.abs(shieldX - CHECKPOINT_X) > 600 &&
+      enemies.every(e => Math.abs(e.x - shieldX) > 340))
+    addEnemy('tatu', shieldX);
 
   /* Total das moedas espalhadas pela fase: pegar todas libera o 4º coração */
   levelCoinTotal = coins.length;
@@ -1938,7 +1987,10 @@ function sandalShotHit(s) {
   }
   for (const e of enemies) {
     if (!e.dead && e.state !== 'squash' && e.state !== 'knockDead' && overlap(box, e)) {
-      landed(); hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
+      /* tatu blindado: a sandália bate no casco, faz clang e ricocheteia
+         de volta para a mão do herói, sem dano (ver shieldClang) */
+      if (!isShieldEnemy(e)) landed();
+      hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
       return true;
     }
   }
@@ -2146,11 +2198,45 @@ function hurtPlayer(fromX) {
   burst(player.x + 16, player.y + 28, '#ff6b8a', 10, 3);
   if (player.hearts <= 0) { player.dead = true; player.flying = false; player.gliding = false; setTimeout(loseLevel, 650); }
 }
+/* ---- Tatu-bola blindado: escudo do Sertão ----
+   Poder e sandalhada batem no casco fechado e ricocheteiam com faísca
+   e clang, sem dano (a carga de poder gasta continua gasta: ela sai no
+   pressPower, antes do projétil). Pisão comum também não fura o casco.
+   Só o combo de 3 socos derruba (hitEnemy) — e o pisão do super/roupa
+   especial, pela regra geral, mata de uma vez (stompEnemy). */
+function isShieldEnemy(e) { return !!(e && KIND[e.kind] && KIND[e.kind].shield); }
+function shieldClang(e, dir) {
+  const d = dir < 0 ? -1 : 1;
+  e.flash = 0.18; e.shieldT = 0.38;
+  sfx('clang'); shake = Math.max(shake, 2);
+  const ix = e.x + e.w / 2 - d * e.w * 0.42, iy = e.y + e.h * 0.42;
+  burst(ix, iy, '#ffffff', 8, 3.6);
+  burst(ix, iy, '#ffd93b', 8, 3.2);
+  burst(ix, iy, '#7dd3fc', 6, 2.8);
+  /* faíscas ricocheteando de volta, para o lado de quem atacou */
+  for (let i = 0; i < 7; i++)
+    particles.push({ x: ix, y: iy, vx: -d * (2.4 + Math.random() * 3.4),
+      vy: -2.6 + Math.random() * 3.4, life: .42, t: 0,
+      color: i % 2 ? '#fff3b0' : '#bae6fd', r: 2.6 + Math.random() * 2, grav: .14 });
+  if (!shieldWarned) {
+    shieldWarned = true;
+    toast('Imune! Só no soco 🥊', 2400);
+    floater(e.x + e.w / 2, e.y - 20, '🛡️ Imune! Só no soco 🥊', '#bae6fd');
+  }
+}
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
      Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
      pisca, achata, fica tonto com estrelinhas e continua na luta. */
   if (e.dead || e.state === 'squash' || e.state === 'knockDead') return;
+  /* tatu blindado: pisão comum bate no casco fechado e não mata nem
+     fura (antes ele tinha 2 de vida e morria no 2º pisão; agora não).
+     Ele também não fura o herói: o pisão só ricocheteia, sem coração
+     perdido, igual ao bounce de sempre. Só o super passa (abaixo). */
+  if (isShieldEnemy(e) && !specialOutfit) {
+    shieldClang(e, player.x + player.w / 2 < e.x + e.w / 2 ? 1 : -1);
+    return;
+  }
   /* pisão do super (roupa especial): mata qualquer inimigo de uma vez,
      mesmo quem tem mais vida. Chefão não entra aqui: continua perdendo
      life golpe a golpe no hitBoss. */
@@ -2216,6 +2302,32 @@ function startEnemyKnock(e, dir) {
 }
 function hitEnemy(e, dmg, dir, punchStep) {
   if (e.dead || e.state === 'squash' || e.state === 'knockDead') return;
+  /* TATU BLINDADO: poder, sandalhada e qualquer dano que não seja soco
+     (inclusive explosão da bombinha e chuva da nuvem, que passam por
+     aqui) batem no casco e ricocheteiam, sem dano e sem contar para a
+     roupa especial. Só o combo de 3 socos derruba: 1º segura tonto,
+     2º mantém no combo (o casco trinca), 3º gancho mata e empurra.
+     Parou no meio, o comboHoldT acaba, a contagem zera e ele se
+     recupera inteiro — nenhum dos 2 primeiros socos tira vida. */
+  if (isShieldEnemy(e)) {
+    if (punchStep === undefined) { shieldClang(e, dir); return; }
+    if (!(e.comboHoldT > 0)) e.comboHits = 0;
+    e.comboHits = (e.comboHits || 0) + 1;
+    e.comboHoldT = 0.85;
+    e.flash = 0.22; e.hitT = 0.38; sfx('hit'); sfx('clang');
+    burst(e.x + e.w / 2, e.y + e.h / 2, '#ffd93b', e.comboHits >= 3 ? 18 : 10, 3.6);
+    if (e.comboHits < 3) {
+      floater(e.x + e.w / 2, e.y - 16,
+        e.comboHits === 1 ? '💫 tonto! continua o combo!' : '💫 agora o gancho!', '#ffe45e');
+      e.state = 'patrol'; e.t = Math.max(e.t || 0, 0.5);
+      moveEnemyKnock(e, (dir || 1) * 8);
+      return;
+    }
+    e.hp = 0; e.state = 'knockDead'; startEnemyKnock(e, dir);
+    floater(e.x + e.w / 2, e.y - 20, '💥', '#ffd93b');
+    shake = Math.max(shake, 3); sfx('dizzy');
+    return;   // moedas e contador da roupa especial: no fim do deslize
+  }
   /* COMBO DE SOCO no mesmo inimigo: 1º soco deixa tonto e segurado
      no lugar, 2º mantém no combo (forte trinca aqui, -1 de vida) e
      só o 3º em diante mata quem tem 1 de vida — comum só morre no
@@ -2523,6 +2635,7 @@ function updateEnemies(dt) {
     }
     e.flash = Math.max(0, e.flash - dt);
     e.hitT = Math.max(0, (e.hitT || 0) - dt);
+    e.shieldT = Math.max(0, (e.shieldT || 0) - dt);
     const comboHeld = e.comboHoldT > 0 && !(e.knockT > 0);
     if (comboHeld) { e.comboHoldT -= dt; if (e.comboHoldT <= 0) e.comboHits = 0; }
     if (e.knockT > 0) {
@@ -2567,6 +2680,26 @@ function updateEnemies(dt) {
       else if (e.state === 'dash') { e.x += e.dir * (d.fast ? 6.4 : 5.2); if (e.t <= 0) { e.state = 'rest'; e.t = 1.1; } }
       else if (e.state === 'rest') { if (e.t <= 0) e.state = 'patrol'; }
       else { e.dir = e.x < e.baseX - 150 ? 1 : (e.x > e.baseX + 150 ? -1 : e.dir); e.x += e.dir * (d.fast ? 2.0 : 1.5); }
+    }
+    else if (d.beh === 'shield') {
+      /* tatu-bola fechado: patrulha devagarinho, avisa tremendo com o
+         casco fechado e rola curto e lento na direção do herói — justo
+         para chegar perto e emendar o combo de soco. Nunca rola para
+         cima de buraco nem foge longe do trecho dele. */
+      if (adist < 340 && e.state === 'patrol') { e.state = 'warn'; e.t = 0.65; e.dir = facePlayer; sfx('warn'); }
+      else if (e.state === 'warn') { e.dir = facePlayer; if (e.t <= 0) { e.state = 'dash'; e.t = 0.7; sfx('sandal'); } }
+      else if (e.state === 'dash') {
+        const nx = clamp(e.x + e.dir * 3.1, e.baseX - 280, e.baseX + 280);
+        if (pits.some(pt => nx + e.w / 2 > pt.x + 8 && nx + e.w / 2 < pt.x + pt.w - 8)) {
+          e.state = 'rest'; e.t = 1.15;
+        } else {
+          e.x = nx;
+          if (Math.random() < .5) particles.push({ x: cx, y: e.y + e.h - 3, vx: -e.dir, vy: -.8, life: .4, t: 0, color: '#e8c48a', r: 3.6, grav: -.02 });
+          if (e.t <= 0) { e.state = 'rest'; e.t = 1.15; }
+        }
+      }
+      else if (e.state === 'rest') { if (e.t <= 0) e.state = 'patrol'; }
+      else { e.dir = e.x < e.baseX - 90 ? 1 : (e.x > e.baseX + 90 ? -1 : e.dir); e.x += e.dir * 0.85; }
     }
     else if (d.beh === 'charger') {
       if (adist < 380 && e.state === 'patrol') { e.state = 'warn'; e.t = 0.6; e.dir = facePlayer; sfx('warn'); }
@@ -2780,7 +2913,7 @@ function updateShots(dt) {
       if (!e.dead && e.state !== 'squash' && s.x > e.x - 8 && s.x < e.x + e.w + 8 && s.y > e.y - 8 && s.y < e.y + e.h + 8) {
         if (s.kind === 'bombinha') { explodeShot(s); return false; }
         hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
-        if (s.kind === 'laco' && !e.dead && e.state !== 'knockDead') { e.state = 'stun'; e.t = 2.2; floater(e.x + e.w/2, e.y - 14, '🪢', '#fff'); }
+        if (s.kind === 'laco' && !isShieldEnemy(e) && !e.dead && e.state !== 'knockDead') { e.state = 'stun'; e.t = 2.2; floater(e.x + e.w/2, e.y - 14, '🪢', '#fff'); }
         burst(s.x, s.y, '#ffd93b', 9, 3);
         return false;
       }
@@ -6428,6 +6561,94 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     circ(52, -52, 2.8, '#2e4450');
   }
   else if (kind === 'tatu') {
+    if (!angry) {
+      /* TATU-BOLA COMUM FECHADO E BLINDADO: casco em bola com placas de
+         metal rebitadas e placa-escudo na frente, bem visível como
+         escudo; a carinha espia por cima da placa, sem cobrir o rosto.
+         O chefão Tatu-Bola Fugão (angry) continua com o desenho dele. */
+      if (o.state === 'warn') ctx.translate(Math.sin(time * 42) * 1.6, 0);
+      /* rabinho e pezinhos espiando por baixo do casco fechado */
+      ctx.beginPath(); ctx.moveTo(-48, -22);
+      ctx.quadraticCurveTo(-70, -16, -78, -5);
+      ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 8; ctx.stroke();
+      ell(-30 + run * 0.5, -4, 13, 6, '#5b3d20', 2.8);
+      ell(32 - run * 0.5, -4, 13, 6, '#5b3d20', 2.8);
+      /* casco em bola, fechado até o chão */
+      ctx.beginPath(); ctx.ellipse(-4, -34, 56, 40, 0, 0, 6.283);
+      ctx.fillStyle = '#a87e52'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(-4, -34, 56, 40, 0, 0, 6.283); ctx.clip();
+      for (let i = 0; i < 6; i++) {   /* faixas do casco */
+        ctx.fillStyle = i % 2 ? '#96703f' : '#bd925e';
+        ctx.fillRect(-60 + i * 19, -78, 19, 88);
+      }
+      /* placas de blindagem de metal por cima do casco */
+      ctx.fillStyle = 'rgba(122,138,153,.92)';
+      ctx.fillRect(-60, -66, 112, 17);
+      ctx.fillRect(-60, -30, 112, 15);
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      ctx.fillRect(-60, -66, 112, 5);
+      ctx.fillRect(-60, -30, 112, 4);
+      ctx.restore();
+      ctx.beginPath(); ctx.ellipse(-4, -34, 56, 40, 0, 0, 6.283);
+      ctx.lineWidth = 4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      for (let i = 1; i < 6; i++) {
+        const bx = -60 + i * 19;
+        const by = -34 - Math.sqrt(Math.max(0, 1 - ((bx + 4) / 56) * ((bx + 4) / 56))) * 40;
+        line(bx, by + 4, bx, -8, 'rgba(70,45,20,.55)', 3.2);
+      }
+      /* rebites das placas */
+      [-44, -22, 0, 22].forEach(rx => {
+        circ(rx, -57.5, 3.2, '#e8eef2', 2);
+        circ(rx, -22.5, 3.2, '#e8eef2', 2);
+      });
+      /* placa-escudo na frente, com estrela e rebites */
+      ctx.beginPath(); ctx.ellipse(36, -28, 25, 27, 0, 0, 6.283);
+      ctx.fillStyle = '#7a8a99'; ctx.fill();
+      ctx.lineWidth = 4; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(36, -28, 18, 20, 0, 0, 6.283);
+      ctx.fillStyle = '#93a5b5'; ctx.fill();
+      ctx.lineWidth = 2.8; ctx.strokeStyle = 'rgba(58,31,8,.7)'; ctx.stroke();
+      starShape(36, -28, 10, '#ffd93b');
+      [[36, -50], [36, -6], [15, -28], [57, -28]].forEach(rv => circ(rv[0], rv[1], 3.2, '#e8eef2', 2));
+      ell(28, -44, 10, 4.6, 'rgba(255,255,255,.55)');
+      /* trincas do combo: 1º soco trinca, 2º trinca mais */
+      if ((o.comboHits || 0) >= 1) {
+        ctx.beginPath();
+        ctx.moveTo(-34, -70); ctx.lineTo(-24, -54); ctx.lineTo(-32, -40); ctx.lineTo(-20, -26);
+        ctx.strokeStyle = 'rgba(40,22,8,.85)'; ctx.lineWidth = 3.4; ctx.stroke();
+      }
+      if ((o.comboHits || 0) >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(2, -74); ctx.lineTo(10, -58); ctx.lineTo(2, -44); ctx.lineTo(14, -32);
+        ctx.strokeStyle = 'rgba(40,22,8,.85)'; ctx.lineWidth = 3.4; ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-24, -54); ctx.lineTo(-8, -50);
+        ctx.stroke();
+      }
+      /* anel de faísca quando poder/sandalhada ricocheteia no casco */
+      if (o.shieldT > 0) {
+        ctx.globalAlpha = Math.min(0.9, o.shieldT * 2.4);
+        ctx.beginPath(); ctx.ellipse(-2, -34, 63, 47, 0, 0, 6.283);
+        ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 5; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(-2, -34, 68, 52, 0, -0.7, 0.9);
+        ctx.strokeStyle = '#ffd93b'; ctx.lineWidth = 4; ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      /* carinha espiando por cima da placa-escudo, rosto livre */
+      poly([[34, -58], [30, -82], [46, -62]], '#c49a6a', 3);
+      poly([[52, -60], [56, -84], [64, -60]], '#b08a5e', 3);
+      ell(48, -52, 19, 15, '#c49a6a', 3.6);
+      ell(60, -46, 10, 7.4, '#e8c8a0', 2.8);
+      circ(64, -48, 2.8, '#4a2c10');
+      eyePair(47, -57, 7.4, 5.2, true);
+      if (o.state === 'dash') {   /* risquinhos de rolamento */
+        line(-66, -52, -86, -52, 'rgba(255,243,176,.9)', 4);
+        line(-70, -34, -94, -34, 'rgba(255,243,176,.75)', 4);
+        line(-66, -16, -84, -16, 'rgba(255,243,176,.6)', 4);
+      }
+    } else {
     line(-24, -18, -26 + run, -3, '#8a6a4a', 11);
     line(24, -18, 26 - run, -3, '#8a6a4a', 11);
     ell(-20 + run, -3.4, 10, 5, '#5b3d20', 2.6);
@@ -6475,6 +6696,7 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ctx.beginPath(); ctx.moveTo(-50, -26);
     ctx.quadraticCurveTo(-78, -18, -88, -6);
     ctx.strokeStyle = '#8a6a4a'; ctx.lineWidth = 8; ctx.stroke();
+    }
   }
   else if (kind === 'sapo') {
     const body = '#4aa84a';
@@ -6874,7 +7096,8 @@ function drawEnemies() {
     if (!fly && e.kind !== 'bagre')
       ell(cx, (e.plat ? e.plat.y : GROUND_Y) + 8, e.w * 0.42, 7.4, 'rgba(70,38,14,.32)');
     drawCreature(e.kind, cx, e.y + e.h, e.w, e.h, e.dir,
-      { state: e.state, ph: e.ph, flash: e.flash, squash: e.state === 'squash', hitT: e.hitT || 0 });
+      { state: e.state, ph: e.ph, flash: e.flash, squash: e.state === 'squash', hitT: e.hitT || 0,
+        shieldT: e.shieldT || 0, comboHits: e.comboHits || 0 });
   });
 }
 function drawCalangoMountain() {
@@ -8231,6 +8454,7 @@ window.GS = { startLevel, showMenu, dismissStory, dismissBossIntro, spawnBoss, S
               get specialOutfit() { return specialOutfit; },
               get enemiesDefeated() { return levelEnemiesDefeated; },
               get enemiesTotal() { return levelEnemyTotal; },
+              get shieldWarned() { return shieldWarned; }, isShieldEnemy, stompEnemy,
               get outfitShowT() { return outfitShowT; },
               winLevel, showMenuRanking, loadPhaseRanking, phaseRankKey,
               get lastPhaseRank() { return lastPhaseRank; }, FLY_MAX };
