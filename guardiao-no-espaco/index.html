@@ -3250,7 +3250,7 @@ function spawnBoss(isRematch) {
     hp, maxHp: hp, dir: c.kind === 'calango' ? 1 : -1, vx: 0, vy: 0,
     state: 'enter', t: c.kind === 'calango' ? (isRematch ? 1.5 : 1.7)
       : (c.kind === 'galo' ? (isRematch ? 0.5 : 0.8) : (isRematch ? 0.7 : 1.15)), pattern: 0,
-    dizzy: 0, flash: 0, flying, ph: 0, dead: false, next: null, clangT: 0,
+    dizzy: 0, flash: 0, invulnT: 0, powerGuard: 0, flying, ph: 0, dead: false, next: null, clangT: 0,
     mustAttack: false, revengeMove: null, revengeKind: null,   // apanhou: tonto curto, ataca, só depois aceita dano
     /* tatu-bola */
     holeIdx: 1, riseP: 0, emerge: 0, powerAlt: false, armored: false, dustX: TATU_HOLES[1],
@@ -3682,7 +3682,7 @@ function espHitSpring() {
   floater(b.spring.x, b.spring.y - 96, '🎉 Mandou o brinquedo de volta!', '#ffd93b');
   sfx('stomp');
   b.spring = null;
-  if (b.state === 'spring') { b.state = 'recover'; b.t = 0.9; }
+  if (b.state === 'spring') { bossAttackDone(); b.state = 'recover'; b.t = 0.9; }
 }
 function updateEspantalho(dt) {
   const b = boss;
@@ -3705,7 +3705,7 @@ function updateEspantalho(dt) {
       hurtPlayer(sp.x);
     if (sp.x < ARENA_X + 30 || sp.x > WORLD_W - 40) {
       b.spring = null;
-      if (b.state === 'spring') { b.state = 'recover'; b.t = 0.7; }
+      if (b.state === 'spring') { bossAttackDone(); b.state = 'recover'; b.t = 0.7; }
     }
   }
 
@@ -3765,13 +3765,14 @@ function updateEspantalho(dt) {
       b.spring = { x: dx, y: GROUND_Y - 60,
         vx: clamp((px - dx) / 68, -4.6, 4.6) || -3.4, vy: -11 };
       b.state = 'spring'; b.t = 3.2;
-      bossAttackDone();
+      /* mustAttack continua ligado durante o voo do brinquedo:
+         só libera quando o ataque termina (batido, saiu ou acabou) */
       sfx('boom'); shake = Math.max(shake, 3);
       burst(dx, GROUND_Y - 110, '#ff8fab', 20, 4.4);
     }
   }
   else if (b.state === 'spring') {
-    if (b.t <= 0) { b.spring = null; b.state = 'recover'; b.t = 0.7; }
+    if (b.t <= 0) { b.spring = null; bossAttackDone(); b.state = 'recover'; b.t = 0.7; }
   }
   else if (b.state === 'recover') {
     if (b.t <= 0 && !player.dead) espSetupRound(b);
@@ -3897,7 +3898,8 @@ function updateCangaceiro(dt) {
     b.x = CANG_BOSS_X;
     if (b.t <= 0) {
       bossFire(b.next);
-      b.state = 'cast'; b.t = 0.6;
+      /* peixeira de revanche: alvos só liberam depois que ela vai e volta */
+      b.state = 'cast'; b.t = (b.mustAttack && b.next === 'peixeira') ? 1.15 : 0.6;
     }
   }
   else if (b.state === 'cast') {
@@ -4042,14 +4044,14 @@ function updateCoruja(dt) {
         life: .5, t: 0, color: '#c9a8e8', r: 4, grav: -.02 });
     if (b.t <= 0) {
       bossFire('pena');
-      bossAttackDone();   // jogou a pena: próxima pergunta libera
+      /* mustAttack segue ligado no voo da pena; libera no fim do recover */
       b.state = 'recover'; b.t = 1.25;
     }
   }
   else if (b.state === 'recover') {
     b.x = perchX;
     b.y = b.baseY + Math.sin(time * 2.6) * 5;
-    if (b.t <= 0 && !player.dead) { b.quizPos++; corujaSetupQuestion(b); }
+    if (b.t <= 0 && !player.dead) { bossAttackDone(); b.quizPos++; corujaSetupQuestion(b); }
   }
   else if (b.state === 'dizzy') {
     b.dizzy = Math.max(0, b.t);
@@ -4220,7 +4222,7 @@ function updateSanfoneiro(dt) {
         color: 'rgba(191,234,255,.9)', r: 4.6, grav: 0 });
     if (b.t <= 0) {
       b.state = 'wave'; b.t = 1.15;
-      bossAttackDone();
+      /* mustAttack segue ligado durante a onda; libera quando ela acaba */
       /* onda de som bem visível, na altura do herói: pula ou sobe na plataforma */
       const ty = clamp(player.y + 30, 250, GROUND_Y - 40);
       bossShot('anel', cx - 70, b.y + 84, -6.4, (ty - (b.y + 84)) / 52, 0, 40, { life: 2.6 });
@@ -4232,7 +4234,7 @@ function updateSanfoneiro(dt) {
   else if (b.state === 'wave') {
     b.x = SANF_BOSS_X + Math.sin(time * 3) * 7;
     b.y = hoverY;
-    if (b.t <= 0 && !player.dead) ecoSetupSequence(b, b.ecoProgress < (b.ecoSeq || []).length);
+    if (b.t <= 0 && !player.dead) { bossAttackDone(); ecoSetupSequence(b, b.ecoProgress < (b.ecoSeq || []).length); }
   }
 }
 
@@ -4300,14 +4302,17 @@ function updateLoboChase(dt) {
     b.x = lerp(b.x, wolfHomeX, 0.06);
     b.y = GROUND_Y - b.h - Math.abs(Math.sin(time * 9)) * 6;
     if (b.t <= 0) {
-      bossAttackDone();
+      /* mustAttack segue ligado durante o pulo/gelo inteiro */
       if (b.atkKind === 'pulo') {
         b.state = 'lunge'; b.t = 0.95;
         b.vx = clamp((player.x - b.x) / 34, 5.5, 10.5);
         b.vy = -11.5;
         bossSfx('attack'); sfx('throw');
       } else {
-        b.state = 'chase'; ch.spawnT = Math.max(ch.spawnT, 1.5);
+        /* gelo de revanche: fica em cast invulnerável até o golpe sair de cena;
+           gelo normal (sem mustAttack) segue no ritmo de antes */
+        b.state = b.mustAttack ? 'cast' : 'chase'; b.t = 0.75;
+        ch.spawnT = Math.max(ch.spawnT, 1.5);
         const hx = b.x + b.w - 6, hy = b.y + 34;
         const dx = (player.x + 16) - hx, dy = (player.y + 30) - hy;
         const d = Math.max(120, Math.hypot(dx, dy));
@@ -4332,7 +4337,15 @@ function updateLoboChase(dt) {
   else if (b.state === 'return') {
     b.x = lerp(b.x, wolfHomeX, 0.09);
     b.y = GROUND_Y - b.h - Math.abs(Math.sin(time * 9)) * 6;
-    if (b.t <= 0 || Math.abs(b.x - wolfHomeX) < 8) { b.state = 'chase'; ch.spawnT = Math.max(ch.spawnT, 1.3); }
+    if (b.t <= 0 || Math.abs(b.x - wolfHomeX) < 8) {
+      bossAttackDone();   // pulo de revanche terminou: obstáculo pode bater de novo
+      b.state = 'chase'; ch.spawnT = Math.max(ch.spawnT, 1.3);
+    }
+  }
+  else if (b.state === 'cast') {
+    b.x = lerp(b.x, wolfHomeX, 0.06);
+    b.y = GROUND_Y - b.h - Math.abs(Math.sin(time * 9)) * 6;
+    if (b.t <= 0) { bossAttackDone(); b.state = 'chase'; }
   }
   else { /* chase: correndo atrás, obstáculos descendo */
     b.state = 'chase';
@@ -4352,7 +4365,9 @@ function updateLoboChase(dt) {
     }
   }
   ch.obs = ch.obs.filter(ob => {
-    ob.x -= speed;
+    /* obstáculo já pulado espera o contra-ataque terminar: não bate
+       no chefão tonto/atacando nem some roubando o golpe do herói */
+    if (!(ob.passed && b.state !== 'chase')) ob.x -= speed;
     if (!ob.warned && ob.x < 9080) {
       ob.warned = true; sfx('warn');
       floater(ob.x, GROUND_Y - ob.h - 44, '⚠️ Pula!', '#fff');
@@ -4374,8 +4389,9 @@ function updateLoboChase(dt) {
       floater(player.x + 60, player.y - 34, '🎉 Pulou! Lá vem o meteoro…', '#ffd93b');
       sfx('coin');
     }
-    /* o lobo bate no obstáculo e perde vida */
-    if (ob.passed && b.state !== 'dizzy' && b.state !== 'dead' &&
+    /* o meteoro bate no obstáculo e perde vida: só na perseguição,
+       nunca tonto, no aviso, no pulo/gelo de revanche ou invulnerável */
+    if (ob.passed && b.state === 'chase' && !bossGuarded() && !(b.invulnT > 0) &&
         ob.x <= b.x + b.w - 24) {
       ob.broken = true;
       burst(ob.x, GROUND_Y - ob.h / 2, '#ffffff', 30, 5.4);
@@ -4523,10 +4539,13 @@ function updateSol(dt) {
         if (b.hp <= b.maxHp / 2)
           beams.push({ x: clamp((b.beamX || px) + (px > cx ? 250 : -250), ARENA_X + 90, WORLD_W - 90), state: 'warn', t: 1.15 });
         sfx('boom');
-        b.state = 'cast'; b.t = 0.85;
+        /* raios de revanche: invulnerável até o último raio cair e apagar */
+        b.state = 'cast'; b.t = b.mustAttack ? 1.78 : 0.85;
       } else {
         bossFire(m);
-        b.state = 'cast'; b.t = m === 'calor' ? 0.45 : 0.6;
+        /* labareda/calor de revanche: invulnerável durante o voo do poder */
+        b.state = 'cast';
+        b.t = b.mustAttack ? (m === 'calor' ? 0.85 : 1.05) : (m === 'calor' ? 0.45 : 0.6);
       }
     }
   }
@@ -4646,7 +4665,8 @@ function updateBagre(dt) {
         b.vy = -15.4;
         b.vx = clamp(((b.leapTargetX || px) - cx) / 44, -8.2, 8.2);
         b.dir = b.vx >= 0 ? 1 : -1;
-        bossAttackDone();   // o pulo É o golpe: arpão nele no ar
+        /* pulo normal continua sendo a janela do arpão; pulo de revanche
+           (mustAttack) fica invulnerável até pousar na água */
         splash(cx, 30); sfx('jump');
       } else if (b.next === 'redemoinho') {
         b.state = 'cast'; b.t = 1.55;
@@ -4664,6 +4684,7 @@ function updateBagre(dt) {
     if (b.vy > 0 && b.y >= BAGRE_SWIM_Y) {
       b.y = BAGRE_SWIM_Y; b.vy = 0; b.vx = 0;
       splash(cx, 34); shake = Math.max(shake, 4);
+      bossAttackDone();   // pousou: contra-ataque terminou
       b.state = 'swim'; b.t = 0.95; b.dir = face;
     }
   }
@@ -4837,9 +4858,22 @@ function updateBoss(dt) {
       }
       else if (m === 'giro' || m === 'danca') { bossFire(m); b.state = 'cast'; b.t = 0.8; }
       else if (m === 'poeira' || m === 'calor' || m === 'coice') { bossFire(m); b.state = 'cast'; b.t = 0.5; }
-      /* projétil saiu; depois da pena o Galo Rei dá um respiro maior
-         antes do próximo golpe (ciscar e milho seguem no ritmo rápido) */
-      else { bossFire(m); bossAttackDone(); b.state = 'idle'; b.t = (galo && m === 'pena') ? 1.6 : (galo ? 0.5 : 1.1); }
+      /* projétil saiu; depois da pena o Robozão dá um respiro maior
+         antes do próximo golpe (ciscar e milho seguem no ritmo rápido).
+         Projétil de REVANCHE (mustAttack): passa pelo cast invulnerável
+         durante o voo, e só libera no fim do cast — nada de bater de
+         novo com a pena/milho/bola/bolha ainda no ar. Projétil normal
+         segue no ritmo de antes. */
+      else {
+        bossFire(m);
+        if (b.mustAttack) {
+          b.state = 'cast';
+          b.t = m === 'pena' ? 1.2 : (m === 'bolaVerde' ? 1.0 : (m === 'bolha' ? 0.75 : 0.7));
+        } else {
+          bossAttackDone(); b.state = 'idle';
+          b.t = (galo && m === 'pena') ? 1.6 : (galo ? 0.5 : 1.1);
+        }
+      }
     }
   }
   else if (b.state === 'charge') {

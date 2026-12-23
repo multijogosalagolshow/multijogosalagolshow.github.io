@@ -3262,6 +3262,7 @@ function hitBoss(dmg, lasso, source) {
      sem dano nenhum até ele atacar */
   b.dizzy = source === 'target' ? 0.7 : (lasso ? 1.0 : 0.85);
   b.state = 'dizzy'; b.t = b.dizzy; b.vx = 0;
+  b.castIdle = null; b.atkGuardT = 0;   // recuperação antiga não desliga a trava nova
   b.mustAttack = true; b.revengeMove = revengeMove;
   sfx('dizzy');
   return true;
@@ -4090,6 +4091,10 @@ function updateLoboChase(dt) {
     }
     return;
   }
+  if (b.atkGuardT > 0) {   // recuperação do gelo jogado: trava sai ao zerar
+    b.atkGuardT -= dt;
+    if (b.atkGuardT <= 0) bossAttackDone();
+  }
   ch.dist += speed * (b.state === 'dizzy' ? 0.35 : 1);
   const wolfHomeX = ARENA_X + 26;
   if (b.state === 'dizzy') {
@@ -4111,7 +4116,8 @@ function updateLoboChase(dt) {
     b.x = lerp(b.x, wolfHomeX, 0.06);
     b.y = GROUND_Y - b.h - Math.abs(Math.sin(time * 9)) * 6;
     if (b.t <= 0) {
-      bossAttackDone();
+      /* a trava NÃO sai aqui: no pulo ele segue invulnerável até pousar;
+         no gelo, fica a recuperação curtinha (atkGuardT) depois de jogar */
       if (b.atkKind === 'pulo') {
         b.state = 'lunge'; b.t = 0.95;
         b.vx = clamp((player.x - b.x) / 34, 5.5, 10.5);
@@ -4119,6 +4125,7 @@ function updateLoboChase(dt) {
         bossSfx('attack'); sfx('throw');
       } else {
         b.state = 'chase'; ch.spawnT = Math.max(ch.spawnT, 1.5);
+        b.atkGuardT = 0.6;   // recuperação do gelo: obstáculo só bate depois
         const hx = b.x + b.w - 6, hy = b.y + 34;
         const dx = (player.x + 16) - hx, dy = (player.y + 30) - hy;
         const d = Math.max(120, Math.hypot(dx, dy));
@@ -4134,6 +4141,7 @@ function updateLoboChase(dt) {
       b.y = GROUND_Y - b.h; b.vy = 0;
       burst(b.x + b.w / 2, GROUND_Y - 8, '#ffffff', 18, 4);
       shake = Math.max(shake, 3); sfx('stomp');
+      bossAttackDone();   // pousou: o golpe terminou, obstáculo libera
       b.state = 'return'; b.t = 0.8;
     }
     if (mode === 'playing' && !player.dead &&
@@ -4186,8 +4194,14 @@ function updateLoboChase(dt) {
       sfx('coin');
     }
     /* o lobo bate no obstáculo e perde vida */
-    if (ob.passed && b.state !== 'dizzy' && b.state !== 'dead' &&
-        ob.x <= b.x + b.w - 24) {
+    if (ob.passed && b.state !== 'dead' && ob.x <= b.x + b.w - 24) {
+      if (bossGuarded()) {
+        /* tonto/avisando/atacando: o obstáculo encosta nele e ESPERA o
+           golpe terminar, sem ser consumido nem tirar vida antes da hora */
+        ob.x = b.x + b.w - 24;
+        bossGuardClang();
+        return true;
+      }
       ob.broken = true;
       burst(ob.x, GROUND_Y - ob.h / 2, '#ffffff', 30, 5.4);
       burst(b.x + b.w / 2, b.y + 50, '#ffd93b', 18, 4.4);
@@ -4648,9 +4662,16 @@ function updateBoss(dt) {
       }
       else if (m === 'giro' || m === 'danca') { bossFire(m); b.state = 'cast'; b.t = 0.8; }
       else if (m === 'poeira' || m === 'calor' || m === 'coice') { bossFire(m); b.state = 'cast'; b.t = 0.5; }
-      /* projétil saiu; depois da pena o Bonecão de Neve dá um respiro maior
-         antes do próximo golpe (ciscar e milho seguem no ritmo rápido) */
-      else { bossFire(m); bossAttackDone(); b.state = 'idle'; b.t = (galo && m === 'pena') ? 1.6 : (galo ? 0.5 : 1.1); }
+      /* projétil saiu: recuperação curtinha ainda com a trava (cast),
+         igual à dos outros chefões — só depois ele volta a apanhar.
+         O tempo total até o próximo aviso é o mesmo de antes, inclusive
+         o respiro maior depois da pena do Bonecão de Neve. */
+      else {
+        bossFire(m);
+        b.state = 'cast';
+        b.t = galo && m !== 'pena' ? 0.35 : 0.45;
+        b.castIdle = (galo && m === 'pena') ? 1.15 : (galo ? 0.2 : 0.65);
+      }
     }
   }
   else if (b.state === 'charge') {
@@ -4720,7 +4741,11 @@ function updateBoss(dt) {
         particles.push({ x: cx + b.windDir * 70, y: GROUND_Y - 14 - Math.random() * 40,
           vx: b.windDir * 5, vy: -1, life: .6, t: 0, color: '#e8c48a', r: 4.6, grav: -.03 });
     }
-    if (b.t <= 0) { bossAttackDone(); b.state = 'idle'; b.t = galo ? 0.4 : 0.8; }
+    if (b.t <= 0) {
+      bossAttackDone(); b.state = 'idle';
+      b.t = b.castIdle != null ? b.castIdle : (galo ? 0.4 : 0.8);
+      b.castIdle = null;
+    }
   }
 
   bossContact();

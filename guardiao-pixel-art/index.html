@@ -2506,8 +2506,24 @@ function breakBlock(b){
   var roll=Math.random(),kind=roll<0.18?"heart":"power"; /* caixa não solta estrela: são 5 na fase */
   pickups.push({x:b.x+36,y:b.y-14,kind:kind,taken:false,phase:0,vy:-215});
 }
+/* CICLO DE CONTRA-ATAQUE (regra do Alair, todos os chefões e
+   subchefes): apanhou -> tonto/recuperação -> AVISO -> ATAQUE,
+   INVULNERÁVEL do dano até o ataque TERMINAR; só depois volta a
+   receber dano. Quem manda é boss.counter (não o relógio do
+   invuln, que podia vencer no meio do ciclo): counter=true do
+   dano (ou do começo de qualquer ataque) até o fim do golpe.
+   Golpe de projétil só termina quando o ÚLTIMO projétil do
+   chefão cai ou acerta (bossShot marca; atkHold é trava de
+   segurança) — lançar não é terminar. Enquanto o projétil voa,
+   o respiro (walk/hover/dive/tired) congela, para a janela de
+   bater depois do golpe não encolher. Soco/combo, sandalhada,
+   poder e pisão passam todos por esta trava. */
+function bossShot(sh){sh.bossAtk=1;eshots.push(sh)}
+function bossAtkStart(){boss.counter=true;boss.invuln=Math.max(boss.invuln||0,3.2)}
+function bossHoldShots(){bossAtkStart();boss.atkHold=3.2}
+function bossAtkDone(){if(boss){boss.counter=false;boss.invuln=0;boss.atkHold=0}}
 function damageBoss(){
-  if(!boss||boss.invuln>0||winTimer>=0)return;
+  if(!boss||boss.counter||boss.invuln>0||winTimer>=0)return;
   boss.hp--;boss.flash=0.3;shake=Math.max(shake,0.22);sfx.bossHit();
   /* REGRA DE TODOS OS CHEFÕES HD: apanhou, fica tonto rapidinho
      (0,55s) se recuperando no canto longe do herói e JÁ lança o
@@ -2516,7 +2532,7 @@ function damageBoss(){
      ficar batendo nele sem parar e prendê-lo sem atacar. Ele só
      volta a receber dano DEPOIS que o ataque dele termina. */
   if(boss.hp>0){
-    boss.recover=0.55;boss.invuln=10;boss.warn=0;boss.counter=true;
+    boss.recover=0.55;boss.invuln=10;boss.warn=0;boss.counter=true;boss.atkHold=0;boss.holdMsg=null;
     boss.mode="recover";boss.modeT=0.55;
     boss.toX=level===1?((hero.x+26<17000)?WORLD_W-360:F1_ARENA_LEFT+140):((hero.x+26<WORLD_W-700)?WORLD_W-330:WORLD_W-1290);
     if(level===2){boss.mode="dive";boss.modeT=0.55;boss.warn=0;
@@ -2834,7 +2850,7 @@ function spawnBoss(){
        ondulação e "!" e pula em arco de pedra em pedra mirando o
        herói; de vez em quando cospe jatos de água com aviso. */
     boss={x:WORLD_W-860,y:WATER_Y,w:190,h:120,hp:6,maxHp:6,t:0,warn:0,
-      invuln:0,flash:0,recover:0,counter:false,baseX:WORLD_W-760,dir:-1,
+      invuln:10,flash:0,recover:0,counter:true,baseX:WORLD_W-760,dir:-1,
       mode:"dive",modeT:0.9,nextAtk:"leap",swoopTargetX:0,
       fromX:WORLD_W-760,fromY:WATER_Y,toX:WORLD_W-760,toY:WATER_Y,
       hintedSwoop:false,hintedGoo:false};
@@ -3310,6 +3326,18 @@ function update(dt){
     hero.rowPhase+=Math.abs(hero.vx)*dt*0.022;
     if(Math.random()<0.55)burst(hero.x+26-hero.facing*64,WATER_Y+4,["#bdf1ff","#ffffff"],2,110,380);
   }
+  /* fim do golpe de projétil do chefão: só libera dano quando
+     o último projétil dele some (caiu ou acertou); até lá o
+     respiro congela (modeT+=dt compensa o -=dt do bloco do
+     chefão) e ele segue invulnerável (counter) */
+  if(boss&&bossActive&&boss.atkHold>0&&winTimer<0){
+    boss.atkHold-=dt;
+    if(boss.atkHold<=0||!eshots.some(function(sh){return sh.bossAtk})){
+      var holdMsg=boss.holdMsg;boss.holdMsg=null;bossAtkDone();
+      if(holdMsg)floater(boss.x+boss.w/2,boss.y-26,holdMsg,"#ffd32a");
+    }else if(boss.mode==="walk"||boss.mode==="hover"||boss.mode==="dive"||boss.mode==="tired")
+      boss.modeT+=dt;
+  }
   /* combo de soco: apertar soco repetido (Z, toque ou botão do
      controle, todos disparam punchPressed) faz direto → cruzado
      → gancho, cada um com animação própria. Sem recarga: cada
@@ -3764,7 +3792,7 @@ function update(dt){
         if(s.kind!=="berimbau"&&s.kind!=="apito"&&s.kind!=="flores")break; /* búzio para no primeiro inimigo */
       }
     }
-    if(!consumed&&boss&&bossActive&&boss.invuln<=0&&overlap(box,boss)){
+    if(!consumed&&boss&&bossActive&&!boss.counter&&boss.invuln<=0&&overlap(box,boss)){
       damageBoss();
       if(s.kind==="sandal"){s.returning=true;sfx.sandalHit()}else consumed=true;
     }
@@ -4897,14 +4925,15 @@ function update(dt){
       if(boss.modeT<=0){
         boss.warn=0;
         if(boss.nextAtk==="leap"){
-          boss.mode="leap";boss.modeT=0.95;
+          bossAtkStart();boss.mode="leap";boss.modeT=0.95;
           boss.fromX=boss.x;boss.fromY=WATER_Y-40;
           boss.toX=clamp(boss.swoopTargetX+(boss.swoopTargetX>boss.x+boss.w/2?260:-260)-boss.w/2,WORLD_W-1450,WORLD_W-240);
           boss.nextAtk="spit";sfx.splash();
           burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff","#5fd4f7"],38,320,640);
         }else{
-          /* jatos lançados: ataque feito, volta a receber dano */
-          boss.counter=false;boss.invuln=0;
+          /* jatos lançados: só volta a receber dano quando o
+             último jato cair (bossHoldShots) */
+          bossHoldShots();
           boss.mode="dive";boss.modeT=0.9;boss.nextAtk="leap";
           boss.toX=WORLD_W-760+(Math.random()*300-150);
           sfx.splash();
@@ -4913,7 +4942,7 @@ function update(dt){
             var wTarget=clamp(hero.x+26+(gp2-1)*230+(Math.random()*70-35),WORLD_W-1400,WORLD_W-90);
             var landY2=GY-30;
             var Tw=Math.sqrt(2*Math.max(80,landY2-by3)/853)+gp2*0.08;
-            eshots.push({kind:"water",x:bx2,y:by3,vx:(wTarget-bx2)/Tw,vy:-330,
+            bossShot({kind:"water",x:bx2,y:by3,vx:(wTarget-bx2)/Tw,vy:-330,
               life:2.9,grav:853,delay:gp2*0.22,targetX:wTarget,groundY:landY2,spin:Math.random()*6});
           }
           burst(bx2,by3,["#bdf1ff","#ffffff"],14,180,460);
@@ -4976,24 +5005,24 @@ function update(dt){
       if(boss.modeT<=0){
         boss.warn=0;
         if(boss.nextAtk==="swoop"){
-          boss.mode="swoop";boss.modeT=0.62;
+          bossAtkStart();boss.mode="swoop";boss.modeT=0.62;
           boss.fromX=boss.x;boss.fromY=boss.y;
           var sdir=boss.swoopTargetX>boss.x+boss.w/2?1:-1;
           boss.toX=clamp(boss.swoopTargetX+sdir*310-boss.w/2,F1_ARENA_LEFT+40,WORLD_W-280);
           boss.nextAtk="wind";sfx.gull();
         }else if(boss.nextAtk==="wind"){
-          boss.mode="wind";boss.modeT=1.15;boss.nextAtk="twigs";sfx.gull();sfx.sandal();
+          bossAtkStart();boss.mode="wind";boss.modeT=1.15;boss.nextAtk="twigs";sfx.gull();sfx.sandal();
           floater(boss.x+boss.w/2,boss.y-24,"vento das asas!","#bdf1ff");
         }else{
-          /* gravetos lançados: ataque feito, volta a receber dano */
-          boss.counter=false;boss.invuln=0;
+          /* gravetos lançados: invulnerável até o último cair */
+          bossHoldShots();
           boss.mode="hover";boss.modeT=0.95;boss.nextAtk="swoop";
           sfx.splat();
           var bx=boss.x+boss.w/2,by2=boss.y+boss.h*0.8;
           for(var gp=0;gp<3;gp++){
             var gTarget=boss.targets[gp];
             var Tg=Math.sqrt(2*Math.max(60,F1_BALCONY_Y-12-by2)/853)+gp*0.08;
-            eshots.push({kind:"graveto",x:bx,y:by2,vx:(gTarget-bx)/Tg,vy:20,
+            bossShot({kind:"graveto",x:bx,y:by2,vx:(gTarget-bx)/Tg,vy:20,
               life:2.9,grav:853,delay:gp*0.22,targetX:gTarget,
               groundY:F1_BALCONY_Y,spin:Math.random()*6});
           }
@@ -5100,13 +5129,13 @@ function update(dt){
         /* picolés lançados um depois do outro, com respiro entre
            eles; ataque feito, volta a receber dano e anda um
            tempo respirando antes do próximo arremesso */
-        boss.counter=false;boss.invuln=0;
+        bossHoldShots(); /* invulnerável até o último picolé cair */
         boss.warn=0;boss.mode="walk";boss.modeT=1.35;
         sfx.splat();
         var pFromX=boss.x+boss.w/2+boss.dir*64,pFromY=GY-212,pGrav=900;
         boss.targets.forEach(function(tx3,idx3){
           var pT=clamp(Math.abs(tx3-pFromX)/430,0.75,1.1);
-          eshots.push({kind:"picole",x:pFromX,y:pFromY,
+          bossShot({kind:"picole",x:pFromX,y:pFromY,
             vx:(tx3-pFromX)/pT,
             vy:((GY-14)-pFromY-0.5*pGrav*pT*pT)/pT,
             life:2.8,grav:pGrav,delay:idx3*0.3,targetX:tx3,groundY:GY,
@@ -5160,7 +5189,7 @@ function update(dt){
         /* golpe lançado um depois do outro, com respiro entre
            eles; ataque feito, volta a receber dano e anda um
            tempo respirando antes do próximo golpe */
-        boss.counter=false;boss.invuln=0;
+        bossHoldShots(); /* invulnerável até o último golpe cair */
         boss.warn=0;boss.mode="walk";boss.modeT=1.5;
         sfx.splat();
         var kind4=boss.nextAtk;
@@ -5168,7 +5197,7 @@ function update(dt){
         var pFromX4=boss.x+boss.w/2+boss.dir*64,pFromY4=BGY4-212,pGrav4=900;
         boss.targets.forEach(function(tx4,idx4){
           var pT4=clamp(Math.abs(tx4-pFromX4)/430,0.75,1.1);
-          eshots.push({kind:kind4,x:pFromX4,y:pFromY4,
+          bossShot({kind:kind4,x:pFromX4,y:pFromY4,
             vx:(tx4-pFromX4)/pT4,
             vy:((BGY4-14)-pFromY4-0.5*pGrav4*pT4*pT4)/pT4,
             life:2.8,grav:pGrav4,delay:idx4*0.32,targetX:tx4,groundY:BGY4,
@@ -5225,18 +5254,18 @@ function update(dt){
         if(kind5==="carrinho"){
           /* carrinho empurrado: rola pela plataforma até sair
              da arena; enquanto rola, o golpe não terminou */
-          boss.mode="cart";boss.modeT=2.6;
+          bossAtkStart();boss.mode="cart";boss.modeT=2.6;
           boss.cartDir=hero.x+26>boss.x+boss.w/2?1:-1;
           boss.cartX=boss.x+boss.w/2+boss.cartDir*95;
           boss.cartActive=true;boss.cartHit=false;
           dust(boss.cartX,GY,10);
         }else{
-          boss.counter=false;boss.invuln=0;
+          bossHoldShots(); /* invulnerável até o último saco cair */
           boss.mode="walk";boss.modeT=1.5;
           var pFromX5=boss.x+boss.w/2+boss.dir*64,pFromY5=GY-212,pGrav5=900;
           boss.targets.forEach(function(tx5,idx5){
             var pT5=clamp(Math.abs(tx5-pFromX5)/430,0.75,1.1);
-            eshots.push({kind:"lixo",x:pFromX5,y:pFromY5,
+            bossShot({kind:"lixo",x:pFromX5,y:pFromY5,
               vx:(tx5-pFromX5)/pT5,
               vy:((GY-14)-pFromY5-0.5*pGrav5*pT5*pT5)/pT5,
               life:2.8,grav:pGrav5,delay:idx5*0.32,targetX:tx5,groundY:GY,
@@ -5309,13 +5338,13 @@ function update(dt){
         var kind6=boss.nextAtk;
         boss.nextAtk=kind6==="mordida"?"onda":"mordida";
         if(kind6==="mordida"){
-          boss.mode="dash";boss.modeT=0.68;
+          bossAtkStart();boss.mode="dash";boss.modeT=0.68;
           boss.fromX=boss.x;
           boss.toX=clamp(boss.targets[0]-boss.w/2+(boss.targets[0]>boss.x+boss.w/2?150:-150),WORLD_W-1340,WORLD_W-340);
           sfx.gator();sfx.splash();shake=Math.max(shake,0.18);
           burst(boss.x+boss.w/2,WATER_Y,["#bdf1ff","#ffffff"],24,260,560);
         }else{
-          boss.mode="wave";boss.modeT=2.4;boss.waveActive=true;
+          bossAtkStart();boss.mode="wave";boss.modeT=2.4;boss.waveActive=true;
           var wDir=hero.x+26>boss.x+boss.w/2?1:-1;
           eshots.push({kind:"wave",x:boss.x+boss.w/2+wDir*150,y:GY-36,
             vx:wDir*430,vy:0,life:2.6,grav:0,delay:0,targetX:boss.targets[0],
@@ -5386,7 +5415,7 @@ function update(dt){
     }else if(boss.mode==="warn"){
       boss.warn=0.9;boss.y=GY-boss.h;
       if(boss.modeT<=0){
-        boss.counter=false;boss.invuln=0;
+        bossHoldShots(); /* invulnerável até rede/flores caírem */
         boss.warn=0;boss.mode="walk";boss.modeT=1.5;
         var kind7=boss.nextAtk;
         boss.nextAtk=kind7==="rede"?"balde":"rede";
@@ -5394,7 +5423,7 @@ function update(dt){
         if(kind7==="rede"){
           sfx.rede();
           var rT=clamp(Math.abs(boss.targets[0]-pFromX7)/430,0.8,1.15);
-          eshots.push({kind:"rede",x:pFromX7,y:pFromY7,
+          bossShot({kind:"rede",x:pFromX7,y:pFromY7,
             vx:(boss.targets[0]-pFromX7)/rT,
             vy:((GY-14)-pFromY7-0.5*pGrav7*rT*rT)/rT,
             life:2.8,grav:pGrav7,delay:0,targetX:boss.targets[0],groundY:GY,
@@ -5404,7 +5433,7 @@ function update(dt){
           sfx.flores();
           boss.targets.forEach(function(tx7,idx7){
             var pT7=clamp(Math.abs(tx7-pFromX7)/430,0.75,1.1);
-            eshots.push({kind:"balde",x:pFromX7,y:pFromY7,
+            bossShot({kind:"balde",x:pFromX7,y:pFromY7,
               vx:(tx7-pFromX7)/pT7,
               vy:((GY-14)-pFromY7-0.5*pGrav7*pT7*pT7)/pT7,
               life:2.8,grav:pGrav7,delay:idx7*0.32,targetX:tx7,groundY:GY,
@@ -5471,7 +5500,7 @@ function update(dt){
     }else if(boss.mode==="warn"){
       boss.warn=0.9;boss.y=GY-286;boss.diveOff=0;
       if(boss.modeT<=0){
-        boss.counter=false;boss.invuln=0;
+        bossHoldShots(); /* invulnerável até notas/onda terminarem */
         boss.warn=0;boss.mode="walk";boss.modeT=1.5;
         var kind8=boss.nextAtk;
         boss.nextAtk=kind8==="notas"?"onda":"notas";
@@ -5480,7 +5509,7 @@ function update(dt){
           sfx.sereia();sfx.splash();
           var wDir8=hero.x+26<boss.x+boss.w/2?-1:1;
           boss.waveActive=true;
-          eshots.push({kind:"onda8",x:boss.x+boss.w/2+wDir8*120,y:GY-36,
+          bossShot({kind:"onda8",x:boss.x+boss.w/2+wDir8*120,y:GY-36,
             vx:wDir8*430,vy:0,life:2.6,grav:0,delay:0,dir:wDir8,
             targetX:boss.targets[0],groundY:GY,spin:0});
           burst(boss.x+boss.w/2+wDir8*120,GY-20,["#5fd4f7","#ffffff","#bdf1ff"],16,200,500);
@@ -5488,7 +5517,7 @@ function update(dt){
           sfx.sereia();
           boss.targets.forEach(function(tx8,idx8){
             var pT8=clamp(Math.abs(tx8-pFromX8)/430,0.75,1.1);
-            eshots.push({kind:"nota",x:pFromX8,y:pFromY8,
+            bossShot({kind:"nota",x:pFromX8,y:pFromY8,
               vx:(tx8-pFromX8)/pT8,
               vy:((GY-14)-pFromY8-0.5*pGrav8*pT8*pT8)/pT8,
               life:2.8,grav:pGrav8,delay:idx8*0.32,targetX:tx8,groundY:GY,
@@ -5535,16 +5564,16 @@ function update(dt){
         var kind9=boss.nextAtk;
         boss.nextAtk=kind9==="coice"?"corrida":"coice";
         if(kind9==="corrida"){
-          boss.mode="dash";boss.modeT=0.85;boss.warn=0;
+          bossAtkStart();boss.mode="dash";boss.modeT=0.85;boss.warn=0;
           boss.fromX=boss.x;
           boss.toX=clamp(hero.x+26+(hero.x+26>boss.x+boss.w/2?430:-430)-boss.w/2,WORLD_W-1300,WORLD_W-290);
           sfx.cavalo();shake=Math.max(shake,0.18);
         }else{
-          boss.counter=false;boss.invuln=0;
+          bossHoldShots(); /* invulnerável até o coice cair */
           boss.mode="walk";boss.modeT=1.5;boss.warn=0;sfx.cavalo();
           boss.targets.forEach(function(tx9,idx9){
             var pFromX9=boss.x+boss.w/2-boss.dir*120,pFromY9=GY-96,pT9=clamp(Math.abs(tx9-pFromX9)/430,0.7,1.05);
-            eshots.push({kind:"mud",x:pFromX9,y:pFromY9,vx:(tx9-pFromX9)/pT9,
+            bossShot({kind:"mud",x:pFromX9,y:pFromY9,vx:(tx9-pFromX9)/pT9,
               vy:((GY-14)-pFromY9-0.5*900*pT9*pT9)/pT9,life:2.6,grav:900,
               delay:idx9*0.3,targetX:tx9,groundY:GY,spin:Math.random()*6});
           });
@@ -5594,11 +5623,11 @@ function update(dt){
       if(boss.modeT<=0){
         var kind10=boss.nextAtk;
         boss.nextAtk=kind10==="coco"?"manga":"coco";
-        boss.counter=false;boss.invuln=0;boss.warn=0;sfx.mico();
+        bossHoldShots();boss.warn=0;sfx.mico(); /* invulnerável até coco/manga caírem */
         boss.targets.forEach(function(tx10,idx10){
           var pFromX10=boss.x+boss.w/2,pFromY10=boss.y+44,
               pT10=clamp(Math.abs(tx10-pFromX10)/440,0.7,1.05);
-          eshots.push({kind:kind10==="manga"?"manga":"coco10",x:pFromX10,y:pFromY10,
+          bossShot({kind:kind10==="manga"?"manga":"coco10",x:pFromX10,y:pFromY10,
             vx:(tx10-pFromX10)/pT10,
             vy:((GY-14)-pFromY10-0.5*900*pT10*pT10)/pT10,life:2.8,grav:900,
             delay:idx10*0.3,targetX:tx10,groundY:GY,spin:0,
@@ -5606,7 +5635,7 @@ function update(dt){
         boss.volley++;
         if(boss.volley%2===0){ /* cansou: cai no chão */
           boss.mode="tired";boss.modeT=2.4;
-          floater(boss.x+boss.w/2,boss.y-26,"cansou! acerta ele!","#ffd32a");
+          boss.holdMsg="cansou! acerta ele!"; /* aviso quando o golpe terminar e ele liberar dano */
         }else{
           boss.mode="hop";boss.modeT=0.7;
           boss.fromX=boss.x;boss.fromY=boss.y;
@@ -5658,17 +5687,17 @@ function update(dt){
         var kind11=boss.nextAtk;
         boss.nextAtk=kind11==="meialua"?"role":"meialua";
         if(kind11==="role"){
-          boss.mode="dash";boss.modeT=0.85;boss.warn=0;
+          bossAtkStart();boss.mode="dash";boss.modeT=0.85;boss.warn=0;
           boss.fromX=boss.x;
           boss.toX=clamp(hero.x+26+(hero.x+26>boss.x+boss.w/2?430:-430)-boss.w/2,WORLD_W-1300,WORLD_W-290);
           sfx.berimbau();shake=Math.max(shake,0.16);
         }else{
-          boss.counter=false;boss.invuln=0;
+          bossHoldShots(); /* invulnerável até a meia-lua cair */
           boss.mode="walk";boss.modeT=1.5;boss.warn=0;sfx.berimbau();
           boss.targets.forEach(function(tx11,idx11){
             var pFromX11=boss.x+boss.w/2+boss.dir*60,pFromY11=GY-120,
                 pT11=clamp(Math.abs(tx11-pFromX11)/440,0.7,1.05);
-            eshots.push({kind:"meialua",x:pFromX11,y:pFromY11,vx:(tx11-pFromX11)/pT11,
+            bossShot({kind:"meialua",x:pFromX11,y:pFromY11,vx:(tx11-pFromX11)/pT11,
               vy:((GY-14)-pFromY11-0.5*900*pT11*pT11)/pT11,life:2.6,grav:900,
               delay:idx11*0.3,targetX:tx11,groundY:GY,spin:0,
               color:boss.targetColors[idx11]});});
@@ -5724,14 +5753,14 @@ function update(dt){
           boss.toX=clamp(hero.x+26+(hero.x+26>boss.x+boss.w/2?520:-520),WORLD_W-1320,WORLD_W-160);
           boss.cartActive=true;boss.cartHit=false;
           sfx.pimenta();shake=Math.max(shake,0.16);
-          boss.counter=false;boss.invuln=0;
+          bossAtkStart(); /* caixote rolando: invulnerável até ele parar */
         }else{
-          boss.counter=false;boss.invuln=0;
+          bossHoldShots(); /* invulnerável até a última pimenta cair */
           boss.mode="walk";boss.modeT=1.5;boss.warn=0;sfx.pimenta();
           boss.targets.forEach(function(tx12,idx12){
             var pFromX12=boss.x+boss.w/2+boss.dir*56,pFromY12=GY-150,
                 pT12=clamp(Math.abs(tx12-pFromX12)/440,0.7,1.05);
-            eshots.push({kind:"pimenta",x:pFromX12,y:pFromY12,vx:(tx12-pFromX12)/pT12,
+            bossShot({kind:"pimenta",x:pFromX12,y:pFromY12,vx:(tx12-pFromX12)/pT12,
               vy:((GY-14)-pFromY12-0.5*900*pT12*pT12)/pT12,life:2.6,grav:900,
               delay:idx12*0.28,targetX:tx12,groundY:GY,spin:0,
               color:boss.targetColors[idx12]});});
@@ -5748,7 +5777,7 @@ function update(dt){
         boss.cartHit=true;floater(hero.x+26,hero.y-24,"caixote da feira!","#ffffff");
         hurt(boss.cartX,false);if(state!=="playing")return;
       }
-      if(boss.modeT<=0){boss.cartActive=false;
+      if(boss.modeT<=0){boss.cartActive=false;bossAtkDone(); /* caixote parou: golpe terminou */
         boss.mode="walk";boss.modeT=1.4;boss.y=GY-boss.h}
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
@@ -5784,13 +5813,16 @@ function update(dt){
       boss.warn=0.9;boss.y=GY-boss.h;
       if(boss.modeT<=0){
         var kind13=boss.nextAtk;
-        boss.counter=false;boss.invuln=0;boss.warn=0;boss.volley++;
+        boss.warn=0;boss.volley++;
+        if(kind13==="folhas"||kind13==="cauda")bossHoldShots(); /* invulnerável até o golpe cair */
+        else if(kind13==="araras")bossAtkDone(); /* invocou: golpe feito, araras são o perigo */
+        else bossAtkStart(); /* salto/investida/bote: invulnerável até pousar */
         if(kind13==="folhas"){
           boss.nextAtk="salto";boss.mode="walk";boss.modeT=1.5;sfx.gorila();shake=Math.max(shake,0.18);
           boss.targets.forEach(function(tx13,idx13){
             var fx13=boss.x+boss.w/2,fy13=GY-330,
                 fT13=clamp(Math.abs(tx13-fx13)/440,0.7,1.05);
-            eshots.push({kind:idx13===1?"coco10":"fruta",x:fx13,y:fy13,
+            bossShot({kind:idx13===1?"coco10":"fruta",x:fx13,y:fy13,
               vx:(tx13-fx13)/fT13,vy:((GY-14)-fy13-0.5*900*fT13*fT13)/fT13,
               life:2.8,grav:900,delay:idx13*0.28,targetX:tx13,groundY:GY,spin:0,
               color:boss.targetColors[idx13]});});
@@ -5800,7 +5832,7 @@ function update(dt){
           [boss.targets[0]-220,boss.targets[0],boss.targets[0]+220].forEach(function(tx13,idx13){
             var wx13=boss.x+boss.w/2,wy13=GY-90,
                 wT13=clamp(Math.abs(tx13-wx13)/480,0.6,0.95);
-            eshots.push({kind:"water",x:wx13,y:wy13,vx:(tx13-wx13)/wT13,
+            bossShot({kind:"water",x:wx13,y:wy13,vx:(tx13-wx13)/wT13,
               vy:((GY-14)-wy13-0.5*900*wT13*wT13)/wT13,life:2.6,grav:900,
               delay:idx13*0.26,targetX:tx13,groundY:GY,spin:0});});
         }else if(kind13==="araras"){
@@ -5834,7 +5866,7 @@ function update(dt){
       boss.y=GY-boss.h-Math.sin(dp13*Math.PI)*hop13;
       boss.dir=boss.toX>boss.fromX?1:-1;boss.walkPhase+=dt*20;
       if(Math.random()<0.8)dust(boss.x+boss.w/2-boss.dir*70,GY,2);
-      if(boss.modeT<=0){boss.mode="walk";boss.modeT=1.4;boss.y=GY-boss.h;
+      if(boss.modeT<=0){bossAtkDone();boss.mode="walk";boss.modeT=1.4;boss.y=GY-boss.h;
         shake=Math.max(shake,0.14);dust(boss.x+boss.w/2,GY,12)}
     }
     if(boss.mode!=="dash")boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;
@@ -5872,7 +5904,9 @@ function update(dt){
       if(boss.modeT<=0){
         var kind14=boss.nextAtk;
         boss.nextAtk=kind14==="notas"?"tambor":"notas";
-        boss.counter=false;boss.invuln=0;boss.warn=0;boss.volley++;
+        boss.warn=0;boss.volley++;
+        if(kind14==="tambor")bossAtkStart(); /* tambor rolando: invulnerável até parar */
+        else bossHoldShots(); /* invulnerável até a última nota cair */
         if(kind14==="tambor"){
           boss.mode="dash";boss.modeT=0.9;
           boss.fromX=boss.x+boss.w/2+boss.dir*110;
@@ -5884,7 +5918,7 @@ function update(dt){
           boss.targets.forEach(function(tx14,idx14){
             var nx14=boss.x+boss.w/2+boss.dir*56,ny14=GY-170,
                 nT14=clamp(Math.abs(tx14-nx14)/440,0.7,1.05);
-            eshots.push({kind:"nota",x:nx14,y:ny14,vx:(tx14-nx14)/nT14,
+            bossShot({kind:"nota",x:nx14,y:ny14,vx:(tx14-nx14)/nT14,
               vy:((GY-14)-ny14-0.5*900*nT14*nT14)/nT14,life:2.6,grav:900,
               delay:idx14*0.27,targetX:tx14,groundY:GY,spin:0,
               color:boss.targetColors[idx14]});});
@@ -5899,7 +5933,7 @@ function update(dt){
         boss.cartHit=true;floater(hero.x+26,hero.y-24,"tambor da bateria!","#ffffff");
         hurt(boss.cartX,false);if(state!=="playing")return;
       }
-      if(boss.modeT<=0){boss.cartActive=false;
+      if(boss.modeT<=0){boss.cartActive=false;bossAtkDone(); /* tambor parou: golpe terminou */
         boss.mode="walk";boss.modeT=1.4;boss.y=GY-boss.h}
     }
     boss.dir=hero.x+26>boss.x+boss.w/2?1:-1;

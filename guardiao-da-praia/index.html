@@ -1342,7 +1342,7 @@ function setFightHint(on,text){var h=document.getElementById('fightHint');if(h){
  document.getElementById('bossPanel').classList.toggle('mini',!!on);}
 function spawnBoss(){
  var hp=6+Math.floor(levelIdx/2);
- boss={x:WORLD_W-340,y:GROUND_Y-160,w:135,h:125,kind:lvl.bossKind,hp:hp,maxHp:hp,t:0,atkT:1.55,warn:0,invuln:0,flash:0,recover:0,needAtk:false,needAtkT:0,baseX:WORLD_W-340,baseY:GROUND_Y-160,restT:0,state:'idle',stateT:1.7,dir:-1,nextAtk:'dig',hinted:false,rot:0,face:-1};
+ boss={x:WORLD_W-340,y:GROUND_Y-160,w:135,h:125,kind:lvl.bossKind,hp:hp,maxHp:hp,t:0,atkT:1.55,warn:0,invuln:0,flash:0,recover:0,needAtk:false,needAtkT:0,retaliate:false,retaliateAtk:null,baseX:WORLD_W-340,baseY:GROUND_Y-160,restT:0,state:'idle',stateT:1.7,dir:-1,nextAtk:'dig',hinted:false,rot:0,face:-1};
  if(levelIdx===2){ /* Picolé Gigante no alto da ladeira: mesma arena,
     mesma luta, só o chão da arena é o patamar alto (322) */
   boss.y=groundYAt(boss.x+boss.w/2)-160;boss.baseY=boss.y;}
@@ -1744,20 +1744,25 @@ function updateTurtle(e,dt){
 
 /* ---------- lógica ---------- */
 function damageBoss(amount){
- if(!boss||boss.invuln>0||winTimer>=0)return;
+ /* trava do ciclo de revide: enquanto está tonto se recuperando,
+    avisando ou atacando de volta (retaliate/needAtk), NENHUM golpe
+    entra — soco/combo, sandalhada, poder e arpão passam todos
+    por aqui. Só volta a apanhar depois que o ataque dele termina */
+ if(!boss||boss.invuln>0||boss.recover>0||boss.needAtk||boss.retaliate||winTimer>=0)return;
  boss.hp-=amount;boss.flash=.3;shake=Math.max(shake,4);sfx('hit');
- /* tomou o golpe: fica TONTO se recuperando (piscando, estrelinhas na
-    cabeça) e não apanha de novo até a tontura passar e ele voltar a
-    atacar — nada de jogar o poder um atrás do outro */
- boss.recover=1.7;boss.invuln=1.7;boss.needAtk=true;boss.needAtkT=3.4;
+ /* tomou o golpe: fica TONTO se recuperando por 1,2s (piscando
+    branco, estrelinhas na cabeça) e, ao se recuperar, já entra
+    direto no aviso + ataque dele, invulnerável até o ataque
+    terminar — sem janela para bater de novo antes do revide */
+ boss.recover=1.2;boss.invuln=1.2;boss.needAtk=true;boss.needAtkT=6;boss.retaliate=true;
  if(boss.kind==='peixeboi'&&levelIdx===8){
    /* golpe certo: para o ataque, fica TONTO balançando e não apanha
       de novo até se recuperar e voltar a atacar */
-   boss.state='dizzy';boss.stateT=2.0;boss.recover=2.0;boss.invuln=2.0;
-   boss.needAtk=false;boss.warn=0;boss.rot=0;eshots=[];sfx('turtleDizzy');
+   boss.state='dizzy';boss.stateT=1.2;boss.recover=1.2;boss.invuln=1.2;
+   boss.retaliateAtk=boss.nextAtk;boss.warn=0;boss.rot=0;eshots=[];sfx('turtleDizzy');
    floater(boss.x+boss.w/2,boss.y-24,'💫');
    if(!boss.hintedDizzy){boss.hintedDizzy=true;
-     toast('💫 Ele ficou tonto! Espera ele se recuperar para arpoar de novo!',2.2);}}
+     toast('💫 Ele ficou tonto… já vai revidar! Desvie do aviso e arpoe depois do ataque!',2.2);}}
  if(boss.kind==='tubarao'&&levelIdx===10){ /* tomou a estrela: fica tonto
     rapidinho com estrelinhas, invulnerável, e já avisa e avança para
     morder o herói; só volta a apanhar depois da investida */
@@ -1773,11 +1778,27 @@ function damageBoss(amount){
    boss.warn=0;boss.rot=0;boss.retaliate=true;boss.needAtk=true;boss.needAtkT=6;
    sfx('turtleDizzy');floater(boss.x+boss.w/2,boss.y-24,'💫');}
  if(boss.kind==='peixe'&&levelIdx===1){ /* tomou o golpe: cancela o
-    aviso e fica tonto no vão; depois recomeça com aviso inteiro
-    (se estava pulando, termina o pulo primeiro) */
+    aviso e fica tonto no vão; ao se recuperar já avisa e revida
+    (jato ou pulo, o próximo da sequência), invulnerável no aviso
+    e no ataque. Se estava pulando, termina o pulo invulnerável e
+    já avisa o jato ao cair, sem janela no meio */
    boss.warn=0;boss.marks=null;
-   if(boss.state!=='leap'){boss.state='swim';boss.stateT=1.25;}}
- if(boss.kind!=='cachorrao'&&boss.kind!=='eremita'&&!(boss.kind==='peixeboi'&&levelIdx===8)&&!(boss.kind==='tubarao'&&levelIdx===10))boss.atkT=clamp(boss.atkT,2.0,2.2);
+   if(boss.state==='leap'){boss.retaliateAtk='jato';}
+   else{boss.retaliateAtk=boss.nextAtk;boss.state='swim';boss.stateT=0;}}
+ if(boss.kind==='cachorrao'){ /* tomou o golpe: para tonto/ofegante
+    se recuperando e, ao se recuperar, já avisa e revida com o
+    próximo ataque da sequência dele (cavar areia ou mordida),
+    invulnerável no aviso e no ataque; o cansado vulnerável só
+    vem depois que o revide termina */
+   boss.retaliateAtk=(boss.state==='warnBite'||boss.state==='bite'||boss.state==='dig')?'bite':
+     (boss.state==='idle'?'dig':(boss.nextAtk==='bite'?'bite':'dig'));
+   boss.nextAtk=boss.retaliateAtk;boss.state='tired';boss.stateT=0;boss.warn=0;}
+ /* chefões de projétil (Gaivota, Picolé, Macaco, Água-viva, Polvo,
+    Nuvem, Seu Carvão): o aviso começa exatamente quando a
+    recuperação de 1,2s acaba e o ataque sai logo depois do aviso,
+    invulnerável o tempo todo até disparar */
+ if(['gaivota','pombo','picole','macaco','aguaviva','polvo','nuvem','carvao'].indexOf(boss.kind)>=0)
+   boss.atkT=1.2+((boss.kind==='aguaviva'||boss.kind==='polvo'||boss.kind==='nuvem'||boss.kind==='carvao'||boss.kind==='macaco')?.98:.65);
  burst(boss.x+boss.w/2,boss.y+boss.h/2,'#fde047',14);
  floater(boss.x+boss.w/2,boss.y-14,'💥');updateHUD();
  if(boss.hp<=0){
@@ -2946,9 +2967,10 @@ function update(dt){
  /* chefão: movimento e ataques com aviso */
  if(boss&&winTimer<0){
    boss.t+=dt;boss.flash=Math.max(0,boss.flash-dt);if(boss.invuln>0)boss.flash=Math.floor(boss.invuln*14)%2?.3:0;/* pisca branco invulneravel */
-   boss.recover=Math.max(0,(boss.recover||0)-dt);
-   if(boss.needAtk){boss.needAtkT-=dt;if(boss.needAtkT<=0)boss.needAtk=false;}
-   if(boss.recover>0||boss.needAtk)boss.invuln=Math.max(boss.invuln,.06);
+  boss.recover=Math.max(0,(boss.recover||0)-dt);
+   if(boss.retaliate){boss.needAtk=true;boss.needAtkT=Math.max(boss.needAtkT||0,1);}
+   if(boss.needAtk){boss.needAtkT-=dt;if(boss.needAtkT<=0&&!boss.retaliate)boss.needAtk=false;}
+   if(boss.recover>0||boss.needAtk||boss.retaliate)boss.invuln=Math.max(boss.invuln,.06);
    else boss.invuln=Math.max(0,boss.invuln-dt);
    var bt=boss.t,k=boss.kind,prevBossX=boss.x;
    if(k==='gaivota'||k==='pombo'){
@@ -2970,8 +2992,7 @@ function update(dt){
      if(boss.state==='dizzy'){
        boss.warn=0;boss.invuln=Math.max(boss.invuln,.06);
        boss.x+=Math.sin(bt*2.1)*24*dt;boss.y+=Math.cos(bt*2.6)*13*dt;
-       if(boss.stateT<=0){boss.state='swim';boss.stateT=1.15;boss.recover=0;
-         boss.needAtk=false;boss.invuln=0;boss.side=mcx>=mpcx?1:-1;}
+       if(boss.stateT<=0){/* recuperou: já entra no aviso do revide (swim stateT=0 dispara o aviso no quadro seguinte), ainda invulnerável */ boss.state='swim';boss.stateT=0;boss.recover=0;boss.side=mcx>=mpcx?1:-1;}
      }else if(boss.state==='warnWave'){
        boss.warn=.9;boss.face=mpcx>=mcx?1:-1;boss.dir=boss.face;
        boss.y+=Math.sin(bt*12)*10*dt;
@@ -2982,7 +3003,7 @@ function update(dt){
              kind:'ondinha',life:3.2,delay:wi*.48,dir:wDir,trailT:0});
          sfx('splash');shake=Math.max(shake,2.6);bossSound(lvl,true);
          burst(mcx+wDir*118,mcy+42,'#e0f2fe',18);burst(mcx+wDir*118,mcy+52,'#7dd3fc',12);
-         boss.state='swim';boss.stateT=1.55;boss.warn=0;boss.nextAtk='jato';
+         boss.state='swim';boss.stateT=1.55;boss.warn=0;boss.nextAtk='jato';boss.retaliate=false;boss.needAtk=false;boss.invuln=0;boss.recover=0;
          boss.side=(mcx>=mpcx?1:-1)*-1;}
      }else if(boss.state==='warnJet'){
        boss.warn=.95;boss.face=boss.tx>=mcx?1:-1;boss.dir=boss.face;
@@ -2996,7 +3017,7 @@ function update(dt){
              kind:'jatoPeixeBoi',life:1.55,delay:ji*.16,trailT:0});}
          sfx('waterJet');bossSound(lvl,true);
          burst(jOx,jOy,'#e0f2fe',16);burst(jOx,jOy,'#38bdf8',12);
-         boss.state='swim';boss.stateT=1.65;boss.warn=0;boss.nextAtk='espirro';
+         boss.state='swim';boss.stateT=1.65;boss.warn=0;boss.nextAtk='espirro';boss.retaliate=false;boss.needAtk=false;boss.invuln=0;boss.recover=0;
          boss.side=(mcx>=mpcx?1:-1)*-1;}
      }else if(boss.state==='warnSplash'){
        boss.warn=.9;boss.face=boss.tx>=mcx?1:-1;boss.dir=boss.face;
@@ -3007,7 +3028,7 @@ function update(dt){
          sfx('splash');shake=Math.max(shake,3.2);bossSound(lvl,true);
          burst(mcx+boss.face*54,mcy+48,'#e0f2fe',20);
          burst(boss.tx,GROUND_Y-48,'#e0f2fe',24);burst(boss.tx,GROUND_Y-88,'#7dd3fc',16);
-         boss.state='swim';boss.stateT=1.65;boss.warn=0;boss.nextAtk='onda';
+         boss.state='swim';boss.stateT=1.65;boss.warn=0;boss.nextAtk='onda';boss.retaliate=false;boss.needAtk=false;boss.invuln=0;boss.recover=0;
          boss.side=(mcx>=mpcx?1:-1)*-1;}
      }else{ /* swim: circulando ao redor do barquinho */
        boss.warn=0;boss.rot=Math.sin(bt*2.4)*.045;
@@ -3067,7 +3088,7 @@ function update(dt){
                life:2.8,grav:gJ2,delay:pj*.16});
            });
            boss.state='swim';boss.stateT=1.15;boss.warn=0;
-           boss.nextAtk='pulo';boss.marks=null;
+           boss.nextAtk='pulo';boss.marks=null;if(boss.retaliate&&boss.retaliateAtk==='jato'){boss.retaliate=false;boss.needAtk=false;boss.invuln=0;boss.recover=0;} /* revide saiu: janela */
          }
        }else if(boss.state==='warnLeap'){ /* aviso: splash no vão de destino */
          boss.warn=.9;boss.face=boss.leapDir||1;boss.dir=boss.face;
@@ -3093,7 +3114,7 @@ function update(dt){
            vx:-boss.face*(30+Math.random()*50),vy:40+Math.random()*60,
            life:.5,color:'rgba(224,242,254,.9)',r:2.6+Math.random()*3.6});
          if(lp>=1){
-           boss.spot=1-(boss.spot||0);boss.state='swim';boss.stateT=1.35;
+           boss.spot=1-(boss.spot||0);boss.state='swim';boss.stateT=(boss.retaliate&&boss.retaliateAtk==='jato')?0:1.35;if(boss.retaliate&&boss.retaliateAtk==='pulo'){boss.retaliate=false;boss.needAtk=false;boss.invuln=0;boss.recover=0;} /* pulo de revide acabou: janela; apanhou pulando: stateT=0 já avisa o jato */
            boss.rot=0;boss.nextAtk='jato';sfx('splash');
            shake=Math.max(shake,2.4);
            burst(boss.toX,GROUND_Y-40,'#e0f2fe',20);
@@ -3305,11 +3326,12 @@ function update(dt){
    if(k==='eremita'||k==='peixe'||(k==='peixeboi'&&levelIdx===8)||(k==='tubarao'&&levelIdx===10)){
      /* ataques já tratados nas máquinas de estados acima */
    }else if(k==='cachorrao'){
-     boss.stateT-=dt;
-     boss.warn=(boss.state==='warnBite'||(boss.state==='idle'&&boss.stateT<.62))?.65:0;
+     if(boss.recover>0){boss.warn=0;} /* tonto se recuperando: máquina parada, invulnerável */
+     else boss.stateT-=dt;
+     if(boss.recover<=0)boss.warn=(boss.state==='warnBite'||(boss.state==='idle'&&boss.stateT<.62))?.65:0;
      if(boss.state==='dig'&&Math.random()<.9)
        particles.push({x:boss.x+(boss.dir>0?boss.w:0),y:GROUND_Y-6,vx:-boss.dir*(70+Math.random()*150),vy:-(90+Math.random()*170),life:.55,color:'#e7c98a',r:3+Math.random()*4});
-     if(boss.stateT<=0){
+     if(boss.recover<=0&&boss.stateT<=0){
        if(boss.state==='idle'){
          /* cava e joga areia em arco no herói, com aviso antes */
          boss.state='dig';boss.stateT=.95;boss.needAtk=false;boss.nextAtk='bite';boss.dir=(p.x+19<boss.x+boss.w/2)?-1:1;
@@ -3320,6 +3342,8 @@ function update(dt){
            eshots.push({x:pawX,y:GROUND_Y-34,vx:((p.x+19+(as-1)*95)-pawX)/Ta,vy:((p.y+24)-(GROUND_Y-34))/Ta-.5*gA*Ta,icon:'🏖️',kind:'areia',life:2.6,grav:gA,delay:as*.2});
          }
        }else if(boss.state==='dig'||boss.state==='bite'){
+         /* ataque terminou (inclusive o de revide): só agora libera o dano, no cansado */
+         if(boss.retaliate){boss.retaliate=false;boss.needAtk=false;boss.invuln=0;boss.recover=0;}
          /* cansado/ofegante: janela clara para acertar com o ossinho */
          var wasBite=boss.state==='bite';boss.state='tired';boss.stateT=wasBite?2.1:1.8;
          floater(boss.x+boss.w/2,boss.y-20,'💨');
@@ -3329,7 +3353,7 @@ function update(dt){
            boss.state='warnBite';boss.stateT=.88;boss.needAtk=false;boss.nextAtk='dig';
            boss.dir=(p.x+19<boss.x+boss.w/2)?-1:1;sfx('growl');
            toast('🐾 Ele vai morder! Suba numa plataforma!',1.6);
-         }else{boss.state='idle';boss.stateT=1.15;}
+         }else{boss.state='idle';boss.stateT=boss.retaliate?.62:1.15;} /* revide cavando: aviso curto e já joga a areia */
        }else if(boss.state==='warnBite'){
          boss.state='bite';boss.stateT=.95;boss.needAtk=false;sfx('bark');shake=Math.max(shake,4);
        }
@@ -3338,7 +3362,7 @@ function update(dt){
    boss.atkT-=dt;
    if(boss.atkT<((k==='aguaviva'||k==='polvo'||k==='nuvem'||k==='tubarao'||k==='carvao'||k==='macaco')?.98:.65))boss.warn=.9;else boss.warn=0;
    if(boss.atkT<=0){
-     boss.atkT=k==='carvao'?3.35:((k==='gaivota'||k==='pombo')?2.35:((k==='picole'||k==='peixe')?3.0:(k==='macaco'?3.4:(k==='polvo'?3.1:Math.max(1.8,2.8-levelIdx*.06)))));boss.warn=0;boss.needAtk=false;boss.face=(p.x+19>=boss.x+boss.w/2)?1:-1;bossSound(lvl,true);
+     boss.atkT=k==='carvao'?3.35:((k==='gaivota'||k==='pombo')?2.35:((k==='picole'||k==='peixe')?3.0:(k==='macaco'?3.4:(k==='polvo'?3.1:Math.max(1.8,2.8-levelIdx*.06)))));boss.warn=0;boss.needAtk=false;boss.retaliate=false;boss.invuln=0;boss.recover=0;boss.face=(p.x+19>=boss.x+boss.w/2)?1:-1;bossSound(lvl,true);
      var bx=boss.x+boss.w/2,by=boss.y+boss.h*.65;
      var icons={gaivota:'🤍',peixe:'💧',picole:'🍧',guardasol:'🌂',macaco:'🥥',pombo:'🤍',aguaviva:'⚡',polvo:'🖤',tubarao:'💦',nuvem:'⚡',peixeboi:'💦',carvao:'🔥'};
      if(k==='picole'){

@@ -3177,7 +3177,12 @@ function resetGame(levelNum, keepHeartBonuses) {
     state: "idle", timer: 0, countStep: -1,
     heroWins: 0, kingWins: 0, round: 1, lastDraw: false,
     heroChoice: null, kingChoice: null, bag: [],
-    dizzy: 0, laugh: 0, bonusGiven: false,
+    dizzy: 0, laugh: 0, bonusGiven: false, invulnT: 0,
+    /* contra-ataque (regra do Alair): apanhou -> tonto/invulneravel
+       1,2s piscando -> aviso + ataque dele invulneravel -> so depois
+       volta a receber dano. counterPending marca esse ciclo nos
+       chefões que precisam sair do descanso direto para o ataque. */
+    counterPending: false, counterWarned: false,
     /* Morcegão da Caverna (Fase 2): voa no teto, 5 acertos de fogo vencem */
     hp: 5, maxHp: 5, vx: 2.2, dir: 1, baseY: 170,
     attackCd: 2.4, summonCd: 10, defeatTimer: 0, phase: 0,
@@ -4616,11 +4621,11 @@ function sandalHitBoss(s) {
   var hint = null;
   if (currentLevel === 2) hitBatBoss(s.x, s.y);
   else if (currentLevel === 3) {
-    if (boss.mouthOpen > 0.45) hitFrogBoss(s.x, s.y);
+    if (boss.state3 === "croak" && boss.mouthOpen > 0.45) hitFrogBoss(s.x, s.y);
     else { sfx("splash"); hint = "Boca fechada! Espera ele coaxar, herói! 🐸"; }
   } else if (currentLevel === 4) {
-    if (boss.state4 === "arc" || boss.state4 === "strikeWarn") hitEelBoss(s.x, s.y);
-    else hint = "Ela está embaixo da água! Espera ela sair carregando ⚡";
+    if (boss.state4 === "arc") hitEelBoss(s.x, s.y);
+    else hint = boss.state4 === "strikeWarn" || boss.state4 === "strike" ? "⚡ Raios vindo nas faíscas! Muda de faixa, herói!" : "Ela está embaixo da água! Espera ela sair carregando ⚡";
   } else if (currentLevel === 5) {
     if (gatorVulnerable()) hitGatorBoss(s.x, s.y);
     else hint = "A boca está fechada! Espera ele respirar de boca aberta 🐊";
@@ -5181,6 +5186,7 @@ function respawnAfterDeath() {
     level.enemies = level.enemies.filter(function (e) { return !e.arena; });
     boss.hp = boss.maxHp; boss.x = 7120; boss.y = boss.baseY;
     boss.vx = 2.2; boss.dizzy = 0; boss.attackCd = 2.6; boss.summonCd = 10;
+    boss.counterPending = false; boss.counterWarned = false;
     for (var ci = 0; ci < level.fireCrystals.length; ci++) {
       level.fireCrystals[ci].taken = false; level.fireCrystals[ci].respawn = 0;
     }
@@ -5256,7 +5262,7 @@ function respawnAfterDeath() {
     enemyShots = []; projectiles = []; sandalShots = [];
     level.birds = level.birds.filter(function (e) { return !e.arena; });
     boss.hp = boss.maxHp; boss.x = 9450; boss.y = 300; boss.dir = -1;
-    boss.state8 = "circle"; boss.eagT = 2.6; boss.eagCycle = 0;
+    boss.state8 = "circle"; boss.eagT = 2.6; boss.eagCycle = 0; boss.counterPending = false;
     boss.eagAngle = -Math.PI / 2; boss.dizzy = 0; boss.beakOpen = 0;
     for (var bi8 = 0; bi8 < level.blocks.length; bi8++) {
       if (level.blocks[bi8].arena) { level.blocks[bi8].alive = true; level.blocks[bi8].respawn = 0; }
@@ -5342,7 +5348,7 @@ function respawnAfterDeath() {
     enemyShots = []; projectiles = []; sandalShots = [];
     level.enemies = level.enemies.filter(function (e) { return !e.arena; });
     boss.hp = boss.maxHp; boss.x = 9150; boss.y = 285; boss.dir = -1;
-    boss.state10 = "hover"; boss.beeT = 2.1; boss.beeCycle = 0; boss.dizzy = 0;
+    boss.state10 = "hover"; boss.beeT = 2.1; boss.beeCycle = 0; boss.counterPending = false; boss.dizzy = 0;
     for (var bi10 = 0; bi10 < level.blocks.length; bi10++) {
       if (level.blocks[bi10].arena) { level.blocks[bi10].alive = true; level.blocks[bi10].respawn = 0; }
     }
@@ -5390,7 +5396,7 @@ function respawnAfterDeath() {
     enemyShots = []; projectiles = []; sandalShots = [];
     level.enemies = level.enemies.filter(function (e) { return !e.arena; });
     boss.hp = boss.maxHp; boss.x = 9150; boss.y = 285; boss.dir = -1;
-    boss.state11 = "batHover"; boss.vamT = 2.2; boss.vamCycle = 0; boss.dizzy = 0;
+    boss.state11 = "batHover"; boss.vamT = 2.2; boss.vamCycle = 0; boss.counterPending = false; boss.dizzy = 0;
     for (var bi11 = 0; bi11 < level.blocks.length; bi11++) {
       if (level.blocks[bi11].arena) { level.blocks[bi11].alive = true; level.blocks[bi11].respawn = 0; }
     }
@@ -5753,6 +5759,7 @@ function startBatBoss() {
   boss.hp = boss.maxHp;
   boss.x = 7120; boss.y = boss.baseY; boss.vx = 2.2; boss.dir = 1;
   boss.attackCd = 2.6; boss.summonCd = 10; boss.dizzy = 0;
+  boss.counterPending = false; boss.counterWarned = false;
   if (powers.fire < 3) powers.fire = 3;
   document.getElementById("batBossBar").hidden = false;
   updateBatBossBar(); updateHUD();
@@ -5762,7 +5769,8 @@ function startBatBoss() {
 }
 function hitBatBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
-  if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
+  /* invulneravel no tonto, no aviso e ate a onda sonora do contra-ataque sair */
+  if (boss.invulnT > 0 || boss.counterPending) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.3;
   updateBatBossBar();
@@ -5782,6 +5790,11 @@ function hitBatBoss(fx, fy) {
         ["#ffd93b", "#ff4d6d", "#a78bfa", "#38bdf8", "#fff"], 26, 4.6, 0.14, ["star", "rect", "circle"]);
     }
   } else {
+    /* contra-ataque: ao sair do tonto (1,3s) avisa e solta a onda
+       sonora logo em seguida (0,55s de aviso), sem janela para
+       bater de novo antes dela */
+    boss.counterPending = true; boss.counterWarned = false;
+    boss.attackCd = 1.85;
     floater(boss.x, boss.y - 92, "🔥 Acertou! Faltam " + boss.hp + ", herói!", "#ffe45e");
   }
 }
@@ -5808,6 +5821,11 @@ function updateBatBoss(dt) {
   if (boss.x > 7460) { boss.x = 7460; boss.dir = -1; }
   boss.y = boss.baseY + Math.sin(timeSec * 2.2 + boss.phase * 0.2) * 34 + (boss.dizzy > 0 ? 34 : 0);
   /* onda sonora: anel que viaja até o herói, dá para desviar andando/pulando */
+  if (boss.counterPending && boss.dizzy <= 0 && !boss.counterWarned) {
+    boss.counterWarned = true;
+    bossSfx("bat", true);
+    floater(boss.x, boss.y - 84, "🔊 Ele vai soltar a onda sonora! Desvia, herói!", "#c4b5fd");
+  }
   boss.attackCd -= dt;
   var sonicBusyBoss = false;
   for (var sbi = 0; sbi < enemyShots.length; sbi++) {
@@ -5829,9 +5847,11 @@ function updateBatBoss(dt) {
     enemyShots.push({ kind: "sonic", x: boss.x, y: boss.y + 34,
       vx: dx / len * sp, vy: dy / len * sp, rot: 0, t: 0 });
     floater(boss.x, boss.y - 84, "🔊 Onda sonora! Desvia, herói!", "#c4b5fd");
+    boss.counterPending = false; boss.counterWarned = false; /* contra-ataque saiu: volta a receber dano */
   }
-  /* de vez em quando chama um morceguinho (no máximo 2 na arena) */
-  boss.summonCd -= dt;
+  /* de vez em quando chama um morceguinho (no máximo 2 na arena);
+     durante o contra-ataque ele nao chama, para o aviso ficar claro */
+  if (!boss.counterPending) boss.summonCd -= dt;
   if (boss.summonCd <= 0) {
     boss.summonCd = 11;
     var minions = 0;
@@ -5905,7 +5925,7 @@ function hitFrogBoss(fx, fy) {
         ["#ffd93b", "#ff4d6d", "#4ade80", "#38bdf8", "#fff"], 26, 4.6, 0.14, ["star", "rect", "circle"]);
     }
   } else {
-    boss.state3 = "dizzy"; boss.timer = 0.82;
+    boss.state3 = "dizzy"; boss.timer = 1.4; /* tonto ate recuperar, ai avisa e cospe */
     floater(boss.x, boss.y - 196, "💧 Acertou a boca! Faltam " + boss.hp + ", herói!", "#ffe45e");
   }
 }
@@ -5990,7 +6010,24 @@ function updateFrogBoss(dt) {
         hurtPlayer(boss.x, "Ai, herói! O Sapão do Lago quase te esmagou! 🐸");
       }
     }
-  } else if (boss.state3 === "land" || boss.state3 === "dizzy") {
+  } else if (boss.state3 === "dizzy") {
+    /* contra-ataque: recuperou do tonto, avisa e ja cospe as bolhas
+       (antes ele voltava a coaxar de boca aberta e dava para bater
+       de novo sem ele atacar); boca fechada/invulneravel no aviso */
+    boss.mouthOpen = Math.max(0, boss.mouthOpen - dt * 4);
+    if (boss.timer <= 0) {
+      boss.state3 = "spitWarn"; boss.timer = 0.55 * speedUp;
+      bossSfx("frog", true);
+      floater(boss.x, boss.y - 196, "🐸 Ele vai cuspir bolhas! Desvia, herói!", "#7dd3fc");
+    }
+  } else if (boss.state3 === "spitWarn") {
+    boss.dir = pcx < boss.x ? -1 : 1;
+    boss.mouthOpen = Math.min(0.35, boss.mouthOpen + dt * 2);
+    if (boss.timer <= 0) {
+      boss.state3 = "spit"; boss.timer = 1.28 * speedUp;
+      boss.spitCd = 0.28 * speedUp; boss.spitCount = 0;
+    }
+  } else if (boss.state3 === "land") {
     boss.mouthOpen = Math.max(0, boss.mouthOpen - dt * 4);
     if (boss.timer <= 0) {
       boss.state3 = "croak"; boss.timer = 1.55 * speedUp;
@@ -6042,14 +6079,14 @@ function startJaguarBoss() {
   floater(boss.x, boss.y - 170, "🐆 Dona Onça! Joga ✨ quando os olhos brilharem, herói!", "#fde68a");
 }
 function jaguarVulnerable() {
-  return boss.state6 === "pause";
+  return boss.state6 === "pause" && boss.dizzy <= 0;
 }
 function hitJaguarBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
   if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
-  boss.jagT = Math.max(boss.jagT, 1.15);
+  boss.jagT = 1.15; /* sai do tonto ja no aviso do contra-ataque, sem janela extra */
   updateBatBossBar();
   sfx("firefly"); sfx("roar");
   burst(fx, fy, ["#bef264", "#fde68a", "#ffffff", "#ffd93b"], 36, 5, 0.1, ["star", "circle"]);
@@ -6150,6 +6187,7 @@ function updateJaguarBoss(dt) {
           floater(boss.x, boss.y - 190, "🐆 Rugido da Dona Onça!", "#fde68a");
         } else {
           boss.state6 = "groundWarn"; boss.jagT = 0.8;
+          floater(boss.x, boss.y - 180, "🐾 Ela vai avançar! Prepara para pular, herói!", "#fde68a");
         }
       } else {
         boss.state6 = "groundWarn";
@@ -6232,14 +6270,14 @@ function startSpiderBoss() {
   floater(boss.x, boss.y - 130, "🕷️ Aranha Gigante! Joga 🍃 na barriga exposta, herói!", "#f0abfc");
 }
 function spiderVulnerable() {
-  return boss.state7 === "exposed";
+  return boss.state7 === "exposed" && boss.dizzy <= 0;
 }
 function hitSpiderBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
   if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
-  boss.spiT = Math.max(boss.spiT, 1.1);
+  boss.spiT = 1.1; /* sai do tonto ja balançando, sem janela extra */
   updateBatBossBar();
   sfx("leafblade"); sfx("hatch");
   burst(fx, fy, ["#4ade80", "#f0abfc", "#ffffff", "#ffd93b"], 36, 5, 0.1, ["star", "circle"]);
@@ -6398,7 +6436,7 @@ function startBeeQueenBoss() {
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9150; boss.y = 285; boss.dir = -1;
-  boss.state10 = "hover"; boss.beeT = 2.1; boss.beeCycle = 0;
+  boss.state10 = "hover"; boss.beeT = 2.1; boss.beeCycle = 0; boss.counterPending = false;
   boss.beeAttack = "honey"; boss.dizzy = 0;
   if (powers.water < 3) powers.water = 3;
   setBossBarTitle("🐝 Abelha Zum-Zum 💧", "🐝 Abelha Zum-Zum — 💧 quando ela pousar na flor!");
@@ -6416,14 +6454,14 @@ function startBeeQueenBoss() {
   floater(boss.x, boss.y - 140, "🐝 Abelha Zum-Zum! Rega 💧 quando ela pousar na flor, herói!", "#fde047");
 }
 function beeQueenVulnerable() {
-  return boss.state10 === "rest";
+  return boss.state10 === "rest" && boss.dizzy <= 0;
 }
 function hitBeeQueenBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
   if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
-  boss.beeT = Math.max(boss.beeT, 1.15);
+  boss.beeT = 1.15; boss.counterPending = true; /* sai do tonto ja atacando */
   updateBatBossBar();
   sfx("splash"); sfx("bee");
   burst(fx, fy, ["#38bdf8", "#fde047", "#ffffff", "#f9a8d4"], 36, 5, 0.1, ["star", "circle"]);
@@ -6562,10 +6600,27 @@ function updateBeeQueenBoss(dt) {
         ["#f9a8d4", "#ffffff", "#fde047"], 1, 0.9, -0.02, ["star", "circle"]);
     }
     if (boss.beeT <= 0 && boss.dizzy <= 0) {
-      boss.state10 = "hover";
-      boss.beeT = Math.max(1.5, 2.1 - speedUp * 1.4);
-      sfx("bee");
-      floater(boss.x, boss.y - 140, "🐝 Ela acordou e voltou a voar, herói!", "#fde047");
+      if (boss.counterPending) {
+        /* contra-ataque: da flor direto para o aviso do ataque dela
+           (sem ficar voando em hover antes), invulneravel no aviso */
+        boss.counterPending = false;
+        boss.beeAttack = boss.beeCycle % 3 === 0 ? "honey" :
+          (boss.beeCycle % 3 === 1 ? "pollen" : "summon");
+        boss.beeCycle++;
+        boss.state10 = "attackWarn";
+        boss.beeT = Math.max(0.62, 0.92 - speedUp);
+        boss.webTargetX = pcx;
+        bossSfx("bee", true);
+        floater(boss.x, boss.y - 130,
+          boss.beeAttack === "honey" ? "🍯 Mel vindo! Olha a mira, herói!" :
+          (boss.beeAttack === "pollen" ? "🌼 Pólen vindo! Segura o espirro, herói!" :
+          "🐝 Ela vai chamar abelhinhas, herói!"), "#fde047");
+      } else {
+        boss.state10 = "hover";
+        boss.beeT = Math.max(1.5, 2.1 - speedUp * 1.4);
+        sfx("bee");
+        floater(boss.x, boss.y - 140, "🐝 Ela acordou e voltou a voar, herói!", "#fde047");
+      }
     }
   }
   /* encostar na Abelha Zum-Zum tira 1 coração, com piscadinha */
@@ -6586,7 +6641,7 @@ function startVampireBoss() {
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9150; boss.y = 285; boss.dir = -1;
-  boss.state11 = "batHover"; boss.vamT = 2.2; boss.vamCycle = 0;
+  boss.state11 = "batHover"; boss.vamT = 2.2; boss.vamCycle = 0; boss.counterPending = false;
   boss.vamAttack = "swoop"; boss.dizzy = 0;
   if (powers.garlic < 3) powers.garlic = 3;
   setBossBarTitle("🧛 Vampiro Dentão 🧄", "🧛 Vampiro Dentão — 🧄 quando ele parar na cadeirona!");
@@ -6604,14 +6659,14 @@ function startVampireBoss() {
   floater(boss.x, boss.y - 140, "🧛 Vampiro Dentão! Joga 🧄 quando ele parar na cadeirona, herói!", "#f9a8d4");
 }
 function vampireVulnerable() {
-  return boss.state11 === "throne";
+  return boss.state11 === "throne" && boss.dizzy <= 0;
 }
 function hitVampireBoss(fx, fy) {
   if (!boss.active || boss.defeated) return;
   if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
-  boss.vamT = Math.max(boss.vamT, 1.15);
+  boss.vamT = 1.15; boss.counterPending = true; /* sai do tonto ja atacando */
   updateBatBossBar();
   sfx("garlic"); sfx("vampire");
   burst(fx, fy, ["#d9f99d", "#ffffff", "#f9a8d4", "#fde68a"], 36, 5, 0.1, ["star", "circle"]);
@@ -6747,10 +6802,24 @@ function updateVampireBoss(dt) {
         ["#f9a8d4", "#ffffff"], 1, 0.8, -0.02, ["star"]);
     }
     if (boss.vamT <= 0 && boss.dizzy <= 0) {
-      boss.state11 = "batHover";
-      boss.vamT = Math.max(1.5, 2.2 - speedUp * 1.4);
-      sfx("vampire");
-      floater(boss.x, boss.y - 190, "🦇 Ele virou morcego e voltou a voar, herói!", "#f9a8d4");
+      if (boss.counterPending) {
+        /* contra-ataque: da cadeirona direto para o aviso do ataque
+           (sem voar em hover antes), invulneravel no aviso */
+        boss.counterPending = false;
+        boss.vamAttack = boss.vamCycle % 3 === 1 ? "summon" : "swoop";
+        boss.vamCycle++;
+        boss.state11 = "attackWarn";
+        boss.vamT = Math.max(0.65, 0.95 - speedUp);
+        bossSfx("vampire", true);
+        floater(boss.x, boss.y - 130,
+          boss.vamAttack === "swoop" ? "🦇 Ele vai descer voando! Desvia, herói!" :
+          "🧟 Ele vai chamar mortos-vivos, herói!", "#f9a8d4");
+      } else {
+        boss.state11 = "batHover";
+        boss.vamT = Math.max(1.5, 2.2 - speedUp * 1.4);
+        sfx("vampire");
+        floater(boss.x, boss.y - 190, "🦇 Ele virou morcego e voltou a voar, herói!", "#f9a8d4");
+      }
     }
   }
   /* encostar no Vampiro Dentão tira 1 coração, com piscadinha */
@@ -6797,7 +6866,7 @@ function startCyclopsBoss() {
   floater(boss.x, boss.y - 330, "👁️ Ciclope Olhão! O olhão dos quadros era dele, herói!", "#fde68a");
 }
 function cyclopsVulnerable() {
-  return boss.state12 === "tired";
+  return boss.state12 === "tired" && boss.dizzy <= 0;
 }
 function cyclopsEyePos() {
   return { x: boss.x, y: boss.y - 260 };
@@ -6833,7 +6902,7 @@ function hitCyclopsBoss(fx, fy) {
         ["#ffd93b", "#ff4d6d", "#4ade80", "#38bdf8", "#fff"], 28, 4.8, 0.14, ["star", "rect", "circle"]);
     }
   } else {
-    boss.state12 = "sit"; boss.cycT = 1.7;
+    boss.state12 = "sit"; boss.cycT = 1.35; /* recupera do tonto e ja avisa o ataque */
     floater(boss.x, boss.y - 330, "✨ Acertou o olhão! Faltam " + boss.hp + ", herói!", "#ffe45e");
   }
 }
@@ -7011,14 +7080,14 @@ function updateCyclopsBoss(dt) {
    ninho abrindo o bico — é aí que a fruta bomba acerta. 5 acertos
    vencem, com barra de vida e baú no ninho na vitória. */
 function eagleVulnerable() {
-  return boss.state8 === "perch" && boss.beakOpen > 0.4;
+  return boss.state8 === "perch" && boss.beakOpen > 0.4 && boss.dizzy <= 0;
 }
 function startEagleBoss() {
   if (!bossIntroSeen) { showBossIntro(startEagleBoss); return; }
   boss.active = true;
   boss.hp = boss.maxHp;
   boss.x = 9450; boss.y = 300; boss.dir = -1;
-  boss.state8 = "circle"; boss.eagT = 2.8; boss.eagCycle = 0;
+  boss.state8 = "circle"; boss.eagT = 2.8; boss.eagCycle = 0; boss.counterPending = false;
   boss.eagAngle = -Math.PI / 2; boss.dizzy = 0; boss.beakOpen = 0;
   if (powers.fruit < 3) powers.fruit = 3;
   setBossBarTitle("🦅 Águia do Alto 🍎", "🦅 Águia do Alto — 🍎 nela no ninho, de bico aberto!");
@@ -7038,7 +7107,7 @@ function hitEagleBoss(fx, fy) {
   if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
-  boss.eagT = Math.max(boss.eagT, 1.1);
+  boss.eagT = 1.1; boss.counterPending = true; /* sai do tonto ja atacando */
   updateBatBossBar();
   sfx("boom"); sfx("eagle");
   burst(fx, fy, ["#f43f5e", "#fb923c", "#fde68a", "#ffffff"], 36, 5, 0.12, ["star", "circle"]);
@@ -7195,11 +7264,29 @@ function updateEagleBoss(dt) {
       burst(boss.x + boss.dir * 62, boss.y - 58, ["#fde68a", "#ffffff"], 1, 0.9, 0.02, ["star"]);
     }
     if (boss.eagT <= 0 && boss.dizzy <= 0) {
-      boss.state8 = "circle";
-      boss.eagT = Math.max(2.0, 2.8 - speedUp * 1.8);
-      boss.eagAngle = Math.atan2((boss.y - 205) / 68, (boss.x - 9300) / 285);
-      boss.beakOpen = 0;
-      sfx("flap");
+      if (boss.counterPending) {
+        /* contra-ataque: do ninho direto para o aviso do rasante ou
+           do vento (sem voar em circulo nem pousar de novo antes) */
+        boss.counterPending = false;
+        boss.eagCycle++;
+        boss.beakOpen = 0;
+        if (boss.eagCycle % 3 === 2) {
+          boss.state8 = "windWarn"; boss.eagT = 0.8;
+          floater(boss.x, boss.y - 110, "💨 Ela vai bater as asas! Vento vindo, herói!", "#bae6fd");
+          sfx("eagle");
+        } else {
+          boss.state8 = "swoopWarn"; boss.eagT = Math.max(0.62, 0.88 - speedUp);
+          boss.eagToX = pcx; boss.eagToY = pcy;
+          floater(boss.x, boss.y - 110, "🦅 Ela vai descer rasante! Olha a sombra, herói!", "#fde68a");
+          bossSfx("eagle", true);
+        }
+      } else {
+        boss.state8 = "circle";
+        boss.eagT = Math.max(2.0, 2.8 - speedUp * 1.8);
+        boss.eagAngle = Math.atan2((boss.y - 205) / 68, (boss.x - 9300) / 285);
+        boss.beakOpen = 0;
+        sfx("flap");
+      }
     }
   }
   /* encostar na Águia do Alto tira 1 coração, com piscadinha */
@@ -7219,7 +7306,7 @@ function updateEagleBoss(dt) {
    e para cansada abanando as antenas caídas — é aí que a pedrinha
    da picareta acerta. 5 acertos vencem, baú e portão abrindo. */
 function antQueenVulnerable() {
-  return boss.state9 === "tired";
+  return boss.state9 === "tired" && boss.dizzy <= 0;
 }
 function startAntQueenBoss() {
   if (!bossIntroSeen) { showBossIntro(startAntQueenBoss); return; }
@@ -7247,7 +7334,7 @@ function hitAntQueenBoss(fx, fy) {
   if (boss.invulnT > 0) return; boss.invulnT = 1.2; /* invulneravel 1,2s piscando branco */
   boss.hp--;
   boss.dizzy = 1.35;
-  boss.antT = Math.max(boss.antT, 1.1);
+  boss.antT = 1.1; /* sai do tonto ja no aviso das pedras, sem janela extra */
   updateBatBossBar();
   sfx("pickaxe"); sfx("ant");
   burst(fx, fy, ["#e7e5e4", "#fdba74", "#fde68a", "#ffffff"], 36, 5, 0.18, ["star", "rect"]);
@@ -7387,6 +7474,7 @@ function updateAntQueenBoss(dt) {
       boss.state9 = "rocksWarn";
       boss.antT = Math.max(0.8, 1.15 - speedUp);
       sfx("ant");
+      floater(boss.x, boss.y - 220, "🐜 Ela vai mandar empurrar pedras grandes! Olha o aviso, herói!", "#fdba74");
     }
   }
   /* encostar na Formigona do Castelo tira 1 coração, com piscadinha */
@@ -7476,7 +7564,7 @@ function hitEelBoss(fx, fy) {
         ["#ffd93b", "#2dd4bf", "#38bdf8", "#ff8fab", "#fff"], 26, 4.6, 0.14, ["star", "rect", "circle"]);
     }
   } else {
-    boss.state4 = "dizzy"; boss.eelT = 1.05; boss.strikes = [];
+    boss.state4 = "dizzy"; boss.eelT = 1.35; boss.strikes = [];
     floater(boss.x, boss.y - 110, "🌊 Acertou! Faltam " + boss.hp + ", herói!", "#ffe45e");
   }
 }
@@ -7601,7 +7689,19 @@ function updateEelBoss(dt) {
       burst(boss.x + (Math.random() - 0.5) * 80, boss.y - 40, ["#ffd93b", "#ffffff"], 2, 2.2, 0.04, ["star"]);
     }
     if (boss.eelT <= 0) {
-      boss.state4 = "submerged"; boss.eelT = 1.15 * speedUp;
+      /* contra-ataque: recuperou do tonto, ja marca as faíscas e
+         descarrega os raios dela (antes ela mergulhava, voltava
+         carregando vulneravel e dava para bater sem ela atacar);
+         invulneravel no aviso e no raio, so volta ao arco depois */
+      var offs2 = [-175, 0, 175];
+      var nStrikes2 = boss.hp <= 2 ? 3 : 2;
+      boss.strikes = [];
+      for (var coi = 0; coi < nStrikes2; coi++) {
+        boss.strikes.push({ x: clamp(pcx + offs2[coi], ab.left + 30, ab.right - 30), y: centerY, hitDone: false });
+      }
+      boss.state4 = "strikeWarn"; boss.eelT = 0.72 * speedUp;
+      sfx("charge");
+      floater(pcx, centerY - 150, "⚡ Raios vindo nas faíscas! Muda de faixa, herói!", "#fde68a");
     }
   }
 }
@@ -8032,7 +8132,7 @@ function updateRiver(dt) {
     var gone = pr.t > 2.4 || pr.y > 560;
     if (!gone && boss.active && !boss.defeated) {
       var hdx = pr.x - boss.x, hdy = pr.y - boss.y;
-      var charging = boss.state4 === "arc" || boss.state4 === "strikeWarn";
+      var charging = boss.state4 === "arc"; /* no aviso dos raios ela esta invulneravel */
       if (charging && hdx * hdx + hdy * hdy < 92 * 92) {
         if (pr.kind === "net") {
           boss.dizzy = Math.max(boss.dizzy, 0.8);
@@ -9203,7 +9303,7 @@ function hitGatorBoss(fx, fy) {
     } else {
       boss.afterDizzy = "warn";
     }
-    boss.state5 = "dizzy"; boss.gatorT = 1.05;
+    boss.state5 = "dizzy"; boss.gatorT = 1.3; /* recupera e ja contra-ataca */
     floater(boss.x - 60, boss.y - 130,
       "🔱 Acertou a boca dele! Faltam " + boss.hp + ", herói!", "#ffe45e");
   }
@@ -9346,6 +9446,8 @@ function updateGatorBoss(dt) {
         summonGatorPiranhas(ab);
       } else {
         boss.state5 = "warn"; boss.gatorT = 0.95 * speedUp;
+        floater(boss.x - 60, boss.y - 130,
+          "🐊 Ele vai avançar de boca aberta! Sai da frente, herói!", "#bbf7d0");
       }
       boss.afterDizzy = null;
     }
@@ -10550,7 +10652,7 @@ function update(dt) {
         var mouth2 = frogMouthPos();
         var mdx = c.x - mouth2.x, mdy = c.y - mouth2.y;
         var bodyDx = c.x - boss.x, bodyDy = c.y - (boss.y - 70);
-        if (boss.mouthOpen > 0.45 && mdx * mdx + mdy * mdy < 92 * 92) {
+        if (boss.state3 === "croak" && boss.mouthOpen > 0.45 && mdx * mdx + mdy * mdy < 92 * 92) {
           hitFrogBoss(c.x, c.y); fireGone = true;
         } else if (boss.mouthOpen <= 0.45 && bodyDx * bodyDx + bodyDy * bodyDy < 100 * 100) {
           /* boca fechada: o jato só molha a barrigona dele */

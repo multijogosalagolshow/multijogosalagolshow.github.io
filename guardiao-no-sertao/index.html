@@ -3109,6 +3109,7 @@ function spawnBoss(isRematch) {
     state: 'enter', t: c.kind === 'calango' ? (isRematch ? 1.5 : 1.7)
       : (c.kind === 'galo' ? (isRematch ? 0.5 : 0.8) : (isRematch ? 0.7 : 1.15)), pattern: 0,
     dizzy: 0, flash: 0, flying, ph: 0, dead: false, next: null, clangT: 0,
+    invulnT: 0, powerGuard: 0,   // invulnerável 1,2s piscando após dano (ver hitBoss)
     mustAttack: false, revengeMove: null, revengeKind: null,   // apanhou: tonto curto, ataca, só depois aceita dano
     /* tatu-bola */
     holeIdx: 1, riseP: 0, emerge: 0, powerAlt: false, armored: false, dustX: TATU_HOLES[1],
@@ -3223,8 +3224,10 @@ function bossAttackDone() {
 }
 function hitBoss(dmg, lasso, source) {
   if (!boss || boss.dead || boss.state === 'enter') return false;
-  if (boss.invulnT > 0) return false; /* invulneravel 1,2s piscando branco */
+  /* trava do contra-ataque primeiro: clang + etiquetinha mesmo durante
+     o 1,2s invulnerável piscando, para o herói ver que tem que esperar */
   if (bossGuarded()) { bossGuardClang(); return false; }
+  if (boss.invulnT > 0) return false; /* invulneravel 1,2s piscando branco */
   /* Cangaceiro Mira-Boa: o duelo é nos alvos — bater nele direto não adianta */
   if (boss.kind === 'cangaceiro' && source !== 'target') {
     bossClang('🎯 Acerte os alvos!');
