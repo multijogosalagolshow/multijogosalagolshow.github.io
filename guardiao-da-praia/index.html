@@ -1567,7 +1567,7 @@ document.querySelectorAll('.pad-btn').forEach(function(btn){
 var keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',ArrowDown:'down',KeyS:'down',Space:'jump',KeyZ:'punch',KeyX:'sandal',KeyC:'power'};
 window.addEventListener('keydown',function(e){if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='SELECT'))return;if((storyOpen||bossIntroOpen)&&(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space')){e.preventDefault();if(bossIntroOpen)dismissBossIntro();else dismissStory();return;}var k=keyMap[e.code];if(!k)return;e.preventDefault();ensureAudio();if(!keys[k]&&!e.repeat)pressed[k]=true;keys[k]=true;});
 window.addEventListener('keyup',function(e){var k=keyMap[e.code];if(k)keys[k]=false;});
-document.getElementById('soundBtn').addEventListener('click',function(){soundOn=!soundOn;this.textContent=soundOn?'♪ Som ✓':'♪ Som ✕';musicKey='';if(soundOn){ensureAudio();sfx('coin');}});
+document.getElementById('soundBtn').addEventListener('click',function(){soundOn=!soundOn;this.textContent=soundOn?'♪ Som ✓':'♪ Som ✕';musicKey='';if(!soundOn&&typeof stopIntroAudio==='function')stopIntroAudio();if(soundOn){ensureAudio();if(typeof state!=='undefined'&&state==='intro'&&typeof startIntroAudioScene==='function')startIntroAudioScene();else sfx('coin');}});
 document.getElementById('restartBtn').addEventListener('click',function(){if(state!=='menu')startLevel(levelIdx);});
 function goMenu(){if(typeof savePendingPhaseRecord==='function')savePendingPhaseRecord(true);menuRankPhase=levelIdx;state='menu';camY=0;bossActive=false;specialSuit=false;suitShowT=0;storyOpen=false;pendingStartToast=null;bossIntroOpen=false;pendingBossToast=null;document.getElementById('storyOverlay').classList.remove('show');document.getElementById('bossIntroOverlay').classList.remove('show');document.getElementById('winOverlay').classList.remove('show');document.getElementById('loseOverlay').classList.remove('show');document.getElementById('menu').classList.add('show');document.body.classList.add('in-menu');document.getElementById('bossPanel').style.display='none';setFightHint(false);}
 document.getElementById('menuBtn').addEventListener('click',goMenu);
@@ -10271,6 +10271,110 @@ function loop(ts){
 var introScene=0,introT=0,introDone=false;
 var INTRO_DUR=[3.6,3.6,4.0,4.2];
 var INTRO_CAP=['Era só mais um dia na praia...','Até que algo caiu do céu...','Os bichos se transformaram e atacaram o povo!','O GUARDIÃO — Capítulo 1: Praia'];
+/* ===== Som da abertura (pedido do Alair) =====
+   Gerado no próprio jogo, sem arquivo externo, no mesmo padrão da
+   música das fases. Só começa depois da primeira interação do
+   jogador (o navegador exige); o botão ♪ Som desliga e o Pular
+   corta o som na hora. Cada cena tem o seu clima:
+   1 rede e coco: praia calma com mar ao fundo;
+   2 queda do céu: assobio, splash e tom grave de tensão;
+   3 bichos atacando: música tensa e rápida com agitação;
+   4 frase do herói: fanfarra curta fechando no título. */
+var introAudioUnlocked=false,introAudioGain=null,introAudioSources=[],introAudioScene=-1;
+function stopIntroAudio(){
+ introAudioScene=-1;
+ if(!audioCtx||!introAudioGain){introAudioSources=[];return;}
+ var g=introAudioGain,srcs=introAudioSources,t=audioCtx.currentTime;
+ introAudioGain=null;introAudioSources=[];
+ try{g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);
+  g.gain.exponentialRampToValueAtTime(.0001,t+.09);}catch(e){}
+ srcs.forEach(function(src){try{src.stop(t+.12);}catch(e){}});
+ setTimeout(function(){try{g.disconnect();}catch(e){}},220);
+}
+function introTone(freq,at,dur,type,vol,slideTo,offset){
+ if(at+dur<=offset)return;
+ var start=Math.max(at,offset),trim=start-at;
+ var t=audioCtx.currentTime+(start-offset),o=audioCtx.createOscillator(),g=audioCtx.createGain();
+ o.type=type||'triangle';
+ if(slideTo&&trim>0){var f0=freq*Math.pow(slideTo/freq,trim/dur);o.frequency.setValueAtTime(f0,t);}
+ else o.frequency.setValueAtTime(freq,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t+(dur-trim));
+ g.gain.setValueAtTime(.0001,t);
+ g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.03,(dur-trim)/3));
+ g.gain.exponentialRampToValueAtTime(.0001,t+(dur-trim));
+ o.connect(g);g.connect(introAudioGain);
+ o.start(t);o.stop(t+(dur-trim)+.03);introAudioSources.push(o);
+}
+function introNoise(at,dur,vol,fType,f0,f1,offset){
+ if(at+dur<=offset)return;
+ var start=Math.max(at,offset),trim=start-at,len=Math.max(.05,dur-trim);
+ var t=audioCtx.currentTime+(start-offset);
+ var buf=audioCtx.createBuffer(1,Math.max(1,Math.floor(audioCtx.sampleRate*len)),audioCtx.sampleRate);
+ var d=buf.getChannelData(0);
+ for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ var src=audioCtx.createBufferSource();src.buffer=buf;
+ var flt=audioCtx.createBiquadFilter();flt.type=fType||'lowpass';flt.Q.value=.8;
+ flt.frequency.setValueAtTime(f0||500,t);
+ if(f1)flt.frequency.exponentialRampToValueAtTime(f1,t+len);
+ var g=audioCtx.createGain();
+ g.gain.setValueAtTime(.0001,t);
+ g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.35,len/3));
+ g.gain.exponentialRampToValueAtTime(.0001,t+len);
+ src.connect(flt);flt.connect(g);g.connect(introAudioGain);
+ src.start(t);src.stop(t+len+.03);introAudioSources.push(src);
+}
+function startIntroAudioScene(){
+ if(!introAudioUnlocked||!soundOn||introDone||state!=='intro')return;
+ ensureAudio();if(!audioCtx)return;
+ stopIntroAudio();
+ introAudioScene=introScene;
+ introAudioGain=audioCtx.createGain();introAudioGain.gain.value=.9;
+ introAudioGain.connect(audioCtx.destination);
+ var off=introT,sc=introScene;
+ function T(f,at,dur,type,vol,slide){introTone(f,at,dur,type,vol,slide,off);}
+ function N(at,dur,vol,type,f0,f1){introNoise(at,dur,vol,type,f0,f1,off);}
+ if(sc===0){
+  /* mar ao fundo + violãozinho calmo */
+  N(0,3.6,.028,'lowpass',420,760);
+  N(1.7,1.9,.02,'lowpass',760,420);
+  [261.63,329.63,392,329.63,440,392,329.63,293.66].forEach(function(f,i){
+   T(f,.12+i*.43,.5,'triangle',.04);});
+  T(130.81,.12,1.5,'sine',.035);T(196,1.84,1.5,'sine',.032);
+ }else if(sc===1){
+  /* a calma quebra: assobio da queda, splash e tensão grave */
+  T(261.63,0,.5,'triangle',.03);T(329.63,.35,.45,'triangle',.026);
+  T(1900,.25,1.85,'sine',.045,280);
+  T(1500,.55,1.55,'triangle',.02,240);
+  N(2.08,.85,.09,'bandpass',900,300);
+  T(520,2.1,.5,'sine',.05,130);
+  T(65.41,2.15,1.45,'sawtooth',.045,49);
+  T(98,2.5,1.1,'triangle',.04,73.42);
+ }else if(sc===2){
+  /* tensão rápida + agitação dos bichos, sem bagunça */
+  var bass=[110,110,130.81,110,110,110,146.83,98];
+  bass.forEach(function(f,i){T(f,i*.5,.42,'sawtooth',.03);});
+  [440,523.25,440,659.25,587.33,523.25,440,392].forEach(function(f,i){
+   T(f,.12+i*.5,.3,'square',.014);});
+  T(1568,.35,.16,'sine',.03,2093);T(1568,.62,.16,'sine',.026,2093);
+  T(1319,2.25,.15,'sine',.028,1760);T(1319,2.5,.15,'sine',.024,1760);
+  N(1.15,.12,.035,'highpass',1800,2600);N(1.38,.12,.03,'highpass',1800,2600);
+  T(880,3.15,.22,'sawtooth',.022,1320);
+ }else{
+  /* fanfarra do herói, fechando no título */
+  [523.25,659.25,783.99,1046.5].forEach(function(f,i){
+   T(f,.08+i*.2,.55,'triangle',.055);T(f/2,.08+i*.2,.55,'sine',.035);});
+  T(783.99,1.05,.8,'triangle',.045);T(659.25,1.05,.8,'triangle',.035);
+  [523.25,659.25,783.99,1046.5].forEach(function(f){
+   T(f,2.2,1.7,'triangle',.05);});
+  T(261.63,2.2,1.8,'sine',.045);
+  T(1567.98,2.35,.5,'sine',.025);T(2093,2.6,.6,'sine',.02);
+ }
+}
+function unlockIntroAudio(){
+ if(introAudioUnlocked||introDone||state!=='intro')return;
+ introAudioUnlocked=true;ensureAudio();startIntroAudioScene();
+}
+
 function introUI(){
  var cap=document.getElementById('introCaption'),dots=document.getElementById('introDots'),play=document.getElementById('introPlay');
  if(cap){cap.textContent=INTRO_CAP[introScene];cap.style.display=(introScene===3)?'none':'block';}
@@ -10278,19 +10382,19 @@ function introUI(){
  if(play)play.style.display=(introScene===3&&introT>2.2)?'block':'none';
 }
 function endIntro(){
- if(introDone)return;introDone=true;state='menu';
+ if(introDone)return;introDone=true;stopIntroAudio();state='menu';
  var ov=document.getElementById('introOverlay');if(ov)ov.style.display='none';
  document.body.classList.remove('in-intro');document.body.classList.add('in-menu');
  document.getElementById('menu').classList.add('show');
 }
 function introAdvance(){
  if(introDone)return;
- if(introScene<3){introScene++;introT=0;introUI();}
+ if(introScene<3){introScene++;introT=0;introUI();startIntroAudioScene();}
  else endIntro();
 }
 function updateIntro(dt){
  introT+=dt;
- if(introScene<3&&introT>=INTRO_DUR[introScene]){introScene++;introT=0;introUI();}
+ if(introScene<3&&introT>=INTRO_DUR[introScene]){introScene++;introT=0;introUI();startIntroAudioScene();}
  else if(introScene===3)introUI();
 }
 function introBeach(sunP,dark,bare){
@@ -10677,13 +10781,14 @@ function drawIntroScene(){
  document.getElementById('stage').addEventListener('pointerdown',function(e){
   if(state!=='intro'||introDone)return;
   if(e.target&&e.target.closest&&e.target.closest('#introSkip,#introPlay'))return;
+  if(!introAudioUnlocked){unlockIntroAudio();return;}
   introAdvance();
  });
  window.addEventListener('keydown',function(e){
   if(state!=='intro'||introDone)return;
   if(e.code==='Escape'){e.preventDefault();endIntro();}
   else if(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space'||e.code==='KeyZ'||e.code==='KeyX'||e.code==='KeyC'){
-   e.preventDefault();introAdvance();}
+   e.preventDefault();if(!introAudioUnlocked){unlockIntroAudio();return;}introAdvance();}
  },true);
  /* atalho de teste ?fase=N pula a abertura direto para a fase */
  try{var iq=new URLSearchParams(window.location.search);if(iq.get('fase'))endIntro();else if(iq.get('intro')){introScene=Math.max(0,Math.min(3,parseInt(iq.get('intro'),10)-1));introT=parseFloat(iq.get('t')||'1.2');introUI();}}catch(e){}
