@@ -300,7 +300,7 @@ var LEVELS=[
 {name:"Picolé Gigante",icon:"🍦",boss:"Picolé Gigante",bossKind:"picole",mode:"terra",power:"🏓",powerName:"Bolinha",enemies:["caranguejo"],sky:["#2f9be8","#fde6a8"],sea:"#38bdf8",ground:"#f6d78a",ground2:"#d9a441",accent:"#ec4899",decor:"picole",notes:[1047,1319,1568,2093],atk:[1800,1500]},
 {name:"Cachorrinho e os Guarda-sóis",icon:"🐶",boss:"Cachorro Grande",bossKind:"cachorrao",mode:"terra",power:"🦴",powerName:"Ossinho",enemies:["tartaruga","caranguejo","papagaio","cachorrinho","gaivota"],sky:["#06a8e8","#b8ecff"],sea:"#0891c7",ground:"#f6d78a",ground2:"#d9a441",accent:"#2563eb",decor:"chuva",notes:[196,147,196,98],atk:[220,160]},
 {name:"Navio Pirata",icon:"🏴‍☠️",boss:"Capitão Macaco",bossKind:"macaco",mode:"terra",power:"🥥",powerName:"Coco",enemies:["macaquinho","caranguejo"],sky:["#0ea5e9","#fde68a"],sea:"#0d9488",ground:"#f2cf7e",ground2:"#b45309",accent:"#b45309",decor:"pirata",accessory:"bandana",notes:[330,392,330,523],atk:[600,450]},
-{name:"Castelo de Areia Gigante",icon:"🏰",boss:"Eremita Casca-Dura",bossKind:"eremita",mode:"subida",power:"🐚",powerName:"Concha",enemies:["gaivota","peixinho"],sky:["#079be8","#b8ecff"],sea:"#06b6d4",ground:"#f5d08a",ground2:"#c98f2e",accent:"#db2777",decor:"castelo",accessory:"concha",notes:[392,330,262,392],atk:[220,180]},
+{name:"Castelo de Areia Gigante",icon:"🏰",boss:"Eremita Casca-Dura",bossKind:"eremita",mode:"subida",power:"🐚",powerName:"Concha",enemies:["lagartixa","siri","peixinho"],sky:["#079be8","#b8ecff"],sea:"#06b6d4",ground:"#f5d08a",ground2:"#c98f2e",accent:"#db2777",decor:"castelo",accessory:"concha",notes:[392,330,262,392],atk:[220,180]},
 {name:"Jet Ski",icon:"🚤",boss:"Água-viva Choquinho",bossKind:"aguaviva",mode:"veiculo",power:"🔱",powerName:"Arpão",enemies:["pedra","peixinho"],sky:["#0284c7","#8fe3f7"],sea:"#0369a1",ground:"#0284c7",ground2:"#075985",accent:"#e11d48",decor:"jetski",vehicle:"jetski",notes:[523,659,880,659],atk:[1100,1500]},
 {name:"Mergulho e Tartaruguinhas",icon:"🐢",boss:"Polvo Abraçador",bossKind:"polvo",mode:"agua",power:"🔱",powerName:"Arpão",enemies:["lixo","peixinho"],sky:["#075985","#0ea5e9"],sea:"#075985",ground:"#e7c98a",ground2:"#a98a4b",accent:"#7c3aed",decor:"fundo",accessory:"mergulho",notes:[262,330,262,196],atk:[400,300]},
 {name:"Golfinho e Peixe-boi",icon:"🐬",boss:"Peixe-boi Gigante",bossKind:"peixeboi",mode:"veiculo",power:"🔱",powerName:"Arpão",enemies:[],sky:["#38bdf8","#fef9c3"],sea:"#0284c7",ground:"#0ea5e9",ground2:"#0369a1",accent:"#0891b2",decor:"maraberto",vehicle:"barco",notes:[392,523,659,784],atk:[180,130]},
@@ -403,7 +403,7 @@ function bossSound(l,attack){if(!soundOn)return;ensureAudio();if(!audioCtx)retur
 var state='menu',levelIdx=0,lvl=LEVELS[0],time=0,camX=0,camY=0,shake=0;
 var CASTLE_ARENA_Y=-4044,CASTLE_MID_Y=-1740; /* Fase 6: topo e meio do castelo */
 var player,enemies=[],pickups=[],blocks=[],platforms=[],shots=[],eshots=[],particles=[],floaters=[];
-var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false,pinkShieldHint=false,hermitShieldHint=false,parrotHint=false,dogEnemyHint=false;
+var f9=null;var boss=null,bossActive=false,diedAtBoss=false,checkpointX=120,checkpointOn=false,shells=0,stars=0,powerAmmo=4,toastTimer=0,winTimer=-1,arenaPowerTimer=0,helperTimer=0,turtleHint=false,mudHint=false,coalHint=false,pinkHint=false,pinkShieldHint=false,hermitShieldHint=false,parrotHint=false,dogEnemyHint=false,lagartixaHint=false,siriHint=false;
 var dog=null,umbrellasGot=0,dogHint=false,score=0,recordSaved=false,lastRecordId=0;
 var coinsTotal=0,coinsGot=0,allCoins=false,coinsBonusLevels={};
 var heartBonus=false,heartBonusLevels={};
@@ -585,7 +585,7 @@ document.getElementById('bossIntroOverlay').addEventListener('pointerdown',funct
 function startLevel(idx){
  if(typeof savePendingPhaseRecord==='function')savePendingPhaseRecord(true); /* recorde da fase pendente entra com o nome da caixinha ao avançar/rejogar */
  levelIdx=idx;lvl=LEVELS[idx];WORLD_W=LEVEL_W[idx];ensureAudio();var rand=rng(1234+idx*777);
- shells=0;stars=0;powerAmmo=4;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;pinkShieldHint=false;hermitShieldHint=false;parrotHint=false;dogEnemyHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
+ shells=0;stars=0;powerAmmo=4;suitShowT=0;checkpointX=120;checkpointOn=false;boss=null;bossActive=false;diedAtBoss=false;winTimer=-1;bossIntroSeen=false;bossIntroOpen=false;pendingBossToast=null;document.getElementById('bossIntroOverlay').classList.remove('show');turtleHint=false;mudHint=false;coalHint=false;pinkHint=false;pinkShieldHint=false;hermitShieldHint=false;parrotHint=false;dogEnemyHint=false;lagartixaHint=false;siriHint=false;umbrellasGot=0;dog=null;dogHint=false;score=0;recordSaved=false;lastRecordId=0;
  shots=[];eshots=[];particles=[];floaters=[];helperTimer=2;puddleHint=false;lastEnemyShotAt=-9;
  player={x:120,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,comboT:0,sandalCd:0,sandalT:0,powerCd:0,waterT:0,harpoonT:0,walkT:0,mudT:0,sandT:0,gooT:0,stompT:0,inPuddle:false,splashT:0,flyT:FLY_MAX,flying:false,gliding:false,wasFlying:false,flyBaseY:GROUND_Y-64};
  platforms=[];pickups=[];blocks=[];enemies=[];
@@ -847,15 +847,17 @@ function startLevel(idx){
     blocks.push({x:stepX,y:bpl.y-54,w:54,h:54,broken:false,bump:0,kind:'question'});
     if(bi3===20)blocks.push({x:clamp(outsideRight?stepX+62:stepX-62,45,855),y:bpl.y-54,w:54,h:54,broken:false,bump:0,kind:'stone'});
   });
-  /* regra do Alair: caranguejo ROSA sempre no CHÃO, nunca em
-     plataforma. A espiral do castelo não tem chão de verdade ao
-     longo da subida (só a areia da base e a arena do topo), então
-     cada rosa ganha um PATAMAR largo de areia do castelo — piso de
-     areia firme, bem mais largo que o degrau da espiral — na altura
-     onde ele já ficava, com o rosa numa ponta do piso e a rota da
-     espiral (degrau de chegada e degrau seguinte) livre do outro
-     lado, sem travar a subida. São os mesmos 6 rosas, espaçados
-     pela subida, soltando areia com aviso como antes */
+  /* EXCEÇÃO do Alair SÓ na Fase 6 ("nessa fase o rosa pode ficar
+     na plataforma pois aqui só tem isso"): a fase é a subida em
+     espiral, feita de plataformas/patamares, então aqui o rosa
+     fica no PATAMAR largo de areia do castelo (700px, piso firme
+     bem mais largo que o degrau da espiral). Conferido um a um:
+     cada rosa fica numa ponta do patamar, alcançável a pé pelo
+     próprio patamar para o combo de 3 socos, com centenas de px
+     livres no meio para lutar sem cair, rota da espiral livre e
+     areia com o mesmo aviso de sempre — por isso os 6 ficam como
+     estão. Nas outras fases a regra geral continua valendo:
+     rosa sempre no CHÃO, nunca em plataforma */
   [[4,720],[10,160],[16,160],[28,720],[34,160],[40,160]].forEach(function(spec3,k3){
     var epl=platforms[spec3[0]],ebx=spec3[1];
     platforms.push({x:120,y:epl.y,w:700,h:20,sandFloor:true});
@@ -863,11 +865,40 @@ function startLevel(idx){
       t:k3*1.9,shootT:1.4+k3*.25,warn:0,alive:true,gray:false,pink:true,rot:0,leap:0,face:-1,
       floorY:epl.y,floorX1:120,floorX2:820,patrol:34});
   });
-  [7,13,19,25,31,37,42].forEach(function(pi3,k4){
-    var ppl=platforms[pi3];
-    enemies.push({x:ppl.x+ppl.w/2-23,y:ppl.y-170,w:46,h:40,type:'gaivota',hp:1,
-      baseX:ppl.x+ppl.w/2-23,baseY:ppl.y-170,t:k4*2.2,shootT:1.8+k4*.5,warn:0,
-      alive:true,rot:0,leap:0,face:-1});
+  /* Fase 6 sem gaivota (pedido do Alair): saíram as 7 gaivotas da
+     subida e entraram 4 LAGARTIXAS disfarçadas na areia dos
+     patamares largos (degraus 4, 16, 28 e 40, um a cada 12) e 3
+     SIRIS AZUIS rápidos nos patamares do meio (10, 22 do
+     checkpoint e 34) — total da fase igual ao de antes (16).
+     Cada um fica no lado oposto do patamar em relação ao rosa
+     (ou ao eremitinha, no checkpoint), a centenas de px dele,
+     sem juntar com outro inimigo no mesmo ponto e sem fechar a
+     rota da espiral: dá para passar, pular por cima ou encarar.
+     Lagartixa: escondida só com olhinhos e pontinha do rabo na
+     areia do patamar; herói perto -> areia treme com "!" por
+     0,55s -> bote curto em arco -> pousa no patamar -> volta
+     correndo para o esconderijo. Um golpe só derruba (pisão,
+     soco, sandalhada mirando nela escondida ou poder).
+     Siri azul (no checkpoint ele fica no meio do patamar,
+     longe do eremitinha da ponta para nenhum dos dois sumir):
+     corre rápido de lado no trecho dele do patamar,
+     pinças levantadas e casca espinhuda que FURA no pisão
+     (tira coração, igual ao rosa/eremitinha); aguenta 2 golpes
+     e cai com sandalhada mirando, poder ou soco no tempo certo
+     (o 1º golpe trinca e deixa tonto, como o cinza) */
+  [[4,235],[16,705],[28,235],[40,705]].forEach(function(specL,kL){
+    var lpl=platforms[specL[0]],lcx=specL[1];
+    enemies.push({x:lcx-28,y:lpl.y-36,w:56,h:36,type:'lagartixa',hp:1,
+      baseX:lcx-28,baseY:lpl.y-36,homeX:lcx-28,homeCx:lcx,t:kL*2.3,shootT:999,warn:0,
+      alive:true,rot:0,leap:0,face:lcx<470?1:-1,state:'hidden',stateT:0,cool:0,
+      floorY:lpl.y,floorX1:120,floorX2:820});
+  });
+  [[10,620,62],[22,395,55],[34,620,62]].forEach(function(specS,kS){
+    var spl=platforms[specS[0]],scx=specS[1];
+    enemies.push({x:scx-27,y:spl.y-42,w:54,h:42,type:'siri',hp:2,
+      baseX:scx-27,baseY:spl.y-42,t:kS*1.9,shootT:999,warn:0,
+      alive:true,rot:0,leap:0,face:kS%2?1:-1,dir:kS%2?1:-1,state:'run',stateT:0,
+      floorY:spl.y,floorX1:120,floorX2:820,patrol:specS[2]});
   });
   [185,745].forEach(function(fx3,fi3){
     enemies.push({x:fx3,y:GROUND_Y-36,w:46,h:40,type:'peixinho',hp:1,baseX:fx3,
@@ -1117,7 +1148,8 @@ function startLevel(idx){
     chão. Conferência do capítulo: caranguejo cinza já fica em
     plataforma/pedra (Fases 2 e 3), macaquinho já joga coco do alto da
     verga do mastro (Fase 5, com plataforma estratégica antes dele para
-    alcançar), gaivota joga voando (Fases 1, 6 e 12), peixinho joga da
+    alcançar), gaivota joga voando (Fases 1 e 12; na Fase 6 ela saiu e
+    entraram lagartixa escondida e siri azul nos patamares), peixinho joga da
     água (Fases 2, 6, 7 e 8) e nuvemzinha/gaivota são do voo da pipa
     (Fase 10); caranguejo rosa joga areia mas continua SEMPRE no chão
     (regra específica do combo de soco) e eremitinha continua no chão.
@@ -1739,7 +1771,7 @@ function damageEnemy(e,viaStomp,source){
     morre no 3º soco. O caranguejo
     preto mantém a regra dele (tonto invulnerável entre golpes),
     por isso a janela dele é maior. */
- if(source==='punch'){
+ if(source==='punch'&&e.type!=='lagartixa'){ /* lagartixa cai com UM soco só: o desafio dela é o susto, não a vida (sem segurar no combo) */
    if(!(e.comboWindowT>0))e.comboHits=0;
    e.comboHits=(e.comboHits||0)+1;
    e.comboWindowT=e.type==='carvaozinho'?2:0.85;
@@ -1757,7 +1789,7 @@ function damageEnemy(e,viaStomp,source){
     Fase 12 (3 golpes): cada golpe trinca a casca e deixa ele tonto
     e invulnerável rapidinho; só o último mata e ele some */
    e.cracked=true;e.dizzyT=1.15;e.warn=0;e.shootT=Math.max(e.shootT||0,1.95);
-   burst(e.x+23,e.y+16,e.type==='carvaozinho'?'#f97316':'#9ca3af',14);burst(e.x+23,e.y+16,e.type==='carvaozinho'?'#facc15':'#e5e7eb',8);
+   burst(e.x+23,e.y+16,e.type==='carvaozinho'?'#f97316':(e.type==='siri'?'#38bdf8':'#9ca3af'),14);burst(e.x+23,e.y+16,e.type==='carvaozinho'?'#facc15':(e.type==='siri'?'#bae6fd':'#e5e7eb'),8);
    floater(e.x+23,e.y-20,e.hp===1?'💫 trincou! Mais 1 golpe!':'💫 trincou! Mais '+e.hp+' golpes!');
    sfx('stone');sfx('turtleDizzy');shake=Math.max(shake,2.4);return;
  }
@@ -1769,6 +1801,8 @@ function damageEnemy(e,viaStomp,source){
    else if(e.type==='caranguejo'||e.type==='carvaozinho'){burst(e.x+23,e.y+26,e.type==='carvaozinho'?'#f97316':(e.gray?'#9ca3af':'#fca5a5'),16);floater(e.x+23,e.y-14,'💫🦀 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='papagaio'){burst(e.x+23,e.y+22,'#22c55e',14);burst(e.x+23,e.y+22,'#facc15',9);burst(e.x+23,e.y+22,'#38bdf8',8);floater(e.x+23,e.y-14,'💫🦜 🐚+2');sfx('turtleDizzy');}
    else if(e.type==='cachorrinho'){burst(e.x+27,e.y+24,'#d6a05a',14);burst(e.x+27,e.y+24,'#ffffff',7);floater(e.x+27,e.y-14,'💫🐶 🐚+2');sfx('yip');}
+   else if(e.type==='lagartixa'){burst(e.x+28,e.y+22,'#84cc16',14);burst(e.x+28,e.y+26,'#e7c98a',10);floater(e.x+28,e.y-14,'💫🦎 🐚+2');sfx('turtleDizzy');}
+   else if(e.type==='siri'){burst(e.x+27,e.y+24,'#0284c7',16);burst(e.x+27,e.y+24,'#bae6fd',9);floater(e.x+27,e.y-14,'💫🦀💙 🐚+2');sfx('turtleDizzy');}
    else floater(e.x+23,e.y-8,'🐚 +2');
    updateHUD();}
 }
@@ -2279,12 +2313,12 @@ function update(dt){
      e.dizzyT-=dt;e.warn=0;
      e.x+=stepKnockback(e,dt);clampKnockbackPos(e); /* empurrão do gancho desliza mesmo tonto */
      if(e.onPlatform)e.y=e.onPlatform.y-e.h;
-     else if(e.type==='caranguejo'||e.type==='eremitinha')
+     else if(e.type==='caranguejo'||e.type==='eremitinha'||e.type==='siri'||e.type==='lagartixa')
        e.y=(e.floorY!==undefined?e.floorY:groundYAt(e.x+e.w/2))-e.h;
      if(overlap(p,e)&&p.vy>110&&p.y+p.h-e.y<36){
-       if(((e.type==='caranguejo'&&e.pink)||e.type==='eremitinha')&&!specialSuit){ /* pisão no inimigo de escudo tonto: fura igual, não mata nem fura o escudo */
+       if((((e.type==='caranguejo'&&e.pink)||e.type==='eremitinha')||e.type==='siri')&&!specialSuit){ /* pisão no inimigo de escudo tonto (e no siri espinhudo): fura igual, não mata nem fura o escudo */
          hurtPlayer(e.x+e.w/2);p.vy=Math.min(p.vy,-320);
-         if(!e.ricT||time-e.ricT>.5){e.ricT=time;floater(e.x+e.w/2,e.y-18,(e.type==='eremitinha'?'🐚':'🦀')+' só no soco! 🥊');}}
+         if(!e.ricT||time-e.ricT>.5){e.ricT=time;floater(e.x+e.w/2,e.y-18,e.type==='siri'?'🦀💙 fura! Não pisa!':((e.type==='eremitinha'?'🐚':'🦀')+' só no soco! 🥊'));}}
        else{damageEnemy(e,true);stompBounce(e);}}
      return;
    }
@@ -2302,6 +2336,87 @@ function update(dt){
    else if(e.type==='eremitinha'){ /* eremitinha anda devagarinho no chão (areia ou patamar do castelo), concha-escudo nas costas */
      e.x=e.baseX+Math.sin(e.t*.95)*(e.patrol||45);
      e.y=(e.floorY!==undefined?e.floorY:groundYAt(e.x+26))-44-Math.abs(Math.sin(e.t*4.2))*2.5;}
+   else if(e.type==='lagartixa'){
+     /* LAGARTIXA disfarçada no patamar: escondida na areia (só
+        olhinhos e pontinha do rabo), areia tremendo com "!" de
+        aviso justo (0,55s), bote curto em arco até onde o herói
+        está (no máximo 150px do esconderijo, pousando assentada
+        no patamar), respiro exposta e volta correndo para se
+        esconder de novo. Encostar nela escondida/avisando não
+        tira coração: o perigo é o bote */
+     e.cool=Math.max(0,(e.cool||0)-dt);
+     var lcx2=e.homeCx,heroCx=p.x+19;
+     if(e.state==='hidden'){
+       e.x=e.homeX;e.y=e.floorY-e.h;e.warn=0;
+       e.face=heroCx>=lcx2?1:-1;
+       if(e.cool<=0&&winTimer<0&&!bossActive&&Math.abs(heroCx-lcx2)<245&&Math.abs((p.y+p.h)-e.floorY)<72){
+         e.state='warn';e.stateT=.55;e.warn=.55;sfx('dig');
+         burst(lcx2,e.floorY-4,'#e7c98a',9);burst(lcx2,e.floorY-8,'#fff3d6',6);
+         if(!lagartixaHint){lagartixaHint=true;
+           toast('🦎 Lagartixa escondida na areia do castelo! A areia treme com “!” antes do bote — desvie ou derrube com um golpe só: pisão, soco, sandalhada ou poder!',3);}
+       }
+     }else if(e.state==='warn'){
+       e.stateT-=dt;e.warn=Math.max(0,e.stateT);
+       e.x=e.homeX+Math.sin(time*54+e.t)*2.2;e.y=e.floorY-e.h;
+       e.face=heroCx>=lcx2?1:-1;
+       if(Math.random()<.8)particles.push({x:lcx2+(Math.random()-.5)*58,y:e.floorY-3,
+         vx:(Math.random()-.5)*90,vy:-(45+Math.random()*85),life:.42,
+         color:Math.random()<.5?'#e7c98a':'#fff3d6',r:2.4+Math.random()*2.6});
+       if(e.stateT<=0){
+         e.state='lunge';e.stateT=.48;e.warn=.3;
+         e.sx=e.homeX;e.sy=e.floorY-e.h;
+         var ltx=clamp(heroCx,lcx2-150,lcx2+150);
+         ltx=clamp(ltx,152,788);e.ex=ltx-e.w/2;e.ey=e.floorY-e.h;
+         e.face=e.ex>=e.sx?1:-1;sfx('fly');
+         burst(lcx2,e.floorY-4,'#e7c98a',12);
+       }
+     }else if(e.state==='lunge'){
+       e.stateT-=dt;e.warn=.3;
+       var lpr=1-Math.max(0,e.stateT)/.48;
+       e.x=e.sx+(e.ex-e.sx)*lpr;
+       e.y=e.ey-Math.sin(lpr*Math.PI)*58;
+       if(e.stateT<=0){e.state='rest';e.stateT=.55;e.warn=0;e.x=e.ex;e.y=e.floorY-e.h;
+         sfx('dig');burst(e.x+e.w/2,e.floorY-4,'#e7c98a',10);}
+     }else if(e.state==='rest'){
+       e.stateT-=dt;e.warn=0;e.x=e.ex;e.y=e.floorY-e.h;
+       e.face=heroCx>=e.x+e.w/2?1:-1;
+       if(e.stateT<=0){e.state='return';e.stateT=.7;e.sx=e.x;
+         e.face=e.homeX>=e.x?1:-1;}
+     }else{ /* return: corre de volta e se enterra no esconderijo */
+       e.stateT-=dt;e.warn=0;
+       var rpr=1-Math.max(0,e.stateT)/.7;
+       e.x=e.sx+(e.homeX-e.sx)*rpr;
+       e.y=e.floorY-e.h-Math.sin(rpr*Math.PI)*12;
+       if(Math.random()<.6)particles.push({x:e.x+e.w/2-e.face*24,y:e.floorY-3,
+         vx:-e.face*(40+Math.random()*70),vy:-(35+Math.random()*60),life:.4,
+         color:'#e7c98a',r:2.2+Math.random()*2.4});
+       if(e.stateT<=0){e.state='hidden';e.cool=1.1;e.x=e.homeX;e.y=e.floorY-e.h;
+         burst(lcx2,e.floorY-4,'#e7c98a',8);}
+     }
+   }
+   else if(e.type==='siri'){
+     /* SIRI AZUL rápido: corre de lado no trecho dele do patamar
+        (205px/s, pausa curtinha nas pontas com as pinças
+        levantadas), sem sair do patamar nem invadir o rosa/
+        eremitinha do outro lado. Casca espinhuda fura no pisão;
+        2 golpes para cair (o 1º trinca e deixa tonto) */
+     if(e.state==='pause'){
+       e.stateT-=dt;
+       if(e.stateT<=0)e.state='run';
+     }else{
+       e.x+=e.dir*205*dt;
+       if(e.x<e.baseX-(e.patrol||62)){e.x=e.baseX-(e.patrol||62);e.dir=1;e.state='pause';e.stateT=.3;}
+       if(e.x>e.baseX+(e.patrol||62)){e.x=e.baseX+(e.patrol||62);e.dir=-1;e.state='pause';e.stateT=.3;}
+       if(Math.random()<.55)particles.push({x:e.x+27-e.dir*26,y:e.floorY-3,
+         vx:-e.dir*(45+Math.random()*80),vy:-(35+Math.random()*70),life:.4,
+         color:Math.random()<.5?'#e7c98a':'#bae6fd',r:2.2+Math.random()*2.4});
+     }
+     e.y=e.floorY-e.h-Math.abs(Math.sin(e.t*13))*2.5;
+     e.face=e.dir;
+     if(!siriHint&&winTimer<0&&Math.abs((p.x+19)-(e.x+27))<430&&Math.abs((p.y+p.h)-e.floorY)<150){
+       siriHint=true;
+       toast('🦀💙 Siri azul rápido de pinças levantadas! Ele fura no pisão e aguenta 2 golpes — sandalhada mirando, poder ou soco no tempo certo!',3);}
+   }
    else if(e.type==='papagaio'){
      /* papagaio SEMPRE pousado no galho da árvore dele: não voa
         solto nem sai do lugar, só vira a cabecinha para o herói,
@@ -2529,18 +2644,23 @@ function update(dt){
    }else e.warn=0;
    /* rosto sempre para o lado do movimento; ao atacar, para o herói */
    if(e.swoop&&e.state==='swoop')e.face=e.dir;
+   else if(e.type==='lagartixa'||e.type==='siri'){/* rosto já definido no comportamento deles */}
    else if(e.warn>0||(canShoot&&inRange)||e.type==='macaquinho'||e.type==='pedra')
      e.face=(p.x+19>=e.x+23)?1:-1;
    else if(Math.abs(e.x-prevEX)>.04)e.face=e.x>prevEX?1:-1;
    if(e.type!=='redemoinho'&&e.type!=='ventania'&&overlap(p,e)){
-     if(((e.type==='caranguejo'&&e.pink)||e.type==='eremitinha')&&!specialSuit&&p.vy>110&&p.y+p.h-e.y<36){
+     if(e.type==='lagartixa'&&(e.state==='hidden'||e.state==='warn')&&!(p.vy>110&&p.y+p.h-e.y<36)){
+       /* escondida/avisando ela não machuca encostando: o perigo
+          é o bote depois do "!"; pisar nela mata (ramo abaixo) */
+     }
+     else if((((e.type==='caranguejo'&&e.pink)||e.type==='eremitinha')||e.type==='siri')&&!specialSuit&&p.vy>110&&p.y+p.h-e.y<36){
        /* pisou no inimigo de escudo (rosa ou eremitinha) sem o
           super: ele não morre nem o escudo fura, quem perde
           coração é o herói. Com a roupa especial, o pisão mata
           ele de uma vez como qualquer inimigo (cai no ramo abaixo) */
        hurtPlayer(e.x+e.w/2);p.vy=Math.min(p.vy,-320);
        if(!e.ricT||time-e.ricT>.5){e.ricT=time;
-         floater(e.x+e.w/2,e.y-18,(e.type==='eremitinha'?'🐚':'🦀')+' só no soco! 🥊');}
+         floater(e.x+e.w/2,e.y-18,e.type==='siri'?'🦀💙 fura! Não pisa!':((e.type==='eremitinha'?'🐚':'🦀')+' só no soco! 🥊'));}
      }
      else if(p.vy>110&&p.y+p.h-e.y<36&&e.hp<=50){damageEnemy(e,true);stompBounce(e);}
      else hurtPlayer(e.x+23);
@@ -6898,6 +7018,161 @@ function drawCreature(kind,x,y,s,t,flash,warn,variant){
    ell(31,3,4.6,3,'rgba(244,114,182,.75)'); /* bochecha */
    ctx.strokeStyle='#7c2d12';ctx.lineWidth=2.4;ctx.lineCap='round';
    ctx.beginPath();ctx.arc(23,2,5,Math.PI*.15,Math.PI*.8);ctx.stroke(); /* sorrisinho */
+ }else if(kind==='lagartixa'){
+   /* LAGARTIXA do castelo de areia: escondida/avisando é só um
+      montinho de areia camuflado com olhinhos e a pontinha do
+      rabo listrado aparecendo; no bote ela aparece inteira,
+      verdinha de crista laranja, reconhecível de lagartixa.
+      A frente é +x (o desenho vira com e.face) e y=+18 é o
+      piso do patamar onde ela está assentada */
+   if(variant==='hidden'||variant==='warn'){
+     var trem=variant==='warn'?Math.sin(t*54)*1.6:0;
+     ctx.save();ctx.translate(trem,0);
+     /* pontinha do rabo saindo da areia, atrás */
+     ctx.strokeStyle='#65a30d';ctx.lineWidth=7;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-20,15);
+     ctx.quadraticCurveTo(-36,12,-40,-2+Math.sin(t*3.2)*2.4);ctx.stroke();
+     ctx.strokeStyle='#365314';ctx.lineWidth=3;
+     ctx.beginPath();ctx.moveTo(-33,7);ctx.lineTo(-30,12);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(-38,-1);ctx.lineTo(-34,3);ctx.stroke();
+     circ(-40,-3+Math.sin(t*3.2)*2.4,3.6,'#84cc16');
+     /* montinho de areia camuflado */
+     ell(0,13,35,13,'#e3b96a');ell(-3,8,27,10,'#f2d492');ell(-8,4,16,6,'#fbe3ae');
+     [[-22,10],[-10,14],[6,15],[20,11],[-16,5],[12,6]].forEach(function(sp2){
+       ell(sp2[0],sp2[1],3.4,2,'rgba(146,84,0,.4)');});
+     if(variant==='warn'){ /* areia rachando no aviso */
+       ctx.strokeStyle='rgba(124,74,18,.75)';ctx.lineWidth=2.2;ctx.lineCap='round';
+       ctx.beginPath();
+       ctx.moveTo(-24,12);ctx.lineTo(-14,8);ctx.lineTo(-6,12);
+       ctx.moveTo(2,14);ctx.lineTo(10,9);ctx.lineTo(18,13);ctx.stroke();}
+     /* olhinhos espiando por cima do montinho */
+     circ(13,-3,7,'#ffffff');circ(26,-1,6.4,'#ffffff');
+     circ(15.4,-3,3.2,'#111827');circ(28.2,-1,3,'#111827');
+     circ(16.4,-4.2,1.1,'#fff');circ(29.1,-2.1,1,'#fff');
+     ctx.strokeStyle='#a16207';ctx.lineWidth=2.6;ctx.lineCap='round';
+     ctx.beginPath();ctx.arc(13,-4,7.4,Math.PI*1.08,Math.PI*1.72);ctx.stroke();
+     ctx.beginPath();ctx.arc(26,-2,6.8,Math.PI*1.08,Math.PI*1.72);ctx.stroke();
+     ell(31,6,3.4,2.2,'rgba(244,114,182,.65)'); /* bochechinha */
+     ctx.restore();
+   }else{
+     var lunge=variant==='lunge',scur=variant==='return'?Math.sin(t*20)*5:Math.sin(t*9)*2.4;
+     /* rabo longo listrado atrás, com a pontinha levantada */
+     ctx.strokeStyle='#65a30d';ctx.lineWidth=9;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-22,10);
+     ctx.quadraticCurveTo(-44,12,-52,-4+Math.sin(t*7)*3);ctx.stroke();
+     ctx.strokeStyle='#365314';ctx.lineWidth=3.4;
+     [[-34,9],[-43,4],[-49,-2]].forEach(function(tb){
+       ctx.beginPath();ctx.moveTo(tb[0]-3,tb[1]+4);ctx.lineTo(tb[0]+3,tb[1]-3);ctx.stroke();});
+     /* patinhas com dedinhos (no bote, esticadas para a frente) */
+     ctx.strokeStyle='#4d7c0f';ctx.lineWidth=5.4;ctx.lineCap='round';
+     [[-14,scur],[12,-scur]].forEach(function(lg){
+       var fx6=lg[0]+(lunge?10:lg[1]);
+       ctx.beginPath();ctx.moveTo(lg[0],13);
+       ctx.quadraticCurveTo(lg[0]+3,20,fx6,21);ctx.stroke();
+       ctx.lineWidth=3;
+       ctx.beginPath();ctx.moveTo(fx6,21);ctx.lineTo(fx6+6,20);ctx.stroke();
+       ctx.beginPath();ctx.moveTo(fx6,21);ctx.lineTo(fx6+5,23.4);ctx.stroke();
+       ctx.lineWidth=5.4;});
+     /* corpinho verde + barriga clarinha + manchinhas */
+     ell(0,6,30,15,'#84cc16');ell(5,12,20,8,'#fef9c3');
+     ell(-10,-2,13,6,'rgba(255,255,255,.4)');
+     [[-16,4],[-4,9],[8,2]].forEach(function(spot){ell(spot[0],spot[1],4.6,3.2,'#4d7c0f');});
+     /* crista laranja nas costas */
+     ctx.fillStyle='#f97316';
+     [-20,-10,0,10].forEach(function(cx6){
+       ctx.beginPath();ctx.moveTo(cx6-5,-5);
+       ctx.quadraticCurveTo(cx6,-17,cx6+6,-5);
+       ctx.quadraticCurveTo(cx6,-1,cx6-5,-5);ctx.closePath();ctx.fill();});
+     /* cabecinha com focinho, olho grande e linguinha no bote */
+     ell(28,-3,17,13,'#84cc16');ell(38,2,10,7,'#a3e635');
+     ell(24,-10,9,5,'rgba(255,255,255,.45)');
+     circ(31,-8,6.4,'#ffffff');circ(33.4,-8,3.1,'#111827');circ(34.4,-9.2,1.1,'#fff');
+     ctx.strokeStyle='#365314';ctx.lineWidth=2.8;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(24,-15);ctx.quadraticCurveTo(31,-18,37,-14);ctx.stroke();
+     ell(36,5,4.6,3,'rgba(244,114,182,.75)');
+     if(lunge){ /* boquinha aberta do bote, com linguinha */
+       ell(43,4,6,4.6,'#7f1d1d');
+       ctx.strokeStyle='#f472b6';ctx.lineWidth=3.4;
+       ctx.beginPath();ctx.moveTo(46,5);ctx.quadraticCurveTo(54,7,57,3);ctx.stroke();
+       circ(57,3,2.6,'#f472b6');
+     }else{
+       ctx.strokeStyle='#365314';ctx.lineWidth=2.6;
+       ctx.beginPath();ctx.arc(38,2,6,Math.PI*.12,Math.PI*.72);ctx.stroke();}
+     circ(44,-2,1.7,'#365314'); /* narininha */
+   }
+ }else if(kind==='siri'){
+   /* SIRI AZUL rápido: corpo largo azul, casca espinhuda (é o
+      que fura no pisão), as duas pinças grandes LEVANTADAS,
+      olhinhos no alto e perninhas de lado correndo. A frente
+      é +x (vira com e.face) e y=+21 é o piso do patamar */
+   var siriDizzy=variant==='dizzy',siriCracked=variant==='cracked'||siriDizzy;
+   var legRun=Math.sin(t*22)*6,clawUp=siriDizzy?6:-6+Math.sin(t*13)*2.4;
+   /* perninhas de lado, rápidas */
+   ctx.strokeStyle='#0369a1';ctx.lineWidth=5;ctx.lineCap='round';
+   for(var sli=-1;sli<=1;sli++){
+     var lsw=legRun*(sli%2?1:-1);
+     ctx.beginPath();ctx.moveTo(sli*15,14);
+     ctx.quadraticCurveTo(sli*22+lsw*.5,20,sli*24+lsw,24);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(sli*15-6,15);
+     ctx.quadraticCurveTo(sli*22-8-lsw*.5,20,sli*24-10-lsw,24);ctx.stroke();
+   }
+   /* pinças grandes levantadas dos dois lados */
+   [-1,1].forEach(function(sd){
+     ctx.strokeStyle='#0284c7';ctx.lineWidth=8;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(sd*20,4);
+     ctx.quadraticCurveTo(sd*32,-6+clawUp*.5,sd*34,-14+clawUp);ctx.stroke();
+     var cg=ctx.createLinearGradient(sd*22,-30+clawUp,sd*46,-4+clawUp);
+     cg.addColorStop(0,'#38bdf8');cg.addColorStop(1,'#0369a1');
+     ctx.fillStyle=cg;ctx.strokeStyle='#0c4a6e';ctx.lineWidth=2.8;ctx.lineJoin='round';
+     ctx.beginPath();
+     ctx.moveTo(sd*26,-12+clawUp);
+     ctx.quadraticCurveTo(sd*30,-30+clawUp,sd*40,-31+clawUp);
+     ctx.quadraticCurveTo(sd*38,-22+clawUp,sd*34,-19+clawUp);
+     ctx.quadraticCurveTo(sd*42,-16+clawUp,sd*43,-8+clawUp);
+     ctx.quadraticCurveTo(sd*34,-2+clawUp,sd*26,-6+clawUp);
+     ctx.closePath();ctx.fill();ctx.stroke();
+     ell(sd*32,-17+clawUp,4,6.4,'rgba(255,255,255,.5)');
+   });
+   /* casca larga azul com espinhos no topo */
+   var shellG2=ctx.createLinearGradient(-30,-14,30,20);
+   shellG2.addColorStop(0,'#38bdf8');shellG2.addColorStop(.5,'#0284c7');shellG2.addColorStop(1,'#075985');
+   ctx.fillStyle=shellG2;ctx.strokeStyle='#0c4a6e';ctx.lineWidth=3.2;ctx.lineJoin='round';
+   ctx.beginPath();
+   ctx.moveTo(-31,10);
+   ctx.quadraticCurveTo(-34,-8,-16,-14);
+   ctx.quadraticCurveTo(0,-19,16,-14);
+   ctx.quadraticCurveTo(34,-8,31,10);
+   ctx.quadraticCurveTo(16,20,0,20);
+   ctx.quadraticCurveTo(-16,20,-31,10);
+   ctx.closePath();ctx.fill();ctx.stroke();
+   ell(0,13,19,7,'#bae6fd');ell(-11,-7,12,5,'rgba(255,255,255,.45)');
+   ctx.fillStyle='#e0f2fe';ctx.strokeStyle='#0c4a6e';ctx.lineWidth=2.2;
+   [-22,-11,0,11,22].forEach(function(spx){
+     var spy=-13+Math.abs(spx)*.16;
+     ctx.beginPath();ctx.moveTo(spx-5,spy+4);
+     ctx.lineTo(spx,spy-9);ctx.lineTo(spx+5,spy+4);
+     ctx.closePath();ctx.fill();ctx.stroke();});
+   [[-18,4],[14,6],[2,-4]].forEach(function(spot2){ell(spot2[0],spot2[1],4.4,3,'rgba(12,74,110,.55)');});
+   if(siriCracked){ /* casca trincada do 1º golpe */
+     ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=3.6;ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(-4,-12);ctx.lineTo(2,-3);ctx.lineTo(-3,5);ctx.lineTo(4,13);
+     ctx.moveTo(2,-3);ctx.lineTo(13,-7);ctx.lineTo(20,-2);ctx.stroke();
+     ctx.strokeStyle='#0c4a6e';ctx.lineWidth=2.2;
+     ctx.beginPath();ctx.moveTo(-4,-12);ctx.lineTo(2,-3);ctx.lineTo(-3,5);ctx.lineTo(4,13);
+     ctx.moveTo(2,-3);ctx.lineTo(13,-7);ctx.lineTo(20,-2);ctx.stroke();}
+   /* olhinhos no alto + boquinha */
+   ctx.strokeStyle='#075985';ctx.lineWidth=3.4;ctx.lineCap='round';
+   ctx.beginPath();ctx.moveTo(-8,-13);ctx.lineTo(-10,-23);ctx.moveTo(8,-13);ctx.lineTo(10,-23);ctx.stroke();
+   circ(-10,-25,6,'#fff');circ(10,-25,6,'#fff');
+   if(siriDizzy){
+     ctx.strokeStyle='#111';ctx.lineWidth=2.6;
+     ctx.beginPath();
+     ctx.moveTo(-13,-28);ctx.lineTo(-7,-22);ctx.moveTo(-7,-28);ctx.lineTo(-13,-22);
+     ctx.moveTo(7,-28);ctx.lineTo(13,-22);ctx.moveTo(13,-28);ctx.lineTo(7,-22);ctx.stroke();
+   }else{circ(-10,-25,3,'#111');circ(10,-25,3,'#111');}
+   ell(-17,7,4.6,3,'rgba(244,114,182,.7)');ell(17,7,4.6,3,'rgba(244,114,182,.7)');
+   ctx.strokeStyle='#0c4a6e';ctx.lineWidth=2.6;
+   ctx.beginPath();ctx.arc(0,6,6,Math.PI*.15,Math.PI*.85);ctx.stroke();
  }else if(kind==='gaivota'||kind==='pombo'){
    var flap=Math.sin(t*11)*16,bodyC=kind==='pombo'?(variant==='white'?'#ffffff':'#94a3b8'):'#f8fafc';
    ell(0,4,30,19,bodyC);ell(8,12,20,11,'#e2e8f0');
@@ -8413,6 +8688,18 @@ function render(){
      }else if(levelIdx===2||levelIdx===3)slopeShadow(cxE,groundYAt(cxE)+6,30,7,.26);
    }
    if(e.type==='cachorrinho')slopeShadow(cxE,GROUND_Y+6,30,6.5,.3);
+   if(e.type==='lagartixa'){
+     /* sombra assentada no patamar (no bote ela fica no piso,
+        encolhendo conforme a lagartixa sobe no arco) */
+     var lLift=Math.max(0,e.floorY-(e.y+e.h));
+     ell(cxE,e.floorY+6,Math.max(16,31-lLift*.2),6,'rgba(0,40,70,'+(0.24-Math.min(.1,lLift*.0012))+')');
+     if(e.state==='warn'){ /* "!" do aviso, com contraste na areia */
+       circ(cxE,e.floorY-62+Math.sin(time*10)*3,17,'rgba(255,255,255,.94)');
+       ctx.strokeStyle='rgba(220,38,38,.9)';ctx.lineWidth=3;
+       ctx.beginPath();ctx.arc(cxE,e.floorY-62+Math.sin(time*10)*3,17,0,7);ctx.stroke();
+       emoji('❗',cxE,e.floorY-61+Math.sin(time*10)*3,27);}
+   }
+   if(e.type==='siri')ell(cxE,e.floorY+6,30,6,'rgba(0,40,70,.24)'); /* sombra no patamar */
    if(e.type==='papagaio')ell(cxE,e.baseY+e.h+7,26,5,'rgba(0,40,70,.18)'); /* sombra assentada no galho */
    if(e.type==='macaquinho'){
      /* sentado na verga do mastro: corda na mão e pé apoiado na madeira */
@@ -8444,6 +8731,8 @@ function render(){
    else if(e.type==='carvaozinho')enemyVariant=e.dizzyT>0?'coalDizzy':(e.cracked?'coalCracked':null);
    else if(e.type==='papagaio')enemyVariant=e.dizzyT>0?'dizzy':null;
    else if(e.type==='cachorrinho')enemyVariant=e.dizzyT>0?'dizzy':e.state;
+   else if(e.type==='lagartixa')enemyVariant=e.squashT>0?'lunge':e.state;
+   else if(e.type==='siri')enemyVariant=e.dizzyT>0?'dizzy':(e.cracked?'cracked':null);
    drawCreature(e.type,cxE,cyE,sc,e.t,0,e.squashT>0?0:e.warn,enemyVariant);
    ctx.restore();
    if(e.squashT>0||e.dizzyT>0)for(var sqs=0;sqs<3;sqs++){
