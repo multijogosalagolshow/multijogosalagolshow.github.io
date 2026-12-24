@@ -2625,7 +2625,10 @@ function updatePlayer(dt) {
   else p.vx = lerp(p.vx, 0, p.onGround ? brake : 0.08);
 
   if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)) {
-    p.vy = cfg().lowGrav ? -15.6 : -13.7; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; sfx('jump');
+    /* gravidade fraca (Lua/Asteroides/Cometa): pulo um pouco mais alto
+       e flutuante que o normal, mas sem sair da tela por cima — antes
+       subia ~500px e o herói sumia do jogo (relato do Alair na Fase 2) */
+    p.vy = cfg().lowGrav ? -13.0 : -13.7; p.onGround = false; p.coyote = 0; p.jumpBuf = 0; sfx('jump');
     burst(p.x + 16, p.y + p.h, '#ffffff', 7, 2.2);
   }
   /* Voo curto da capa MAG (só com a roupa especial): o pulo normal vem
@@ -2659,7 +2662,7 @@ function updatePlayer(dt) {
         life: .38, t: 0, color: 'rgba(255,255,255,.85)', r: 2.8 + Math.random() * 1.6, grav: 0 });
   }
   if (!capeActive)
-    p.vy = Math.min(p.vy + (cfg().lowGrav ? (keys.jump && p.vy < 0 ? 0.24 : 0.34) : (keys.jump && p.vy < 0 ? 0.42 : 0.58)), cfg().lowGrav ? 9 : 14);
+    p.vy = Math.min(p.vy + (cfg().lowGrav ? (keys.jump && p.vy < 0 ? 0.32 : 0.44) : (keys.jump && p.vy < 0 ? 0.42 : 0.58)), cfg().lowGrav ? 9 : 14);
 
   /* puxão do buraco negro: no ar, ele puxa o herói para o centro
      dos redemoinhos — dá para vencer andando contra, mas muda o pulo */
@@ -2718,6 +2721,10 @@ function updatePlayer(dt) {
   /* eixo Y */
   const wasGround = p.onGround;
   p.y += p.vy; p.onGround = false; p.groundPlat = null;
+  /* teto suave da tela (o mesmo do voo MAG): pulando de plataforma
+     alta ou pisando em inimigo no alto, o herói nunca sai da tela
+     por cima em nenhuma fase */
+  if (p.y < FLY_CEIL_Y) { p.y = FLY_CEIL_Y; if (p.vy < 0) p.vy = 0; }
   list.forEach(s => {
     if (!overlap(p, s)) return;
     if (p.vy >= 0 && prevBottom <= s.y + 48) {
