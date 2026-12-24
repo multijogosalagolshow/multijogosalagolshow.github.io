@@ -12227,7 +12227,7 @@ else{
  else menu.insertBefore(cfgRow,menu.firstChild);
 }
 var controlsScreen=el('section','controlsScreen',null,
- '<div class="rev-card"><h2>⚙️ Controles</h2><p>Jogador 1 e Jogador 2 separados: clica numa ação e aperta a tecla nova. Esc cancela. A mesma tecla não fica nos dois.</p>'+
+ '<div class="rev-card"><h2>⚙️ Controles</h2><p>Jogador 1 e Jogador 2 separados: clica numa ação e aperta a tecla nova ou um botão do controle USB. Esc, clicar de novo ou clicar fora cancela. A mesma tecla não fica nos dois.</p>'+
  '<div id="controlsList"></div><p id="controlsMsg"></p>'+
  '<div class="rev-btns"><button type="button" id="controlsResetBtn">↺ Voltar ao padrão</button>'+
  '<button type="button" id="controlsBackBtn">↩ Voltar</button></div></div>');
@@ -12324,6 +12324,68 @@ function keyLabel(code){
  return code;
 }
 var capturing=null;
+var captureTimer=0,capturePadPrev=null;
+function stopCaptureTimer(){if(captureTimer){clearTimeout(captureTimer);captureTimer=0;}capturePadPrev=null;}
+function cancelCapture(msg){
+ stopCaptureTimer();capturing=null;renderControls();
+ if(msg)document.getElementById('controlsMsg').textContent=msg;
+}
+function startCapture(player,action){
+ /* clicar de novo na mesma acao cancela, sem ficar preso esperando */
+ if(capturing&&capturing.player===player&&capturing.action===action){
+  cancelCapture('Configuração cancelada. Nenhuma tecla mudou.');return;
+ }
+ stopCaptureTimer();
+ capturing={player:player,action:action};
+ document.getElementById('controlsMsg').textContent=
+  'Aperte uma tecla do teclado ou um botão do controle USB… Esc, clicar de novo ou clicar fora cancela.';
+ renderControls();
+ var b=document.querySelector('#controlsList [data-player="'+player+'"][data-action="'+action+'"]');
+ if(b)b.focus();
+ /* se ninguem apertar nada, cancela sozinho em 15s */
+ captureTimer=setTimeout(function(){
+  if(capturing)cancelCapture('Tempo esgotado. Clique na ação e aperte a tecla ou o botão do controle.');
+ },15000);
+}
+/* controle USB durante a captura: o script do gamepad, com a tela de
+   Controles aberta, so navega nos botoes e nao manda tecla nenhuma;
+   por isso apertar o controle ficava preso no "Aperte uma tecla".
+   Aqui lemos o controle direto e o botao apertado vira a tecla
+   equivalente (setinhas, Espaco, Z, X, C, Enter; Select/Escape cancela).
+   O primeiro retrato e ignorado para o botao que abriu a captura
+   nao se atribuir sozinho: tem que soltar e apertar de novo. */
+var PAD_CAPTURE=[[14,'ArrowLeft'],[15,'ArrowRight'],[12,'ArrowUp'],[13,'ArrowDown'],
+ [0,'Space'],[2,'KeyZ'],[3,'KeyX'],[1,'KeyC'],[4,'KeyC'],[5,'KeyC'],[6,'KeyC'],[7,'KeyC'],
+ [9,'Enter'],[8,'Escape']];
+function padCaptureState(){
+ var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
+ var g=null;for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){g=pads[i];break;}
+ if(!g)return null;
+ var st={};
+ PAD_CAPTURE.forEach(function(p){
+  var b=g.buttons[p[0]];
+  if(b&&(b.pressed||b.value>0.45))st[p[1]]=true;
+ });
+ var ax=g.axes&&g.axes.length>0?g.axes[0]:0,ay=g.axes&&g.axes.length>1?g.axes[1]:0;
+ if(ax<-0.55)st.ArrowLeft=true;if(ax>0.55)st.ArrowRight=true;
+ if(ay<-0.55)st.ArrowUp=true;if(ay>0.55)st.ArrowDown=true;
+ return st;
+}
+setInterval(function(){
+ if(!capturing){capturePadPrev=null;return;}
+ var st=padCaptureState();
+ if(!st){capturePadPrev=null;return;}
+ if(!capturePadPrev){capturePadPrev=st;return;}
+ var codes=Object.keys(st);
+ for(var i=0;i<codes.length;i++){
+  if(!capturePadPrev[codes[i]]){
+   if(codes[i]==='Escape')cancelCapture('Configuração cancelada. Nenhuma tecla mudou.');
+   else assignKey(capturing.player,capturing.action,codes[i]);
+   return;
+  }
+ }
+ capturePadPrev=st;
+},50);
  function renderControls(){
   var list=document.getElementById('controlsList');list.innerHTML='';
   function section(player,actions,cfg,title,cls){
@@ -12334,14 +12396,9 @@ var capturing=null;
     var lab=el('span',null,null,a[1]);
     var cap=capturing&&capturing.player===player&&capturing.action===a[0];
     var btn=el('button',null,cap?'capturing':'',
-     cap?'Aperte uma tecla… (Esc cancela)':(cfg[a[0]].length?cfg[a[0]].map(keyLabel).join(' / '):'—'));
+     cap?'Aperte uma tecla ou botão do controle… (Esc cancela)':(cfg[a[0]].length?cfg[a[0]].map(keyLabel).join(' / '):'—'));
     btn.type='button';btn.setAttribute('data-player',String(player));btn.setAttribute('data-action',a[0]);
-    btn.addEventListener('click',function(){
-     capturing={player:player,action:a[0]};
-     document.getElementById('controlsMsg').textContent='';
-     renderControls();
-     var b=list.querySelector('[data-player="'+player+'"][data-action="'+a[0]+'"]');if(b)b.focus();
-    });
+    btn.addEventListener('click',function(){startCapture(player,a[0]);});
     row.appendChild(lab);row.appendChild(btn);box.appendChild(row);
    });
    list.appendChild(box);
@@ -12361,17 +12418,26 @@ var capturing=null;
    });
   });
   (player===2?keyCfg2:keyCfg)[action]=[code];
-  saveKeys();capturing=null;renderControls();
+  saveKeys();stopCaptureTimer();capturing=null;renderControls();
   document.getElementById('controlsMsg').textContent=conflict?'Tecla movida para não repetir entre os jogadores.':'Controles salvos neste aparelho! 🎮';
  }
 controlsBtn.addEventListener('click',function(){
  try{ensureAudio();}catch(e){}
- capturing=null;renderControls();controlsScreen.hidden=false;
+ stopCaptureTimer();capturing=null;renderControls();controlsScreen.hidden=false;
  var b=document.getElementById('controlsBackBtn');if(b)b.focus();
 });
-document.getElementById('controlsBackBtn').addEventListener('click',function(){capturing=null;controlsScreen.hidden=true;});
+document.getElementById('controlsBackBtn').addEventListener('click',function(){stopCaptureTimer();capturing=null;controlsScreen.hidden=true;});
+/* clicar fora do cartao cancela a captura, sem fechar a tela */
+controlsScreen.addEventListener('click',function(e){
+ if(e.target===controlsScreen&&capturing)
+  cancelCapture('Configuração cancelada. Nenhuma tecla mudou.');
+});
+/* janela perdeu o foco no meio da captura: cancela em vez de prender */
+window.addEventListener('blur',function(){
+ if(capturing)cancelCapture('Configuração cancelada. Nenhuma tecla mudou.');
+});
 document.getElementById('controlsResetBtn').addEventListener('click',function(){
-  keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));saveKeys();capturing=null;renderControls();
+  keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));saveKeys();stopCaptureTimer();capturing=null;renderControls();
  document.getElementById('controlsMsg').textContent='Controles salvos neste aparelho! 🎮';
 });
 
@@ -12448,10 +12514,13 @@ function onKey(e,down){
  var target=e.target;
  var typing=target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.tagName==='SELECT'||target.isContentEditable);
  if(capturing){
-  if(!e.isTrusted)return;
+  /* tecla de verdade do teclado e tecla equivalente do controle USB
+     (evento sintetico do gamepad) valem; so o remapeamento do
+     Jogador 1, marcado __revRemap, nao pode se atribuir sozinho */
+  if(e.__revRemap)return;
   e.preventDefault();e.stopPropagation();
   if(!down)return;
-  if(e.code==='Escape'){capturing=null;renderControls();return;}
+  if(e.code==='Escape'){cancelCapture('Configuração cancelada. Nenhuma tecla mudou.');return;}
   assignKey(capturing.player,capturing.action,e.code);
   return;
  }
@@ -12738,6 +12807,11 @@ function poll(now){
   var act=readActions(g);
   var items=navItems();
   var nav=items.length>0;
+  /* esperando tecla/botao na tela de Controles: nao navega nem ativa
+     botao nenhum; quem le o controle nessa hora e a captura */
+  if(document.querySelector('#controlsScreen .capturing')){
+    releaseAll();wasNav=nav;prev=act;return;
+  }
   if(nav){
     releaseAll();
     var dir=act.left?'left':act.right?'right':act.up?'up':act.down?'down':null;
