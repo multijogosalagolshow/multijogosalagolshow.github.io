@@ -28747,7 +28747,7 @@ var duoJoined=false,duoOut=0; /* 0 ninguém fora, 1 = J1 fora, 2 = J2 fora */
 var p2=null,p2Powers=fakePowers(),p2Hearts=3,p2Suit=false,p2Shield=false;
 var p2Input={left:false,right:false,up:false,down:false,jumpHeld:false};
 var p2Queue={jump:false,punch:false,sandal:false,power:false};
-var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoBothPending=false;
+var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoBothPending=false,duoOutSince=0;
 var duoLastLevelObj=null,duoLastLevelNum=0,duoBossBoostedFor=null;
 var duoCheckpointWas=false,duoBossWas=false,duoSuitWas=false;
 var duoSeenShots=new WeakSet();
@@ -28872,11 +28872,27 @@ function duoRevive(who,x,y){
  updateJ2Hud();
 }
 function duoCheckReturns(){
- if(!duoAtivo||!duoJoined||!duoOut)return;
+ if(!duoAtivo||!duoJoined)return;
+ /* resgate de queda para fora do mundo: volta do lado do parceiro */
+ if(!duoOut){
+  if(player&&player.y>860&&p2Alive()){player.x=p2.x-54;player.y=p2.y;player.vx=0;player.vy=0;player.invincible=Math.max(player.invincible||0,1.5);floater(player.x+16,player.y-40,'💙 J1 voltou!','#bbf7d0');}
+  else if(p2&&p2.y>860&&j1Alive()){resetP2At(player.x+54,player.y);floater(p2.x+16,p2.y-40,'💚 J2 voltou!','#bbf7d0');}
+  return;
+ }
  var cpNow=!!(checkpoint&&checkpoint.active);
  var bossNow=!!(boss&&boss.active&&!boss.defeated);
  var partner=duoOut===1?p2:player;
  if(duoBothPending)return; /* tratado no respawn conjunto */
+ /* retorno sem travar (relato do Alair): checkpoint ja passado =
+    quem caiu na plataforma volta do lado do parceiro depois de
+    1s, sem esperar o chefao e sem a tela ficar so no parceiro.
+    Antes do checkpoint vale a regra dele (volta no checkpoint);
+    no chefao, os dois caindo voltam juntos. */
+ if(cpNow&&!bossNow){
+  if(!duoOutSince)duoOutSince=performance.now();
+  else if(performance.now()-duoOutSince>1000){duoOutSince=0;duoRevive(duoOut,partner.x+(duoOut===1?-54:54),partner.y);}
+  return;
+ }else duoOutSince=0;
  if(duoDeathBeforeCheckpoint&&cpNow&&!duoCheckpointWas){
   duoRevive(duoOut,partner.x+(duoOut===1?-54:54),partner.y);return;
  }
