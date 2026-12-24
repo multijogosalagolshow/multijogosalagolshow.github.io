@@ -2167,7 +2167,7 @@ function hurtPlayer(fromX,gentle){
      ou na fase seguinte com Start/Enter; parceiro continua */
   window.__duoOut=1;window.__duoDeathLevel=levelIdx;window.__duoCanReturn=false;
   player.hp=0;player.vx=0;player.vy=0;player.invuln=9999;
-  toast((bossActive&&boss)?'💙 Jogador 1 gastou todas as vidas e sumiu! Só volta se o Jogador 2 cair também no chefão: os dois voltam na arena 👥':'💙 Jogador 1 gastou todas as vidas e sumiu! Volta quando o Jogador 2 chegar no checkpoint ou no chefão, se os dois caírem, ou na fase seguinte com Start/Enter 👥',4.2);
+  toast((bossActive&&boss)?'💙 Jogador 1 gastou todas as vidas e sumiu! Só volta se o Jogador 2 cair também no chefão: os dois voltam na arena 👥':(checkpointOn?'💙 Jogador 1 gastou todas as vidas! Volta do lado do Jogador 2 já já 👥':'💙 Jogador 1 gastou todas as vidas e sumiu! Volta quando o Jogador 2 chegar no checkpoint ou no chefão, se os dois caírem, ou na fase seguinte com Start/Enter 👥'),4.2);
   updateHUD();return;
  }
  if(player.hp<=0&&window.__p2Active&&window.__p2Joined&&window.__duoOut===2&&window.__duoBothDownReturn){
@@ -2808,6 +2808,44 @@ function damageBoss(amount,target){
   document.getElementById('bossPanel').style.display='none';setFightHint(false);
  }
 }
+
+/* Controle USB: ao atacar perto do inimigo, o heroi fica DE FRENTE
+   para ele (soco, sandalhada/botada/disco e poder), sem virar de
+   costas quando solta o analogico/direcional para apertar o golpe.
+   A frente fica travada por um instante durante o golpe. */
+function faceNearestEnemyForAttack(actor,range){
+  try{
+    if(!actor)return;
+    var pcx=actor.x+(actor.w||38)/2,pcy=actor.y+(actor.h||54)/2;
+    var best=null,bd=1e9;
+    var lists=[];
+    try{if(typeof enemies!=='undefined'&&enemies)lists.push(enemies);}catch(e){}
+    try{if(typeof level!=='undefined'&&level){['enemies','piranhas','toucans','lakeEnemies','birds','ants','worms'].forEach(function(k){if(level[k])lists.push(level[k]);});}}catch(e){}
+    lists.forEach(function(list){list.forEach(function(e){
+      if(!e||e.dead||e.alive===false||e.state==='squash'||e.state==='knockDead'||e.state==='gone')return;
+      var ex=e.x+(e.w||44)/2,ey=e.y+(e.h||44)/2,dx=ex-pcx,dy=ey-pcy;
+      if(Math.abs(dx)>range||Math.abs(dy)>230)return;
+      var d=Math.abs(dx)+Math.abs(dy)*0.5;
+      if(d<bd){bd=d;best=dx;}
+    });});
+    try{
+      var bossOn=false;
+      try{bossOn=!!(typeof bossStarted!=='undefined'&&bossStarted);}catch(e){}
+      try{bossOn=bossOn||!!(typeof bossActive!=='undefined'&&bossActive);}catch(e){}
+      try{bossOn=bossOn||!!(typeof boss!=='undefined'&&boss&&boss.active&&!boss.defeated);}catch(e){}
+      if(bossOn&&typeof boss!=='undefined'&&boss&&!boss.dead){
+        var bx=boss.x+(boss.w||80)/2-pcx;
+        if(Math.abs(bx)<=Math.max(range,420)&&Math.abs(bx)<bd)best=bx;
+      }
+    }catch(e){}
+    if(best!==null&&Math.abs(best)>6){
+      var nd=best<0?-1:1;
+      if('dir' in actor)actor.dir=nd;
+      if('face' in actor)actor.face=nd;
+      actor.__atkFaceUntil=Date.now()+500;
+    }
+  }catch(e){}
+}
 function damageEnemy(e,viaStomp,source){
  /* SUPER (roupa especial): o pisão mata de uma vez inimigo comum,
     forte (cinza/siri de 2 golpes, preto de 3) e quem fura, e vira a
@@ -3220,7 +3258,7 @@ function update(dt){
  var speed=(levelIdx===10&&!bossActive?190:(lvl.mode==='veiculo'?330:265))*(p.inPuddle?.42:1);
  var move=(keys.right?1:0)-(keys.left?1:0);
  if(winTimer>=0)move=0;
- if(move!==0){p.face=move;p.walkT+=dt*(p.inPuddle?6:11);}
+ if(move!==0){if(!(p.__atkFaceUntil>Date.now()))p.face=move;p.walkT+=dt*(p.inPuddle?6:11);}
  var targetVx=(levelIdx===10&&!bossActive?(window.__surfCamSpeed||165)+move*130:move*speed);
  p.vx+=(targetVx-p.vx)*Math.min(1,dt*(p.onGround?14:7));
  /* vento da tempestade empurra de leve */
@@ -3374,7 +3412,7 @@ function update(dt){
     (gancho) empurra o inimigo comum para trás. Chefão: damageBoss
     continua igual — apanhou, fica tonto e invulnerável até voltar
     a atacar, então o combo não derrete o chefão nem empurra ele. */
- if(pressed.punch&&winTimer<0){
+ if(pressed.punch&&winTimer<0){faceNearestEnemyForAttack(p,200);
    var step=(p.comboT>0&&p.punchStep!==undefined)?(p.punchStep+1)%3:0;
    p.punchStep=step;p.comboT=.65;
    p.punchDur=[.18,.18,.24][step];p.punchT=p.punchDur;p.punchCd=0;
@@ -3403,7 +3441,7 @@ function update(dt){
     depois do golpe, 6,5 segundos carregando até liberar de novo */
  if(pressed.sandal&&p.sandalCd>0&&winTimer<0&&time-sandalHintT>.7){
    sandalHintT=time;floater(p.x+19,p.y-14,'🩴⏳ '+Math.ceil(p.sandalCd)+'s');}
- if(pressed.sandal&&p.sandalCd<=0&&winTimer<0){
+ if(pressed.sandal&&p.sandalCd<=0&&winTimer<0){faceNearestEnemyForAttack(p,340);
    p.sandalCd=specialSuit?0:SANDAL_CD;p.sandalT=.34;sfx('sandal');
    /* SANDALHADA PARA TODOS: sai na altura atual do herói (inclusive
       em cima de plataforma, sem descer para o chão) e mira no
@@ -3443,7 +3481,7 @@ function update(dt){
    burst(sandalX,sandalY,'#bae6fd',7);burst(sandalX,sandalY,'#fde047',5);
  }
  /* poder da fase */
- if(pressed.power&&p.powerCd<=0&&winTimer<0){
+ if(pressed.power&&p.powerCd<=0&&winTimer<0){faceNearestEnemyForAttack(p,340);
    if(specialSuit||powerAmmo>0){if(!specialSuit)powerAmmo--;updateHUD();if(window.__guardiaoPowerUsed)window.__guardiaoPowerUsed();
      if(levelIdx===11){ /* pistola de água: jato azul grande mirando
         o inimigo mais perto ou o chefão, apagando carvão quente */
@@ -5002,7 +5040,8 @@ function update(dt){
   }
  }
  /* câmera acompanha a subida do castelo (Fase 7) */
- var targetCamY=levelIdx===6?clamp(((p2Vivo()?(p.y+window.__p2.y)/2:p.y))-VH*.58,CASTLE_ARENA_Y-340,0):(levelIdx===2?groundYAt(p.x+19)-GROUND_Y:0);
+ var camHeroes=aliveHeroes();var camHeroY=camHeroes.length?camHeroes.reduce(function(a,h){return a+h.y;},0)/camHeroes.length:p.y;
+  var targetCamY=levelIdx===6?clamp(camHeroY-VH*.58,CASTLE_ARENA_Y-340,0):(levelIdx===2?groundYAt((window.__duoOut===1&&window.__p2?window.__p2.x:p.x)+19)-GROUND_Y:0);
  camY+=(targetCamY-camY)*Math.min(1,dt*5);
  if(Math.abs(targetCamY-camY)<.08)camY=targetCamY;
  shake=Math.max(0,shake-dt*26);
@@ -15770,7 +15809,7 @@ function collect2(pk,q){
   if(pk.coin&&!allCoins){coinsGot++;
    if(coinsTotal>0&&coinsGot>=coinsTotal){
     allCoins=true;coinsBonusLevels[levelIdx]=true;
-    q.maxHp=maxHearts();q.hp=q.maxHp;player.hp=maxHearts();
+    q.maxHp=maxHearts();q.hp=q.maxHp;if(window.__duoOut!==1)player.hp=maxHearts();else player.hp=0;
     if(window.__guardiaoAllShells)window.__guardiaoAllShells();
     sfx('checkpoint');burst(q.x+19,q.y+26,'#ff4d6d',18);burst(pk.x,pk.y,'#fde047',14);
     floater(q.x+19,q.y-30,'❤️ J2 '+q.maxHp+' corações!');
@@ -15785,7 +15824,7 @@ function collect2(pk,q){
   addScore(25);sfx('checkpoint');
   if(!heartBonus){
    heartBonus=true;heartBonusLevels[levelIdx]=true;
-   q.maxHp=maxHearts();q.hp=q.maxHp;player.hp=maxHearts();
+   q.maxHp=maxHearts();q.hp=q.maxHp;if(window.__duoOut!==1)player.hp=maxHearts();else player.hp=0;
    burst(q.x+19,q.y+26,'#ff4d6d',18);
    floater(pk.x,pk.y-18,'❤️ J2 '+q.maxHp+' corações!');
    toast('❤️ O Jogador 2 pegou o coração extra! Agora os dois têm '+maxHearts()+' corações nessa fase!',3.6);
@@ -15807,6 +15846,26 @@ window.__p2Update=function(dt){
  window.__p2Active=ativo;
  if(!emTeste()){pressed2={};hud();return;}
  if(!p2){p2=novoP2();window.__p2=p2;}
+ /* retorno sem travar (relato do Alair com foto: J1 morreu na
+    plataforma depois do checkpoint e a tela ficou so no J2):
+    checkpoint ja passado = quem caiu volta do lado do parceiro
+    depois de 1s, sem esperar o chefao. Antes do checkpoint vale
+    a regra dele: volta quando o parceiro chegar no checkpoint.
+    No chefao vale a regra dele: os dois caindo voltam juntos. */
+ if((window.__duoOut===1||window.__duoOut===2)&&checkpointOn&&!(bossActive&&boss)&&state==='play'&&winTimer<0){
+  if(!window.__duoOutSince)window.__duoOutSince=performance.now();
+  else if(performance.now()-window.__duoOutSince>1000){window.__duoOutSince=0;reviverParceiro('checkpoint');}
+ }else window.__duoOutSince=0;
+ /* resgate de queda para fora do mundo: ninguem some embaixo da
+    tela com a camera travada; volta do lado do parceiro vivo */
+ if(window.__duoOut===0&&state==='play'&&winTimer<0){
+  if(player&&player.y>860&&p2&&p2.hp>0){player.x=p2.x-54;player.y=p2.y;player.vx=0;player.vy=0;
+   player.invuln=Math.max(player.invuln,1.5);burst(player.x+19,player.y+30,'#38bdf8',14);
+   toast('💙 Jogador 1 voltou do lado do parceiro! 👥',2.4);}
+  else if(p2&&p2.y>860&&player&&player.hp>0){p2.x=player.x+54;p2.y=player.y;p2.vx=0;p2.vy=0;
+   p2.invuln=Math.max(p2.invuln,1.5);burst(p2.x+19,p2.y+30,'#4ade80',14);
+   toast('💚 Jogador 2 voltou do lado do parceiro! 👥',2.4);}
+ }
  if(window.__duoOut===2){pressed2={};hud();return;}
  /* Jogador 1 tambem fica na tela: camera acompanha os dois */
  if(window.__duoOut!==1)
@@ -15831,7 +15890,7 @@ window.__p2Update=function(dt){
  }
  var move=(keys2.right?1:0)-(keys2.left?1:0);
  if(winTimer>=0)move=0;
- if(move!==0){q.face=move;q.walkT+=dt*(q.inPuddle?6:11);}
+ if(move!==0){if(!(q.__atkFaceUntil>Date.now()))q.face=move;q.walkT+=dt*(q.inPuddle?6:11);}
  var targetVx=(levelIdx===10&&!bossActive?(window.__surfCamSpeed||165)+move*130:move*(lvl.mode==='veiculo'?330:265)*(q.inPuddle?.42:1));
  window.__p2Move=move;
  q.vx+=(targetVx-q.vx)*Math.min(1,dt*(q.onGround?14:7));
@@ -15933,7 +15992,7 @@ window.__p2Update=function(dt){
  });
  /* soco do Jogador 2: combo de 3 igual ao Jogador 1
     (direto -> cruzado -> gancho, janela de 0,65s) */
- if(pressed2.punch&&winTimer<0){
+ if(pressed2.punch&&winTimer<0){faceNearestEnemyForAttack(q,200);
   var step2=(q.comboT>0&&q.punchStep!==undefined)?(q.punchStep+1)%3:0;
   q.punchStep=step2;q.comboT=.65;
   q.punchDur=[.18,.18,.24][step2];q.punchT=q.punchDur;q.punchCd=0;
@@ -15962,7 +16021,7 @@ window.__p2Update=function(dt){
     recarga de 6,5s, ilimitada de roupa especial */
  if(pressed2.sandal&&q.sandalCd>0&&winTimer<0)
   floater(q.x+19,q.y-14,'🩴⏳ '+Math.ceil(q.sandalCd)+'s');
- if(pressed2.sandal&&q.sandalCd<=0&&winTimer<0){
+ if(pressed2.sandal&&q.sandalCd<=0&&winTimer<0){faceNearestEnemyForAttack(q,340);
   q.sandalCd=q.suit?0:SANDAL_CD;q.sandalT=.34;sfx('sandal');
   var sandalX2=q.x+19+q.face*32,sandalY2=q.y+q.h-18;
   var sBest2=null,sBestKind2=null,sBestScore2=1150;
@@ -15997,7 +16056,7 @@ window.__p2Update=function(dt){
     as fases: mesmo desenho, tamanho, velocidade, alcance, recarga
     e dano. Fase 12 jato de água, Fases 6/8/9 arpão, demais o
     poder da fase; só muda a cor da roupa do Jogador 2 */
- if(pressed2.power&&q.powerCd<=0&&winTimer<0){
+ if(pressed2.power&&q.powerCd<=0&&winTimer<0){faceNearestEnemyForAttack(q,340);
   if(q.suit||q.ammo>0){
    if(!q.suit)q.ammo--;
    if(levelIdx===11){ /* pistola de água igual à do J1 */
