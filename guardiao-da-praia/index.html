@@ -1861,6 +1861,16 @@ function spawnBoss(){
    bossIntroSeen=true;pendingBossToast=bossToastMsg;showBossIntro();
  }else toast(bossToastMsg,3); /* revanche: luta direto, sem repetir */
 }
+/* 2 jogadores (teste Fase 1): inimigos e chefao reconhecem os dois.
+   Alvo = quem estiver mais perto (J2 caido nao e alvo). Fora do
+   teste, devolve o heroi de sempre. */
+function p2Vivo(){return !!(window.__p2Active&&window.__p2Joined&&levelIdx===0&&window.__p2&&window.__p2.hp>0);}
+function nearestHero(fromX,fromY){
+ var best=player,bd=Math.hypot((player.x+19)-fromX,(player.y+32)-fromY);
+ if(p2Vivo()){var q=window.__p2,d=Math.hypot((q.x+19)-fromX,(q.y+32)-fromY);
+  if(d<bd){best=q;bd=d;}}
+ return best;
+}
 function hurtPlayer(fromX,gentle){
  if(player.invuln>0||state!=='play'||winTimer>=0)return;
  player.hp--;player.invuln=1.5;shake=5;sfx('hurt');
@@ -1978,6 +1988,7 @@ window.addEventListener('keydown',function(e){
   }
   return;
  }
+ if((e.code==='Enter'||e.code==='NumpadEnter')&&window.__p2JoinPending&&window.__p2JoinPending())return; /* Start/Enter: Jogador 2 entrando, nao pausa */
  if((e.code==='KeyP'||e.code==='Escape'||e.code==='Enter'||e.code==='NumpadEnter')&&canPause()){
   e.preventDefault();e.stopPropagation();if(!e.repeat)setPaused(true);
  }
@@ -3192,9 +3203,10 @@ function update(dt){
    }
    e.t+=dt;
    if(e.squashT>0){e.squashT-=dt;if(e.squashT<=0)e.alive=false;return;}
-   if(Math.abs(e.x-p.x)>1550||Math.abs(e.y-p.y)>1150)return; /* longe: dorme até o herói chegar perto */
+   var tp=nearestHero(e.x+e.w/2,e.y+e.h/2); /* alvo: jogador mais perto (J1 ou J2) */
+    if(Math.abs(e.x-tp.x)>1550||Math.abs(e.y-tp.y)>1150)return; /* longe: dorme até um herói chegar perto */
    if(e.type==='tartaruga'){e.x+=stepKnockback(e,dt);clampKnockbackPos(e);updateTurtle(e,dt);return;}
-   var dist=Math.abs(e.x-p.x),prevEX=e.x;
+   var dist=Math.abs(e.x-tp.x),prevEX=e.x;
    if(e.type==='caranguejo'&&e.floorY!==undefined){ /* rosa no piso de areia (patamar do castelo, Fase 7): anda no chão do patamar, nunca em plataforma */
      e.x=e.baseX+Math.sin(e.t*1.15)*(e.patrol||34);e.y=e.floorY-40-Math.abs(Math.sin(e.t*5))*3;}
    else if(e.type==='caranguejo'&&e.onPlatform){e.x=e.baseX+Math.sin(e.t*1.15)*(e.patrol||30);e.y=e.onPlatform.y-40-Math.abs(Math.sin(e.t*5))*3;}
@@ -3213,11 +3225,11 @@ function update(dt){
         esconder de novo. Encostar nela escondida/avisando não
         tira coração: o perigo é o bote */
      e.cool=Math.max(0,(e.cool||0)-dt);
-     var lcx2=e.homeCx,heroCx=p.x+19;
+     var lcx2=e.homeCx,heroCx=tp.x+19;
      if(e.state==='hidden'){
        e.x=e.homeX;e.y=e.floorY-e.h;e.warn=0;
        e.face=heroCx>=lcx2?1:-1;
-       if(e.cool<=0&&winTimer<0&&!bossActive&&Math.abs(heroCx-lcx2)<245&&Math.abs((p.y+p.h)-e.floorY)<72){
+       if(e.cool<=0&&winTimer<0&&!bossActive&&Math.abs(heroCx-lcx2)<245&&Math.abs((tp.y+tp.h)-e.floorY)<72){
          e.state='warn';e.stateT=.55;e.warn=.55;sfx('dig');
          burst(lcx2,e.floorY-4,'#e7c98a',9);burst(lcx2,e.floorY-8,'#fff3d6',6);
          if(!lagartixaHint){lagartixaHint=true;
@@ -3281,7 +3293,7 @@ function update(dt){
      }
      e.y=e.floorY-e.h-Math.abs(Math.sin(e.t*13))*2.5;
      e.face=e.dir;
-     if(!siriHint&&winTimer<0&&Math.abs((p.x+19)-(e.x+27))<430&&Math.abs((p.y+p.h)-e.floorY)<150){
+     if(!siriHint&&winTimer<0&&Math.abs((tp.x+19)-(e.x+27))<430&&Math.abs((tp.y+tp.h)-e.floorY)<150){
        siriHint=true;
        toast('🦀💙 Siri azul rápido de pinças levantadas! Ele fura no pisão e aguenta 2 golpes — sandalhada mirando, poder ou soco no tempo certo!',3);}
    }
@@ -3315,9 +3327,9 @@ function update(dt){
        e.x+=e.dir*148*dt;e.face=e.dir;
        if(e.x<e.baseX-165){e.x=e.baseX-165;e.dir=1;}
        if(e.x>e.baseX+165){e.x=e.baseX+165;e.dir=-1;}
-       if(e.cool<=0&&dist<430&&Math.abs((p.y+32)-(e.y+21))<125&&winTimer<0&&!bossActive){
+       if(e.cool<=0&&dist<430&&Math.abs((tp.y+32)-(e.y+21))<125&&winTimer<0&&!bossActive){
          e.state='warn';e.stateT=.48;e.warn=.48;
-         e.dir=(p.x+19>=e.x+27)?1:-1;e.face=e.dir;sfx('bark');
+         e.dir=(tp.x+19>=e.x+27)?1:-1;e.face=e.dir;sfx('bark');
          if(!dogEnemyHint){dogEnemyHint=true;
            toast('🐶 Cachorrinho rápido! Ele late e raspa a patinha antes de correr — pule ou desvie!',2.4);}
        }
@@ -3345,8 +3357,8 @@ function update(dt){
        e.x=patrolX;e.y=patrolY;e.warn=0;
        if(e.stateT<=0&&dist<540&&winTimer<0&&!bossActive){
          e.state='warn';e.stateT=.78;e.warn=.78;
-         e.targetX=clamp(p.x+19,e.baseX-330,e.baseX+330);
-         e.targetY=levelIdx===9?clamp(p.y+12,e.baseY-170,e.baseY+170):undefined;
+         e.targetX=clamp(tp.x+19,e.baseX-330,e.baseX+330);
+         e.targetY=levelIdx===9?clamp(tp.y+12,e.baseY-170,e.baseY+170):undefined;
          e.face=e.targetX>=e.x+23?1:-1;sfx('fly');
          if(!e.hinted){e.hinted=true;
            toast(e.type==='arara'?(levelIdx===4?'🦜💙 Arara azul de bicada! Saia da sombra dela no convés — sandalhada mira nela no ar 🩴':'🦜💙 Arara azul de bicada! Saia da sombra dela na areia — sandalhada mira nela no ar 🩴'):(levelIdx===9?'🕊️ Gaivota de rasante! Saia da sombra dela — suba ou desça a pipa!':'🕊️ Gaivota de rasante! Saia da sombra dela na areia!'),2.4);}
@@ -3586,7 +3598,7 @@ function update(dt){
    var pinkCrab=(e.type==='caranguejo'&&e.pink&&!bossActive); /* caranguejo rosa igual ao HD: garra levantada com bola de areia normal, em arco com sombra de aviso */
    var coalCrab=(e.type==='carvaozinho'&&!bossActive); /* caranguejo preto da Fase 12: garra levantada e carvão quente em arco */
    var canShoot=(mudCrab||pinkCrab||coalCrab||['gaivota','pombo','papagaio','macaquinho','peixinho','nuvemzinha'].indexOf(e.type)>=0)&&!e.swoop;
-   var inRange=pinkCrab?(dist<640&&Math.abs((p.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<(levelIdx===1?460:545):dist<650));
+   var inRange=pinkCrab?(dist<640&&Math.abs((tp.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<(levelIdx===1?460:545):dist<650));
    if(canShoot&&inRange&&winTimer<0){
      e.shootT-=dt;
      if(e.shootT<.55)e.warn=.55;
@@ -3601,9 +3613,9 @@ function update(dt){
          if(eshots.some(function(q){return q.kind==='areiaRosa';})){e.shootT=.7;}
          else{e.shootT=3.3+Math.random()*.8;
            var Tp=1.15,gP=780,px0=e.x+23+(e.face||-1)*35,py0=e.y-30;
-           var pTx=p.x+19,pTy=p.y+26,pFloor=groundYAt(pTx),bestFloor=1e9;
+           var pTx=tp.x+19,pTy=tp.y+26,pFloor=groundYAt(pTx),bestFloor=1e9;
            platforms.forEach(function(pl){
-             if(pTx>pl.x-10&&pTx<pl.x+pl.w+10&&pl.y>=p.y+p.h-8&&pl.y<bestFloor)bestFloor=pl.y;});
+             if(pTx>pl.x-10&&pTx<pl.x+pl.w+10&&pl.y>=tp.y+tp.h-8&&pl.y<bestFloor)bestFloor=pl.y;});
            if(bestFloor<1e9)pFloor=bestFloor;
            eshots.push({x:px0,y:py0,vx:(pTx-px0)/Tp,vy:(pTy-py0)/Tp-.5*gP*Tp,
              icon:'🏖️',kind:'areiaRosa',life:2.6,grav:gP,targetX:pTx,floorY:pFloor,
@@ -3616,7 +3628,7 @@ function update(dt){
          if(eshots.some(function(q){return q.kind==='lama';})){e.shootT=.7;}
          else{e.shootT=2.9+Math.random()*.9;
            var T=1.18,gL=780;
-           eshots.push({x:e.x+23,y:e.y-6,vx:((p.x+19)-(e.x+23))/T,vy:((p.y+26)-(e.y-6))/T-.5*gL*T,icon:'🖤',kind:'lama',life:2.6,grav:gL});
+           eshots.push({x:e.x+23,y:e.y-6,vx:((tp.x+19)-(e.x+23))/T,vy:((tp.y+26)-(e.y-6))/T-.5*gL*T,icon:'🖤',kind:'lama',life:2.6,grav:gL});
            sfx('mud');
            if(!mudHint){mudHint=true;toast('🦀 Caranguejo cinza jogando gosma de lama! Desvie — ele aguenta 2 golpes, o primeiro trinca a casca!',2.6);}
          }
@@ -3626,24 +3638,24 @@ function update(dt){
          if(eshots.some(function(q){return q.kind==='carvaoQuente';})){e.shootT=.7;}
          else{e.shootT=2.9+Math.random()*.9;
            var Tc=1.18,gC2=780,cx0=e.x+23+(e.face||-1)*35,cy0=e.y-34;
-           eshots.push({x:cx0,y:cy0,vx:((p.x+19)-cx0)/Tc,vy:((p.y+26)-cy0)/Tc-.5*gC2*Tc,icon:'🔥',kind:'carvaoQuente',life:2.6,grav:gC2,spin:Math.random()*6,trailT:0});
+           eshots.push({x:cx0,y:cy0,vx:((tp.x+19)-cx0)/Tc,vy:((tp.y+26)-cy0)/Tc-.5*gC2*Tc,icon:'🔥',kind:'carvaoQuente',life:2.6,grav:gC2,spin:Math.random()*6,trailT:0});
            sfx('coal');burst(cx0,cy0,'#f97316',7);
            if(!coalHint){coalHint=true;toast('🦀 Caranguejo preto jogando carvão quente! Ele aguenta 3 golpes — desvie ou apague com 💦',2.6);}
          }
        }else{
          e.shootT=(e.type==='gaivota'||e.type==='pombo')?2.3+Math.random()*.9:((e.type==='peixinho'&&levelIdx===1)?3.7+Math.random()*1.1:2.65+Math.random()*1.0);
          var icon=e.type==='peixinho'?'💧':(e.type==='macaquinho'?'🥥':(e.type==='nuvemzinha'?'⚡':'🤍'));
-         var dx2=(p.x+19)-(e.x+23);
+         var dx2=(tp.x+19)-(e.x+23);
          if(e.type==='peixinho'){
            /* jato de água PARA CIMA, em arco, da boca do peixe na água até o herói */
            var Tj=1.05,gJ=760,mouthX=e.x+23+(e.face||-1)*26,mouthY=Math.max(e.y+14,GROUND_Y-58);
-           eshots.push({x:mouthX,y:mouthY,vx:clamp(((p.x+19)-mouthX)/Tj,-330,330),vy:((p.y+26)-mouthY)/Tj-.5*gJ*Tj,icon:'💧',kind:'jet',life:2.4,grav:gJ});
+           eshots.push({x:mouthX,y:mouthY,vx:clamp(((tp.x+19)-mouthX)/Tj,-330,330),vy:((tp.y+26)-mouthY)/Tj-.5*gJ*Tj,icon:'💧',kind:'jet',life:2.4,grav:gJ});
            sfx('jet');burst(mouthX,GROUND_Y-46,'#e0f2fe',6);
          }else if(e.type==='macaquinho'){
            /* coco marrom grande em arco da mão levantada até o herói,
               com aviso antes (ele levanta o coco rindo) */
            var Tm=1.18,gM=780,mx3=e.x+23+(e.face||-1)*37,my3=e.y-28;
-           eshots.push({x:mx3,y:my3,vx:((p.x+19)-mx3)/Tm,vy:((p.y+26)-my3)/Tm-.5*gM*Tm,icon:'🥥',kind:'cocoShot',life:2.6,grav:gM,spin:Math.random()*6,trailT:0});
+           eshots.push({x:mx3,y:my3,vx:((tp.x+19)-mx3)/Tm,vy:((tp.y+26)-my3)/Tm-.5*gM*Tm,icon:'🥥',kind:'cocoShot',life:2.6,grav:gM,spin:Math.random()*6,trailT:0});
            sfx('picoleThrow');burst(mx3,my3,'#a97c3f',6);
          }else if(e.type==='papagaio'){
            /* frutinha jogada do galho da árvore, em arco até onde o
@@ -3656,9 +3668,9 @@ function update(dt){
            if(eshots.some(function(q){return q.kind==='frutinha';})){e.shootT=.7;}
            else{e.shootT=3.1+Math.random()*.8;
              var Tf=1.05,gF=760,fx0=e.x+23+(e.face||-1)*30,fy0=e.y+16;
-             var fTx=p.x+19,fTy=p.y+26,fFloor=groundYAt(fTx),fBest=1e9;
+             var fTx=tp.x+19,fTy=tp.y+26,fFloor=groundYAt(fTx),fBest=1e9;
              platforms.forEach(function(pl){
-               if(fTx>pl.x-10&&fTx<pl.x+pl.w+10&&pl.y>=p.y+p.h-8&&pl.y<fBest)fBest=pl.y;});
+               if(fTx>pl.x-10&&fTx<pl.x+pl.w+10&&pl.y>=tp.y+tp.h-8&&pl.y<fBest)fBest=pl.y;});
              if(fBest<1e9)fFloor=fBest;
              eshots.push({x:fx0,y:fy0,vx:(fTx-fx0)/Tf,vy:(fTy-fy0)/Tf-.5*gF*Tf,
                icon:'🍒',kind:'frutinha',life:2.6,grav:gF,targetX:fTx,floorY:fFloor,
@@ -3670,8 +3682,8 @@ function update(dt){
          }else if(e.type==='gaivota'||e.type==='pombo'){
            /* gosma branca caindo do pássaro, com sombra de aviso no chão */
            var Tg=.92;
-           eshots.push({x:e.x+23,y:e.y+36,vx:clamp(((p.x+19)-(e.x+23))/Tg,-330,330),vy:30,
-             icon:'🤍',kind:'birdPoop',life:2.6,grav:640,targetX:p.x+19,spin:Math.random()*6});
+           eshots.push({x:e.x+23,y:e.y+36,vx:clamp(((tp.x+19)-(e.x+23))/Tg,-330,330),vy:30,
+             icon:'🤍',kind:'birdPoop',life:2.6,grav:640,targetX:tp.x+19,spin:Math.random()*6});
            sfx('splat');
          }else{
            eshots.push({x:e.x+23,y:e.y+34,vx:clamp(dx2*.85,-260,260),vy:60,icon:icon,life:2.6,grav:620});
@@ -3683,7 +3695,7 @@ function update(dt){
    if(e.swoop&&e.state==='swoop')e.face=e.dir;
    else if(e.type==='lagartixa'||e.type==='siri'||e.type==='traira'||e.type==='moreia'||e.type==='pinauna'||e.type==='peixeAzul'||e.type==='peixeLaranja'){/* rosto já definido no comportamento deles */}
    else if(e.warn>0||(canShoot&&inRange)||e.type==='macaquinho'||e.type==='pedra')
-     e.face=(p.x+19>=e.x+23)?1:-1;
+     e.face=(tp.x+19>=e.x+23)?1:-1;
    else if(Math.abs(e.x-prevEX)>.04)e.face=e.x>prevEX?1:-1;
    if(e.type!=='redemoinho'&&e.type!=='ventania'&&overlap(p,e)){
      if(e.type==='pinauna'){
@@ -4404,8 +4416,14 @@ function update(dt){
      }else if(k==='gaivota'||k==='pombo'){
        /* cocô de pássaro: gosma BRANCA em gotas caindo, sombra mostrando onde cai */
        sfx('splat');
+       /* 2 jogadores: alterna a mira entre J1 e J2 (primeiro no mais
+          perto), com o mesmo aviso de sombra de sempre */
+       var gHero=nearestHero(bx,by);
+       if(p2Vivo()){boss.atkAlt=(boss.atkAlt||0)+1;
+         gHero=(boss.atkAlt%2===1)?gHero:(gHero===player?window.__p2:player);}
+       boss.face=(gHero.x+19>=bx)?1:-1;
        for(var gp=0;gp<3;gp++){
-         var gTarget=levelIdx===6?clamp(p.x+19+(gp-1)*155+(Math.random()*60-30),240,700):clamp(p.x+19+(gp-1)*155+(Math.random()*60-30),WORLD_W-950,WORLD_W-90);
+         var gTarget=levelIdx===6?clamp(gHero.x+19+(gp-1)*155+(Math.random()*60-30),240,700):clamp(gHero.x+19+(gp-1)*155+(Math.random()*60-30),WORLD_W-950,WORLD_W-90);
          var Tg2=1.05+gp*.12;
          eshots.push({x:bx,y:boss.y+boss.h*.78,vx:(gTarget-bx)/Tg2,vy:26,icon:'🤍',
            kind:'birdPoop',life:2.9,grav:640,delay:gp*.34,targetX:gTarget,spin:Math.random()*6});
@@ -4539,7 +4557,7 @@ function update(dt){
  /* câmera só horizontal, suave, e assenta de vez quando chega:
     sem ficar deslizando em fração de pixel (isso tremia o fundo).
     Pular não mexe na câmera. */
- var targetCam=levelIdx===6?0:((levelIdx===10&&bossActive)?WORLD_W-VW:((window.__p2Active&&levelIdx===0&&window.__p2)?clamp((p.x+window.__p2.x)/2+19-VW*.5,0,WORLD_W-VW):clamp(p.x-VW*.38,0,WORLD_W-VW)));
+ var targetCam=levelIdx===6?0:((levelIdx===10&&bossActive)?WORLD_W-VW:((window.__p2Active&&window.__p2Joined&&levelIdx===0&&window.__p2)?clamp((p.x+window.__p2.x)/2+19-VW*.5,0,WORLD_W-VW):clamp(p.x-VW*.38,0,WORLD_W-VW)));
  camX+=(targetCam-camX)*Math.min(1,dt*6);
  if(Math.abs(targetCam-camX)<.08)camX=targetCam;
  /* câmera acompanha a subida do castelo (Fase 7) */
@@ -12179,6 +12197,11 @@ requestAnimationFrame(loop);
 .rev-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0;font:800 15px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;text-align:left}
 .rev-row button{min-width:150px;padding:7px 12px;font-size:14.5px;background:#0369a1}
 .rev-row button.capturing{background:#facc15;color:#713f00}
+#controlsScreen .rev-card{max-width:min(96%,760px)}
+#controlsList{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;text-align:left}
+.ctrl-player h3{margin:8px 0 4px;font:900 19px "Baloo 2",sans-serif;color:#facc15;text-align:center}
+.ctrl-player.p2 h3{color:#4ade80}
+@media (max-width:620px){#controlsList{grid-template-columns:1fr}}
 #controlsMsg{min-height:20px;color:#fde68a}
 .rev-scale-on{background:#facc15 !important;color:#713f00 !important}
 @media (max-width:560px){.rev-card{padding:14px 14px}.rev-card h2{font-size:24px}.rev-row{font-size:13.5px}.rev-row button{min-width:118px;font-size:13px;padding:6px 8px}.rev-btns button{font-size:15px;padding:9px 12px}}
@@ -12204,7 +12227,7 @@ else{
  else menu.insertBefore(cfgRow,menu.firstChild);
 }
 var controlsScreen=el('section','controlsScreen',null,
- '<div class="rev-card"><h2>⚙️ Controles</h2><p>Clica numa ação e aperta a tecla nova. Esc cancela.</p>'+
+ '<div class="rev-card"><h2>⚙️ Controles</h2><p>Jogador 1 e Jogador 2 separados: clica numa ação e aperta a tecla nova. Esc cancela. A mesma tecla não fica nos dois.</p>'+
  '<div id="controlsList"></div><p id="controlsMsg"></p>'+
  '<div class="rev-btns"><button type="button" id="controlsResetBtn">↺ Voltar ao padrão</button>'+
  '<button type="button" id="controlsBackBtn">↩ Voltar</button></div></div>');
@@ -12254,51 +12277,93 @@ var ACTIONS=[
  ['sandal','Sandalhada','x','KeyX'],
  ['power','Poder','c','KeyC'],
  ['pause','Pausa','p','KeyP']];
-var DEFAULT_KEYS={left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD'],up:['ArrowUp','KeyW'],down:['ArrowDown','KeyS'],jump:['Space'],punch:['KeyZ'],sandal:['KeyX'],power:['KeyC'],pause:['KeyP','Escape']};
+ /* Jogador 1: WASD + Espaco + Z/X/C. As setas sao do Jogador 2
+    (no modo 1 jogador elas continuam andando, ver teclado mestre). */
+ var DEFAULT_KEYS={left:['KeyA'],right:['KeyD'],up:['KeyW'],down:['KeyS'],jump:['Space'],punch:['KeyZ'],sandal:['KeyX'],power:['KeyC'],pause:['KeyP','Escape']};
+ var ACTIONS2=[
+  ['join','Entrar no jogo (Start)'],
+  ['left','Andar para a esquerda'],['right','Andar para a direita'],
+  ['down','Andar para baixo'],['jump','Pular'],
+  ['punch','Soco'],['sandal','Sandalhada'],['power','Poder'],['pause','Pausa']];
+ var DEFAULT_KEYS2={join:['Enter'],left:['ArrowLeft'],right:['ArrowRight'],down:['ArrowDown'],jump:['ArrowUp'],punch:['Comma'],sandal:['Period'],power:['Slash'],pause:['ShiftRight']};
+ var CTRL_KEY2='o-guardiao-controles-j2-v1';
+ var keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));
+ try{
+  var savedCfg2=JSON.parse(localStorage.getItem(CTRL_KEY2)||'null');
+  if(savedCfg2)ACTIONS2.forEach(function(a){if(Array.isArray(savedCfg2[a[0]]))keyCfg2[a[0]]=savedCfg2[a[0]].slice(0,3);});
+ }catch(e){}
 var CTRL_KEY='o-guardiao-controles-v1';
 var keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));
 try{
  var savedCfg=JSON.parse(localStorage.getItem(CTRL_KEY)||'null');
  if(savedCfg)ACTIONS.forEach(function(a){if(Array.isArray(savedCfg[a[0]]))keyCfg[a[0]]=savedCfg[a[0]].slice(0,3);});
 }catch(e){}
-function saveKeys(){try{localStorage.setItem(CTRL_KEY,JSON.stringify(keyCfg));}catch(e){}}
+ /* nenhuma tecla repetida entre J1 e J2: se o save antigo tinha as
+    setas no Jogador 1, elas ficam so no Jogador 2 nesta tela */
+ ACTIONS2.forEach(function(a){keyCfg2[a[0]].forEach(function(code){
+  ACTIONS.forEach(function(b){keyCfg[b[0]]=keyCfg[b[0]].filter(function(c){return c!==code;});});});});
+ function saveKeys(){
+  try{localStorage.setItem(CTRL_KEY,JSON.stringify(keyCfg));}catch(e){}
+  try{localStorage.setItem(CTRL_KEY2,JSON.stringify(keyCfg2));}catch(e){}
+  try{if(window.__guardiaoSavePerfis&&window.__guardiaoSavePerfis.gravarAgora)window.__guardiaoSavePerfis.gravarAgora();}catch(e){}
+ }
+ function action2ForCode(code){
+  for(var i=0;i<ACTIONS2.length;i++)if(keyCfg2[ACTIONS2[i][0]].indexOf(code)>=0)return ACTIONS2[i][0];
+  return null;
+ }
+ window.__guardiaoControlesJ2={cfg:function(){return keyCfg2;},actionForCode:action2ForCode,
+  cfg1:function(){return keyCfg;}};
 function keyLabel(code){
  var map={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Espaço',Escape:'Esc',Enter:'Enter',ShiftLeft:'Shift',ShiftRight:'Shift',ControlLeft:'Ctrl',ControlRight:'Ctrl',AltLeft:'Alt',AltRight:'Alt',Tab:'Tab',Backspace:'⌫'};
  if(map[code])return map[code];
  if(/^Key[A-Z]$/.test(code))return code.slice(3);
  if(/^Digit\d$/.test(code))return code.slice(5);
+  var map2={Comma:',',Period:'.',Slash:'/',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Backslash:'\\',Minus:'-',Equal:'=',Backquote:'`'};
+  if(map2[code])return map2[code];
+  if(/^Numpad\d$/.test(code))return 'Num'+code.slice(6);
  return code;
 }
 var capturing=null;
-function renderControls(){
- var list=document.getElementById('controlsList');list.innerHTML='';
- ACTIONS.forEach(function(a){
-  var row=el('div',null,'rev-row');
-  var lab=el('span',null,null,a[1]);
-  var btn=el('button',null,capturing===a[0]?'capturing':'',
-   capturing===a[0]?'Aperte uma tecla… (Esc cancela)':(keyCfg[a[0]].length?keyCfg[a[0]].map(keyLabel).join(' / '):'—'));
-  btn.type='button';btn.setAttribute('data-action',a[0]);
-  btn.addEventListener('click',function(){
-   capturing=a[0];
-   document.getElementById('controlsMsg').textContent='';
-   renderControls();
-   var b=list.querySelector('[data-action="'+a[0]+'"]');if(b)b.focus();
-  });
-  row.appendChild(lab);row.appendChild(btn);list.appendChild(row);
- });
-}
-function assignKey(action,code){
- var conflict=false;
- ACTIONS.forEach(function(a){
-  if(a[0]!==action&&keyCfg[a[0]].indexOf(code)>=0){
-   keyCfg[a[0]]=keyCfg[a[0]].filter(function(c){return c!==code;});
-   conflict=true;
+ function renderControls(){
+  var list=document.getElementById('controlsList');list.innerHTML='';
+  function section(player,actions,cfg,title,cls){
+   var box=el('div',null,'ctrl-player'+(cls?' '+cls:''));
+   box.appendChild(el('h3',null,null,title));
+   actions.forEach(function(a){
+    var row=el('div',null,'rev-row');
+    var lab=el('span',null,null,a[1]);
+    var cap=capturing&&capturing.player===player&&capturing.action===a[0];
+    var btn=el('button',null,cap?'capturing':'',
+     cap?'Aperte uma tecla… (Esc cancela)':(cfg[a[0]].length?cfg[a[0]].map(keyLabel).join(' / '):'—'));
+    btn.type='button';btn.setAttribute('data-player',String(player));btn.setAttribute('data-action',a[0]);
+    btn.addEventListener('click',function(){
+     capturing={player:player,action:a[0]};
+     document.getElementById('controlsMsg').textContent='';
+     renderControls();
+     var b=list.querySelector('[data-player="'+player+'"][data-action="'+a[0]+'"]');if(b)b.focus();
+    });
+    row.appendChild(lab);row.appendChild(btn);box.appendChild(row);
+   });
+   list.appendChild(box);
   }
- });
- keyCfg[action]=[code];
- saveKeys();capturing=null;renderControls();
- document.getElementById('controlsMsg').textContent=conflict?'Tecla trocada de ação para não duplicar.':'Controles salvos neste aparelho! 🎮';
-}
+  section(1,ACTIONS,keyCfg,'🎮 Jogador 1','');
+  section(2,ACTIONS2,keyCfg2,'👥 Jogador 2','p2');
+ }
+ function assignKey(player,action,code){
+  var conflict=false;
+  /* tira a tecla de qualquer acao dos DOIS jogadores: nao repete */
+  [[ACTIONS,keyCfg,1],[ACTIONS2,keyCfg2,2]].forEach(function(par){
+   par[0].forEach(function(a){
+    if(!(par[2]===player&&a[0]===action)&&par[1][a[0]].indexOf(code)>=0){
+     par[1][a[0]]=par[1][a[0]].filter(function(c){return c!==code;});
+     conflict=true;
+    }
+   });
+  });
+  (player===2?keyCfg2:keyCfg)[action]=[code];
+  saveKeys();capturing=null;renderControls();
+  document.getElementById('controlsMsg').textContent=conflict?'Tecla movida para não repetir entre os jogadores.':'Controles salvos neste aparelho! 🎮';
+ }
 controlsBtn.addEventListener('click',function(){
  try{ensureAudio();}catch(e){}
  capturing=null;renderControls();controlsScreen.hidden=false;
@@ -12306,7 +12371,7 @@ controlsBtn.addEventListener('click',function(){
 });
 document.getElementById('controlsBackBtn').addEventListener('click',function(){capturing=null;controlsScreen.hidden=true;});
 document.getElementById('controlsResetBtn').addEventListener('click',function(){
- keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));saveKeys();capturing=null;renderControls();
+  keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));saveKeys();capturing=null;renderControls();
  document.getElementById('controlsMsg').textContent='Controles salvos neste aparelho! 🎮';
 });
 
@@ -12387,7 +12452,7 @@ function onKey(e,down){
   e.preventDefault();e.stopPropagation();
   if(!down)return;
   if(e.code==='Escape'){capturing=null;renderControls();return;}
-  assignKey(capturing,e.code);
+  assignKey(capturing.player,capturing.action,e.code);
   return;
  }
  if(down&&e.code==='F11'&&e.isTrusted){e.preventDefault();toggleFullscreen();return;}
@@ -12429,9 +12494,18 @@ function onKey(e,down){
   return;
  }
  if(state!=='play')return;
- /* teste 2 jogadores Fase 1: setas e controle sao do Jogador 2 */
+  /* teste 2 jogadores Fase 1: as teclas configuradas do Jogador 2
+     (e o controle) sao so dele; o Jogador 1 nao recebe nada delas */
  if(window.__p2Active&&typeof levelIdx!=='undefined'&&levelIdx===0&&
-    (e.isTrusted===false||['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.code)>=0))return;
+     (e.isTrusted===false||action2ForCode(e.code)))return;
+  /* modo 1 jogador: setas continuam andando/pulando como sempre */
+  if((!window.__p2Active||levelIdx!==0)&&
+     ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.code)>=0&&!actionForCode(e.code)){
+   var arrowAct={ArrowLeft:ACTIONS[0],ArrowRight:ACTIONS[1],ArrowUp:ACTIONS[2],ArrowDown:ACTIONS[3]}[e.code];
+   e.preventDefault();e.stopPropagation();
+   dispatchCanonical(down?'keydown':'keyup',arrowAct,e.repeat);
+   return;
+  }
  var a=actionForCode(e.code);
  if(!a){
   /* tecla canonica antiga sem acao (foi remapeada): nao vale mais */
@@ -12482,7 +12556,7 @@ window.__guardiaoRevisao={
  setPaused:function(on){setPaused(on);},
  skipVictory:function(){if(state==='victory')endVictory(false);},
  assignKey:assignKey,
- resetKeys:function(){keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));saveKeys();renderControls();},
+ resetKeys:function(){keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));saveKeys();renderControls();},
  setScale:function(s){screenScale=s;try{localStorage.setItem(SCREEN_KEY,String(s));}catch(e){}applyScale();},
  heroScreenBox:heroScreenBox,
  forceBossCorner:function(side){
@@ -13640,7 +13714,7 @@ function esc(s){return String(s).replace(/[<>&"]/g,'');}
 /* chaves que o jogo salva neste aparelho (perfil ativo mora nelas) */
 var STRING_KEYS=['o-guardiao-idioma-v1','guardiaoPraiaNome','o-guardiao-tela-v1','guardiaoPraiaTrocaFases6e7V1'];
 var JSON_KEYS=['guardiaoPraiaMelhoresV1','guardiaoPraiaRankingGeralV1','o-guardiao-controles-v1',
- 'guardiao-cap1-galeria-conquistas-v1','guardiao-cap1-galeria-inimigos-heroi-v1','o-guardiao-capitulo1-progresso-v1'];
+ 'guardiao-cap1-galeria-conquistas-v1','guardiao-cap1-galeria-inimigos-heroi-v1','o-guardiao-capitulo1-progresso-v1','o-guardiao-controles-j2-v1'];
 for(var fi=1;fi<=12;fi++)JSON_KEYS.push('guardiao-antigo-cap1-fase'+fi+'-top10');
 var KEYS=STRING_KEYS.concat(JSON_KEYS);
 var REG_KEY='guardiao-cap1-perfis-v1';
@@ -13699,6 +13773,9 @@ function validarSave(obj){
  var ctrl=dados['o-guardiao-controles-v1'];
  if(ctrl)for(var c in ctrl){if(!Array.isArray(ctrl[c]))return null;
   for(var j=0;j<ctrl[c].length;j++)if(typeof ctrl[c][j]!=='string')return null;}
+  var ctrl2=dados['o-guardiao-controles-j2-v1'];
+  if(ctrl2)for(var c2 in ctrl2){if(!Array.isArray(ctrl2[c2]))return null;
+   for(var j2=0;j2<ctrl2[c2].length;j2++)if(typeof ctrl2[c2][j2]!=='string')return null;}
  var gal=dados['guardiao-cap1-galeria-conquistas-v1'];
  if(gal){if(gal.bosses!==undefined&&!isObj(gal.bosses))return null;
   if(gal.ach!==undefined&&!isObj(gal.ach))return null;
@@ -13950,7 +14027,7 @@ function confirmarNome(){
  var novo={id:id,nome:nome,criadoEm:new Date().toISOString(),atualizadoEm:Date.now(),pendente:true};
  novo.arquivo=arquivoDoPerfil(novo,r2);
  var dadosNovos={};
- ['o-guardiao-idioma-v1','o-guardiao-controles-v1','o-guardiao-tela-v1'].forEach(function(k){
+ ['o-guardiao-idioma-v1','o-guardiao-controles-v1','o-guardiao-controles-j2-v1','o-guardiao-tela-v1'].forEach(function(k){
   try{var v=localStorage.getItem(k);if(v!==null)dadosNovos[k]=JSON_KEYS.indexOf(k)>=0?JSON.parse(v):v;}catch(e){}
  });
  dadosNovos['guardiaoPraiaNome']=nome;
@@ -14291,10 +14368,12 @@ window.__guardiaoReset={resetAchievements:resetAchievements,resetGalleryProgress
 
 
 <!-- DOIS_JOGADORES_TESTE_FASE1_V1: teste pedido pelo Alair.
-     Jogador 1 no teclado (A/D anda, W pula, Z soco, X sandalhada,
-     C poder); Jogador 2 no controle ou nas setas + , . / (ou
-     Num1/2/3). Mesmo boneco, roupa verde/amarela. So na Fase 1;
-     coracoes e poder separados; camera acompanha os dois. -->
+     Jogador 1 no teclado (A/D anda, W/Espaco pula, Z soco, X
+     sandalhada, C poder, P pausa); Jogador 2 no controle ou nas
+     setas + , . / e Enter pausa. Botoes dos dois configuraveis na
+     tela Controles, sem tecla repetida. Mesmo boneco, roupa
+     verde/amarela. So na Fase 1; coracoes e poder separados;
+     camera acompanha os dois; inimigos/chefao miram nos dois. -->
 <style>
 #p2Btn{background:linear-gradient(180deg,#16a34a,#15803d)}
 #p2Btn.on{background:linear-gradient(180deg,#f59e0b,#d97706)}
@@ -14319,13 +14398,37 @@ var TX={
 function t(k){var a=TX[k];var i=LANG_ORDER.indexOf(lang());return a[i<0?0:i];}
 var ativo=false;
 try{ativo=localStorage.getItem('guardiao-cap1-dois-jogadores-teste')==='1';}catch(e){}
-var p2=null,shots2=[],keys2={},pressed2={},respawnT=0;
+var p2=null,shots2=[],keys2={},pressed2={},respawnT=0,joined=false;
+window.__p2Joined=false;
+function joinPending(){return ativo&&!joined&&typeof levelIdx!=='undefined'&&levelIdx===0&&typeof state!=='undefined'&&state==='play'&&!(typeof storyOpen!=='undefined'&&storyOpen)&&!(typeof bossIntroOpen!=='undefined'&&bossIntroOpen);}
+window.__p2JoinPending=joinPending;
+function joinKeyLabel(){
+ var code='Enter';
+ try{var c=window.__guardiaoControlesJ2&&window.__guardiaoControlesJ2.cfg();
+  if(c&&c.join&&c.join[0])code=c.join[0];}catch(e){}
+ var map={Enter:'Enter',NumpadEnter:'Enter (Num)',Space:'Espaço',ShiftRight:'Shift',ShiftLeft:'Shift',Comma:',',Period:'.',Slash:'/'};
+ if(map[code])return map[code];
+ if(/^Key[A-Z]$/.test(code))return code.slice(3);
+ if(/^Arrow/.test(code))return {ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓'}[code];
+ return code;
+}
+function entrarJ2(){
+ if(!joinPending())return false;
+ joined=true;window.__p2Joined=true;
+ p2=novoP2();shots2=[];respawnT=0;keys2={};pressed2={};
+ if(typeof player!=='undefined'&&player){p2.x=player.x+70;p2.y=player.y;}
+ p2.invuln=2;window.__p2=p2;hud();
+ if(typeof toast==='function')toast('👥 Jogador 2 entrou! Bom jogo, dupla! 🎮',2.6);
+ if(typeof sfx==='function')sfx('power');
+ return true;
+}
+window.__p2Entrar=entrarJ2;
 function novoP2(){
  return {x:210,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:3,maxHp:3,
   invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,walkT:0,sandalCd:0,sandalT:0,
   powerCd:0,ammo:4,stompT:0,flyT:0,flying:false,gliding:false};
 }
-function emTeste(){return ativo&&typeof levelIdx!=='undefined'&&levelIdx===0&&typeof state!=='undefined'&&state==='play';}
+function emTeste(){return ativo&&joined&&typeof levelIdx!=='undefined'&&levelIdx===0&&typeof state!=='undefined'&&state==='play';}
 function hud(){
  var el=document.getElementById('p2Hud');
  if(!el){el=document.createElement('div');el.id='p2Hud';el.setAttribute('data-no-i18n','1');
@@ -14348,7 +14451,7 @@ function addBtn(){
   if(ativo&&typeof startLevel==='function'){
    try{if(typeof endIntro==='function')endIntro();}catch(e){}
    startLevel(0);
-   setTimeout(function(){if(typeof toast==='function')toast(t('hint'),5);},700);
+   /* aviso de como o J2 entra aparece ao comecar a fase */
   }
   hud();
  });
@@ -14361,33 +14464,58 @@ var origStart=window.startLevel;
 if(typeof origStart==='function'&&!origStart.__p2Wrapped){
  var wrapped=function(idx){
   var r=origStart.apply(this,arguments);
-  if(ativo&&idx===0){p2=novoP2();shots2=[];respawnT=0;window.__p2=p2;}
+  joined=false;window.__p2Joined=false;keys2={};pressed2={};
+  if(ativo&&idx===0){p2=novoP2();shots2=[];respawnT=0;window.__p2=p2;
+   setTimeout(function(){if(joinPending()&&typeof toast==='function')
+    toast('👥 Jogador 2: aperte Start no controle ou '+joinKeyLabel()+' no teclado para entrar!',4);},650);}
   hud();
   return r;
  };
  wrapped.__p2Wrapped=true;window.startLevel=wrapped;
 }
-/* teclado do Jogador 2: setas + , . / ou Num1 Num2 Num3.
-   Controle: os eventos sinteticos do gamepad (isTrusted=false)
-   vao para o Jogador 2 no modo teste. */
-var MAP2={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'down',
- Comma:'punch',Period:'sandal',Slash:'power',
- Numpad1:'punch',Numpad2:'sandal',Numpad3:'power'};
+/* teclado do Jogador 2: teclas configuradas na tela Controles
+   (padrao setas + , . / e Enter pausa). Controle: os eventos
+   sinteticos do gamepad (isTrusted=false) vao para o Jogador 2 no
+   modo teste. ATENCAO: a tecla remapeada do Jogador 1 tambem chega
+   como evento sintetico (marcado __revRemap) — ela e so do J1 e
+   NUNCA pode mexer no J2 (era o defeito: soco/poder dos dois). */
 var MAP_PAD={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'jump',ArrowDown:'down',
- Space:'jump',KeyZ:'punch',KeyX:'sandal',KeyC:'power'};
+ Space:'jump',KeyZ:'punch',KeyX:'sandal',KeyC:'power',Enter:'join',NumpadEnter:'join'};
 function onKey(down){
  return function(e){
+  if(e.__revRemap)return; /* remapeamento do Jogador 1: nao e do J2 */
   if(!ativo||typeof levelIdx==='undefined'||levelIdx!==0)return;
   if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
   var k=null;
-  if(e.isTrusted===false)k=MAP_PAD[e.code];
-  else k=MAP2[e.code];
+  if(e.isTrusted===false)k=MAP_PAD[e.code]; /* controle */
+  else if(window.__guardiaoControlesJ2)k=window.__guardiaoControlesJ2.actionForCode(e.code);
   if(!k)return;
+  if(k==='join'){e.preventDefault();e.stopPropagation();
+   if(down&&!e.repeat)entrarJ2();return;}
   e.preventDefault();e.stopPropagation();
+  if(!joined)return; /* J2 ainda nao entrou: tecla dele nao mexe em ninguem */
+  if(k==='pause'){
+   if(down&&!e.repeat&&['KeyP','Escape','Enter','NumpadEnter'].indexOf(e.code)<0){
+    try{if(typeof togglePause==='function'&&(paused||canPause()))togglePause();}catch(err){}
+   }
+   return;
+  }
+  if(typeof paused!=='undefined'&&paused){keys2[k]=false;delete pressed2[k];return;}
   if(down&&!keys2[k]&&!e.repeat)pressed2[k]=true;
   keys2[k]=down;
  };
 }
+var padStartPrev=false;
+setInterval(function(){
+ try{
+  if(!joinPending()){padStartPrev=false;return;}
+  var pads=navigator.getGamepads?navigator.getGamepads():[],down=false;
+  for(var i=0;i<pads.length;i++){var g=pads[i];
+   if(g&&g.connected&&g.buttons[9]&&(g.buttons[9].pressed||g.buttons[9].value>0.45))down=true;}
+  if(down&&!padStartPrev)entrarJ2();
+  padStartPrev=down;
+ }catch(e){}
+},90);
 window.addEventListener('keydown',onKey(true),true);
 window.addEventListener('keyup',onKey(false),true);
 function overlap2(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
@@ -14408,7 +14536,7 @@ function hitBoss2(){
 }
 window.__p2Update=function(dt){
  window.__p2Active=ativo;
- if(!emTeste()){hud();return;}
+ if(!emTeste()){pressed2={};hud();return;}
  if(!p2){p2=novoP2();window.__p2=p2;}
  /* Jogador 1 tambem fica na tela: camera acompanha os dois */
  player.x=clamp(player.x,Math.max(30,camX+6),Math.min(WORLD_W-90,camX+VW-48));
@@ -14539,7 +14667,7 @@ window.__p2Draw=function(){
  ctx.fillStyle='#fff';ctx.fillText(label,p2.x+19,p2.y-68);
  ctx.restore();
 };
-window.__guardiaoDoisJogadores={ativo:function(){return ativo;},p2:function(){return p2;}};
+window.__guardiaoDoisJogadores={ativo:function(){return ativo;},joined:function(){return joined;},entrar:entrarJ2,p2:function(){return p2;}};
 })();
 </script>
 
