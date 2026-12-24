@@ -27383,8 +27383,8 @@ function L(a){return a[li()]||a[0];}
 var TX={
  duo:['👥 2 jogadores','👥 2 players','👥 2 jugadores','👥 2 giocatori','👥 2 Spieler','👥 2 игрока','👥 双人','👥 2人プレイ'],
  duoOn:['👥 2 jogadores LIGADO','👥 2 players ON','👥 2 jugadores ACTIVADO','👥 2 giocatori ATTIVO','👥 2 Spieler AN','👥 2 игрока ВКЛ','👥 双人已开','👥 2人プレイON'],
- duoHint:['👥 J1: WASD anda, Espaço pula, H soco, J sandalhada, K poder • J2 entra com Enter ou Start do 2º controle: setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder. Quem gastar todas as vidas some e volta no checkpoint/chefão do parceiro, junto se os dois caírem, ou na fase seguinte com Start/Enter.',
- '👥 P1: WASD move, Space jump, H punch, J sandal, K power • P2 joins with Enter or 2nd gamepad Start: arrows move, Num0 jump, Num4 punch, Num5 sandal, Num6 power. Out of hearts? You return at your partner checkpoint/boss, together if both fall, or next level with Start/Enter.',
+ duoHint:['👥 J1: WASD anda, Espaço pula, H soco, J sandalhada, K poder • J2 entra com Enter ou Start no controle: setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder. Quem gastar todas as vidas some e volta no checkpoint/chefão do parceiro, junto se os dois caírem, ou na fase seguinte com Start/Enter.',
+ '👥 P1: WASD move, Space jump, H punch, J sandal, K power • P2 joins with Enter or gamepad Start: arrows move, Num0 jump, Num4 punch, Num5 sandal, Num6 power. Out of hearts? You return at your partner checkpoint/boss, together if both fall, or next level with Start/Enter.',
  '👥 J1: WASD, Espacio salta, H puño, J sandalia, K poder • J2 entra con Enter o Start del 2º mando: flechas, Num0 salta, Num4 puño, Num5 sandalia, Num6 poder.',
  '👥 G1: WASD, Spazio salta, H pugno, J sandalo, K potere • G2 entra con Invio o Start del 2º controller: frecce, Num0 salta, Num4 pugno, Num5 sandalo, Num6 potere.',
  '👥 S1: WASD, Leertaste springt, H Schlag, J Sandale, K Kraft • S2 kommt mit Enter oder Start des 2. Gamepads: Pfeile, Num0 springt, Num4 Schlag, Num5 Sandale, Num6 Kraft.',
@@ -27457,6 +27457,7 @@ var TX={
  noPower:['✨ Sem poder, J2!','✨ No power, P2!','✨ ¡Sin poder, J2!','✨ Niente potere, G2!','✨ Keine Kraft, S2!','✨ Нет силы, И2!','✨ 没有力量，玩家2！','✨ パワーなし、P2！'],
  p1Solo:['💙 J1 continua sozinho!','💙 P1 carries on alone!','💙 ¡J1 sigue solo!','💙 G1 continua da solo!','💙 S1 macht allein weiter!','💙 И1 продолжает один!','💙 玩家1独自继续！','💙 P1が一人で続ける！'],
  p2Joined:['💚 J2 entrou! Boa, dupla!','💚 P2 joined! Go, team!','💚 ¡J2 entró! ¡Vamos, equipo!','💚 G2 è entrato! Forza, squadra!','💚 S2 ist dabei! Los, Team!','💚 И2 вошёл! Вперёд, команда!','💚 玩家2加入！加油，搭档！','💚 P2参加！チームでいこう！'],
+ p2EnterHint:['👥 Jogador 2: aperte Enter no teclado ou Start no controle para entrar!','👥 Player 2: press Enter on the keyboard or Start on the gamepad to join!','👥 Jugador 2: pulsa Enter en el teclado o Start en el mando para entrar!','👥 Giocatore 2: premi Invio sulla tastiera o Start sul controller per entrare!','👥 Spieler 2: Enter auf der Tastatur oder Start am Gamepad drücken, um beizutreten!','👥 Игрок 2: нажми Enter на клавиатуре или Start на геймпаде, чтобы войти!','👥 玩家2：按键盘 Enter 或手柄 Start 加入！','👥 プレイヤー2：キーボードのEnterかコントローラーのStartで参加！'],
  p2ReturnNext:['💚 Quem sumiu volta com Enter/Start!','💚 Press Enter/Start to come back!','💚 ¡Pulsa Enter/Start para volver!','💚 Premi Invio/Start per tornare!','💚 Enter/Start zum Zurückkommen!','💚 Enter/Start, чтобы вернуться!','💚 按 Enter/Start 回来！','💚 Enter/Startで戻れるよ！'],
  p2Solo:['💚 J2 continua sozinho!','💚 P2 carries on alone!','💚 ¡J2 sigue solo!','💚 G2 continua da solo!','💚 S2 macht allein weiter!','💚 И2 продолжает один!','💚 玩家2独自继续！','💚 P2が一人で続ける！'],
  p2Waiting:['esperando voltar…','waiting to return…','esperando volver…','in attesa di tornare…','wartet auf Rückkehr…','ждёт возвращения…','等待回来…','復帰待ち…'],
@@ -28613,7 +28614,7 @@ function resetP2At(x,y){
  if(currentLevel===8){p2.y=clamp(y,60,430);}
 }
 function joinP2(x,y,announce){
- if(!duoAtivo)return false;
+ if(!duoAtivo){duoAtivo=true;duoSavePref();refreshMenuLabels();}
  var px=(x!==undefined?x:player.x+54),py=(y!==undefined?y:player.y);
  resetP2At(px,py);
  p2Powers=JSON.parse(JSON.stringify(powers));
@@ -29047,6 +29048,24 @@ function drawP2Cap(cx,topY,dir,skip){
  ctx.restore();
 }
 function drawDuoOverlay(){
+ if((mode==='playing'||mode==='boss')&&!duoJoined){
+  /* aviso claro: como o Jogador 2 entra (vale com a dupla
+     ligada ou nao; Enter/Start ligam e entram na hora) */
+  ctx.save();
+  ctx.setTransform(scale,0,0,scale,0,viewOffsetY);
+  if(viewOffsetY>0){ctx.beginPath();ctx.rect(0,0,viewW,viewH);ctx.clip();}
+  var hint=t('p2EnterHint');
+  ctx.font='900 19px "Baloo 2",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  var hw=Math.min(viewW-24,ctx.measureText(hint).width+44);
+  var hx=(viewW-hw)/2,hy=52;
+  ctx.fillStyle='rgba(5,46,22,.9)';
+  rr(hx,hy,hw,40,20);ctx.fill();
+  ctx.strokeStyle='#4ade80';ctx.lineWidth=2.6;rr(hx,hy,hw,40,20);ctx.stroke();
+  ctx.fillStyle='#fff';
+  ctx.fillText(hint,viewW/2,hy+21,hw-24);
+  ctx.restore();
+  return;
+ }
  if(!duoAtivo||!duoJoined)return;
  ctx.save();
  ctx.setTransform(scale,0,0,scale,0,viewOffsetY);
@@ -29187,8 +29206,10 @@ function applyJ2Action(action,down,repeat){
    if(mode==='boss'&&currentLevel===1)chooseBossRound('tesoura');else p2Queue.power=true;}}
 }
 function tryJoinP2(){
- if(!duoAtivo)return false;
  if(mode!=='playing'&&mode!=='boss')return false;
+ /* pausado ou no videozinho: Enter/Start sao da pausa/video */
+ try{if(window.__guardiaoRevisao&&(window.__guardiaoRevisao.paused||
+  (window.__guardiaoRevisao.victory&&window.__guardiaoRevisao.victory.active)))return false;}catch(e){}
  if(!duoJoined){
   joinP2(player.x+54,player.y);
   if(duoOut===2||duoCanReturnNext){duoOut=0;duoCanReturnNext=false;}
@@ -29233,7 +29254,7 @@ window.__cap2DuoKey=function(e,down){
    return false;
   }
    var inGame=(mode==='playing'||mode==='boss');
-  if(duoAtivo&&inGame&&(e.code==='Enter'||e.code==='NumpadEnter'||e.code===cfgJ2.join)){
+  if(inGame&&(e.code==='Enter'||e.code==='NumpadEnter'||e.code===cfgJ2.join)){
    e.preventDefault();e.stopPropagation();
    if(down&&!e.repeat&&!tryJoinP2()&&window.__guardiaoRevisao)
     window.__guardiaoRevisao.setPaused(!window.__guardiaoRevisao.paused);
@@ -29265,7 +29286,10 @@ window.__cap2DuoKey=function(e,down){
      (setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder,
      Enter entra).
    - 2 controles de verdade: o 1o e do Jogador 1 e o 2o e do
-     Jogador 2 (Start do 2o controle faz o J2 entrar).
+     Jogador 2.
+   Start em qualquer controle faz o Jogador 2 entrar (mesmo com o
+   modo 2 jogadores desligado no menu; ele liga sozinho). Com o J2
+   ja dentro, Start pausa, como sempre.
    O mesmo controle fisico as vezes aparece DUAS vezes na lista do
    navegador (mesmo nome/id e mesmos botoes/eixos); essa entrada
    duplicada e ignorada, senao ela virava o "2o controle" e os dois
@@ -29353,7 +29377,7 @@ window.__cap2Gamepad=function(){
    }
    return true;
   }
-  if(!duoAtivo||(mode!=='playing'&&mode!=='boss'))return false;
+  if(mode!=='playing'&&mode!=='boss')return false;
   /* com a dupla ligada e controle presente, quem le o controle e
      SO este gancho: o leitor antigo nao pode mandar setas do
      teclado (que sao do Jogador 2) ao mesmo tempo */
@@ -29373,12 +29397,8 @@ window.__cap2Gamepad=function(){
     }
    });
    if(st.join&&!prev.join){
-    if(spec.who==='j2'){
-     if(!tryJoinP2()&&window.__guardiaoRevisao)
-      window.__guardiaoRevisao.setPaused(!window.__guardiaoRevisao.paused);
-    }else if(window.__guardiaoRevisao){
+    if(!tryJoinP2()&&window.__guardiaoRevisao)
      window.__guardiaoRevisao.setPaused(!window.__guardiaoRevisao.paused);
-    }
    }
    padPrev[spec.who]=st;
   });
