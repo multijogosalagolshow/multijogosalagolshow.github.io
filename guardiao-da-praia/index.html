@@ -6906,6 +6906,34 @@ function drawFrontHero(x,feetY,isP2){
  ctx.strokeStyle='#7c2d12';ctx.lineWidth=4;
  ctx.beginPath();ctx.arc(0,-132,13,Math.PI*.16,Math.PI*.84);ctx.stroke();
  ctx.fillStyle='#ffffff';rr(-8,-124,16,6,3);ctx.fill();
+ if(isP2){
+  /* boné verde virado para frente, de frente para a tela:
+     mesma característica do Jogador 2 surfando na onda */
+  var capFG=ctx.createLinearGradient(0,-196,0,-164);
+  capFG.addColorStop(0,'#4ade80');capFG.addColorStop(.55,'#22c55e');capFG.addColorStop(1,'#15803d');
+  ctx.fillStyle=capFG;ctx.beginPath();
+  ctx.moveTo(-36,-166);
+  ctx.quadraticCurveTo(-35,-195,0,-196);
+  ctx.quadraticCurveTo(35,-195,36,-166);
+  ctx.quadraticCurveTo(0,-175,-36,-166);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(5,46,22,.88)';ctx.lineWidth=3;ctx.lineJoin='round';ctx.stroke();
+  ctx.strokeStyle='rgba(20,83,45,.65)';ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.moveTo(0,-195);ctx.quadraticCurveTo(-16,-186,-20,-171);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(0,-195);ctx.quadraticCurveTo(16,-186,20,-171);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.38)';
+  ctx.save();ctx.translate(-15,-186);ctx.rotate(-.35);ellipsePath(0,0,11,3.6);ctx.fill();ctx.restore();
+  /* aba para frente, projetada para a tela, acima dos óculos */
+  var brimFG=ctx.createLinearGradient(0,-178,0,-158);
+  brimFG.addColorStop(0,'#22c55e');brimFG.addColorStop(1,'#14532d');
+  ctx.fillStyle=brimFG;ellipsePath(0,-167,45,10);ctx.fill();
+  ctx.strokeStyle='rgba(5,46,22,.88)';ctx.lineWidth=3;ellipsePath(0,-167,45,10);ctx.stroke();
+  ctx.strokeStyle='rgba(187,247,208,.8)';ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.ellipse(0,-169,38,6.5,0,Math.PI*1.08,Math.PI*1.92);ctx.stroke();
+  circ(0,-195,5,'#facc15');
+  ctx.strokeStyle='rgba(113,63,18,.8)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,-195,5,0,7);ctx.stroke();
+ }
  ctx.restore();
 }
 function drawFrontShark(cx,cy,scale,stateName,flash){
@@ -8556,6 +8584,46 @@ function drawHero(x,y,face,walkT,punchT,accessory,vehicle){
     var dbp=((time*.55+dbb*.27)%1);
     circ(52+Math.sin(time*5+dbb*2)*4,-158-dbp*42,2.6+dbp*3.6,'rgba(224,242,254,.85)');
   }
+ }
+ if(p2Draw){
+  /* boné verde virado para frente, característica do Jogador 2:
+     aparece em todas as fases e roupas (normal, especial, jet ski,
+     mergulho, barquinho, pipa e surf), por cima do acessório da
+     fase, sem mudar tamanho, velocidade nem golpes. O Jogador 1
+     continua careca como sempre. A aba aponta para a frente do
+     movimento porque o desenho já vem espelhado pelo face. */
+  var capG=ctx.createLinearGradient(0,-160,0,-132);
+  capG.addColorStop(0,'#4ade80');capG.addColorStop(.55,'#22c55e');capG.addColorStop(1,'#15803d');
+  ctx.fillStyle=capG;ctx.beginPath();
+  ctx.moveTo(-27,-135);
+  ctx.quadraticCurveTo(-27,-158,2,-159);
+  ctx.quadraticCurveTo(31,-158,31,-135);
+  ctx.quadraticCurveTo(2,-143,-27,-135);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(5,46,22,.88)';ctx.lineWidth=2.8;ctx.lineJoin='round';ctx.stroke();
+  /* costuras dos painéis do boné */
+  ctx.strokeStyle='rgba(20,83,45,.65)';ctx.lineWidth=2.2;
+  ctx.beginPath();ctx.moveTo(2,-158);ctx.quadraticCurveTo(-12,-150,-16,-138);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(2,-158);ctx.quadraticCurveTo(16,-150,20,-139);ctx.stroke();
+  /* brilho no topo do boné */
+  ctx.fillStyle='rgba(255,255,255,.38)';
+  ctx.save();ctx.translate(-11,-151);ctx.rotate(-.35);ellipsePath(0,0,9,3);ctx.fill();ctx.restore();
+  /* aba verde para frente, acima dos óculos */
+  var brimG=ctx.createLinearGradient(12,-148,58,-132);
+  brimG.addColorStop(0,'#22c55e');brimG.addColorStop(1,'#14532d');
+  ctx.fillStyle=brimG;ctx.beginPath();
+  ctx.moveTo(13,-141);
+  ctx.quadraticCurveTo(43,-149,58,-140);
+  ctx.quadraticCurveTo(53,-131,28,-132);
+  ctx.quadraticCurveTo(13,-133,13,-141);
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(5,46,22,.88)';ctx.lineWidth=2.8;ctx.stroke();
+  ctx.strokeStyle='rgba(187,247,208,.75)';ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(20,-140);ctx.quadraticCurveTo(42,-145,53,-140);ctx.stroke();
+  /* botãozinho amarelo no topo */
+  circ(2,-158,4.2,'#facc15');
+  ctx.strokeStyle='rgba(113,63,18,.8)';ctx.lineWidth=1.8;
+  ctx.beginPath();ctx.arc(2,-158,4.2,0,7);ctx.stroke();
  }
  ctx.restore();
 }
@@ -15721,9 +15789,11 @@ window.__p2Draw=function(){
  ctx.font='900 13px "Baloo 2",sans-serif';ctx.textAlign='center';
  ctx.fillStyle='rgba(6,40,24,.85)';
  var label='J2',tw=ctx.measureText(label).width+16;
- rr(p2.x+19-tw/2,p2.y-82,tw,20,10);ctx.fill();
- ctx.strokeStyle='#4ade80';ctx.lineWidth=2;rr(p2.x+19-tw/2,p2.y-82,tw,20,10);ctx.stroke();
- ctx.fillStyle='#fff';ctx.fillText(label,p2.x+19,p2.y-68);
+ /* na arena de frente o boneco e maior: plaquinha acima do bone */
+ var labelY=(levelIdx===10&&bossActive)?p2.y-130:p2.y-82;
+ rr(p2.x+19-tw/2,labelY,tw,20,10);ctx.fill();
+ ctx.strokeStyle='#4ade80';ctx.lineWidth=2;rr(p2.x+19-tw/2,labelY,tw,20,10);ctx.stroke();
+ ctx.fillStyle='#fff';ctx.fillText(label,p2.x+19,labelY+14);
  ctx.restore();
 };
 window.__guardiaoDoisJogadores={ativo:function(){return ativo;},joined:function(){return joined;},entrar:entrarJ2,p2:function(){return p2;},shots2:function(){return shots2;}};
