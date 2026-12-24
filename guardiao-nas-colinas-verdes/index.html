@@ -28514,6 +28514,7 @@ if(srcCfg.j1.mode!=='key'&&srcCfg.j2.mode!=='key'&&srcCfg.j1.pad===srcCfg.j2.pad
 function srcUsesKey(who){return srcCfg[who].mode!=='pad';}
 function srcUsesPad(who){return srcCfg[who].mode!=='key';}
 function setSrc(who,mode,padNum){
+ capturing2=null; /* lado escondido nao fica esperando tecla/botao */
  srcCfg[who].mode=mode;
  if(padNum)srcCfg[who].pad=padNum;
  var other=who==='j1'?'j2':'j1';
@@ -28588,7 +28589,12 @@ function renderControls2(){
    var row=mkEl('div',null,'cap2-ctrl-row');
    row.appendChild(mkEl('span',null,null,esc(L(a[1]))));
    var padName=(col[3][a[0]]!==undefined)?PAD_NAMES[col[3][a[0]]]||('🎮 '+col[3][a[0]]):'🎮 —';
-   [['key','⌨ '+keyLabel2(col[2][a[0]])],['pad',padName]].forEach(function(side){
+   /* regra do Alair: Teclado esconde o lado do controle; Controle
+      mostra so o controle; Os dois mostra teclado e controle */
+   var sides=[];
+   if(srcUsesKey(col[0]))sides.push(['key','⌨ '+keyLabel2(col[2][a[0]])]);
+   if(srcUsesPad(col[0]))sides.push(['pad',padName]);
+   sides.forEach(function(side){
     var isCap=capturing2&&capturing2.who===col[0]&&capturing2.action===a[0]&&capturing2.kind===side[0];
     var btn=mkEl('button',null,(isCap?'capturing ':'')+(side[0]==='pad'?'cap2-pad-btn':'cap2-key-btn'),
      esc(isCap?(side[0]==='pad'?t('pressPad'):t('pressKey')):side[1]));
