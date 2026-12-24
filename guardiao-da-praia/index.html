@@ -13538,4 +13538,623 @@ setTimeout(checkComplete,800);
 })();
 </script>
 
+
+
+<!-- SAVE_PERFIS_V1: perfis de usuario + save em arquivo (pedido do Alair):
+     tela inicial de perfis, Novo jogador pede o nome e comeca na Fase 1,
+     cada perfil isolado (progresso, galeria, conquistas, ranking);
+     botoes Salvar/Carregar arquivo; no app Windows cada perfil e um
+     arquivo em Documentos/O Guardiao/perfil-<nome>.json -->
+<style>
+#saveRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:min(1000px,97vw);margin:8px auto 0}
+#saveRow button{flex:1 1 160px;max-width:320px;min-height:44px;border:3px solid rgba(255,255,255,.9);border-radius:999px;cursor:pointer;color:#fff;font-family:"Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;font-weight:800;font-size:16px;line-height:1.15;padding:7px 12px;box-shadow:0 3px 10px rgba(0,40,70,.3)}
+#saveRow button:active{transform:translateY(3px)}
+#saveRow button:focus-visible{outline:4px solid #ffd93b;outline-offset:2px}
+#saveFileBtn{background:linear-gradient(180deg,#16a34a,#15803d)}
+#loadFileBtn{background:linear-gradient(180deg,#0284c7,#0369a1)}
+#profileBtn{background:linear-gradient(180deg,#7c3aed,#6d28d9)}
+@media (orientation:portrait){#saveRow button{min-height:40px;font-size:13px;flex-basis:110px}}
+@media (orientation:landscape) and (max-height:520px){#saveRow{margin-top:5px}#saveRow button{min-height:36px;font-size:13.5px}}
+.save-overlay{position:absolute;inset:0;z-index:97;display:none;align-items:center;justify-content:center;background:rgba(4,12,28,.66);padding:14px}
+.save-overlay.show{display:flex}
+.save-card{background:linear-gradient(180deg,#075985,#0c3a5e);border:3px solid #facc15;border-radius:22px;padding:18px 22px;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.55);max-width:min(96%,620px);width:100%;max-height:96%;overflow:hidden;font-family:"Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif}
+.save-card h2{margin:0 0 6px;font-size:29px;color:#facc15;text-shadow:0 2px 0 #7c4a00}
+.save-sub{font-size:15px;font-weight:700;color:#e0f2fe;margin:4px 0 12px;line-height:1.4}
+#profileGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0 12px;max-height:52dvh;overflow:hidden}
+.profile-card{position:relative;border:3px solid rgba(255,255,255,.85);border-radius:18px;background:linear-gradient(180deg,#0ea5e9,#0369a1);color:#fff;padding:14px 10px 12px;cursor:pointer;font-family:inherit;box-shadow:0 5px 16px rgba(0,0,0,.4)}
+.profile-card:hover,.profile-card:focus-visible{border-color:#facc15;outline:3px solid rgba(250,204,21,.65);transform:translateY(-2px)}
+.profile-card.ativo{background:linear-gradient(180deg,#16a34a,#15803d)}
+.profile-card .avatar{font-size:40px;line-height:1.1}
+.profile-card .pnome{font-size:19px;font-weight:900;line-height:1.15;word-break:break-word}
+.profile-card .pinfo{font-size:13px;font-weight:800;color:#e0f2fe;line-height:1.45;margin-top:4px}
+.profile-rename{position:absolute;top:6px;right:6px;border:2px solid rgba(255,255,255,.8);background:rgba(4,63,64,.85);color:#fff;border-radius:999px;width:34px;height:34px;font-size:15px;cursor:pointer;padding:0}
+#newPlayerBtn{width:100%;border:3px solid #fff;background:linear-gradient(180deg,#f59e0b,#ea580c);color:#fff;border-radius:999px;padding:12px 18px;font:900 19px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;cursor:pointer;box-shadow:0 5px 16px rgba(0,0,0,.4)}
+#newPlayerBtn:hover,#newPlayerBtn:focus-visible{background:#facc15;color:#713f00;outline:3px solid #fff;outline-offset:2px}
+#profileCloseBtn{width:100%;margin-top:9px;border:2px solid #fff;background:#0284c7;color:#fff;border-radius:999px;padding:9px 18px;font:900 16px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;cursor:pointer;display:none}
+#playerNameInput{width:100%;box-sizing:border-box;border:3px solid #facc15;border-radius:999px;padding:11px 18px;font:900 20px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;text-align:center;color:#0c3a5e;background:#fff;outline:none;margin-bottom:12px}
+.save-btns{display:flex;flex-direction:column;gap:9px}
+.save-btns button{border:2px solid #fff;background:#0284c7;color:#fff;border-radius:999px;padding:10px 18px;font:900 17px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;cursor:pointer}
+.save-btns button:hover,.save-btns button:focus-visible{background:#facc15;color:#713f00;outline:3px solid #fff;outline-offset:2px}
+#nameStartBtn,#saveApplyBtn{background:#16a34a}
+#saveSummary{font-size:17px;font-weight:800;line-height:1.55;color:#e0f2fe;margin:6px 0 4px}
+#saveWarn{font-size:14px;font-weight:700;color:#fde68a;margin:4px 0 12px}
+#saveToast{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px);transform:translateX(-50%) translateY(16px);z-index:99;background:rgba(10,40,22,.95);color:#fff;border:2px solid #4ade80;border-radius:999px;padding:9px 20px;font:800 15.5px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;max-width:94vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#saveToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#saveToast.erro{background:rgba(69,10,10,.95);border-color:#f87171}
+@media (orientation:portrait){.save-card{padding:14px 14px}.save-card h2{font-size:24px}#profileGrid{grid-template-columns:repeat(2,1fr);gap:8px}.profile-card .avatar{font-size:32px}.profile-card .pnome{font-size:16px}}
+</style>
+<script>
+(function(){
+'use strict';
+if(window.__guardiaoSavePerfis)return;window.__guardiaoSavePerfis=true;
+var LANG_ORDER=['pt','en','es','it','de','ru','zh','ja'];
+function lang(){try{return (window.__guardiaoI18n&&window.__guardiaoI18n.lang)||localStorage.getItem('o-guardiao-idioma-v1')||'pt';}catch(e){return 'pt';}}
+var TX={
+ saveBtn:['💾 Salvar no arquivo','💾 Save to file','💾 Guardar en archivo','💾 Salva su file','💾 In Datei speichern','💾 Сохранить в файл','💾 保存到文件','💾 ファイルに保存'],
+ loadBtn:['📂 Carregar arquivo','📂 Load file','📂 Cargar archivo','📂 Carica file','📂 Datei laden','📂 Загрузить файл','📂 加载文件','📂 ファイルを読み込む'],
+ profiles:['👥 Perfis','👥 Profiles','👥 Perfiles','👥 Profili','👥 Profile','👥 Профили','👥 档案','👥 プロフィール'],
+ whoPlays:['👥 Quem vai jogar?','👥 Who is playing?','👥 ¿Quién va a jugar?','👥 Chi gioca?','👥 Wer spielt?','👥 Кто играет?','👥 谁来玩？','👥 だれが遊ぶ？'],
+ whoSub:['Toque no seu perfil para entrar no seu jogo. Cada perfil tem seu progresso, galeria, conquistas e ranking.','Tap your profile to enter your game. Each profile has its own progress, gallery, achievements and ranking.','Toca tu perfil para entrar en tu juego. Cada perfil tiene su progreso, galería, logros y ranking.','Tocca il tuo profilo per entrare nel tuo gioco. Ogni profilo ha progressi, galleria, traguardi e classifica propri.','Tippe auf dein Profil, um dein Spiel zu betreten. Jedes Profil hat eigenen Fortschritt, Galerie, Erfolge und Rangliste.','Нажми свой профиль, чтобы войти в свою игру. У каждого профиля свой прогресс, галерея, достижения и рейтинг.','点你的档案进入你的游戏。每个档案有自己的进度、画廊、成就和排行榜。','プロフィールをタップして自分のゲームへ。各プロフィールに進行、ギャラリー、実績、ランキングがあります。'],
+ newPlayer:['➕ Novo jogador','➕ New player','➕ Nuevo jugador','➕ Nuovo giocatore','➕ Neuer Spieler','➕ Новый игрок','➕ 新玩家','➕ 新しいプレイヤー'],
+ phases:['🏖️ Fases: ','🏖️ Levels: ','🏖️ Fases: ','🏖️ Livelli: ','🏖️ Level: ','🏖️ Уровни: ','🏖️ 关卡：','🏖️ ステージ：'],
+ ach:['🏆 Conquistas: ','🏆 Achievements: ','🏆 Logros: ','🏆 Traguardi: ','🏆 Erfolge: ','🏆 Достижения: ','🏆 成就：','🏆 実績：'],
+ gallery:['🖼️ Galeria: ','🖼️ Gallery: ','🖼️ Galería: ','🖼️ Galleria: ','🖼️ Galerie: ','🖼️ Галерея: ','🖼️ 画廊：','🖼️ ギャラリー：'],
+ title:['📂 Carregar este save?','📂 Load this save?','📂 ¿Cargar esta partida?','📂 Caricare questo salvataggio?','📂 Diesen Spielstand laden?','📂 Загрузить это сохранение?','📂 加载这个存档？','📂 このセーブを読み込む？'],
+ player:['👤 Jogador: ','👤 Player: ','👤 Jugador: ','👤 Giocatore: ','👤 Spieler: ','👤 Игрок: ','👤 玩家：','👤 プレイヤー：'],
+ warn:['Ele entra como perfil deste jogador, sem apagar os outros perfis.','It becomes this player’s profile, without deleting the other profiles.','Entra como perfil de este jugador, sin borrar los demás perfiles.','Diventa il profilo di questo giocatore, senza cancellare gli altri profili.','Er wird das Profil dieses Spielers, ohne andere Profile zu löschen.','Он станет профилем этого игрока, не удаляя другие профили.','它会成为该玩家的档案，不会删除其他档案。','このプレイヤーのプロフィールになります。他のプロフィールは消えません。'],
+ apply:['✅ Carregar save','✅ Load save','✅ Cargar partida','✅ Carica salvataggio','✅ Spielstand laden','✅ Загрузить','✅ 加载存档','✅ 読み込む'],
+ cancel:['↩ Cancelar','↩ Cancel','↩ Cancelar','↩ Annulla','↩ Abbrechen','↩ Отмена','↩ 取消','↩ キャンセル'],
+ close:['Fechar','Close','Cerrar','Chiudi','Schließen','Закрыть','关闭','閉じる'],
+ savedOk:['💾 Save salvo no arquivo!','💾 Save file saved!','💾 ¡Partida guardada en archivo!','💾 Salvataggio salvato su file!','💾 Spielstand in Datei gespeichert!','💾 Сохранение записано в файл!','💾 存档已保存到文件！','💾 ファイルに保存しました！'],
+ loadedOk:['📂 Save carregado! Bom jogo, herói!','📂 Save loaded! Have fun, hero!','📂 ¡Partida cargada! ¡A jugar, héroe!','📂 Salvataggio caricato! Buon gioco, eroe!','📂 Spielstand geladen! Viel Spaß, Held!','📂 Сохранение загружено! Удачной игры, герой!','📂 存档已加载！祝游戏愉快，英雄！','📂 セーブを読み込みました！よいゲームを！'],
+ invalid:['⚠️ Arquivo de save inválido. Nada foi alterado.','⚠️ Invalid save file. Nothing was changed.','⚠️ Archivo de partida inválido. No se cambió nada.','⚠️ File di salvataggio non valido. Niente è cambiato.','⚠️ Ungültige Speicherdatei. Nichts wurde geändert.','⚠️ Неверный файл сохранения. Ничего не изменено.','⚠️ 存档文件无效，未做任何更改。','⚠️ 無効なセーブファイルです。何も変更されていません。'],
+ fallback:['💾 Save guardado dentro do jogo (não deu para escrever em Documentos).','💾 Save kept inside the game (could not write to Documents).','💾 Partida guardada dentro del juego (no se pudo escribir en Documentos).','💾 Salvataggio tenuto nel gioco (impossibile scrivere in Documenti).','💾 Spielstand im Spiel behalten (Dokumente nicht beschreibbar).','💾 Сохранение осталось внутри игры (не удалось записать в Документы).','💾 存档保存在游戏内（无法写入“文档”）。','💾 セーブはゲーム内に保存（ドキュメントに書けませんでした）。'],
+ nameTitle:['🏖️ Qual é o seu nome, herói?','🏖️ What is your name, hero?','🏖️ ¿Cómo te llamas, héroe?','🏖️ Come ti chiami, eroe?','🏖️ Wie heißt du, Held?','🏖️ Как тебя зовут, герой?','🏖️ 英雄，你叫什么名字？','🏖️ ヒーロー、名前は？'],
+ nameSub:['Escreva seu nome para começar na Fase 1. Ele fica no seu perfil, no save e no ranking!','Write your name to start at Level 1. It stays in your profile, save and ranking!','Escribe tu nombre para empezar en la Fase 1. ¡Queda en tu perfil, partida y ranking!','Scrivi il tuo nome per iniziare dal Livello 1. Resta nel profilo, nel salvataggio e in classifica!','Schreibe deinen Namen, um in Level 1 zu starten. Er bleibt in Profil, Spielstand und Rangliste!','Напиши своё имя, чтобы начать с уровня 1. Оно останется в профиле, сохранении и рейтинге!','写下你的名字，从第1关开始。它会保存在档案、存档和排行榜里！','名前を書いてステージ1からスタート。プロフィールとセーブとランキングに残ります！'],
+ namePlaceholder:['Seu nome','Your name','Tu nombre','Il tuo nome','Dein Name','Твоё имя','你的名字','あなたの名前'],
+ nameStart:['▶ Começar na Fase 1','▶ Start at Level 1','▶ Empezar en la Fase 1','▶ Inizia dal Livello 1','▶ In Level 1 starten','▶ Начать с уровня 1','▶ 从第1关开始','▶ ステージ1からスタート'],
+ nameSave:['✅ Salvar nome','✅ Save name','✅ Guardar nombre','✅ Salva nome','✅ Namen speichern','✅ Сохранить имя','✅ 保存名字','✅ 名前を保存'],
+ nameChangeTitle:['👤 Nome do perfil','👤 Profile name','👤 Nombre del perfil','👤 Nome del profilo','👤 Profilname','👤 Имя профиля','👤 档案名字','👤 プロフィール名'],
+ nameChangeSub:['Esse nome aparece nos perfis, no save e como sugestão no ranking.','This name shows in profiles, the save and as the ranking suggestion.','Este nombre aparece en los perfiles, en la partida y como sugerencia en el ranking.','Questo nome appare nei profili, nel salvataggio e come suggerimento in classifica.','Dieser Name erscheint in Profilen, Spielstand und als Vorschlag in der Rangliste.','Это имя показывается в профилях, в сохранении и как подсказка в рейтинге.','这个名字会出现在档案、存档里，并作为排行榜的建议名字。','この名前はプロフィールとセーブに表示され、ランキングの候補になります。'],
+ nameEmpty:['✏️ Escreva um nome para começar!','✏️ Write a name to start!','✏️ ¡Escribe un nombre para empezar!','✏️ Scrivi un nome per iniziare!','✏️ Schreibe einen Namen zum Starten!','✏️ Напиши имя, чтобы начать!','✏️ 写个名字才能开始！','✏️ 名前を書いてスタート！'],
+ nameSaved:['👤 Nome salvo: ','👤 Name saved: ','👤 Nombre guardado: ','👤 Nome salvato: ','👤 Name gespeichert: ','👤 Имя сохранено: ','👤 名字已保存：','👤 名前を保存：'],
+ welcome:['👋 Bem-vindo, ','👋 Welcome, ','👋 Bienvenido, ','👋 Benvenuto, ','👋 Willkommen, ','👋 Добро пожаловать, ','👋 欢迎，','👋 ようこそ、']
+};
+function t(k){var a=TX[k];var i=LANG_ORDER.indexOf(lang());return a[i<0?0:i];}
+function esc(s){return String(s).replace(/[<>&"]/g,'');}
+/* chaves que o jogo salva neste aparelho (perfil ativo mora nelas) */
+var STRING_KEYS=['o-guardiao-idioma-v1','guardiaoPraiaNome','o-guardiao-tela-v1','guardiaoPraiaTrocaFases6e7V1'];
+var JSON_KEYS=['guardiaoPraiaMelhoresV1','guardiaoPraiaRankingGeralV1','o-guardiao-controles-v1',
+ 'guardiao-cap1-galeria-conquistas-v1','guardiao-cap1-galeria-inimigos-heroi-v1','o-guardiao-capitulo1-progresso-v1'];
+for(var fi=1;fi<=12;fi++)JSON_KEYS.push('guardiao-antigo-cap1-fase'+fi+'-top10');
+var KEYS=STRING_KEYS.concat(JSON_KEYS);
+var REG_KEY='guardiao-cap1-perfis-v1';
+function slotKey(id){return 'guardiao-cap1-perfil-dados-'+id;}
+function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+function snapshotDados(){
+ var dados={};
+ KEYS.forEach(function(k){
+  var raw=null;try{raw=localStorage.getItem(k);}catch(e){}
+  if(raw===null)return;
+  if(JSON_KEYS.indexOf(k)>=0){try{dados[k]=JSON.parse(raw);return;}catch(e){}}
+  dados[k]=raw;
+ });
+ return dados;
+}
+function countKeys(o){return isObj(o)?Object.keys(o).length:0;}
+function resumoDe(dados){
+ dados=dados||{};
+ var best=isObj(dados['guardiaoPraiaMelhoresV1'])?dados['guardiaoPraiaMelhoresV1']:{};
+ var fases=0;for(var i=0;i<12;i++)if(typeof best[i]==='number')fases++;
+ var prog=dados['o-guardiao-capitulo1-progresso-v1'];
+ if(isObj(prog)){if(prog.zerado)fases=12;else if(typeof prog.abertas==='number')fases=Math.max(fases,Math.min(12,prog.abertas-1));}
+ var gal=dados['guardiao-cap1-galeria-conquistas-v1']||{};
+ var gal2=dados['guardiao-cap1-galeria-inimigos-heroi-v1']||{};
+ var chefes=0;if(isObj(gal.bosses))for(var b=0;b<12;b++)if(gal.bosses[b])chefes++;
+ return {jogador:(typeof dados['guardiaoPraiaNome']==='string'?dados['guardiaoPraiaNome']:''),
+  fasesVencidas:fases,galeria:Math.min(42,chefes+countKeys(gal2.enemies)+countKeys(gal2.outfits)),
+  galeriaTotal:42,conquistas:Math.min(21,countKeys(gal.ach)),conquistasTotal:21};
+}
+function hashDados(dados){
+ var s=JSON.stringify(dados),h=5381;
+ for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;
+ return h.toString(36)+':'+s.length;
+}
+function validarSave(obj){
+ if(!isObj(obj)||obj.formato!=='o-guardiao-capitulo1-save'||!isObj(obj.dados))return null;
+ var dados={},ks=Object.keys(obj.dados);
+ for(var i=0;i<ks.length;i++){
+  var k=ks[i],v=obj.dados[k];
+  if(KEYS.indexOf(k)<0)return null;
+  if(STRING_KEYS.indexOf(k)>=0){
+   if(typeof v!=='string'||v.length>200)return null;
+   if(k==='o-guardiao-idioma-v1'&&LANG_ORDER.indexOf(v)<0)return null;
+   if(k==='o-guardiao-tela-v1'&&['1','1.25','1.5'].indexOf(v)<0)return null;
+   dados[k]=v;
+  }else{
+   if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){return null;}}
+   var querArray=(k==='guardiaoPraiaRankingGeralV1'||/-top10$/.test(k));
+   if(querArray){if(!Array.isArray(v)||v.length>10)return null;}
+   else if(!isObj(v))return null;
+   dados[k]=v;
+  }
+ }
+ var best=dados['guardiaoPraiaMelhoresV1'];
+ if(best)for(var b in best)if(typeof best[b]!=='number')return null;
+ var ctrl=dados['o-guardiao-controles-v1'];
+ if(ctrl)for(var c in ctrl){if(!Array.isArray(ctrl[c]))return null;
+  for(var j=0;j<ctrl[c].length;j++)if(typeof ctrl[c][j]!=='string')return null;}
+ var gal=dados['guardiao-cap1-galeria-conquistas-v1'];
+ if(gal){if(gal.bosses!==undefined&&!isObj(gal.bosses))return null;
+  if(gal.ach!==undefined&&!isObj(gal.ach))return null;
+  if(gal.stars!==undefined&&!isObj(gal.stars))return null;}
+ var gal2=dados['guardiao-cap1-galeria-inimigos-heroi-v1'];
+ if(gal2){if(gal2.enemies!==undefined&&!isObj(gal2.enemies))return null;
+  if(gal2.outfits!==undefined&&!isObj(gal2.outfits))return null;}
+ var prog=dados['o-guardiao-capitulo1-progresso-v1'];
+ if(prog&&prog.abertas!==undefined&&(typeof prog.abertas!=='number'||prog.abertas<1||prog.abertas>12))return null;
+ var perfil=null;
+ if(isObj(obj.perfil)&&typeof obj.perfil.id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(obj.perfil.id))
+  perfil={id:obj.perfil.id,nome:String(obj.perfil.nome||'').slice(0,14)};
+ return {dados:dados,perfil:perfil,salvoEm:obj.salvoEm||null};
+}
+function aplicarDados(dados){
+ KEYS.forEach(function(k){
+  try{
+   if(k in dados)localStorage.setItem(k,STRING_KEYS.indexOf(k)>=0?dados[k]:JSON.stringify(dados[k]));
+   else localStorage.removeItem(k);
+  }catch(e){}
+ });
+ try{
+  if(!('guardiaoPraiaTrocaFases6e7V1' in dados))localStorage.setItem('guardiaoPraiaTrocaFases6e7V1','1');
+  if(!('o-guardiao-capitulo1-progresso-v1' in dados)){
+   var r=resumoDe(dados);
+   localStorage.setItem('o-guardiao-capitulo1-progresso-v1',
+    JSON.stringify({abertas:Math.min(12,r.fasesVencidas+1),zerado:r.fasesVencidas>=12}));
+  }
+ }catch(e){}
+}
+/* ---------- registro de perfis ---------- */
+function lerRegistro(){
+ try{var r=JSON.parse(localStorage.getItem(REG_KEY)||'null');
+  if(r&&Array.isArray(r.perfis))return r;}catch(e){}
+ return {ativo:null,perfis:[]};
+}
+function gravarRegistro(r){try{localStorage.setItem(REG_KEY,JSON.stringify(r));}catch(e){}}
+function perfilPorId(r,id){for(var i=0;i<r.perfis.length;i++)if(r.perfis[i].id===id)return r.perfis[i];return null;}
+function lerSlot(id){
+ try{var v=JSON.parse(localStorage.getItem(slotKey(id))||'null');if(isObj(v))return v;}catch(e){}
+ return null;
+}
+function gravarSlot(id,dados){try{localStorage.setItem(slotKey(id),JSON.stringify(dados));}catch(e){}}
+function slug(nome){
+ var s=String(nome||'jogador').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+ return s||'jogador';
+}
+function arquivoDoPerfil(p,r){
+ var base='perfil-'+slug(p.nome)+'.json';
+ var dono=null;
+ r.perfis.forEach(function(q){if(q.id!==p.id&&q.arquivo===base)dono=q;});
+ return dono?('perfil-'+slug(p.nome)+'-'+p.id.slice(-6)+'.json'):base;
+}
+function nomeAtual(){try{return (localStorage.getItem('guardiaoPraiaNome')||'').trim();}catch(e){return '';}}
+function temSaveAtual(){
+ var r=resumoDe(snapshotDados());
+ return !!(nomeAtual()||r.fasesVencidas>0||r.galeria>0||r.conquistas>0);
+}
+/* quem ja tinha save vira o primeiro perfil, sem perder nada */
+function migrarSePreciso(){
+ var r=lerRegistro();
+ if(!r.perfis.length&&temSaveAtual()){
+  var nome=nomeAtual()||'Jogador 1';
+  var p={id:'principal',nome:nome,criadoEm:new Date().toISOString(),atualizadoEm:Date.now()};
+  p.arquivo=arquivoDoPerfil(p,r);
+  r.perfis.push(p);r.ativo=p.id;gravarRegistro(r);
+  gravarSlot(p.id,snapshotDados());
+ }
+ return r;
+}
+function montarSave(perfil,dados){
+ return {formato:'o-guardiao-capitulo1-save',versao:1,
+  jogo:'O Guardião — Capítulo 1: Praia',salvoEm:new Date().toISOString(),
+  perfil:{id:perfil.id,nome:perfil.nome},resumo:resumoDe(dados),dados:dados};
+}
+function textoSaveAtivo(){
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(!p)p={id:'principal',nome:nomeAtual()||'Jogador 1'};
+ return JSON.stringify(montarSave(p,snapshotDados()),null,2)+'\n';
+}
+/* ---------- aviso curto ---------- */
+var stage=document.getElementById('stage')||document.body;
+var toast=document.createElement('div');toast.id='saveToast';toast.setAttribute('role','status');
+toast.setAttribute('data-no-i18n','1');stage.appendChild(toast);
+var toastTimer=0;
+function showToast(msg,erro){
+ toast.textContent=msg;toast.className=erro?'show erro':'show';
+ clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.className='';},3600);
+}
+/* ---------- botoes no menu ---------- */
+var menu=document.getElementById('menu');
+var row=document.createElement('div');row.id='saveRow';
+function mkBtn(id){var b=document.createElement('button');b.type='button';b.id=id;b.setAttribute('data-no-i18n','1');return b;}
+var profileBtn=mkBtn('profileBtn'),saveBtn=mkBtn('saveFileBtn'),loadBtn=mkBtn('loadFileBtn');
+row.appendChild(profileBtn);row.appendChild(saveBtn);row.appendChild(loadBtn);
+var gaRow=document.getElementById('gaRow');
+if(gaRow&&gaRow.parentNode)gaRow.parentNode.insertBefore(row,gaRow.nextSibling);
+else if(menu)menu.appendChild(row);
+var fileInput=document.createElement('input');
+fileInput.type='file';fileInput.accept='.json,application/json';fileInput.style.display='none';
+fileInput.setAttribute('aria-label','Arquivo de save');
+document.body.appendChild(fileInput);
+function refreshLabels(){
+ saveBtn.textContent=t('saveBtn');loadBtn.textContent=t('loadBtn');
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ profileBtn.textContent=p?('👤 '+p.nome):t('profiles');
+}
+document.querySelectorAll('.lang-btn').forEach(function(b){
+ b.addEventListener('click',function(){setTimeout(function(){refreshLabels();renderPerfis();},30);});
+});
+saveBtn.addEventListener('click',function(){
+ try{
+  var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+  var nomeArq=p?p.arquivo:'o-guardiao-capitulo1-save.json';
+  var blob=new Blob([textoSaveAtivo()],{type:'application/json'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');a.href=url;a.download=nomeArq;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+  showToast(t('savedOk'));
+ }catch(e){showToast(t('invalid'),true);}
+});
+/* ---------- tela de perfis ---------- */
+var profileOverlay=document.createElement('div');
+profileOverlay.id='profileOverlay';profileOverlay.className='save-overlay';
+profileOverlay.setAttribute('role','dialog');profileOverlay.setAttribute('data-no-i18n','1');
+profileOverlay.innerHTML='<div class="save-card"><h2 id="profileTitle"></h2>'
+ +'<div class="save-sub" id="profileSub"></div><div id="profileGrid"></div>'
+ +'<button type="button" id="newPlayerBtn"></button>'
+ +'<button type="button" id="profileCloseBtn"></button></div>';
+stage.appendChild(profileOverlay);
+var profileGrid=document.getElementById('profileGrid');
+var newPlayerBtn=document.getElementById('newPlayerBtn');
+var profileCloseBtn=document.getElementById('profileCloseBtn');
+var pickerAbertoNaAbertura=false;
+function dadosDoPerfil(p,r){
+ if(p.id===r.ativo)return snapshotDados();
+ return lerSlot(p.id)||{};
+}
+function renderPerfis(){
+ var r=lerRegistro();
+ document.getElementById('profileTitle').textContent=t('whoPlays');
+ document.getElementById('profileSub').textContent=t('whoSub');
+ newPlayerBtn.textContent=t('newPlayer');
+ profileCloseBtn.textContent=t('close');
+ profileCloseBtn.style.display=pickerAbertoNaAbertura?'none':'block';
+ profileGrid.innerHTML='';
+ r.perfis.forEach(function(p){
+  var res=resumoDe(dadosDoPerfil(p,r));
+  var card=document.createElement('button');card.type='button';
+  card.className='profile-card'+(p.id===r.ativo?' ativo':'');
+  card.setAttribute('data-perfil',p.id);
+  card.innerHTML='<div class="avatar">🏖️</div><div class="pnome">'+esc(p.nome)+'</div>'
+   +'<div class="pinfo">'+t('phases')+res.fasesVencidas+'/12<br>'
+   +t('ach')+res.conquistas+'/21<br>'+t('gallery')+res.galeria+'/42</div>';
+  var ren=document.createElement('span');ren.className='profile-rename';ren.textContent='✏️';
+  ren.setAttribute('role','button');ren.setAttribute('aria-label','Renomear');
+  ren.addEventListener('click',function(e){e.stopPropagation();abrirNome('rename',p);});
+  card.appendChild(ren);
+  card.addEventListener('click',function(){entrarPerfil(p.id);});
+  profileGrid.appendChild(card);
+ });
+}
+function abrirPerfis(naAbertura){
+ pickerAbertoNaAbertura=!!naAbertura;
+ renderPerfis();profileOverlay.classList.add('show');
+ var alvo=profileGrid.querySelector('.profile-card.ativo')||profileGrid.querySelector('.profile-card')||newPlayerBtn;
+ if(alvo)alvo.focus({preventScroll:true});
+}
+function fecharPerfis(){profileOverlay.classList.remove('show');}
+profileCloseBtn.addEventListener('click',function(){fecharPerfis();profileBtn.focus({preventScroll:true});});
+profileBtn.addEventListener('click',function(){abrirPerfis(false);});
+function guardarPerfilAtual(){
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(p){gravarSlot(p.id,snapshotDados());p.atualizadoEm=Date.now();gravarRegistro(r);}
+ return r;
+}
+function entrarPerfil(id){
+ var r=guardarPerfilAtual();
+ var p=perfilPorId(r,id);if(!p)return;
+ if(id===r.ativo){
+  fecharPerfis();
+  try{if(typeof endIntro==='function')endIntro();}catch(e){}
+  showToast(t('welcome')+p.nome+'!');
+  return;
+ }
+ var dados=lerSlot(id)||{};
+ r.ativo=id;p.atualizadoEm=Date.now();gravarRegistro(r);
+ aplicarDados(dados);
+ try{sessionStorage.setItem('guardiao-entrar-perfil',p.nome);}catch(e){}
+ location.reload();
+}
+/* ---------- nome: novo jogador / renomear ---------- */
+var nameOverlay=document.createElement('div');
+nameOverlay.id='nameOverlay';nameOverlay.className='save-overlay';
+nameOverlay.setAttribute('role','dialog');nameOverlay.setAttribute('data-no-i18n','1');
+nameOverlay.innerHTML='<div class="save-card"><h2 id="nameTitle"></h2>'
+ +'<div class="save-sub" id="nameSub"></div>'
+ +'<input id="playerNameInput" type="text" maxlength="14" autocomplete="name">'
+ +'<div class="save-btns"><button type="button" id="nameStartBtn"></button>'
+ +'<button type="button" id="nameCancelBtn"></button></div></div>';
+stage.appendChild(nameOverlay);
+var nameInput=document.getElementById('playerNameInput');
+var nameStartBtn=document.getElementById('nameStartBtn');
+var nameCancelBtn=document.getElementById('nameCancelBtn');
+var nameMode='new',renameTarget=null;
+function abrirNome(mode,perfil){
+ nameMode=mode;renameTarget=perfil||null;
+ document.getElementById('nameTitle').textContent=t(mode==='new'?'nameTitle':'nameChangeTitle');
+ document.getElementById('nameSub').textContent=t(mode==='new'?'nameSub':'nameChangeSub');
+ nameInput.placeholder=t('namePlaceholder');
+ nameInput.value=(mode==='rename'&&perfil)?perfil.nome:'';
+ nameStartBtn.textContent=t(mode==='new'?'nameStart':'nameSave');
+ nameCancelBtn.textContent=t('cancel');
+ nameOverlay.classList.add('show');
+ setTimeout(function(){nameInput.focus({preventScroll:true});nameInput.select();},60);
+}
+function fecharNome(){nameOverlay.classList.remove('show');}
+nameCancelBtn.addEventListener('click',function(){
+ fecharNome();
+ if(profileOverlay.classList.contains('show'))renderPerfis();
+});
+newPlayerBtn.addEventListener('click',function(){abrirNome('new');});
+function confirmarNome(){
+ var nome=(nameInput.value||'').trim().slice(0,14);
+ if(!nome){showToast(t('nameEmpty'),true);nameInput.focus({preventScroll:true});return;}
+ if(nameMode==='rename'&&renameTarget){
+  var r=lerRegistro(),p=perfilPorId(r,renameTarget.id);
+  if(p){
+   var arquivoVelho=p.arquivo;
+   p.nome=nome;p.arquivo=arquivoDoPerfil(p,r);p.atualizadoEm=Date.now();
+   if(p.id===r.ativo){
+    try{localStorage.setItem('guardiaoPraiaNome',nome);}catch(e){}
+    gravarSlot(p.id,snapshotDados());
+   }else{
+    var dados=lerSlot(p.id)||{};dados['guardiaoPraiaNome']=nome;gravarSlot(p.id,dados);
+   }
+   gravarRegistro(r);refreshLabels();renderPerfis();
+   gravarPerfilEmDocumentos(p,arquivoVelho);
+  }
+  fecharNome();showToast(t('nameSaved')+nome);
+  return;
+ }
+ /* novo jogador: guarda o perfil atual e comeca limpo na Fase 1,
+    mantendo idioma, controles e tela que ja estavam no aparelho */
+ var r2=guardarPerfilAtual();
+ var id='p'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+ var novo={id:id,nome:nome,criadoEm:new Date().toISOString(),atualizadoEm:Date.now(),pendente:true};
+ novo.arquivo=arquivoDoPerfil(novo,r2);
+ var dadosNovos={};
+ ['o-guardiao-idioma-v1','o-guardiao-controles-v1','o-guardiao-tela-v1'].forEach(function(k){
+  try{var v=localStorage.getItem(k);if(v!==null)dadosNovos[k]=JSON_KEYS.indexOf(k)>=0?JSON.parse(v):v;}catch(e){}
+ });
+ dadosNovos['guardiaoPraiaNome']=nome;
+ dadosNovos['o-guardiao-capitulo1-progresso-v1']={abertas:1,zerado:false};
+ dadosNovos['guardiaoPraiaTrocaFases6e7V1']='1';
+ r2.perfis.push(novo);r2.ativo=id;gravarRegistro(r2);
+ gravarSlot(id,dadosNovos);
+ aplicarDados(dadosNovos);
+ try{sessionStorage.setItem('guardiao-comecar-fase1',nome);}catch(e){}
+ location.reload();
+}
+nameStartBtn.addEventListener('click',confirmarNome);
+nameInput.addEventListener('keydown',function(e){
+ e.stopPropagation();
+ if(e.code==='Enter'||e.code==='NumpadEnter'){e.preventDefault();confirmarNome();}
+});
+window.addEventListener('keydown',function(e){
+ if(e.code!=='Escape')return;
+ if(nameOverlay.classList.contains('show')){e.preventDefault();e.stopPropagation();fecharNome();}
+ else if(profileOverlay.classList.contains('show')&&!pickerAbertoNaAbertura){
+  e.preventDefault();e.stopPropagation();fecharPerfis();}
+},true);
+/* ---------- carregar arquivo: resumo e confirmacao ---------- */
+var saveOverlay=document.createElement('div');
+saveOverlay.id='saveOverlay';saveOverlay.className='save-overlay';
+saveOverlay.setAttribute('role','dialog');saveOverlay.setAttribute('data-no-i18n','1');
+saveOverlay.innerHTML='<div class="save-card"><h2 id="saveTitle"></h2>'
+ +'<div id="saveSummary"></div><div id="saveWarn"></div>'
+ +'<div class="save-btns"><button type="button" id="saveApplyBtn"></button>'
+ +'<button type="button" id="saveCancelBtn"></button></div></div>';
+stage.appendChild(saveOverlay);
+var pendingSave=null;
+function fecharSaveOverlay(){saveOverlay.classList.remove('show');pendingSave=null;}
+document.getElementById('saveCancelBtn').addEventListener('click',fecharSaveOverlay);
+saveOverlay.addEventListener('click',function(e){if(e.target===saveOverlay)fecharSaveOverlay();});
+document.getElementById('saveApplyBtn').addEventListener('click',function(){
+ if(!pendingSave)return;
+ var r=guardarPerfilAtual();
+ var nome=(pendingSave.perfil&&pendingSave.perfil.nome)||resumoDe(pendingSave.dados).jogador||'Jogador';
+ var id=(pendingSave.perfil&&pendingSave.perfil.id)||('p'+Date.now().toString(36));
+ var p=perfilPorId(r,id);
+ if(!p){p={id:id,nome:nome,criadoEm:new Date().toISOString()};r.perfis.push(p);}
+ p.nome=nome;p.arquivo=arquivoDoPerfil(p,r);p.atualizadoEm=Date.now();p.pendente=true;
+ r.ativo=id;gravarRegistro(r);
+ var dados=pendingSave.dados;
+ if(!dados['guardiaoPraiaNome'])dados['guardiaoPraiaNome']=nome;
+ gravarSlot(id,dados);
+ aplicarDados(dados);
+ try{sessionStorage.setItem('guardiao-save-carregado','1');}catch(e){}
+ location.reload();
+});
+loadBtn.addEventListener('click',function(){fileInput.value='';fileInput.click();});
+fileInput.addEventListener('change',function(){
+ var f=fileInput.files&&fileInput.files[0];if(!f)return;
+ if(f.size>2097152){showToast(t('invalid'),true);return;}
+ var reader=new FileReader();
+ reader.onload=function(){
+  var parsed=null;
+  try{parsed=validarSave(JSON.parse(String(reader.result||'')));}catch(e){}
+  if(!parsed){showToast(t('invalid'),true);return;}
+  pendingSave=parsed;
+  var res=resumoDe(parsed.dados);
+  var nome=(parsed.perfil&&parsed.perfil.nome)||res.jogador||'Jogador';
+  document.getElementById('saveTitle').textContent=t('title');
+  document.getElementById('saveSummary').innerHTML=
+   t('player')+esc(nome)+'<br>'+t('phases')+res.fasesVencidas+'/12<br>'
+   +t('gallery')+res.galeria+'/42<br>'+t('ach')+res.conquistas+'/21';
+  document.getElementById('saveWarn').textContent=t('warn');
+  document.getElementById('saveApplyBtn').textContent=t('apply');
+  document.getElementById('saveCancelBtn').textContent=t('cancel');
+  saveOverlay.classList.add('show');
+  document.getElementById('saveApplyBtn').focus({preventScroll:true});
+ };
+ reader.onerror=function(){showToast(t('invalid'),true);};
+ reader.readAsText(f);
+});
+/* ---------- app Windows: um arquivo por perfil em Documentos/O Guardiao/ ----------
+   O preload expoe window.guardiaoDesktop {listarSaves, gravarSaveArquivo,
+   apagarSaveArquivo}. Ao abrir, os arquivos da pasta viram perfis;
+   o perfil ativo e gravado de volta a cada poucos segundos.
+   Se nao der para escrever, o save interno continua valendo. */
+var desktop=window.guardiaoDesktop||null;
+var ultimoHash=hashDados(snapshotDados());
+var gravando=false,avisouFallback=false;
+function gravarPerfilEmDocumentos(p,arquivoVelho){
+ if(!desktop||!p)return Promise.resolve(false);
+ var r=lerRegistro();
+ var dados=(p.id===r.ativo)?snapshotDados():(lerSlot(p.id)||{});
+ var texto=JSON.stringify(montarSave(p,dados),null,2)+'\n';
+ return desktop.gravarSaveArquivo(p.arquivo,texto).then(function(res){
+  if(res&&res.ok){
+   if(arquivoVelho&&arquivoVelho!==p.arquivo&&desktop.apagarSaveArquivo)
+    desktop.apagarSaveArquivo(arquivoVelho).catch(function(){});
+   var r2=lerRegistro(),q=perfilPorId(r2,p.id);
+   if(q){q.pendente=false;q.hash=hashDados(dados);q.atualizadoEm=Date.now();gravarRegistro(r2);}
+   if(p.id===r2.ativo)ultimoHash=hashDados(dados);
+   return true;
+  }
+  if(!avisouFallback){avisouFallback=true;showToast(t('fallback'),true);}
+  return false;
+ }).catch(function(){return false;});
+}
+function gravarAtivoEmDocumentos(){
+ if(!desktop||gravando)return;
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(!p)return;
+ gravando=true;
+ gravarPerfilEmDocumentos(p).then(function(){gravando=false;});
+}
+function decidirAbertura(){
+ refreshLabels();
+ var comecar=null,entrar=null,carregado=null;
+ try{
+  comecar=sessionStorage.getItem('guardiao-comecar-fase1');
+  entrar=sessionStorage.getItem('guardiao-entrar-perfil');
+  carregado=sessionStorage.getItem('guardiao-save-carregado');
+  sessionStorage.removeItem('guardiao-comecar-fase1');
+  sessionStorage.removeItem('guardiao-entrar-perfil');
+  sessionStorage.removeItem('guardiao-save-carregado');
+ }catch(e){}
+ if(comecar){
+  try{if(typeof endIntro==='function')endIntro();}catch(e){}
+  try{if(typeof startLevel==='function')startLevel(0);}catch(e){}
+  setTimeout(function(){showToast(t('welcome')+comecar+'!');},600);
+  return;
+ }
+ if(entrar||carregado){
+  try{if(typeof endIntro==='function')endIntro();}catch(e){}
+  setTimeout(function(){showToast(carregado?t('loadedOk'):(t('welcome')+entrar+'!'));},600);
+  return;
+ }
+ var r=lerRegistro();
+ if(!r.perfis.length){abrirNome('new');return;}
+ abrirPerfis(true);
+}
+var aberturaDecidida=false;
+function decidirUmaVez(){if(aberturaDecidida)return;aberturaDecidida=true;decidirAbertura();}
+function sincronizarComDocumentos(){
+ if(!desktop||!desktop.listarSaves){decidirUmaVez();return;}
+ desktop.listarSaves().then(function(res){
+  var r=migrarSePreciso();
+  var arquivos=(res&&res.ok&&Array.isArray(res.arquivos))?res.arquivos:[];
+  var vistos={};
+  arquivos.forEach(function(a){
+   var parsed=null;
+   try{parsed=validarSave(JSON.parse(a.texto||''));}catch(e){}
+   if(!parsed)return;
+   var nome=(parsed.perfil&&parsed.perfil.nome)||resumoDe(parsed.dados).jogador||'Jogador';
+   var id=(parsed.perfil&&parsed.perfil.id)||'principal';
+   if(vistos[id])return;vistos[id]=1;
+   var p=perfilPorId(r,id);
+   var salvoEm=parsed.salvoEm?Date.parse(parsed.salvoEm):0;
+   if(!p){
+    p={id:id,nome:nome,criadoEm:new Date().toISOString(),arquivo:a.arquivo,atualizadoEm:salvoEm||Date.now()};
+    r.perfis.push(p);gravarSlot(id,parsed.dados);
+   }else{
+    p.arquivo=a.arquivo;
+    if(id!==r.ativo&&salvoEm>=(p.atualizadoEm||0)){
+     p.nome=nome;p.atualizadoEm=salvoEm;gravarSlot(id,parsed.dados);
+    }
+   }
+   if(id===r.ativo){
+    var hArquivo=hashDados(parsed.dados),hLocal=hashDados(snapshotDados());
+    if(hArquivo!==hLocal){
+     if(!temSaveAtual()){/* aparelho novo/vazio: arquivo de Documentos manda */
+      p.nome=nome;p.atualizadoEm=salvoEm||Date.now();p.hash=hArquivo;p.pendente=false;
+      gravarRegistro(r);gravarSlot(id,parsed.dados);aplicarDados(parsed.dados);
+      var guarda0='guardiao-save-doc-'+id+'-'+hArquivo;
+      var ja0=false;try{ja0=!!sessionStorage.getItem(guarda0);sessionStorage.setItem(guarda0,'1');}catch(e){}
+      if(!ja0){location.reload();return;}
+     }
+     else if(p.pendente&&p.hash===hLocal){/* importado/novo: arquivo recebe o local */}
+     else if(p.hash&&p.hash!==hLocal&&p.hash===hArquivo){/* local mudou sem gravar */}
+     else{
+      /* arquivo de Documentos manda ao abrir */
+      p.nome=nome;p.atualizadoEm=salvoEm||Date.now();p.hash=hArquivo;p.pendente=false;
+      gravarRegistro(r);gravarSlot(id,parsed.dados);aplicarDados(parsed.dados);
+      var guarda='guardiao-save-doc-'+id+'-'+hArquivo;
+      var ja=false;try{ja=!!sessionStorage.getItem(guarda);sessionStorage.setItem(guarda,'1');}catch(e){}
+      if(!ja){location.reload();return;}
+     }
+    }else{p.hash=hLocal;p.pendente=false;}
+   }
+  });
+  if(!r.ativo&&r.perfis.length){
+   /* outro computador: entra o perfil mais recente dos arquivos */
+   var recente=r.perfis.slice().sort(function(a,b){return (b.atualizadoEm||0)-(a.atualizadoEm||0);})[0];
+   r.ativo=recente.id;gravarRegistro(r);
+   aplicarDados(lerSlot(recente.id)||{});
+   var guarda1='guardiao-save-doc-ativo-'+recente.id;
+   var ja1=false;try{ja1=!!sessionStorage.getItem(guarda1);sessionStorage.setItem(guarda1,'1');}catch(e){}
+   if(!ja1){location.reload();return;}
+  }
+  gravarRegistro(r);
+  /* cria/atualiza o arquivo do perfil ativo em Documentos */
+  var ativo=perfilPorId(r,r.ativo);
+  if(ativo)gravarPerfilEmDocumentos(ativo);
+  decidirUmaVez();
+ }).catch(function(){decidirUmaVez();});
+ setTimeout(decidirUmaVez,1800);
+ setInterval(function(){
+  var h=hashDados(snapshotDados());
+  if(h!==ultimoHash){
+   var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+   if(p){gravarSlot(p.id,snapshotDados());p.pendente=true;gravarRegistro(r);}
+   gravarAtivoEmDocumentos();
+  }
+ },2000);
+ document.addEventListener('visibilitychange',function(){
+  if(document.hidden&&hashDados(snapshotDados())!==ultimoHash)gravarAtivoEmDocumentos();
+ });
+}
+migrarSePreciso();
+refreshLabels();
+if(desktop)sincronizarComDocumentos();
+else setTimeout(decidirUmaVez,350);
+window.__guardiaoSavePerfis={montarSave:montarSave,validarSave:validarSave,resumoDe:resumoDe,
+ aplicarDados:aplicarDados,lerRegistro:lerRegistro,KEYS:KEYS};
+})();
+</script>
+
 </body></html>
