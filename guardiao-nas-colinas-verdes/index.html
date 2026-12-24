@@ -29258,9 +29258,66 @@ window.__cap2DuoKey=function(e,down){
   return false;
  }catch(err){return false;}
 };
-/* ---------- controles USB da dupla (gancho no gamepad) ---------- */
-var padPrev=[{},{}];
+/* ---------- controles USB da dupla (gancho no gamepad) ----------
+   Regra (relato do Alair: "o controle esta funcionando no 1 e no 2
+   ao mesmo tempo"): UM controle USB comanda SO UM jogador.
+   - 1 controle: ele e do Jogador 1; o Jogador 2 fica no teclado
+     (setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder,
+     Enter entra).
+   - 2 controles de verdade: o 1o e do Jogador 1 e o 2o e do
+     Jogador 2 (Start do 2o controle faz o J2 entrar).
+   O mesmo controle fisico as vezes aparece DUAS vezes na lista do
+   navegador (mesmo nome/id e mesmos botoes/eixos); essa entrada
+   duplicada e ignorada, senao ela virava o "2o controle" e os dois
+   bonecos se mexiam juntos com um controle so. */
+var padPrev={j1:{},j2:{}},padCapturePrev=[{},{}];
 function padPressed(pad,idx){return !!(pad&&pad.buttons[idx]&&pad.buttons[idx].pressed);}
+function padSignature(pad){
+ var sig=String(pad.id||'')+'|';
+ for(var i=0;i<(pad.buttons||[]).length;i++){
+  var b=pad.buttons[i];
+  sig+=(b&&b.pressed?'1':'0')+':'+(b?Number(b.value||0).toFixed(2):'0')+',';
+ }
+ sig+='|';
+ for(var a=0;a<(pad.axes||[]).length;a++)sig+=Number(pad.axes[a]||0).toFixed(3)+',';
+ return sig;
+}
+function distinctPads(pads){
+ var list=[],seenSig={},seenObj=[];
+ for(var i=0;i<(pads||[]).length;i++){
+  var pad=pads[i];
+  if(!pad||pad.connected===false)continue;
+  if(seenObj.indexOf(pad)>=0)continue;
+  var sig=padSignature(pad);
+  if(seenSig[sig])continue; /* mesmo controle listado de novo */
+  seenSig[sig]=true;seenObj.push(pad);list.push(pad);
+ }
+ return list;
+}
+function padAssignments(pads){
+ var list=distinctPads(pads),out=[];
+ if(list[0])out.push({pad:list[0],cfg:cfgPad1,who:'j1'});
+ if(list[1])out.push({pad:list[1],cfg:cfgPad2,who:'j2'});
+ return out;
+}
+window.__cap2PadAssign=function(){
+ try{
+  var pads=navigator.getGamepads?navigator.getGamepads():[];
+  return padAssignments(pads).map(function(a){
+   return {player:a.who,index:a.pad.index,id:a.pad.id};
+  });
+ }catch(e){return [];}
+};
+function releasePadSlot(who){
+ var prev=padPrev[who]||{};
+ ['left','right','up','down','jump'].forEach(function(a){
+  if(prev[a]){
+   if(who==='j1')applyJ1Action(a,false,false);
+   else applyJ2Action(a,false,false);
+  }
+ });
+ padPrev[who]={};
+}
 function padActionState(pad,cfg){
  var ax=pad.axes[0]||0,ay=pad.axes[1]||0;
  return {
@@ -29279,46 +29336,56 @@ function padActionState(pad,cfg){
 window.__cap2Gamepad=function(){
  try{
   var pads=navigator.getGamepads?navigator.getGamepads():[];
+  var list=distinctPads(pads);
    if(capturing2){
    if(capturing2.kind!=='pad')return true; /* lado teclado: espera tecla */
-   for(var pi=0;pi<2;pi++){
-    var pad=pads[pi];if(!pad)continue;
+   for(var pi=0;pi<list.length;pi++){
+    var pad=list[pi];
+    if(!padCapturePrev[pi])padCapturePrev[pi]={};
     for(var bi=0;bi<pad.buttons.length;bi++){
-     if(pad.buttons[bi].pressed&&!padPrev[pi]['b'+bi]){
+     if(pad.buttons[bi].pressed&&!padCapturePrev[pi]['b'+bi]){
       assignPad2(capturing2.who,capturing2.action,bi);
-      padPrev[pi]['b'+bi]=true;
+      padCapturePrev[pi]['b'+bi]=true;
       return true;
      }
-     padPrev[pi]['b'+bi]=pad.buttons[bi].pressed;
+     padCapturePrev[pi]['b'+bi]=pad.buttons[bi].pressed;
     }
    }
    return true;
   }
   if(!duoAtivo||(mode!=='playing'&&mode!=='boss'))return false;
-  if(anyCap2OverlayOpen())return false;
-  var handled=false;
-  [[0,cfgPad1,'j1'],[1,cfgPad2,'j2']].forEach(function(spec){
-   var pad=pads[spec[0]];if(!pad)return;
-   handled=true;
-   var st=padActionState(pad,spec[1]);
-   var prev=padPrev[spec[0]];
+  /* com a dupla ligada e controle presente, quem le o controle e
+     SO este gancho: o leitor antigo nao pode mandar setas do
+     teclado (que sao do Jogador 2) ao mesmo tempo */
+  if(anyCap2OverlayOpen()){
+   releasePadSlot('j1');releasePadSlot('j2');
+   return list.length>0;
+  }
+  var assigns=padAssignments(pads),seenWho={};
+  assigns.forEach(function(spec){
+   seenWho[spec.who]=true;
+   var st=padActionState(spec.pad,spec.cfg);
+   var prev=padPrev[spec.who]||{};
    ['left','right','up','down','jump','punch','sandal','power'].forEach(function(a){
     if(st[a]!==prev[a]){
-     if(spec[2]==='j1'){if(j1Alive())applyJ1Action(a,st[a],false);}
-     else applyJ2Action(a,st[a],false);
+     if(spec.who==='j1'){if(j1Alive())applyJ1Action(a,st[a],false);}
+     else if(duoJoined)applyJ2Action(a,st[a],false);
     }
    });
    if(st.join&&!prev.join){
-    if(spec[2]==='j2'){
+    if(spec.who==='j2'){
      if(!tryJoinP2()&&window.__guardiaoRevisao)
       window.__guardiaoRevisao.setPaused(!window.__guardiaoRevisao.paused);
     }else if(window.__guardiaoRevisao){
      window.__guardiaoRevisao.setPaused(!window.__guardiaoRevisao.paused);
     }
    }
-   padPrev[spec[0]]=st;
+   padPrev[spec.who]=st;
   });
-  return handled;
+  /* controle que sumiu/desconectou solta o que estava segurado */
+  if(!seenWho.j1)releasePadSlot('j1');
+  if(!seenWho.j2)releasePadSlot('j2');
+  return list.length>0;
  }catch(e){return false;}
 };
 
