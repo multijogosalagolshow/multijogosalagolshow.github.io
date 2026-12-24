@@ -1816,6 +1816,10 @@ function exposedShark(hero){
  return list[0];
 }
 function spawnBoss(){
+ /* 2 jogadores: parceiro chegou no chefao, quem tinha sumido
+    depois do checkpoint volta na arena para lutar junto (antes
+    de calcular a vida de dupla e os 2 tubaroes da Fase 11) */
+ if(window.__duoBossArrive)window.__duoBossArrive();
  var hp=6+Math.floor(levelIdx/2);
  boss={x:WORLD_W-340,y:GROUND_Y-160,w:135,h:125,kind:lvl.bossKind,hp:hp,maxHp:hp,t:0,atkT:1.55,warn:0,invuln:0,flash:0,recover:0,needAtk:false,needAtkT:0,retaliate:false,retaliateAtk:null,baseX:WORLD_W-340,baseY:GROUND_Y-160,restT:0,state:'idle',stateT:1.7,dir:-1,nextAtk:'dig',hinted:false,rot:0,face:-1};
  if(levelIdx===2){ /* Picolé Gigante no alto da ladeira: mesma arena,
@@ -1927,7 +1931,7 @@ function hurtPlayer(fromX,gentle){
      ou na fase seguinte com Start/Enter; parceiro continua */
   window.__duoOut=1;window.__duoDeathLevel=levelIdx;window.__duoCanReturn=false;
   player.hp=0;player.vx=0;player.vy=0;player.invuln=9999;
-  toast((bossActive&&boss)?'💙 Jogador 1 gastou todas as vidas e sumiu! Só volta se o Jogador 2 cair também no chefão: os dois voltam na arena 👥':'💙 Jogador 1 gastou todas as vidas e sumiu! Só volta se o Jogador 2 cair também (checkpoint) ou na fase seguinte com Start/Enter 👥',4.2);
+  toast((bossActive&&boss)?'💙 Jogador 1 gastou todas as vidas e sumiu! Só volta se o Jogador 2 cair também no chefão: os dois voltam na arena 👥':'💙 Jogador 1 gastou todas as vidas e sumiu! Volta quando o Jogador 2 chegar no checkpoint ou no chefão, se os dois caírem, ou na fase seguinte com Start/Enter 👥',4.2);
   updateHUD();return;
  }
  if(player.hp<=0&&window.__p2Active&&window.__p2Joined&&window.__duoOut===2&&window.__duoBothDownReturn){
@@ -3087,8 +3091,9 @@ function update(dt){
  });
  /* checkpoint */
  if(levelIdx===6){
-   if(!checkpointOn&&p.y<CASTLE_MID_Y){checkpointOn=true;sfx('checkpoint');
-     toast('🚩 Checkpoint no meio do castelo! Continue subindo 🏰',2.2);updateHUD();}
+   if(!checkpointOn&&aliveHeroes().some(function(h){return h.y<CASTLE_MID_Y;})){checkpointOn=true;sfx('checkpoint');
+     toast('🚩 Checkpoint no meio do castelo! Continue subindo 🏰',2.2);updateHUD();
+     if(window.__duoCheckpoint)window.__duoCheckpoint();}
    /* queda acolhedora: caiu muito, volta para a última plataforma */
    if(p.safeY!==undefined&&p.safeY<GROUND_Y-200&&p.y>p.safeY+390&&winTimer<0){
      burst(p.x+19,p.y+30,'#e0f2fe',14);sfx('splash');
@@ -3096,7 +3101,7 @@ function update(dt){
      p.invuln=Math.max(p.invuln,1);
      toast('💨 Quase! De volta para a plataforma, herói 🏰',1.7);
    }
- }else if(!checkpointOn&&aliveHeroes().some(function(h){return h.x>WORLD_W/2-200;})){checkpointOn=true;checkpointX=WORLD_W/2-200;sfx('checkpoint');toast('🚩 Checkpoint!',1.8);updateHUD();}
+ }else if(!checkpointOn&&aliveHeroes().some(function(h){return h.x>WORLD_W/2-200;})){checkpointOn=true;checkpointX=WORLD_W/2-200;sfx('checkpoint');toast('🚩 Checkpoint!',1.8);updateHUD();if(window.__duoCheckpoint)window.__duoCheckpoint();}
  /* chefão */
  if(levelIdx===8&&f9&&winTimer<0){
    if(f9.celebrate>0)f9.celebrate-=dt;
@@ -14956,8 +14961,8 @@ function lang(){try{return (window.__guardiaoI18n&&window.__guardiaoI18n.lang)||
 var TX={
  btn:['👥 2 jogadores','👥 2 players','👥 2 jugadores','👥 2 giocatori','👥 2 Spieler','👥 2 игрока','👥 双人','👥 2人プレイ'],
  on:['👥 2 jogadores LIGADO','👥 2 players ON','👥 2 jugadores ACTIVADO','👥 2 giocatori ATTIVO','👥 2 Spieler AN','👥 2 игрока ВКЛ','👥 双人已开','👥 2人プレイON'],
- hint:['👥 2 jogadores: J1 WASD anda, Espaço pula, H soco, J sandalhada, K poder • J2 setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder (ou controle) • quem gastar todas as vidas some e só volta se o outro cair também (os dois do checkpoint, ou da arena se for no chefão) ou na fase seguinte com Start/Enter','👥 2P: P1 WASD move, Space jump, H punch, J sandal, K power • P2 arrows move, Num0 jump, Num4 punch, Num5 sandal, Num6 power (or gamepad)','👥 2 jugadores: J1 WASD, Espacio salta, H puño, J sandalia, K poder • J2 flechas, Num0 salta, Num4 puño, Num5 sandalia, Num6 poder (o mando)','👥 2 giocatori: G1 WASD, Spazio salta, H pugno, J sandalo, K potere • G2 frecce, Num0 salta, Num4 pugno, Num5 sandalo, Num6 potere (o controller)','👥 2 Spieler: S1 WASD, Leertaste springt, H Schlag, J Sandale, K Kraft • S2 Pfeile, Num0 springt, Num4 Schlag, Num5 Sandale, Num6 Kraft (oder Gamepad)','👥 2 игрока: И1 WASD, Пробел прыжок, H удар, J сандалия, K сила • И2 стрелки, Num0 прыжок, Num4 удар, Num5 сандалия, Num6 сила (или геймпад)','👥 双人：玩家1 WASD移动，空格跳，H拳，J拖鞋，K力量 • 玩家2 方向键移动，Num0跳，Num4拳，Num5拖鞋，Num6力量（或手柄）','👥 2人：P1 WASD移動、スペースジャンプ、Hパンチ、Jサンダル、Kパワー • P2 矢印移動、Num0ジャンプ、Num4パンチ、Num5サンダル、Num6パワー（またはコントローラー）'],
- down:['💚 Jogador 2 gastou todas as vidas e sumiu! Só volta se o Jogador 1 cair também (checkpoint) ou na fase seguinte com Start/Enter 👥','💚 Player 2 is out! Returns only if Player 1 falls too (checkpoint) or next level with Start/Enter 👥','💚 ¡Jugador 2 fuera! Solo vuelve si el Jugador 1 cae también (checkpoint) o en la siguiente fase con Start/Enter 👥','💚 Giocatore 2 fuori! Torna solo se cade anche il Giocatore 1 (checkpoint) o nella fase successiva con Start/Enter 👥','💚 Spieler 2 ist raus! Kommt nur zurück, wenn Spieler 1 auch fällt (Checkpoint) oder im nächsten Level mit Start/Enter 👥','💚 Игрок 2 выбыл! Вернётся, только если Игрок 1 тоже упадёт (чекпоинт) или на следующем уровне со Start/Enter 👥','💚 玩家2出局！只有玩家1也倒下（检查点）或下一关按Start/Enter才能回来 👥','💚 プレイヤー2脱落！プレイヤー1も倒れた時（チェックポイント）か次のステージでStart/Enterで戻るよ 👥']
+ hint:['👥 2 jogadores: J1 WASD anda, Espaço pula, H soco, J sandalhada, K poder • J2 setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder (ou controle) • quem gastar todas as vidas some e volta quando o parceiro chegar no checkpoint (se morreu antes) ou no chefão (se morreu depois), se os dois caírem (juntos do checkpoint/arena) ou na fase seguinte com Start/Enter','👥 2P: P1 WASD move, Space jump, H punch, J sandal, K power • P2 arrows move, Num0 jump, Num4 punch, Num5 sandal, Num6 power (or gamepad)','👥 2 jugadores: J1 WASD, Espacio salta, H puño, J sandalia, K poder • J2 flechas, Num0 salta, Num4 puño, Num5 sandalia, Num6 poder (o mando)','👥 2 giocatori: G1 WASD, Spazio salta, H pugno, J sandalo, K potere • G2 frecce, Num0 salta, Num4 pugno, Num5 sandalo, Num6 potere (o controller)','👥 2 Spieler: S1 WASD, Leertaste springt, H Schlag, J Sandale, K Kraft • S2 Pfeile, Num0 springt, Num4 Schlag, Num5 Sandale, Num6 Kraft (oder Gamepad)','👥 2 игрока: И1 WASD, Пробел прыжок, H удар, J сандалия, K сила • И2 стрелки, Num0 прыжок, Num4 удар, Num5 сандалия, Num6 сила (или геймпад)','👥 双人：玩家1 WASD移动，空格跳，H拳，J拖鞋，K力量 • 玩家2 方向键移动，Num0跳，Num4拳，Num5拖鞋，Num6力量（或手柄）','👥 2人：P1 WASD移動、スペースジャンプ、Hパンチ、Jサンダル、Kパワー • P2 矢印移動、Num0ジャンプ、Num4パンチ、Num5サンダル、Num6パワー（またはコントローラー）'],
+ down:['💚 Jogador 2 gastou todas as vidas e sumiu! Volta quando o Jogador 1 chegar no checkpoint ou no chefão, se os dois caírem, ou na fase seguinte com Start/Enter 👥','💚 Player 2 is out! Returns when Player 1 reaches the checkpoint or the boss, if both fall, or next level with Start/Enter 👥','💚 ¡Jugador 2 fuera! Vuelve cuando el Jugador 1 llegue al checkpoint o al jefe, si caen los dos, o en la siguiente fase con Start/Enter 👥','💚 Giocatore 2 fuori! Torna quando il Giocatore 1 arriva al checkpoint o al boss, se cadono entrambi, o nella fase successiva con Start/Enter 👥','💚 Spieler 2 ist raus! Kommt zurück, wenn Spieler 1 den Checkpoint oder den Boss erreicht, wenn beide fallen, oder im nächsten Level mit Start/Enter 👥','💚 Игрок 2 выбыл! Вернётся, когда Игрок 1 дойдёт до чекпоинта или босса, если оба упадут, или на следующем уровне со Start/Enter 👥','💚 玩家2出局！玩家1到达检查点或首领时回来，两人都倒下时一起回来，或下一关按Start/Enter 👥','💚 プレイヤー2脱落！プレイヤー1がチェックポイントかボスに着いた時、2人とも倒れた時、または次のステージでStart/Enterで戻るよ 👥']
 };
 function t(k){var a=TX[k];var i=LANG_ORDER.indexOf(lang());return a[i<0?0:i];}
 var ativo=false;
@@ -15005,6 +15010,54 @@ function voltarQuemSumiu(){
  return false;
 }
 window.__duoVoltar=voltarQuemSumiu;
+function reviverParceiro(origem){
+ /* ideias do Alair: morreu ANTES do checkpoint, volta quando o
+    parceiro chegar no checkpoint, do lado dele e com as vidas
+    renovadas; morreu DEPOIS do checkpoint, volta quando o
+    parceiro chegar no chefao, ja na arena para lutar junto.
+    Vale pros dois jogadores. As outras regras continuam: se os
+    dois cairem, voltam juntos (checkpoint, ou arena no chefao);
+    se o parceiro passar de fase sozinho, quem sumiu volta na
+    fase seguinte apertando Start/Enter (voltarQuemSumiu) */
+ if(!ativo||(window.__duoOut!==1&&window.__duoOut!==2))return false;
+ if(typeof state==='undefined'||state!=='play')return false;
+ var quem=window.__duoOut;
+ var parceiro=quem===2?(typeof player!=='undefined'?player:null):p2;
+ if(!parceiro||parceiro.hp<=0)return false;
+ var mh=(typeof maxHearts==='function')?maxHearts():3;
+ var dx=(levelIdx===6?70:(parceiro.x>WORLD_W-1050?-70:70));
+ if(quem===2){
+  joined=true;window.__p2Joined=true;
+  p2=novoP2();shots2=[];respawnT=0;keys2={};pressed2={};
+  p2.x=parceiro.x+dx;p2.y=parceiro.y;p2.vx=0;p2.vy=0;p2.face=1;
+  p2.maxHp=mh;p2.hp=mh;p2.invuln=2;p2.suit=!!specialSuit;
+  p2.safeX=(parceiro.safeX!==undefined?parceiro.safeX:parceiro.x);
+  p2.safeY=(parceiro.safeY!==undefined?parceiro.safeY:parceiro.y);
+  window.__p2=p2;
+ }else{
+  player.hp=mh;player.x=parceiro.x+dx;player.y=parceiro.y;
+  player.vx=0;player.vy=0;player.face=1;player.invuln=2;
+  player.safeX=(parceiro.safeX!==undefined?parceiro.safeX:parceiro.x);
+  player.safeY=(parceiro.safeY!==undefined?parceiro.safeY:parceiro.y);
+ }
+ window.__duoOut=0;window.__duoCanReturn=false;window.__duoDeathLevel=-1;
+ var volta=quem===2?p2:player;
+ if(typeof burst==='function')burst(volta.x+19,volta.y+30,quem===2?'#4ade80':'#38bdf8',16);
+ if(typeof floater==='function')floater(volta.x+19,volta.y-30,quem===2?'💚 J2 VOLTOU!':'💙 J1 VOLTOU!');
+ if(typeof sfx==='function')sfx('power');
+ var msg=origem==='chefao'?
+  (quem===1?'⚔️ Jogador 1 voltou na arena para lutar junto! 👥':'⚔️ Jogador 2 voltou na arena para lutar junto! 👥'):
+  (quem===1?'🚩 Checkpoint! Jogador 1 voltou do lado do parceiro! 👥':'🚩 Checkpoint! Jogador 2 voltou do lado do parceiro! 👥');
+ /* o aviso do checkpoint/chefao entra logo em seguida: o da
+    volta aparece depois dele, sem esconder nenhum dos dois */
+ var nivelVolta=levelIdx;
+ setTimeout(function(){if(typeof toast==='function'&&typeof state!=='undefined'&&state==='play'&&levelIdx===nivelVolta&&window.__duoOut===0)toast(msg,3);},origem==='chefao'?3200:1900);
+ if(typeof updateHUD==='function')updateHUD();
+ hud();
+ return true;
+}
+window.__duoCheckpoint=function(){return reviverParceiro('checkpoint');};
+window.__duoBossArrive=function(){return reviverParceiro('chefao');};
 var duoReturnPending=false;
 function voltarDoisJuntos(){
  /* regra do Alair: um morre e so volta se o outro tambem gastar
@@ -15162,7 +15215,7 @@ if(typeof origStart==='function'&&!origStart.__p2Wrapped){
     if(window.__duoCanReturn)
      toast((quem===1?'💙 Jogador 1':'💚 Jogador 2')+' pode voltar agora: aperte Start no controle ou Enter no teclado! 👥',4.2);
     else
-     toast((quem===1?'💙 Jogador 1':'💚 Jogador 2')+' gastou todas as vidas e só volta se o outro cair também (checkpoint) ou na fase seguinte 👥',3.6);
+     toast((quem===1?'💙 Jogador 1':'💚 Jogador 2')+' gastou todas as vidas e volta quando o outro chegar no checkpoint ou no chefão, se os dois caírem, ou na fase seguinte 👥',3.6);
    },650);
   }else{
    joined=false;window.__p2Joined=false;p2=novoP2();shots2=[];window.__p2=p2;
@@ -15433,6 +15486,7 @@ window.__p2Update=function(dt){
  if(!checkpointOn&&q.x>WORLD_W/2-200){
   checkpointOn=true;checkpointX=WORLD_W/2-200;sfx('checkpoint');
   toast('🚩 Checkpoint!',1.8);updateHUD();
+  if(window.__duoCheckpoint)window.__duoCheckpoint();
  }
  /* cabeçada do Jogador 2 na caixa ? / caixa de poder, igual ao J1;
     caixa de pedra só balança, igual ao J1 */
