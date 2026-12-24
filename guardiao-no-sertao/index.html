@@ -510,6 +510,8 @@
    ================================================================ */
 const cv = document.getElementById('game');
 const ctx = cv.getContext('2d', { alpha: false });   // opaco: compositing bem mais leve no celular
+const mainCtx = ctx;
+let ctxOverride = null;   // canvas de video (abertura/vitoria) p/ desenhar o heroi real direto nele
 const VIEW_W = 960, VIEW_H = 540;
 /* ---- Desempenho (celular deitado não pode ficar lento) ----
    A física anda em passos fixos de 1/60s (ver frame/stepGame), então o herói
@@ -4748,16 +4750,18 @@ function updateTatu(dt) {
 
 /* ---------------- Desenho: utilidades ---------------- */
 function rr(x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+  const c = ctxOverride || ctx;
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r);
+  c.closePath();
 }
 function ell(x, y, rx, ry, color, stroke) {
-  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 6.283);
-  ctx.fillStyle = color; ctx.fill();
-  if (stroke) { ctx.lineWidth = stroke; ctx.strokeStyle = OUTLINE; ctx.stroke(); }
+  const c = ctxOverride || ctx;
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 6.283);
+  c.fillStyle = color; c.fill();
+  if (stroke) { c.lineWidth = stroke; c.strokeStyle = OUTLINE; c.stroke(); }
 }
 function circ(x, y, r, color, stroke) { ell(x, y, r, r, color, stroke); }
 function poly(pts, color, stroke) {
@@ -4771,15 +4775,16 @@ function line(x1, y1, x2, y2, color, w) {
   ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.stroke();
 }
 function starShape(x, y, r, color, rot) {
-  ctx.beginPath();
+  const c = ctxOverride || ctx;
+  c.beginPath();
   for (let i = 0; i < 10; i++) {
     const a = (rot || 0) - Math.PI / 2 + i * Math.PI / 5;
     const rad = i % 2 ? r * 0.48 : r;
     const px = x + Math.cos(a) * rad, py = y + Math.sin(a) * rad;
-    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    i ? c.lineTo(px, py) : c.moveTo(px, py);
   }
-  ctx.closePath(); ctx.fillStyle = color; ctx.fill();
-  ctx.lineWidth = Math.max(1.6, r * 0.12); ctx.strokeStyle = OUTLINE; ctx.lineJoin = 'round'; ctx.stroke();
+  c.closePath(); c.fillStyle = color; c.fill();
+  c.lineWidth = Math.max(1.6, r * 0.12); c.strokeStyle = OUTLINE; c.lineJoin = 'round'; c.stroke();
 }
 function warnMark(x, y, s) {
   const bob = Math.sin(time * 14) * 3;
@@ -5484,6 +5489,7 @@ function drawCheckpointAndGate(c) {
    transversal, calça jeans e alpercatas de couro. */
 function drawHero(px, py, opts) {
   opts = opts || {};
+  const ctx = opts.ctx || mainCtx;   // opts.ctx: desenha o heroi real no canvas do videozinho
   const dir = opts.dir || 1;
   const walking = !!opts.running, airborne = !!opts.airborne;
   const punchT = opts.punch || 0, sandalT = opts.sandal || 0, throwT = opts.throwA || 0;
@@ -9015,7 +9021,7 @@ function drawVictory(now){
  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}
  var c=cv.getContext('2d');
  c.setTransform(dpr,0,0,dpr,0,0);
- var t=(now-victory.t0)/1000;
+ var t=Math.max(0,(now-victory.t0)/1000); /* rAF pode vir com timestamp < t0: cena -1 quebrava o desfecho */
  var lv=victory.level;
  var scene=victory.finale?Math.min(3,Math.floor(t/5)):0;
  var FINALE_BG=[['#f97316','#fef08a'],['#fb923c','#e0f2fe'],['#7dd3fc','#fef9c3'],['#38bdf8','#f0f9ff']];
@@ -9080,7 +9086,17 @@ function drawVictory(now){
   var sprs=heroSprites();
   c.fillStyle='rgba(30,27,75,.22)';
   c.beginPath();c.ellipse(x,feetY+6*u,hgt*.30,hgt*.055,0,0,Math.PI*2);c.fill();
-  if(!sprs){emoji('🧑',x,feetY-hgt*.5,hgt*.8);return;}
+  if(!sprs){
+   /* sem sprite: desenha o heroi real (roupa sertaneja) direto no canvas do
+      videozinho, na mesma posicao/escala/animacao do sprite (pes em x,feetY) */
+   var sc0=hgt/195;
+   c.save();c.translate(x,feetY);c.scale(1.7*sc0,1.7*sc0);
+   ctxOverride=c;
+   try{drawHero(0,0,{dir:1,running:true,ctx:c,
+    phase:walking?[0.6,2.2,3.8,5.4][Math.floor(t*7)%4]:2.2});}
+   finally{ctxOverride=null;c.restore();}
+   return;
+  }
   var spr=walking?sprs[Math.floor(t*7)%4]:sprs[1];
   var sc=hgt/195;
   c.drawImage(spr,x-170*sc,feetY-330*sc,360*sc,360*sc);
@@ -10966,7 +10982,7 @@ var INTRO_CAP=[
  ['🌿 Depois das Colinas Verdes, o Guardião pegou a trilha…','🌿 After the Green Hills, the Guardian took the trail…','🌿 Después de las Colinas Verdes, el Guardián tomó el sendero…','🌿 Dopo le Colline Verdi, il Guardiano prese il sentiero…','🌿 Nach den Grünen Hügeln nahm der Wächter den Pfad…','🌿 После Зелёных холмов Страж пошёл по тропе…','🌿 离开绿丘后，守护者踏上了小路…','🌿 緑の丘のあと、ガーディアンは道を進んだ…'],
  ['☀️ …e chegou ao Sertão: solzão, caatinga e mandacaru!','☀️ …and reached the Backlands: huge sun, caatinga and mandacaru!','☀️ …y llegó al Sertón: ¡solazo, caatinga y mandacaru!','☀️ …e arrivò nel Sertão: sole enorme, caatinga e mandacaru!','☀️ …und kam in den Sertão: Riesensonne, Caatinga und Mandacaru!','☀️ …и пришёл в сертан: огромное солнце, каатинга и мандакару!','☀️ …来到内陆：大太阳、卡廷加和仙人掌！','☀️ …セルタンに到着：大きな太陽とカアチンガとマンダカルー！'],
  ['😟 Mas os animais estavam agitados, estranhos…','😟 But the animals were restless, acting strange…','😟 Pero los animales estaban agitados, extraños…','😟 Ma gli animali erano agitati, strani…','😟 Aber die Tiere waren unruhig, seltsam…','😟 Но животные были встревожены, странные…','😟 但动物们躁动不安，很奇怪…','😟 でも動物たちが落ち着かず、様子が変…'],
- ['🦸 “O sertão precisa de um guardião!”','🦸 “The backlands need a guardian!”','🦸 “¡El sertón necesita un guardián!”','🦸 “Il sertão ha bisogno di un guardiano!”','🦸 „Der Sertão braucht einen Wächter!“','🦸 «Сертану нужен страж!»','🦸 “内陆需要一位守护者！”','🦸 「セルタンにはガーディアンが必要だ！」'],
+ ['“O sertão precisa de um guardião!”','“The backlands need a guardian!”','“¡El sertón necesita un guardián!”','“Il sertão ha bisogno di un guardiano!”','„Der Sertão braucht einen Wächter!“','«Сертану нужен страж!»','“内陆需要一位守护者！”','「セルタンにはガーディアンが必要だ！」'],
  ['🌵 O Guardião — Capítulo 3: Sertão','🌵 The Guardian — Chapter 3: Backlands','🌵 El Guardián — Capítulo 3: Sertón','🌵 Il Guardiano — Capitolo 3: Sertão','🌵 Der Wächter — Kapitel 3: Sertão','🌵 Страж — Глава 3: Сертан','🌵 守护者 — 第3章：内陆','🌵 ガーディアン — 第3章：セルタン']
 ];
 var INTRO_TITLE=['O GUARDIÃO','THE GUARDIAN','EL GUARDIÁN','IL GUARDIANO','DER WÄCHTER','СТРАЖ','守护者','ガーディアン'];
@@ -11018,8 +11034,12 @@ function drawIntroHero(x,y,scale2){
   var w=360*scale2,h=360*scale2;
   ig.drawImage(spr,x-170*scale2,y-330*scale2,w,h);
  }else{
-  ig.font=Math.round(90*scale2)+'px sans-serif';ig.textAlign='center';ig.textBaseline='middle';
-  ig.fillText('🦸',x,y-60*scale2);
+  /* sem sprite: desenha o heroi real (roupa sertaneja) direto no canvas da
+     abertura, na mesma posicao/escala do sprite (pes em x,y) */
+  ig.save();ig.translate(x,y);ig.scale(1.7*scale2,1.7*scale2);
+  ctxOverride=ig;
+  try{drawHero(0,0,{dir:1,running:true,phase:2.2,ctx:ig});}
+  finally{ctxOverride=null;ig.restore();}
  }
 }
 /* musiquinha continua em TODO o video (padrao Cap.1/Cap.2) */
