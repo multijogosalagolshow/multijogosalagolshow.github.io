@@ -11680,7 +11680,7 @@ if(boss2)drawBossOne(boss2);
       e so translucido, nunca some; some so quem gastou todas
       as vidas e desapareceu (duoOut===1) */
    var blink=(window.__duoOut===1&&state!=='menu');
-   var blinkAlpha=(player.invuln>0&&player.invuln<9000&&Math.floor(time*14)%2===0)?.45:1;
+   var blinkAlpha=(shopShieldT>0)?1:((player.invuln>0&&player.invuln<9000&&Math.floor(time*14)%2===0)?.45:1); /* escudo da loja: heroi solido dentro da bolha, igual ao Cap. 2 */
    ctx.globalAlpha=1;
    if(!blink){
      if(state==='menu'){
@@ -11696,6 +11696,23 @@ if(boss2)drawBossOne(boss2);
    if(levelIdx===10&&bossActive)drawFrontHero(player.x+19,player.y+70);
    else drawHero(player.x+19,player.y+4,player.face,Math.abs(player.vx)>24?player.walkT:0,player.punchT,lvl.accessory,lvl.vehicle);
    ctx.globalAlpha=1;
+   /* escudo comprado na loja: bolha amarela igual a do Capitulo 2
+      (mesma cor, tamanho, brilho e faisca), piscando nos ultimos 2s */
+   if(shopShieldT>0&&state==='play'){
+     var shx=player.x+player.w/2,shy=player.y+player.h/2;
+     var shr=Math.max(player.w,player.h)*0.85+18+Math.sin(time*6)*4;
+     var shEnd=shopShieldT<=2;
+     ctx.save();
+     ctx.globalAlpha=(0.85+Math.sin(time*5)*0.15)*(shEnd?(Math.floor(time*8)%2===0?1:.25):1);
+     ctx.fillStyle='rgba(253,224,71,.16)';
+     ctx.beginPath();ctx.ellipse(shx,shy,shr,shr,0,0,7);ctx.fill();
+     ctx.strokeStyle='rgba(250,204,21,.95)';ctx.lineWidth=3.4;
+     ctx.beginPath();ctx.ellipse(shx,shy,shr,shr,0,0,7);ctx.stroke();
+     ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=2;
+     ctx.beginPath();ctx.ellipse(shx,shy,shr,shr,0,Math.PI*1.05,Math.PI*1.55);ctx.stroke();
+     ctx.restore();
+     if(Math.sin(time*7)>0.55)drawSparkleShape(shx+shr*0.72,shy-shr*0.62,8,'#fde68a');
+   }
    }
    } /* fecha o some-do-J1: o J2 desenha fora dele, sempre */
    if(state!=='menu'&&window.__p2Draw)window.__p2Draw();
