@@ -29760,8 +29760,11 @@ function sceneStart(i){var acc=0;for(var j=0;j<i;j++)acc+=DUR[j];return acc;}
 /* ===== Musiquinha da abertura (pedido do Alair, padrao Capitulo 1) =====
    Gerada no proprio jogo, sem arquivo externo. So comeca depois do
    primeiro toque/tecla (o navegador exige), sem pular nem voltar a
-   cena: a musica entra no ponto em que a cena ja esta. O botao Som
-   desliga tudo na hora; religar retoma a musica da cena atual.
+   cena: a musica entra no ponto em que a cena ja esta. E UMA faixa
+   continua do comeco ao fim do video, sem parar nem reiniciar entre
+   as cenas (os climas se emendam com caudas sobrepostas), e no titulo
+   segue em loop suave ate apertar Jogar. O botao Som desliga tudo na
+   hora; religar retoma a musica do ponto atual.
    Cada cena tem o seu clima:
    1 trilha depois da Praia: mar ao fundo e melodia calma;
    2 subindo as Colinas: melodia alegre subindo, com passarinhos;
@@ -29811,63 +29814,83 @@ function musNoise(at,dur,vol,fType,f0,f1,offset){
  src.connect(flt);flt.connect(gn);gn.connect(introGain);
  src.start(t);src.stop(t+len+.03);introSources.push(src);
 }
-function sceneSound(i,offset){
+var introTrackOffset=0,introTrackStartCtx=0;
+function scheduleIntroMusic(absOffset){
  if(!audioOn||finished)return;
  if(typeof soundOn!=='undefined'&&!soundOn){stopIntroMusic();return;}
  try{if(typeof ensureAudio==='function')ensureAudio();}catch(e){}
  if(typeof audioCtx==='undefined'||!audioCtx)return;
  if(audioCtx.state==='suspended'){try{audioCtx.resume();}catch(e){}}
  stopIntroMusic();
- introMusicScene=i;
  introGain=audioCtx.createGain();introGain.gain.value=.9;
  introGain.connect(audioCtx.destination);
- var off=offset||0;
+ var off=absOffset||0;
+ if(off>=15)off=12+((off-12)%12);
+ introTrackOffset=off;introTrackStartCtx=audioCtx.currentTime;
+ introMusicScene=sceneAt(off);
  function T(f,at,dur,type,vol,slide){musTone(f,at,dur,type,vol,slide,off);}
  function N(at,dur,vol,type,f0,f1){musNoise(at,dur,vol,type,f0,f1,off);}
- if(i===0){
-  /* mar ao fundo + violaozinho calmo, saindo da Praia */
-  N(0,3,.028,'lowpass',420,760);
-  N(1.5,1.5,.02,'lowpass',760,420);
-  [329.63,392,493.88,392,440,493.88,587.33,493.88].forEach(function(f,k){
-   T(f,.1+k*.36,.44,'triangle',.04);});
-  T(164.81,.1,1.4,'sine',.035);T(246.94,1.55,1.4,'sine',.032);
- }else if(i===1){
-  /* subindo as Colinas: melodia alegre + passarinhos */
-  [392,493.88,587.33,783.99,587.33,659.25,783.99,987.77].forEach(function(f,k){
-   T(f,.08+k*.34,.42,'triangle',.042);});
-  T(196,.08,1.4,'sine',.034);T(293.66,1.5,1.4,'sine',.032);
-  T(2349,.55,.14,'sine',.022,3136);T(2349,.78,.14,'sine',.018,3136);
-  T(2637,1.85,.14,'sine',.02,3520);T(2637,2.08,.14,'sine',.016,3520);
-  N(0,3,.012,'bandpass',900,1400);
- }else if(i===2){
-  /* animais agitados: tensao rapida + agitacao, sem bagunca */
-  var bass=[110,110,130.81,110,110,110,146.83,98,110,110,130.81,164.81];
-  bass.forEach(function(f,k){T(f,k*.25,.22,'sawtooth',.03);});
-  [440,523.25,440,659.25,587.33,523.25,440,392,440,523.25,659.25,587.33].forEach(function(f,k){
-   T(f,.06+k*.25,.18,'square',.013);});
-  T(1568,.4,.15,'sine',.028,2093);T(1568,.65,.15,'sine',.024,2093);
-  T(1319,1.7,.14,'sine',.026,1760);T(1319,1.95,.14,'sine',.022,1760);
-  N(.9,.1,.032,'highpass',1800,2600);N(1.12,.1,.028,'highpass',1800,2600);
-  N(2.3,.1,.032,'highpass',1800,2600);N(2.52,.1,.028,'highpass',1800,2600);
- }else if(i===3){
-  /* olhos no mato: grave de suspense + coracao batendo */
-  T(55,0,3,'sine',.05);T(82.41,0,3,'triangle',.03);
-  T(110,.2,2.6,'sawtooth',.016,103.83);
-  [0,.38,1.1,1.48,2.2,2.58].forEach(function(at){
-   T(58,at,.22,'sine',.085,42);});
-  T(196,1.55,.7,'triangle',.026,185);
-  T(87.31,2.05,.85,'sawtooth',.028,65.41);
-  N(0,3,.014,'lowpass',300,180);
- }else{
-  /* fanfarra do heroi, fechando no titulo */
-  [523.25,659.25,783.99,1046.5].forEach(function(f,k){
-   T(f,.06+k*.18,.5,'triangle',.055);T(f/2,.06+k*.18,.5,'sine',.035);});
-  T(783.99,.9,.65,'triangle',.045);T(659.25,.9,.65,'triangle',.035);
-  [523.25,659.25,783.99,1046.5].forEach(function(f){
-   T(f,1.7,1.25,'triangle',.05);});
-  T(261.63,1.7,1.3,'sine',.045);
-  T(1567.98,1.85,.45,'sine',.025);T(2093,2.1,.55,'sine',.02);
+ function pad(base,freqs,vol){
+  freqs.forEach(function(f){T(f,base,3.6,'sine',vol);});
  }
+ /* Cena 1 (0-3s): mar ao fundo + violaozinho calmo, saindo da Praia */
+ pad(0,[164.81,246.94,329.63],.016);
+ N(0,3.4,.028,'lowpass',420,760);
+ N(1.5,1.9,.02,'lowpass',760,420);
+ [329.63,392,493.88,392,440,493.88,587.33,493.88].forEach(function(f,k){
+  T(f,.1+k*.36,.52,'triangle',.04);});
+ T(164.81,.1,1.5,'sine',.035);T(246.94,1.55,1.55,'sine',.032);
+ /* Cena 2 (3-6s): subindo as Colinas, melodia alegre + passarinhos */
+ pad(3,[196,293.66,392],.016);
+ [392,493.88,587.33,783.99,587.33,659.25,783.99,987.77].forEach(function(f,k){
+  T(f,3.08+k*.34,.5,'triangle',.042);});
+ T(196,3.08,1.5,'sine',.034);T(293.66,4.5,1.55,'sine',.032);
+ T(2349,3.55,.14,'sine',.022,3136);T(2349,3.78,.14,'sine',.018,3136);
+ T(2637,4.85,.14,'sine',.02,3520);T(2637,5.08,.14,'sine',.016,3520);
+ N(3,3.4,.012,'bandpass',900,1400);
+ /* Cena 3 (6-9s): animais agitados, tensao rapida + agitacao */
+ pad(6,[110,164.81,261.63],.015);
+ var bass=[110,110,130.81,110,110,110,146.83,98,110,110,130.81,164.81];
+ bass.forEach(function(f,k){T(f,6+k*.25,.26,'sawtooth',.03);});
+ [440,523.25,440,659.25,587.33,523.25,440,392,440,523.25,659.25,587.33].forEach(function(f,k){
+  T(f,6.06+k*.25,.22,'square',.013);});
+ T(1568,6.4,.15,'sine',.028,2093);T(1568,6.65,.15,'sine',.024,2093);
+ T(1319,7.7,.14,'sine',.026,1760);T(1319,7.95,.14,'sine',.022,1760);
+ N(6.9,.1,.032,'highpass',1800,2600);N(7.12,.1,.028,'highpass',1800,2600);
+ N(8.3,.1,.032,'highpass',1800,2600);N(8.52,.1,.028,'highpass',1800,2600);
+ /* Cena 4 (9-12s): olhos no mato, grave de suspense + coracao */
+ T(55,9,3.6,'sine',.05);T(82.41,9,3.6,'triangle',.03);
+ T(110,9.2,3,'sawtooth',.016,103.83);
+ [0,.38,1.1,1.48,2.2,2.58].forEach(function(at){
+  T(58,9+at,.22,'sine',.085,42);});
+ T(196,10.55,.7,'triangle',.026,185);
+ T(87.31,11.05,.95,'sawtooth',.028,65.41);
+ N(9,3.4,.014,'lowpass',300,180);
+ /* Cena 5 (12-15s): fanfarra do heroi fechando no titulo */
+ pad(12,[261.63,392,523.25],.015);
+ [523.25,659.25,783.99,1046.5].forEach(function(f,k){
+  T(f,12.06+k*.18,.55,'triangle',.055);T(f/2,12.06+k*.18,.55,'sine',.035);});
+ T(783.99,12.9,.7,'triangle',.045);T(659.25,12.9,.7,'triangle',.035);
+ [523.25,659.25,783.99,1046.5].forEach(function(f){
+  T(f,13.7,1.5,'triangle',.05);});
+ T(261.63,13.7,1.55,'sine',.045);
+ T(1567.98,13.85,.45,'sine',.025);T(2093,14.1,.6,'sine',.02);
+ /* Titulo esperando o Jogar (15s em diante): loop suave da melodia,
+    sem silencio, ate o fim da faixa agendada */
+ for(var loopAt=15;loopAt<72;loopAt+=6){
+  pad(loopAt,[261.63,392,523.25],.013);
+  pad(loopAt+3,[220,329.63,440],.013);
+  [523.25,659.25,783.99,659.25,587.33,659.25,783.99,1046.5,783.99,659.25,587.33,523.25].forEach(function(f,k){
+   T(f,loopAt+.1+k*.5,.55,'triangle',.03);});
+  T(130.81,loopAt+.1,2.8,'sine',.028);T(110,loopAt+3.1,2.8,'sine',.026);
+ }
+}
+function sceneSound(i,offset){
+ if(!audioOn||finished)return;
+ /* faixa continua ja tocando: a troca de cena NAO para nem reinicia
+    a musica, so atualiza em que cena ela esta */
+ if(introGain&&introMusicScene>=0){introMusicScene=i;return;}
+ scheduleIntroMusic(sceneStart(i)+(offset||0));
 }
 function introSoundLabel(){
  var on=(typeof soundOn==='undefined'||soundOn);
@@ -29888,7 +29911,8 @@ function unlockAudio(){
 }
 window.__cap2IntroMusic=function(){
  return {audioOn:audioOn,scene:scene,musicScene:introMusicScene,
-  sources:introSources.length,
+  sources:introSources.length,trackStartCtx:introTrackStartCtx,
+  trackAt:(introGain&&typeof audioCtx!=='undefined'&&audioCtx)?(introTrackOffset+(audioCtx.currentTime-introTrackStartCtx)):-1,
   soundOn:(typeof soundOn==='undefined'?true:soundOn),
   ctxState:(typeof audioCtx!=='undefined'&&audioCtx)?audioCtx.state:'none'};
 };
@@ -30000,7 +30024,7 @@ function draw(t){
 function loop(now){
  if(finished)return;
  var t=(now-t0)/1000;
- if(t>=15){gotoScene(4);t=12.01;t0=now-12010;}
+ if(t>=72){gotoScene(4);t=12.01;t0=now-12010;if(audioOn)scheduleIntroMusic(12);}
  draw(t);
  raf=requestAnimationFrame(loop);
 }
@@ -30022,6 +30046,7 @@ function advance(){
  var t=(performance.now()-t0)/1000,i=sceneAt(t);
  if(i>=4){finish();return;}
  gotoScene(i+1);
+ if(audioOn)scheduleIntroMusic(sceneStart(i+1));
 }
 function onKey(e){
  if(finished||e.type!=='keydown')return;
@@ -30058,7 +30083,7 @@ function startIntro(fromGesture){
  document.addEventListener('keydown',onKey,true);
  t0=performance.now();
  cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);
- if(window.guardiaoDesktop||fromGesture)unlockAudio();
+ if(window.guardiaoDesktop||fromGesture||(typeof audioCtx!=='undefined'&&audioCtx&&audioCtx.state==='running'))unlockAudio();
 }
 window.__cap2IntroStart=startIntro;
 window.__cap2IntroFinish=finish;
