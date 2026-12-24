@@ -1969,8 +1969,47 @@ function sandalBox() {  // mesmo alcance da sandalhada das Colinas
    punchBox, quebrando bloco/caixa igual), então o chefão continua no
    ciclo apanha → tonto → aviso → ataque: depois do 1º golpe que entra,
    bossGuarded() trava o resto do combo até ele revidar. */
+
+/* Controle USB: ao atacar perto do inimigo, o heroi fica DE FRENTE
+   para ele (soco, sandalhada/botada/disco e poder), sem virar de
+   costas quando solta o analogico/direcional para apertar o golpe.
+   A frente fica travada por um instante durante o golpe. */
+function faceNearestEnemyForAttack(actor,range){
+  try{
+    if(!actor)return;
+    var pcx=actor.x+(actor.w||38)/2,pcy=actor.y+(actor.h||54)/2;
+    var best=null,bd=1e9;
+    var lists=[];
+    try{if(typeof enemies!=='undefined'&&enemies)lists.push(enemies);}catch(e){}
+    try{if(typeof level!=='undefined'&&level){['enemies','piranhas','toucans','lakeEnemies','birds','ants','worms'].forEach(function(k){if(level[k])lists.push(level[k]);});}}catch(e){}
+    lists.forEach(function(list){list.forEach(function(e){
+      if(!e||e.dead||e.alive===false||e.state==='squash'||e.state==='knockDead'||e.state==='gone')return;
+      var ex=e.x+(e.w||44)/2,ey=e.y+(e.h||44)/2,dx=ex-pcx,dy=ey-pcy;
+      if(Math.abs(dx)>range||Math.abs(dy)>230)return;
+      var d=Math.abs(dx)+Math.abs(dy)*0.5;
+      if(d<bd){bd=d;best=dx;}
+    });});
+    try{
+      var bossOn=false;
+      try{bossOn=!!(typeof bossStarted!=='undefined'&&bossStarted);}catch(e){}
+      try{bossOn=bossOn||!!(typeof bossActive!=='undefined'&&bossActive);}catch(e){}
+      try{bossOn=bossOn||!!(typeof boss!=='undefined'&&boss&&boss.active&&!boss.defeated);}catch(e){}
+      if(bossOn&&typeof boss!=='undefined'&&boss&&!boss.dead){
+        var bx=boss.x+(boss.w||80)/2-pcx;
+        if(Math.abs(bx)<=Math.max(range,420)&&Math.abs(bx)<bd)best=bx;
+      }
+    }catch(e){}
+    if(best!==null&&Math.abs(best)>6){
+      var nd=best<0?-1:1;
+      if('dir' in actor)actor.dir=nd;
+      if('face' in actor)actor.face=nd;
+      actor.__atkFaceUntil=Date.now()+500;
+    }
+  }catch(e){}
+}
 function pressPunch() {
   if (mode !== 'playing' || outfitShowT > 0) return;
+  faceNearestEnemyForAttack(player,200);
   if (player.punchT > 0.12) { player.punchBuf = 0.22; return; }
   player.punchBuf = 0;
   player.punchStep = player.punchComboT > 0 ? ((player.punchStep || 0) + 1) % 3 : 0;
@@ -2018,6 +2057,7 @@ function pressPunch() {
 }
 function pressSandal() {
   if (mode !== 'playing' || outfitShowT > 0) return;
+  faceNearestEnemyForAttack(player,340);
   if (player.sandalCd > 0) {
     /* ainda carregando: avisa (sem repetir o aviso a cada aperto) */
     if (!player.sandalCdToast || time - player.sandalCdToast > 1.1) {
@@ -2306,6 +2346,7 @@ function drawSandalShots() {
 }
 function pressPower() {
   if (mode !== 'playing' || outfitShowT > 0 || player.throwT > 0.1) return;
+  faceNearestEnemyForAttack(player,340);
   if (player.powerCd > 0) {
     /* recarga do poder: obriga a variar (soco, sandalhada, pisão), sem spam de longe */
     if (!player.cdToast || time - player.cdToast > 1.1) {
@@ -2620,8 +2661,8 @@ function updatePlayer(dt) {
      deslizando no gelo do cometa */
   const slippery = cfg().slippery && p.onGround;
   const accel = slippery ? 0.09 : 0.35, brake = slippery ? 0.045 : 0.4;
-  if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, accel); p.dir = -1; }
-  else if (keys.right && !keys.left) { p.vx = lerp(p.vx, speed, accel); p.dir = 1; }
+  if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, accel); if(!(p.__atkFaceUntil>Date.now()))p.dir = -1; }
+  else if (keys.right && !keys.left) { p.vx = lerp(p.vx, speed, accel); if(!(p.__atkFaceUntil>Date.now()))p.dir = 1; }
   else p.vx = lerp(p.vx, 0, p.onGround ? brake : 0.08);
 
   if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)) {
