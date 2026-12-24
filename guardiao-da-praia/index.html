@@ -12759,6 +12759,9 @@ requestAnimationFrame(loop);
 #controlsList{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;text-align:left}
 .ctrl-player h3{margin:8px 0 4px;font:900 19px "Baloo 2",sans-serif;color:#facc15;text-align:center}
 .ctrl-player.p2 h3{color:#4ade80}
+.src-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 6px;font-weight:900;font-size:13px}
+.src-row button{border:2px solid #fff;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font:900 12px "Baloo 2",sans-serif;padding:6px 9px;cursor:pointer}
+.src-row button.on{background:#facc15;color:#713f00;border-color:#facc15}
 @media (max-width:620px){#controlsList{grid-template-columns:1fr}}
 #controlsMsg{min-height:20px;color:#fde68a}
 .rev-scale-on{background:#facc15 !important;color:#713f00 !important}
@@ -12785,7 +12788,7 @@ else{
  else menu.insertBefore(cfgRow,menu.firstChild);
 }
 var controlsScreen=el('section','controlsScreen',null,
- '<div class="rev-card"><h2>⚙️ Controles</h2><p><b>Padrão teclado:</b> Jogador 1 WASD + Espaço pula + <b>H</b> soco, <b>J</b> sandalhada, <b>K</b> poder • Jogador 2 setas + <b>Num0</b> pula + <b>Num4</b> soco, <b>Num5</b> sandalhada, <b>Num6</b> poder.</p><p><b>Padrão controle:</b> direcional/analógico anda, <b>🎮 A</b> pula, <b>🎮 X</b> soco, <b>🎮 Y</b> sandalhada, <b>🎮 B</b>/gatilhos poder, <b>🎮 Start</b> entra/pausa.</p><p>Jogador 1 e Jogador 2 separados: clica no lado <b>⌨</b> para mudar a tecla ou no lado <b>🎮</b> para mudar o botão do controle USB. O botão do controle aparece com o nome dele, sem virar letra. Esc, clicar de novo ou clicar fora cancela.</p>'+
+ '<div class="rev-card"><h2>⚙️ Controles</h2><p><b>Padrão teclado:</b> Jogador 1 WASD + Espaço pula + <b>H</b> soco, <b>J</b> sandalhada, <b>K</b> poder • Jogador 2 setas + <b>Num0</b> pula + <b>Num4</b> soco, <b>Num5</b> sandalhada, <b>Num6</b> poder.</p><p><b>Padrão controle:</b> direcional/analógico anda, <b>🎮 A</b> pula, <b>🎮 X</b> soco, <b>🎮 Y</b> sandalhada, <b>🎮 B</b>/gatilhos poder, <b>🎮 Start</b> entra/pausa.</p><p>Em <b>Joga com</b> cada jogador escolhe <b>⌨ Teclado</b>, <b>🎮 Controle</b> ou <b>⌨+🎮 Os dois</b> (e o Controle 1 ou 2). Clica no lado <b>⌨</b> ou <b>🎮</b> para mudar a tecla ou o botão. Esc cancela.</p>'+
  '<div id="controlsList"></div><p id="controlsMsg"></p>'+
  '<div class="rev-btns"><button type="button" id="controlsResetBtn">↺ Voltar ao padrão</button>'+
  '<button type="button" id="controlsBackBtn">↩ Voltar</button></div></div>');
@@ -12921,9 +12924,50 @@ try{
     par[1][a[0]]=wanted.slice();
   });
  });
+ /* fonte de cada jogador (regra do Alair, igual ao Cap.2): Jogador 1
+    ja fica no teclado; sozinho, teclado E controle funcionam para ele;
+    com o Jogador 2 dentro, vale a escolha "Joga com" de cada um — o
+    controle pode ir para qualquer jogador e, com 2 controles USB,
+    cada um escolhe o seu (o mesmo controle nunca fica nos dois) */
+ var SRC_KEY='guardiao-cap1-fonte-v1';
+ var DEFAULT_SRC={j1:{mode:'key',pad:1},j2:{mode:'key',pad:2}};
+ var srcCfg={j1:{mode:'key',pad:1},j2:{mode:'key',pad:2}};
+ try{
+  var savedSrc=JSON.parse(localStorage.getItem(SRC_KEY)||'null');
+  if(savedSrc&&typeof savedSrc==='object'){
+   ['j1','j2'].forEach(function(w){
+    if(savedSrc[w]&&typeof savedSrc[w]==='object'){
+     if(['key','pad','both'].indexOf(savedSrc[w].mode)>=0)srcCfg[w].mode=savedSrc[w].mode;
+     if(savedSrc[w].pad===1||savedSrc[w].pad===2)srcCfg[w].pad=savedSrc[w].pad;
+    }
+   });
+  }
+ }catch(e){}
+ if(srcCfg.j1.mode!=='key'&&srcCfg.j2.mode!=='key'&&srcCfg.j1.pad===srcCfg.j2.pad)
+  srcCfg.j2.mode='key';
+ function srcUsesKey(who){return srcCfg[who].mode!=='pad';}
+ function srcUsesPad(who){return srcCfg[who].mode!=='key';}
+ function setSrc(who,mode,padNum){
+  stopCaptureTimer();capturing=null; /* lado escondido nao espera tecla/botao */
+  srcCfg[who].mode=mode;
+  if(padNum)srcCfg[who].pad=padNum;
+  var other=who==='j1'?'j2':'j1';
+  if(srcUsesPad(who)&&srcUsesPad(other)&&srcCfg[who].pad===srcCfg[other].pad){
+   if(!padNum){
+    /* so ligou o controle: pega o controle livre, sem roubar o do outro */
+    srcCfg[who].pad=srcCfg[who].pad===1?2:1;
+   }else{
+    /* escolheu aquele controle de proposito: o outro volta ao teclado */
+    srcCfg[other].mode='key';
+   }
+  }
+  saveKeys();renderControls();
+  document.getElementById('controlsMsg').textContent='Controles salvos neste aparelho! 🎮';
+ }
  function saveKeys(){
   try{localStorage.setItem(CTRL_KEY,JSON.stringify(keyCfg));}catch(e){}
   try{localStorage.setItem(CTRL_KEY2,JSON.stringify(keyCfg2));}catch(e){}
+  try{localStorage.setItem(SRC_KEY,JSON.stringify(srcCfg));}catch(e){}
   try{if(window.__guardiaoSavePerfis&&window.__guardiaoSavePerfis.gravarAgora)window.__guardiaoSavePerfis.gravarAgora();}catch(e){}
  }
  function action2ForCode(code){
@@ -12981,7 +13025,9 @@ try{
  }
  window.__guardiaoControlesJ2={cfg:function(){return keyCfg2;},actionForCode:action2ForCode,
   cfg1:function(){return keyCfg;},padLabel:padLabel,resolvePad:resolvePad,
-  padCandidates:padCandidates};
+  padCandidates:padCandidates,
+  srcCfg:function(){return JSON.parse(JSON.stringify(srcCfg));},
+  srcUsesKey:srcUsesKey,srcUsesPad:srcUsesPad,setSrc:setSrc};
 function keyLabel(code){
  var map={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Espaço',Escape:'Esc',Enter:'Enter',ShiftLeft:'Shift',ShiftRight:'Shift',ControlLeft:'Ctrl',ControlRight:'Ctrl',AltLeft:'Alt',AltRight:'Alt',Tab:'Tab',Backspace:'⌫'};
  if(map[code])return map[code];
@@ -13026,16 +13072,18 @@ function startCapture(player,action,kind){
    nao se atribuir sozinho: tem que soltar e apertar de novo. */
 function padCaptureState(){
  var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
- var g=null;for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){g=pads[i];break;}
- if(!g)return null;
- var st={};
- for(var i=0;i<(g.buttons||[]).length;i++){
-  var b=g.buttons[i];
-  if(b&&(b.pressed||b.value>0.45))st['Pad'+i]=true;
+ var st=null;
+ for(var gi=0;gi<pads.length;gi++){
+  var g=pads[gi];if(!g||!g.connected)continue;
+  if(!st)st={};
+  for(var i=0;i<(g.buttons||[]).length;i++){
+   var b=g.buttons[i];
+   if(b&&(b.pressed||b.value>0.45))st['Pad'+i]=true;
+  }
+  var ax=g.axes&&g.axes.length>0?g.axes[0]:0,ay=g.axes&&g.axes.length>1?g.axes[1]:0;
+  if(ax<-0.55)st.PadAxisLeft=true;if(ax>0.55)st.PadAxisRight=true;
+  if(ay<-0.55)st.PadAxisUp=true;if(ay>0.55)st.PadAxisDown=true;
  }
- var ax=g.axes&&g.axes.length>0?g.axes[0]:0,ay=g.axes&&g.axes.length>1?g.axes[1]:0;
- if(ax<-0.55)st.PadAxisLeft=true;if(ax>0.55)st.PadAxisRight=true;
- if(ay<-0.55)st.PadAxisUp=true;if(ay>0.55)st.PadAxisDown=true;
  return st;
 }
 setInterval(function(){
@@ -13055,8 +13103,26 @@ setInterval(function(){
  function renderControls(){
   var list=document.getElementById('controlsList');list.innerHTML='';
   function section(player,actions,cfg,title,cls){
+   var who=player===2?'j2':'j1';
    var box=el('div',null,'ctrl-player'+(cls?' '+cls:''));
    box.appendChild(el('h3',null,null,title));
+   var srcRow=el('div',null,'src-row');
+   srcRow.appendChild(el('span',null,null,'Joga com:'));
+   [['key','⌨ Teclado'],['pad','🎮 Controle'],['both','⌨+🎮 Os dois']].forEach(function(opt){
+    var b=el('button',null,srcCfg[who].mode===opt[0]?'on':'',opt[1]);
+    b.type='button';b.setAttribute('data-src',who+':'+opt[0]);
+    b.addEventListener('click',function(){setSrc(who,opt[0]);});
+    srcRow.appendChild(b);
+   });
+   if(srcCfg[who].mode!=='key'){
+    [1,2].forEach(function(pn){
+     var b=el('button',null,srcCfg[who].pad===pn?'on':'','🎮 Controle '+pn);
+     b.type='button';b.setAttribute('data-srcpad',who+':'+pn);
+     b.addEventListener('click',function(){setSrc(who,srcCfg[who].mode,pn);});
+     srcRow.appendChild(b);
+    });
+   }
+   box.appendChild(srcRow);
    actions.forEach(function(a){
     var row=el('div',null,'rev-row');
     var lab=el('span',null,null,a[1]);
@@ -13074,7 +13140,10 @@ setInterval(function(){
     padBtn.type='button';padBtn.title='Configurar botão do controle USB';
     padBtn.setAttribute('data-player',String(player));padBtn.setAttribute('data-action',a[0]);padBtn.setAttribute('data-kind','pad');
     padBtn.addEventListener('click',function(){startCapture(player,a[0],'pad');});
-    bindings.appendChild(keyBtn);bindings.appendChild(padBtn);
+    /* regra do Alair: Teclado esconde o lado do controle; Controle
+       mostra so o controle; Os dois mostra teclado e controle */
+    if(srcUsesKey(who))bindings.appendChild(keyBtn);
+    if(srcUsesPad(who))bindings.appendChild(padBtn);
     row.appendChild(lab);row.appendChild(bindings);box.appendChild(row);
    });
    list.appendChild(box);
@@ -13135,7 +13204,7 @@ window.addEventListener('blur',function(){
  if(capturing)cancelCapture('Configuração cancelada. Nenhuma tecla mudou.');
 });
 document.getElementById('controlsResetBtn').addEventListener('click',function(){
-  keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));saveKeys();stopCaptureTimer();capturing=null;renderControls();
+  keyCfg=JSON.parse(JSON.stringify(DEFAULT_KEYS));keyCfg2=JSON.parse(JSON.stringify(DEFAULT_KEYS2));srcCfg=JSON.parse(JSON.stringify(DEFAULT_SRC));saveKeys();stopCaptureTimer();capturing=null;renderControls();
  document.getElementById('controlsMsg').textContent='Controles salvos neste aparelho! 🎮';
 });
 
@@ -13278,6 +13347,12 @@ function onKey(e,down){
   /* tecla canonica antiga sem acao (foi remapeada): nao vale mais */
   if(CANONICAL.indexOf(e.code)>=0){e.preventDefault();e.stopPropagation();}
   return;
+ }
+ /* com o Jogador 2 dentro vale a escolha dele: se o Jogador 1 esta
+    so no controle, a tecla dele nao mexe nele (soltar a tecla ainda
+    passa, para nada ficar preso andando) */
+ if(down&&a[0]!=='pause'&&window.__p2Joined&&!srcUsesKey('j1')){
+  e.preventDefault();e.stopPropagation();return;
  }
  if(a[0]==='pause'){
   if(PAUSE_OWNED.indexOf(e.code)>=0)return; /* P/Esc: pausa existente */
@@ -13518,45 +13593,98 @@ function readTokens(g){
   if(ay<-0.55)tokens.PadAxisUp=true;if(ay>0.55)tokens.PadAxisDown=true;
   return tokens;
 }
-function desiredPadActions(g){
-  var desired={1:{},2:{}},tokens=readTokens(g);
+function distinctPads(pads){
+ /* lista na ordem do navegador: Controle 1, Controle 2 (igual ao
+    Cap.2; quem garante "um controle, um jogador" e a escolha de
+    fonte de cada jogador, nao a assinatura dos botoes) */
+ var list=[],seenObj=[],seenIdx={};
+ for(var i=0;i<(pads||[]).length;i++){
+  var pad=pads[i];
+  if(!pad||pad.connected===false)continue;
+  if(seenObj.indexOf(pad)>=0)continue;
+  if(pad.index!==undefined&&seenIdx[pad.index])continue;
+  if(pad.index!==undefined)seenIdx[pad.index]=true;
+  seenObj.push(pad);list.push(pad);
+ }
+ return list;
+}
+function desiredFromPad(g,padNum,desired,ctx,onlyPlayer){
+  var tokens=readTokens(g);
+  var api=window.__guardiaoControlesJ2;
+  Object.keys(tokens).forEach(function(token){
+    if(blockedTokens[token])return;
+    /* botao segurado mantem a acao com que comecou: Start que fez o
+       J2 entrar nao vira pausa sem soltar e apertar de novo */
+    var hkey=padNum+':'+token;
+    var r=heldAssignments[hkey];
+    if(!r){
+      if(onlyPlayer&&api&&api.padCandidates){
+        /* com o J2 dentro, este controle e SO deste jogador: vale o
+           botao configurado dele, sem o outro receber nada */
+        var cands=api.padCandidates(token).filter(function(x){return x.player===onlyPlayer;});
+        var custom=cands.filter(function(x){return x.custom;});
+        var pool=custom.length?custom:cands;
+        /* Start com o J2 ja dentro pausa, nao entra de novo */
+        r=pool.filter(function(x){return x.action!=='join';})[0]||pool[0]||null;
+      }else{
+        r=api&&api.resolvePad?api.resolvePad(token,ctx):null;
+        if(!r&&!api){
+          var fixed={Pad14:'left',PadAxisLeft:'left',Pad15:'right',PadAxisRight:'right',
+            Pad12:'up',PadAxisUp:'up',Pad13:'down',PadAxisDown:'down',Pad0:'jump',
+            Pad2:'punch',Pad3:'sandal',Pad1:'power',Pad4:'power',Pad5:'power',
+            Pad6:'power',Pad7:'power',Pad9:'pause',Pad8:'back'};
+          if(fixed[token])r={player:1,action:fixed[token]};
+        }
+      }
+      if(r)heldAssignments[hkey]=r;
+    }
+    if(r)desired[r.player][r.action]=true;
+  });
+}
+function desiredPadActions(pads){
+  var desired={1:{},2:{}};
+  var list=distinctPads(pads);
   var api=window.__guardiaoControlesJ2;
   var ctx={
     twoPlayer:!!window.__p2Active,duoOut:window.__duoOut||0,duoCanReturn:!!window.__duoCanReturn,
     joinPending:!!(window.__p2JoinPending&&window.__p2JoinPending()),
     joined:!!window.__p2Joined
   };
+  var tokensAll={};
+  list.forEach(function(g){Object.keys(readTokens(g)).forEach(function(t){tokensAll[t]=true;});});
   Object.keys(blockedTokens).forEach(function(token){
-    if(!tokens[token])delete blockedTokens[token];
+    if(!tokensAll[token])delete blockedTokens[token];
   });
-  Object.keys(heldAssignments).forEach(function(token){
-    if(!tokens[token])delete heldAssignments[token];
+  Object.keys(heldAssignments).forEach(function(hkey){
+    if(!tokensAll[hkey.split(':')[1]])delete heldAssignments[hkey];
   });
-  Object.keys(tokens).forEach(function(token){
-    if(blockedTokens[token])return;
-    /* botao segurado mantem a acao com que comecou: Start que fez o
-       J2 entrar nao vira pausa sem soltar e apertar de novo */
-    var r=heldAssignments[token];
-    if(!r){
-      r=api&&api.resolvePad?api.resolvePad(token,ctx):null;
-      if(!r&&!api){
-        var fixed={Pad14:'left',PadAxisLeft:'left',Pad15:'right',PadAxisRight:'right',
-          Pad12:'up',PadAxisUp:'up',Pad13:'down',PadAxisDown:'down',Pad0:'jump',
-          Pad2:'punch',Pad3:'sandal',Pad1:'power',Pad4:'power',Pad5:'power',
-          Pad6:'power',Pad7:'power',Pad9:'pause',Pad8:'back'};
-        if(fixed[token])r={player:1,action:fixed[token]};
-      }
-      if(r)heldAssignments[token]=r;
-    }
-    if(r)desired[r.player][r.action]=true;
-  });
+  if(ctx.joined&&api&&api.srcCfg&&api.srcUsesPad){
+    /* com o Jogador 2 dentro vale a escolha "Joga com" de cada um:
+       o controle escolhido comanda so aquele jogador */
+    var src=api.srcCfg();
+    [1,2].forEach(function(player){
+      var who=player===2?'j2':'j1';
+      if(!api.srcUsesPad(who))return;
+      var g=list[src[who].pad-1];
+      if(g)desiredFromPad(g,src[who].pad,desired,ctx,player);
+    });
+  }else if(list[0]){
+    /* sozinho (J2 ainda nao entrou): teclado E o primeiro controle
+       comandam o Jogador 1, e o Start faz o Jogador 2 entrar,
+       igualzinho ao que ja estava aprovado */
+    desiredFromPad(list[0],1,desired,ctx,0);
+  }
   return desired;
 }
+var prevAnyStart=false;
 function poll(now){
   requestAnimationFrame(poll);
   var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
-  var g=null;for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){g=pads[i];break;}
-  if(!g){if(connected){connected=false;releaseAll();prev={};}return;}
+  var padList=distinctPads(pads);
+  var g=padList[0]||null;
+  if(!g){if(connected){connected=false;releaseAll();prev={};prevAnyStart=false;}return;}
+  var anyStart=padList.some(function(p){return readActions(p).start;});
+  var anyStartEdge=anyStart&&!prevAnyStart;prevAnyStart=anyStart;
   if(!connected){connected=true;ensureHint();
     showToast('🎮 Controle conectado! A/✕ pula • X/□ soco • Y/△ sandalhada • B/○ poder');}
   var act=readActions(g);
@@ -13565,8 +13693,9 @@ function poll(now){
   /* esperando tecla/botao na tela de Controles: nao navega nem ativa
      botao nenhum; quem le o controle nessa hora e a captura */
   if(document.querySelector('#controlsScreen .capturing')){
-    var held=readTokens(g);
-    Object.keys(held).forEach(function(token){blockedTokens[token]=true;});
+    padList.forEach(function(p){
+      Object.keys(readTokens(p)).forEach(function(token){blockedTokens[token]=true;});
+    });
     releaseAll();wasNav=nav;prev=act;return;
   }
   if(nav){
@@ -13580,7 +13709,7 @@ function poll(now){
       var f=currentFocus(items)||primaryItem(items);
       if(f){blockedTokens.Pad0=true;activate(f);}
     }
-    if(edge(act,'start')){
+    if(edge(act,'start')||anyStartEdge){
       var p=currentFocus(items)||primaryItem(items);
       if(p){blockedTokens.Pad9=true;activate(p);}
       else if(window.__p2JoinPending&&window.__p2JoinPending()){
@@ -13597,13 +13726,17 @@ function poll(now){
     }
   }else{
     if(wasNav)setFocus(null);
-    var desired=desiredPadActions(g);
+    var desired=desiredPadActions(pads);
     var names=['left','right','up','down','jump','punch','sandal','power','join','pause'];
     [1,2].forEach(function(player){
       names.forEach(function(name){
         sendPlayer(player,name,!!desired[player][name]);
       });
     });
+    /* os dois no teclado: o Start de qualquer controle ainda pausa */
+    if(anyStartEdge&&window.__p2Joined&&!desired[1].pause&&!desired[2].pause&&!desired[2].join){
+      sendPlayer(1,'pause',true);sendPlayer(1,'pause',false);
+    }
   }
   wasNav=nav;prev=act;
 }
@@ -15545,6 +15678,11 @@ function onKey(down){
    if(down&&!e.repeat)voltarQuemSumiu();return;}
   e.preventDefault();e.stopPropagation();
   if(!joined)return; /* J2 ainda nao entrou: tecla dele nao mexe em ninguem */
+  /* com o J2 dentro vale a escolha dele: se ele esta so no controle,
+     a tecla dele nao mexe nele (soltar ainda limpa, nada fica preso) */
+  if(down&&e.isTrusted&&k!=='pause'&&window.__guardiaoControlesJ2&&
+     window.__guardiaoControlesJ2.srcUsesKey&&
+     !window.__guardiaoControlesJ2.srcUsesKey('j2'))return;
   if(k==='pause'){
    if(down&&!e.repeat&&['KeyP','Escape','Enter','NumpadEnter'].indexOf(e.code)<0){
     try{if(typeof togglePause==='function'&&(paused||canPause()))togglePause();}catch(err){}
