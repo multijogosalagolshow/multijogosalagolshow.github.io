@@ -3823,6 +3823,9 @@ function bindPad(id, onDown, onUp) {
   var el = document.getElementById(id);
   function down(e) {
     e.preventDefault();
+    /* fora da fase (menu, historinha, vitoria) o toque nao enfileira
+       golpe nenhum: o especial so sai apertando o botao ja na fase */
+    if (mode !== "playing" && mode !== "boss") return;
     document.body.classList.add("touch");
     ensureAudio();
     el.classList.add("pressed");
@@ -27289,6 +27292,7 @@ function poll(now){
     if(dir&&dir!==prevDir){moveFocus(dir,items);dirHeldSince=now;lastNav=now;}
     else if(dir&&now-dirHeldSince>380&&now-lastNav>160){moveFocus(dir,items);lastNav=now;}
     if(!wasNav&&!currentFocus(items))setFocus(primaryItem(items));
+    ['jump','punch','sandal','power'].forEach(function(a){if(act[a])blocked[a]=true;});
     if(edge(act,'jump')){
       var f=currentFocus(items)||primaryItem(items);
       if(f){blocked.jump=true;activate(f);}
@@ -28614,6 +28618,8 @@ function resetP2At(x,y){
  if(currentLevel===8){p2.y=clamp(y,60,430);}
 }
 function joinP2(x,y,announce){
+ p2Queue={jump:false,punch:false,sandal:false,power:false};
+ p2Input={left:false,right:false,up:false,down:false,jumpHeld:false};
  if(!duoAtivo){duoAtivo=true;duoSavePref();refreshMenuLabels();}
  var px=(x!==undefined?x:player.x+54),py=(y!==undefined?y:player.y);
  resetP2At(px,py);
@@ -28740,6 +28746,7 @@ function duoBothRespawn(){
  updateJ2Hud();
 }
 function duoOnNewLevel(){
+ p2Queue={jump:false,punch:false,sandal:false,power:false};
  duoCheckpointWas=false;duoBossWas=false;duoSuitWas=!!specialSuit;
  duoBossBoostedFor=null;
  if(!duoAtivo)return;
@@ -28799,16 +28806,34 @@ function p2UsePower(){
  if(!p2Alive()||p2.cocoCooldown>0)return;
  var pk=powerKeyForLevel();
  if(!p2Suit&&p2Powers[pk]<=0){floater(p2.x+16,p2.y-40,t('noPower'),'#fecaca');return;}
- var saved=duoSwapIn();
- try{
-  if(currentLevel===1)throwCoco();
-  else if(currentLevel===4){p2Queue.__wave=true;throwWave();}
-  else if(currentLevel===5)throwHarpoon();
-  else if(currentLevel===8)throwFruitBomb();
-  else if(currentLevel===9)throwPickaxeStone();
-  else throwPower();
- }catch(e){}
- duoSwapOut(saved);updateJ2Hud();
+ /* mesmo especial do Jogador 1, saindo do Jogador 2 e gastando a
+    municao dele (antes chamava funcoes que nao existem neste capitulo) */
+ var spec={1:[null,7.6,-5.6,'throw',24,22],2:['fire',8.6,-5.2,'fire',24,18],
+  3:['waterjet',9.2,-4.6,'waterjet',24,18],4:['wave',9.6,-1.4,'wave',66,22],
+  5:['harpoon',10.5,-0.6,'bubble',52,18],6:['firefly',9.4,-4.2,'firefly',24,18],
+  7:['leafblade',10,-3.4,'leafblade',24,18],8:['fruitbomb',8.6,-2.2,'fruitbomb',56,22],
+  9:['stone',9.2,-3.4,'pickaxe',40,16],10:['waterjet',9.2,-4.6,'waterjet',24,18],
+  11:['garlic',10.6,-2.1,'garlic',24,18],12:['lightwave',11,-1.7,'light',24,18]}[currentLevel]
+  ||[null,7.6,-5.6,'throw',24,22];
+ p2.cocoCooldown=0.45;
+ if(!p2Suit)p2Powers[pk]--;
+ try{sfx(spec[3]);}catch(e){}
+ var dir=p2.dir||1;
+ var px=p2.x+p2.w/2+dir*spec[4],py=p2.y+spec[5];
+ var vx=dir*spec[1],vy=spec[2];
+ if(boss&&boss.active&&!boss.defeated&&currentLevel!==1){
+  var dx=boss.x-px,dy=(boss.y-60)-py;
+  var frames=Math.sqrt(dx*dx+dy*dy)/Math.max(1,spec[1]+2);
+  dy-=0.025*frames*frames;
+  var len=Math.max(1,Math.sqrt(dx*dx+dy*dy));
+  vx=dx/len*(spec[1]+2);vy=dy/len*(spec[1]+2);
+  if(dx!==0)p2.dir=dx<0?-1:1;
+ }
+ var proj={x:px,y:py,vx:vx,vy:vy,rot:0,t:0};
+ if(spec[0])proj.kind=spec[0];
+ projectiles.push(proj);
+ try{burst(px,py,['#fde68a','#ffffff'],8,2.2,0.02,['star','circle']);}catch(e){}
+ updateJ2Hud();
 }
 function p2Punch(){
  if(!p2Alive())return;
@@ -29294,7 +29319,15 @@ window.__cap2DuoKey=function(e,down){
    navegador (mesmo nome/id e mesmos botoes/eixos); essa entrada
    duplicada e ignorada, senao ela virava o "2o controle" e os dois
    bonecos se mexiam juntos com um controle so. */
-var padPrev={j1:{},j2:{}},padCapturePrev=[{},{}];
+var padPrev={j1:{},j2:{}},padCapturePrev=[{},{}],padWasInGame=false;
+function syncPadPrev(pads){
+ /* guarda o estado atual como "anterior" sem disparar acao nenhuma:
+    botao ja segurado no menu/historinha/pausa (ou gatilho descansando
+    apertado) nao pode soltar o especial sozinho ao comecar a fase */
+ padAssignments(pads).forEach(function(spec){
+  padPrev[spec.who]=padActionState(spec.pad,spec.cfg);
+ });
+}
 function padPressed(pad,idx){return !!(pad&&pad.buttons[idx]&&pad.buttons[idx].pressed);}
 function padSignature(pad){
  var sig=String(pad.id||'')+'|';
@@ -29362,6 +29395,7 @@ window.__cap2Gamepad=function(){
   var pads=navigator.getGamepads?navigator.getGamepads():[];
   var list=distinctPads(pads);
    if(capturing2){
+   syncPadPrev(pads);padWasInGame=false;
    if(capturing2.kind!=='pad')return true; /* lado teclado: espera tecla */
    for(var pi=0;pi<list.length;pi++){
     var pad=list[pi];
@@ -29377,18 +29411,54 @@ window.__cap2Gamepad=function(){
    }
    return true;
   }
-  if(mode!=='playing'&&mode!=='boss')return false;
+  if(mode!=='playing'&&mode!=='boss'){
+   /* menu/historinha/apresentacao/vitoria: so sincroniza, sem disparar */
+   syncPadPrev(pads);padWasInGame=false;
+   return false;
+  }
   /* com a dupla ligada e controle presente, quem le o controle e
      SO este gancho: o leitor antigo nao pode mandar setas do
      teclado (que sao do Jogador 2) ao mesmo tempo */
-  if(anyCap2OverlayOpen()){
-   releasePadSlot('j1');releasePadSlot('j2');
+  var cap2Paused=false;
+  try{cap2Paused=!!(window.__guardiaoRevisao&&window.__guardiaoRevisao.paused);}catch(e4){}
+  if(anyCap2OverlayOpen()||cap2Paused){
+   /* painel aberto ou pausado: solta a direcao e sincroniza o resto,
+      para botao segurado nao disparar ao fechar/despausar */
+   ['j1','j2'].forEach(function(who){
+    var prev=padPrev[who]||{};
+    ['left','right','up','down','jump'].forEach(function(a){
+     if(prev[a]){if(who==='j1')applyJ1Action(a,false,false);else applyJ2Action(a,false,false);}
+    });
+   });
+   if(cap2Paused&&!anyCap2OverlayOpen()){
+    /* Start continua despausando, sem disparar golpe segurado */
+    var joinEdge=padAssignments(pads).some(function(spec){
+     return padActionState(spec.pad,spec.cfg).join&&!(padPrev[spec.who]||{}).join;
+    });
+    syncPadPrev(pads);padWasInGame=false;
+    if(joinEdge&&window.__guardiaoRevisao)window.__guardiaoRevisao.setPaused(false);
+    return list.length>0;
+   }
+   syncPadPrev(pads);padWasInGame=false;
    return list.length>0;
   }
   var assigns=padAssignments(pads),seenWho={};
+  var firstFrameInGame=!padWasInGame;
   assigns.forEach(function(spec){
    seenWho[spec.who]=true;
    var st=padActionState(spec.pad,spec.cfg);
+   if(firstFrameInGame){
+    /* primeiro frame da fase: direcao segurada ja anda, mas golpe
+       (pulo/soco/sandalhada/especial) so com aperto novo, ja na fase */
+    ['left','right','up','down'].forEach(function(a){
+     if(spec.who==='j1'){if(j1Alive())applyJ1Action(a,st[a],false);}
+     else if(duoJoined)applyJ2Action(a,st[a],false);
+    });
+    if(spec.who==='j1')input.jumpHeld=!!st.jump;
+    else p2Input.jumpHeld=!!st.jump;
+    padPrev[spec.who]=st;
+    return;
+   }
    var prev=padPrev[spec.who]||{};
    ['left','right','up','down','jump','punch','sandal','power'].forEach(function(a){
     if(st[a]!==prev[a]){
@@ -29405,6 +29475,7 @@ window.__cap2Gamepad=function(){
   /* controle que sumiu/desconectou solta o que estava segurado */
   if(!seenWho.j1)releasePadSlot('j1');
   if(!seenWho.j2)releasePadSlot('j2');
+  padWasInGame=true;
   return list.length>0;
  }catch(e){return false;}
 };
