@@ -9509,6 +9509,10 @@ function onKey(e,down){
   return;
  }
  if(down&&!e.repeat&&canPause()&&(e.code==='Escape'||e.code==='KeyP'||e.code==='Enter')){
+  /* Enter com o Jogador 2 fora e para ele ENTRAR (etapa 2), nao pausar */
+  if(e.code==='Enter'&&window.__cap3Etapa2Test&&
+     (!window.__cap3Etapa2Test.duoJoined||window.__cap3Etapa2Test.duoOut===2)&&
+     (mode==='playing'||mode==='outfit'))return;
   e.preventDefault();e.stopPropagation();setPaused(true);return;
  }
  /* remapeamento: so teclado de verdade; controle manda teclas canonicas e passa direto */
@@ -12070,7 +12074,7 @@ document.getElementById('cap3Reset2Yes').addEventListener('click',function(){
 /* ---------- modo 2 jogadores ---------- */
 var duoJoined=false,duoOut=0; /* 0 ninguém fora, 1 = J1 fora, 2 = J2 fora */
 var p2=null,p2Suit=false;
-var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoBothPending=false;
+var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoBothPending=false,duoOutSince=0;
 var actingP2=false,swallowLoseUntil=0,pendingJoin=false;
 var duoCheckpointWas=false,duoBossWas=false,shieldSharedLevel=-1,levelStartAt=0;
 var seenShots=new WeakSet(),seenEnemyShots=new WeakSet();
@@ -12199,8 +12203,28 @@ function bothRespawn(){
  duoOut=0;updateHUD();updateJ2Hud();
 }
 function duoCheckReturns(){
- if(!duoJoined||!duoOut||duoBothPending)return;
+ if(!duoJoined)return;
+ /* resgate de queda para fora do mundo: volta do lado do parceiro */
+ if(!duoOut){
+  if(player&&player.y>860&&p2Alive()){player.x=p2.x-54;player.y=p2.y;player.vx=0;player.vy=0;player.invuln=Math.max(player.invuln||0,1.5);floater(player.x+16,player.y-40,'💙 J1 voltou!','#bbf7d0');}
+  else if(p2&&p2.y>860&&j1Alive()){p2.x=player.x+54;p2.y=player.y;p2.vx=0;p2.vy=0;p2.invuln=Math.max(p2.invuln||0,1.5);floater(p2.x+16,p2.y-40,'💚 J2 voltou!','#bbf7d0');}
+  return;
+ }
+ if(duoBothPending)return;
  var cpNow=checkpointOn,bossNow=bossStarted;
+ /* retorno sem travar (relato do Alair): checkpoint ja passado =
+    quem caiu na plataforma volta do lado do parceiro depois de
+    1s, sem esperar o chefao e sem a tela ficar so no parceiro.
+    Antes do checkpoint vale a regra dele (volta no checkpoint);
+    no chefao, os dois caindo voltam juntos. */
+ if(cpNow&&!bossNow){
+  if(!duoOutSince)duoOutSince=performance.now();
+  else if(performance.now()-duoOutSince>1000){
+   duoOutSince=0;
+   if(duoOut===1)reviveJ1(p2.x-54,p2.y);else reviveP2(player.x+54,player.y);
+  }
+  return;
+ }else duoOutSince=0;
  if(duoDeathBeforeCheckpoint&&cpNow&&!duoCheckpointWas){
   if(duoOut===1)reviveJ1(p2.x-54,p2.y);else reviveP2(player.x+54,player.y);
   return;
