@@ -4100,7 +4100,8 @@ function update(dt){
    var inRange=pinkCrab?(dist<640&&Math.abs((tp.y+32)-(e.y+20))<340):((mudCrab||coalCrab)?dist<(coalCrab?640:680):(e.type==='peixinho'?dist<(levelIdx===1?460:545):dist<650));
    if(canShoot&&inRange&&winTimer<0){
      e.shootT-=dt;
-     if(e.shootT<.55)e.warn=.55;
+     var warnT=e.type==='nuvemzinha'?.85:.55;
+     if(e.shootT<warnT)e.warn=warnT;
      if(e.shootT<=0&&time-lastEnemyShotAt<.78)e.shootT=.78-(time-lastEnemyShotAt);
      if(e.shootT<=0){
        lastEnemyShotAt=time;
@@ -4185,6 +4186,16 @@ function update(dt){
            eshots.push({x:poopX,y:poopY,vx:(poopTx-poopX)/Tg,vy:30,
              icon:'🤍',kind:'birdPoop',life:2.6,grav:640,targetX:poopTx,spin:Math.random()*6});
            sfx('splat');
+         }else if(e.type==='nuvemzinha'){
+           /* raio MIRADO no jogador (não mais só para o chão): sai da
+              nuvem em linha reta até onde o herói está, depois do
+              aviso de 0,85s com ela carregando. Velocidade moderada
+              e mira travada no disparo: dá para desviar subindo ou
+              descendo a pipa / saindo da linha do raio */
+           var nx0=e.x+23,ny0=e.y+34,ndx=(tp.x+19)-nx0,ndy=(tp.y+26)-ny0;
+           var nT=clamp(Math.hypot(ndx,ndy)/340,.55,1.15);
+           eshots.push({x:nx0,y:ny0,vx:ndx/nT,vy:ndy/nT,icon:'⚡',kind:'raioNuvem',life:2.2,grav:0,spin:Math.atan2(ndy,ndx)});
+           sfx('zap');burst(nx0,ny0,'#fde047',9);
          }else{
            eshots.push({x:e.x+23,y:e.y+34,vx:clamp(dx2*.85,-260,260),vy:60,icon:icon,life:2.6,grav:620});
          }
