@@ -5017,8 +5017,9 @@ function drawHarpoon(s){
    ctx.stroke();
  }
  /* corda do rabo do arpão até o lançador na proa (barquinho ou jet ski) */
- if(player){
-   var ax=player.x+19+player.face*(levelIdx===8?52:(levelIdx===7?40:66)),ay=player.y+(levelIdx===8?40:(levelIdx===7?30:34));
+ var harpOwner=s.owner||player;
+ if(harpOwner){
+   var ax=harpOwner.x+19+harpOwner.face*(levelIdx===8?52:(levelIdx===7?40:66)),ay=harpOwner.y+(levelIdx===8?40:(levelIdx===7?30:34));
    var dist=Math.hypot(tailX-ax,tailY-ay);
    var sag=Math.min(52,14+dist*.15);
    var mx=(tailX+ax)/2,my=(tailY+ay)/2+sag+Math.sin(time*7)*3;
@@ -5068,14 +5069,15 @@ function drawHarpoon(s){
 }
 /* arma de arpão na mão do mergulhador (Fase 8): tubo, rolo de corda e o
    arpão carregado apontando para frente, com bolhinhas ao redor */
-function drawDiverHarpoon(){
- if(!player)return;
- var recoil=(player.harpoonT>0)?player.harpoonT*12:0;
+function drawDiverHarpoon(owner,ownerAmmo,ownerSuit,ownerShots){
+ var harpHero=owner||player;
+ if(!harpHero)return;
+ var recoil=(harpHero.harpoonT>0)?harpHero.harpoonT*12:0;
  var bobY=Math.sin(time*2.6)*2.2;
  ctx.save();
- ctx.translate(player.x+19+player.face*(40-recoil),player.y+30+bobY);
- ctx.scale(player.face,1);
- ctx.rotate(clamp((player.vy||0)*.00035,-.16,.16));
+ ctx.translate(harpHero.x+19+harpHero.face*(40-recoil),harpHero.y+30+bobY);
+ ctx.scale(harpHero.face,1);
+ ctx.rotate(clamp((harpHero.vy||0)*.00035,-.16,.16));
  /* cabo e rolo de corda */
  ctx.fillStyle='#334155';rr(-16,2,12,16,4);ctx.fill();
  ctx.strokeStyle='rgba(8,47,73,.85)';ctx.lineWidth=2.4;rr(-16,2,12,16,4);ctx.stroke();
@@ -5092,9 +5094,10 @@ function drawDiverHarpoon(){
  ell(0,-3.8,15,3,'rgba(255,255,255,.8)');
  /* arpão carregado, só quando há munição e nenhum voando */
  var dFlying=false;
- if(typeof shots!=='undefined')for(var dq=0;dq<shots.length;dq++)
-   if(shots[dq].kind==='arpao')dFlying=true;
- if(!dFlying&&(typeof powerAmmo==='undefined'||powerAmmo>0||specialSuit)){
+ var dShots=ownerShots||(typeof shots!=='undefined'?shots:[]);
+ for(var dq=0;dq<dShots.length;dq++)
+   if(dShots[dq].kind==='arpao')dFlying=true;
+ if(!dFlying&&(ownerAmmo===undefined?(typeof powerAmmo==='undefined'||powerAmmo>0||specialSuit):(ownerAmmo>0||ownerSuit))){
    ctx.fillStyle='#b45309';rr(26,-3.4,32,6.8,3.4);ctx.fill();
    ctx.strokeStyle='rgba(69,26,3,.9)';ctx.lineWidth=2.2;rr(26,-3.4,32,6.8,3.4);ctx.stroke();
    ctx.fillStyle='#e2e8f0';ctx.strokeStyle='rgba(30,41,59,.95)';ctx.lineWidth=2.4;
@@ -14809,7 +14812,7 @@ function novoP2(){
  var mh=(typeof maxHearts==='function')?maxHearts():3;
  return {x:210,y:GROUND_Y-64,w:38,h:64,vx:0,vy:0,face:1,onGround:true,hp:mh,maxHp:mh,
   invuln:0,punchT:0,punchCd:0,punchStep:0,punchDur:.18,comboT:0,walkT:0,sandalCd:0,sandalT:0,
-  powerCd:0,ammo:4,stompT:0,suit:!!specialSuit,flyT:FLY_MAX,flying:false,gliding:false,
+  powerCd:0,waterT:0,harpoonT:0,ammo:4,stompT:0,suit:!!specialSuit,flyT:FLY_MAX,flying:false,gliding:false,
   wasFlying:false,flyBaseY:GROUND_Y-64,inPuddle:false,splashT:0,sandT:0,gooT:0};
 }
 function emTeste(){return ativo&&joined&&typeof levelIdx!=='undefined'&&typeof state!=='undefined'&&state==='play';}
@@ -14947,6 +14950,8 @@ function stompBounce2(e){
  burst(cx,cy,'#fde047',12);burst(cx,cy,'#ffffff',8);
  burst(cx,Math.min(GROUND_Y-4,cy+26),'#e7c98a',10);
  floater(cx,e.y-26,'💫');
+ for(var i2=0;i2<5;i2++)particles.push({x:cx+(i2-2)*16,y:cy-8-Math.abs(i2-2)*-4,
+   vx:(i2-2)*55,vy:-120-Math.abs(i2-2)*18,life:.55,color:i2%2?'#fff7cc':'#fde047',r:3.4});
 }
 window.__p2Hurt=hurt2;
 function syncSuit2(q){
@@ -15027,6 +15032,7 @@ window.__p2Update=function(dt){
  q.invuln=Math.max(0,q.invuln-dt);q.punchT=Math.max(0,q.punchT-dt);
  q.comboT=Math.max(0,(q.comboT||0)-dt);q.sandalCd-=dt;q.powerCd-=dt;
  q.sandalT=Math.max(0,q.sandalT-dt);q.stompT=Math.max(0,(q.stompT||0)-dt);
+ q.waterT=Math.max(0,(q.waterT||0)-dt);q.harpoonT=Math.max(0,(q.harpoonT||0)-dt);
  q.sandT=Math.max(0,(q.sandT||0)-dt);q.gooT=Math.max(0,(q.gooT||0)-dt);
  /* poça do mar igual ao J1: dentro dela anda devagarinho */
  q.inPuddle=(levelIdx===0&&q.onGround&&q.y+q.h>GROUND_Y-14&&
@@ -15158,7 +15164,7 @@ window.__p2Update=function(dt){
     }
    }
   });
-  if(boss&&bossActive&&winTimer<0&&overlap2(hitbox,boss))hitBoss2();
+  if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao')&&winTimer<0&&overlap2(hitbox,boss))hitBoss2();
  }
  /* sandalhada do Jogador 2 igual a do J1: sai na altura dele,
     mira no inimigo mais perto no ar ou no chao e volta para a mao;
@@ -15175,7 +15181,7 @@ window.__p2Update=function(dt){
    var sScore2=Math.abs(sdx2)+Math.abs(sdy2)*0.55+(sdx2*q.face<-30?250:0);
    if(sScore2<sBestScore2){sBestScore2=sScore2;sBest2=e;sBestKind2='enemy';}
   });
-  if(boss&&bossActive){
+  if(boss&&bossActive&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao'&&boss.state!=='exposed')){
    var bdx2=(boss.x+boss.w/2)-(q.x+19),bdy2=(boss.y+boss.h/2)-sandalY2;
    var bScore2=Math.abs(bdx2)+Math.abs(bdy2)*0.55+(bdx2*q.face<-30?250:0)-60;
    if(bScore2<sBestScore2){sBestScore2=bScore2;sBest2=boss;sBestKind2='boss';}
@@ -15188,31 +15194,97 @@ window.__p2Update=function(dt){
    if(tdx2!==0)q.face=tdx2<0?-1:1;
    sandalX2=q.x+19+q.face*32;
   }
-  shots2.push({kind:'sandal',x:sandalX2,y:sandalY2,vx:sVx2,vy:sVy2,
-   dir:q.face,returning:false,hitDone:false,life:2.2,age:0,
-   target:sBest2,targetKind:sBestKind2});
-  burst(sandalX2,sandalY2,'#bbf7d0',7);burst(sandalX2,sandalY2,'#fde047',5);
+  shots2.push({x:sandalX2,y:sandalY2,startY:sandalY2,
+   vx:sVx2,vy:sVy2,kind:'sandal',icon:'🩴',life:2.2,age:0,
+   spin:q.face>0?-.5:Math.PI+.5,dir:q.face,returning:false,hitDone:false,
+   target:sBest2,targetKind:sBestKind2,trail:[],trailT:0,sparkT:0});
+  burst(sandalX2,sandalY2,'#bae6fd',7);burst(sandalX2,sandalY2,'#fde047',5);
  }
- /* poder do Jogador 2 igual ao J1: coco mirando o chefao,
-    municao propria, ilimitado de roupa especial */
+ /* poder do Jogador 2 EXATAMENTE igual ao do Jogador 1 em todas
+    as fases: mesmo desenho, tamanho, velocidade, alcance, recarga
+    e dano. Fase 12 jato de água, Fases 6/8/9 arpão, demais o
+    poder da fase; só muda a cor da roupa do Jogador 2 */
  if(pressed2.power&&q.powerCd<=0&&winTimer<0){
   if(q.suit||q.ammo>0){
    if(!q.suit)q.ammo--;
-   q.powerCd=.38;sfx('powerShot');
-   var vy2=0;
-   if(boss&&bossActive){
-    var dxb=(boss.x+boss.w/2)-(q.x+19),dyb=(boss.y+boss.h/2)-(q.y+26);
-    vy2=clamp(dyb/Math.max(.25,Math.abs(dxb)/600),-360,360);
+   if(levelIdx===11){ /* pistola de água igual à do J1 */
+     q.powerCd=.34;q.waterT=.55;sfx('waterJet');
+     var wTx2=null,wTy2=null;
+     if(boss&&winTimer<0&&(boss.x+boss.w/2-(q.x+19))*q.face>0){wTx2=boss.x+boss.w/2;wTy2=boss.y+boss.h/2;}
+     else{var bestD2=640;enemies.forEach(function(e){if(!e.alive||e.hp>50)return;
+       var edx2=(e.x+23)-(q.x+19);
+       if(edx2*q.face>0&&Math.abs(edx2)<bestD2){bestD2=Math.abs(edx2);wTx2=e.x+23;wTy2=e.y+20;}});}
+     var wX2=q.x+19+q.face*86,wY2=q.y-4,wVy2=-12;
+     if(wTx2!==null){var wT2=Math.max(.22,Math.abs(wTx2-wX2)/640);
+       wVy2=clamp((wTy2-wY2)/wT2-.5*220*wT2,-420,420);}
+     shots2.push({x:wX2,y:wY2,vx:q.face*640,vy:wVy2,kind:'agua',icon:'💦',life:1.15,grav:220,spin:0,age:0,trail:[],trailT:0,sparkT:0,owner:q});
+     burst(wX2,wY2,'#38bdf8',8);burst(wX2,wY2,'#ffffff',6);
+   }else if(levelIdx===8){ /* arpão do barquinho igual ao do J1 */
+     q.powerCd=.42;q.harpoonT=.5;sfx('harpoon');
+     var cTx2=null,cTy2=null;
+     if(boss&&winTimer<0&&(boss.x+boss.w/2-(q.x+19))*q.face>0){cTx2=boss.x+boss.w/2;cTy2=boss.y+boss.h/2;}
+     else{var cBest2=720;enemies.forEach(function(e){if(!e.alive||e.hp>50)return;
+       var cdx2=(e.x+e.w/2)-(q.x+19);
+       if(cdx2*q.face>0&&Math.abs(cdx2)<cBest2){cBest2=Math.abs(cdx2);cTx2=e.x+e.w/2;cTy2=e.y+e.h/2;}});}
+     var cX2=q.x+19+q.face*92,cY2=q.y+38,cVy2=-30;
+     if(cTx2!==null){var cT2=Math.max(.2,Math.abs(cTx2-cX2)/800);
+       cVy2=clamp((cTy2-cY2)/cT2-.5*150*cT2,-430,430);}
+     shots2.push({x:cX2,y:cY2,vx:q.face*800,vy:cVy2,kind:'arpao',icon:'🔱',life:1.5,grav:150,spin:0,age:0,trail:[],trailT:0,sparkT:0,owner:q});
+     burst(cX2,cY2,'#e2e8f0',8);burst(cX2,cY2,'#ffffff',6);
+   }else if(levelIdx===7){ /* arpão do mergulhador igual ao do J1 */
+     q.powerCd=.42;q.harpoonT=.5;sfx('harpoon');
+     var dTx2=null,dTy2=null;
+     if(boss&&winTimer<0&&(boss.x+boss.w/2-(q.x+19))*q.face>0){dTx2=boss.x+boss.w/2;dTy2=boss.y+boss.h/2;}
+     else{var dBest2=720;enemies.forEach(function(e){if(!e.alive||e.hp>50)return;
+       var ddx2=(e.x+e.w/2)-(q.x+19);
+       if(ddx2*q.face>0&&Math.abs(ddx2)<dBest2){dBest2=Math.abs(ddx2);dTx2=e.x+e.w/2;dTy2=e.y+e.h/2;}});}
+     var dX2=q.x+19+q.face*78,dY2=q.y+28,dVy2=0;
+     if(dTx2!==null){var dT2=Math.max(.2,Math.abs(dTx2-dX2)/760);
+       dVy2=clamp((dTy2-dY2)/dT2-.5*40*dT2,-430,430);}
+     shots2.push({x:dX2,y:dY2,vx:q.face*760,vy:dVy2,kind:'arpao',icon:'🔱',life:1.5,grav:40,spin:0,age:0,trail:[],trailT:0,sparkT:0,owner:q});
+     burst(dX2,dY2,'#bae6fd',9);burst(dX2,dY2,'#ffffff',7);
+   }else if(levelIdx===5){ /* arpão do jet ski igual ao do J1 */
+     q.powerCd=.42;q.harpoonT=.5;sfx('harpoon');
+     var hTx2=null,hTy2=null;
+     if(boss&&winTimer<0&&(boss.x+boss.w/2-(q.x+19))*q.face>0){hTx2=boss.x+boss.w/2;hTy2=boss.y+boss.h/2;}
+     else{var hBest2=720;enemies.forEach(function(e){if(!e.alive||e.hp>50)return;
+       var hdx2=(e.x+23)-(q.x+19);
+       if(hdx2*q.face>0&&Math.abs(hdx2)<hBest2){hBest2=Math.abs(hdx2);hTx2=e.x+23;hTy2=e.y+20;}});}
+     var hX2=q.x+19+q.face*96,hY2=q.y+22,hVy2=-30;
+     if(hTx2!==null){var hT2=Math.max(.2,Math.abs(hTx2-hX2)/800);
+       hVy2=clamp((hTy2-hY2)/hT2-.5*150*hT2,-430,430);}
+     shots2.push({x:hX2,y:hY2,vx:q.face*800,vy:hVy2,kind:'arpao',icon:'🔱',life:1.5,grav:150,spin:0,age:0,trail:[],trailT:0,sparkT:0,owner:q});
+     burst(hX2,hY2,'#e2e8f0',8);burst(hX2,hY2,'#ffffff',6);
+   }else{
+     q.powerCd=.38;sfx('powerShot');
+     var vy2=0,shotVx2=q.face*600;
+     if(boss&&winTimer<0&&!(levelIdx===10&&boss.kind==='tubarao'&&boss.state!=='exposed')){
+       var dx2=(boss.x+boss.w/2)-(q.x+19),dy2=(boss.y+boss.h/2)-(q.y+26);
+       vy2=clamp(dy2/Math.max(.25,Math.abs(dx2)/600),-360,360);
+       if(levelIdx===10&&boss.kind==='tubarao'&&boss.state==='exposed'){
+         var pd2=Math.max(1,Math.hypot(dx2,dy2));shotVx2=dx2/pd2*640;vy2=dy2/pd2*640;
+         if(dx2!==0)q.face=dx2<0?-1:1;}}
+     var shotX2=q.x+19+q.face*30,shotY2=q.y+22;
+     shots2.push({x:shotX2,y:shotY2,vx:shotVx2,vy:vy2,kind:'power',icon:lvl.power,life:1.7,spin:0,age:0,trail:[],trailT:0,sparkT:0,owner:q});
+     burst(shotX2,shotY2,lvl.power==='🥥'?'#d6a05a':'#fde047',10);burst(shotX2,shotY2,'#ffffff',6);
    }
-   var shotX2=q.x+19+q.face*30,shotY2=q.y+22;
-   shots2.push({kind:'power',icon:lvl.power,x:shotX2,y:shotY2,vx:q.face*600,vy:vy2,life:1.7,age:0});
-   burst(shotX2,shotY2,'#d6a05a',10);burst(shotX2,shotY2,'#ffffff',6);
    hud();
   }else{toast(lvl.power+' J2: acabou! Quebre um bloco ? dourado',1.8);sfx('hurt');}
  }
  shots2=shots2.filter(function(sh){
-  sh.life-=dt;sh.age=(sh.age||0)+dt;
+  sh.life-=dt;
   if(sh.kind==='sandal'){
+   /* sandália bumerangue do J2 igual à do J1: gira com rastro e
+      brilho, acerta no mesmo tamanho e volta para a mão dele */
+   sh.age+=dt;sh.spin+=dt*11*sh.dir;
+   sh.trailT-=dt;
+   if(sh.trailT<=0){sh.trailT=.022;sh.trail.push({x:sh.x,y:sh.y,spin:sh.spin});
+     if(sh.trail.length>9)sh.trail.shift();}
+   sh.sparkT-=dt;
+   if(sh.sparkT<=0){sh.sparkT=.05;
+     particles.push({x:sh.x+(Math.random()-.5)*44,y:sh.y+(Math.random()-.5)*36,
+       vx:-sh.vx*.14,vy:-26-Math.random()*36,life:.42,
+       color:Math.random()<.5?'#fde047':'#ffffff',r:2.4+Math.random()*2.4});}
    if(!sh.returning){
     var sTgt2=null;
     if(sh.targetKind==='boss'&&boss&&bossActive)sTgt2={x:boss.x+boss.w/2,y:boss.y+boss.h/2};
@@ -15232,17 +15304,18 @@ window.__p2Update=function(dt){
       if(overlap2(sBox2,b)){breakBlock(b,q);sHit2=true;}});
      enemies.forEach(function(e){
       if(e.alive&&overlap2(sBox2,e)&&!(e.type==='tartaruga'&&e.state==='flipped')){
-       if(e.hp>50)sfx('hit');else damageEnemy(e,false,'sandal');
+       if(e.type==='pinauna')damageEnemy(e,false,'sandal');
+       else if(e.hp>50)sfx('hit');else damageEnemy(e,false,'sandal');
        sHit2=true;}});
-     if(boss&&bossActive&&winTimer<0&&overlap2(sBox2,boss)){hitBoss2();sHit2=true;}
+     if(boss&&!(levelIdx===8&&boss.kind==='peixeboi')&&!(levelIdx===10&&boss.kind==='tubarao'&&boss.state!=='exposed')&&winTimer<0&&overlap2(sBox2,boss)){hitBoss2();sHit2=true;}
      if(sHit2){sh.hitDone=true;sh.returning=true;sfx('sandalHit');
-      burst(sh.x,sh.y,'#4ade80',14);burst(sh.x,sh.y,'#fde047',10);burst(sh.x,sh.y,'#ffffff',8);}
+      burst(sh.x,sh.y,'#38bdf8',14);burst(sh.x,sh.y,'#fde047',10);burst(sh.x,sh.y,'#ffffff',8);}
     }
    }else{
     var catchX2=q.x+19+q.face*12,catchY2=q.y+32;
     var cdx2=catchX2-sh.x,cdy2=catchY2-sh.y,cdist2=Math.hypot(cdx2,cdy2)||1;
     if(cdist2<46||sh.life<=0){
-     burst(sh.x,sh.y,'#4ade80',10);burst(sh.x,sh.y,'#fde047',8);
+     burst(sh.x,sh.y,'#38bdf8',10);burst(sh.x,sh.y,'#fde047',8);
      if(cdist2<90)sfx('sandalCatch');
      return false;
     }
@@ -15253,24 +15326,64 @@ window.__p2Update=function(dt){
    }
    return sh.life>0;
   }
-  sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;
+  /* poder/arpão/água do J2: mesmo rastro, giro, gravidade, alcance
+     e caixa de acerto do J1 */
+  sh.age=(sh.age||0)+dt;
+  sh.trailT-=dt;
+  if(sh.trailT<=0){sh.trailT=.02;sh.trail.push({x:sh.x,y:sh.y,spin:sh.spin});
+    if(sh.trail.length>10)sh.trail.shift();}
+  sh.sparkT-=dt;
+  if(sh.sparkT<=0){sh.sparkT=.045;
+    particles.push({x:sh.x+(Math.random()-.5)*46,y:sh.y+(Math.random()-.5)*40,
+      vx:-sh.vx*.12,vy:-24-Math.random()*34,life:.4,
+      color:sh.kind==='agua'?(Math.random()<.5?'#38bdf8':'#ffffff'):(sh.kind==='arpao'?(Math.random()<.5?'#e0f2fe':'#ffffff'):(Math.random()<.5?'#fde047':'#ffffff')),r:2.4+Math.random()*2.6});}
+  sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;if(sh.grav)sh.vy+=sh.grav*dt;sh.spin+=dt*13;
   if(sh.life<=0||sh.x<camX-80||sh.x>camX+VW+120)return false;
-  var box2={x:sh.x-27,y:sh.y-27,w:54,h:54},hit2=false;
+  if(levelIdx===2&&sh.y>groundYAt(sh.x)-6){burst(sh.x,groundYAt(sh.x)-10,'#fde047',8);return false;}
+  if(sh.kind==='agua'){ /* o jato do J2 apaga carvão quente igual ao do J1 */
+    var apagou2=false;
+    eshots=eshots.filter(function(eq){
+      if((eq.kind==='carvaoQuente'||eq.kind==='carvaoGrande')&&!(eq.delay>0)&&Math.hypot(eq.x-sh.x,eq.y-sh.y)<58){
+        apagou2=true;burst(eq.x,eq.y,'#e2e8f0',12);burst(eq.x,eq.y,'#38bdf8',8);
+        for(var stq2=0;stq2<6;stq2++)particles.push({x:eq.x+(Math.random()-.5)*30,y:eq.y-8,
+          vx:(Math.random()-.5)*40,vy:-(55+Math.random()*70),life:.8,
+          color:'rgba(226,232,240,.85)',r:5+Math.random()*6});
+        return false;}
+      return true;});
+    if(apagou2){sfx('steam');floater(sh.x,sh.y-34,'💨 apagou!');}
+  }
+  var box2=sh.kind==='agua'?{x:sh.x-32,y:sh.y-25,w:64,h:50}:(sh.kind==='arpao'?{x:sh.x-34,y:sh.y-23,w:72,h:46}:{x:sh.x-27,y:sh.y-27,w:54,h:54}),hit2=false;
   blocks.forEach(function(b){if(overlap2(box2,b)){breakBlock(b,q);hit2=true;}});
   enemies.forEach(function(e){
    if(e.alive&&overlap2(box2,e)&&!(e.type==='tartaruga'&&e.state==='flipped')){
-    if(e.hp>50){hit2=true;sfx('hit');}
+    if(e.type==='pinauna'){damageEnemy(e,false,'power');hit2=true;}
+    else if(e.hp>50){hit2=true;sfx('hit');}
     else{damageEnemy(e,false,'power');hit2=true;}}});
-  if(boss&&bossActive&&winTimer<0&&overlap2(box2,boss)){hitBoss2();hit2=true;}
-  if(hit2){burst(sh.x,sh.y,'#a97c3f',16);burst(sh.x,sh.y,'#ffffff',10);
-   shake=Math.max(shake,2.4);}
+  if(boss&&!(((levelIdx===8&&boss.kind==='peixeboi'&&sh.kind!=='arpao')||(levelIdx===10&&boss.kind==='tubarao'&&(sh.kind!=='power'||boss.state!=='exposed'))))&&winTimer<0&&overlap2(box2,boss)){hitBoss2();hit2=true;}
+  if(hit2&&sh.kind==='agua'){burst(sh.x,sh.y,'#38bdf8',16);burst(sh.x,sh.y,'#ffffff',12);
+    for(var stw2=0;stw2<7;stw2++)particles.push({x:sh.x+(Math.random()-.5)*36,y:sh.y-10,
+      vx:(Math.random()-.5)*46,vy:-(60+Math.random()*80),life:.85,
+      color:'rgba(226,232,240,.85)',r:5+Math.random()*7});
+    sfx('steam');shake=Math.max(shake,1.6);}
+  else if(hit2&&sh.kind==='arpao'){burst(sh.x,sh.y,'#e2e8f0',16);burst(sh.x,sh.y,'#ffffff',10);
+    burst(sh.x,sh.y,'#f43f5e',7);sfx('harpoonHit');shake=Math.max(shake,2.6);}
+  else if(hit2){burst(sh.x,sh.y,sh.icon==='🥥'?'#a97c3f':'#fde047',16);
+    burst(sh.x,sh.y,'#ffffff',10);shake=Math.max(shake,2.4);}
   return !hit2;
  });
  /* pisao e contato com inimigos, mesmas regras do Jogador 1 */
  enemies.forEach(function(e){
   if(!e.alive||e.squashT>0)return;
   if(!overlap2(q,e))return;
-  if(e.type==='pinauna'&&e.state==='deflated')return;
+  if(e.type==='pinauna'){
+   if(e.state!=='deflated'){
+    hurt2(e.x+e.w/2);
+    if(q.vy>110&&q.y+q.h-e.y<36)q.vy=Math.min(q.vy,-320);
+    if(!e.ricT||time-e.ricT>.5){e.ricT=time;
+     floater(e.x+e.w/2,e.y-18,'🦔 fura! Não pisa!');}
+   }
+   return;
+  }
   if((e.type==='moreia'||e.type==='lagartixa')&&(e.state==='hidden'||e.state==='warn')&&!(q.vy>110&&q.y+q.h-e.y<36))return;
   if(e.type==='tartaruga'){
    var tcx=e.x+31;
@@ -15332,24 +15445,32 @@ window.__p2Update=function(dt){
 };
 window.__p2Draw=function(){
  if(!emTeste()||!p2||window.__duoOut===2)return;
- /* projéteis do Jogador 2 */
+ /* projéteis do Jogador 2: MESMAS funções de desenho do Jogador 1,
+    mesmo tamanho, halo, rastro e brilho (nada de emoji menor) */
  shots2.forEach(function(sh){
-  if(sh.kind==='sandal'){emoji('🩴',sh.x,sh.y,30);}
-  else{emoji(sh.icon||lvl.power,sh.x,sh.y,30);}
+  if(sh.x<camX-120||sh.x>camX+VW+120||sh.y<camY-140||sh.y>camY+VH+140)return;
+  if(sh.kind==='sandal'){drawSandalShot(sh);return;}
+  if(sh.kind==='agua'){drawWaterJet(sh);return;}
+  if(sh.kind==='arpao'){drawHarpoon(sh);return;}
+  drawPowerShot(sh);
  });
  if(p2.invuln>0&&Math.floor(time*14)%2===0)ctx.globalAlpha=.45;
- var bak={onGround:player.onGround,vy:player.vy,punchStep:player.punchStep,
+ var bak={onGround:player.onGround,vx:player.vx,vy:player.vy,punchStep:player.punchStep,
   punchDur:player.punchDur,sandalT:player.sandalT,stompT:player.stompT,
+  waterT:player.waterT,harpoonT:player.harpoonT,
   flying:player.flying,gliding:player.gliding};
- player.onGround=p2.onGround;player.vy=p2.vy;player.punchStep=p2.punchStep;
+ player.onGround=p2.onGround;player.vx=p2.vx;player.vy=p2.vy;player.punchStep=p2.punchStep;
  player.punchDur=p2.punchDur;player.sandalT=p2.sandalT;player.stompT=p2.stompT||0;
+ player.waterT=p2.waterT||0;player.harpoonT=p2.harpoonT||0;
  player.flying=!!p2.flying;player.gliding=!!p2.gliding;
  window.__p2Drawing=true;
  if(levelIdx===10&&bossActive)drawFrontHero(p2.x+19,p2.y+70,true);else drawHero(p2.x+19,p2.y+4,p2.face,Math.abs(p2.vx)>24?p2.walkT:0,p2.punchT,lvl.accessory,lvl.vehicle);
  window.__p2Drawing=false;
- player.onGround=bak.onGround;player.vy=bak.vy;player.punchStep=bak.punchStep;
+ player.onGround=bak.onGround;player.vx=bak.vx;player.vy=bak.vy;player.punchStep=bak.punchStep;
  player.punchDur=bak.punchDur;player.sandalT=bak.sandalT;player.stompT=bak.stompT;
+ player.waterT=bak.waterT;player.harpoonT=bak.harpoonT;
  player.flying=bak.flying;player.gliding=bak.gliding;
+ if(levelIdx===7)drawDiverHarpoon(p2,p2.ammo,p2.suit,shots2); /* arma de arpão do J2, igual à do J1 */
  ctx.globalAlpha=1;
  /* plaquinha J2 */
  ctx.save();
