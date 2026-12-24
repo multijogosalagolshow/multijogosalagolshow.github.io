@@ -12853,7 +12853,7 @@ var ACH=[
  {"id":"allOutfits","icon":"🦸","name":["Todas as roupas do herói","Every hero outfit","Todas las ropas del héroe","Tutti gli abiti dell’eroe","Alle Heldenkleidung","Все костюмы героя","英雄的全部服装","ヒーローの衣装を全部"],"desc":["Obtenha todas as 7 roupas do herói na aba Herói da galeria.","Get all 7 hero outfits in the gallery Hero tab.","Obtén las 7 ropas del héroe en la pestaña Héroe de la galería.","Ottieni tutti i 7 abiti dell’eroe nella scheda Eroe della galleria.","Sammle alle 7 Heldenkleidungen im Helden-Tab der Galerie.","Собери все 7 костюмов героя во вкладке «Герой» галереи.","集齐画廊英雄页里的全部7套服装。","ギャラリーのヒーロータブで衣装7つを全部集めよう。"]},
  {"id":"allEnemies","icon":"🦀","name":["Todas as fotos dos inimigos","Every enemy photo","Todas las fotos de los enemigos","Tutte le foto dei nemici","Alle Gegnerfotos","Все фото врагов","全部敌人照片","敵の写真を全部"],"desc":["Obtenha todas as 23 fotos dos inimigos na aba Inimigos da galeria.","Get all 23 enemy photos in the gallery Enemies tab.","Obtén las 23 fotos de los enemigos en la pestaña Enemigos de la galería.","Ottieni tutte le 23 foto dei nemici nella scheda Nemici della galleria.","Sammle alle 23 Gegnerfotos im Gegner-Tab der Galerie.","Собери все 23 фото врагов во вкладке «Враги» галереи.","集齐画廊敌人页里的全部23张照片。","ギャラリーの敵タブで写真23枚を全部集めよう。"]}
 ];
-function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')return{bosses:v.bosses||{},ach:v.ach||{},stars:v.stars||{}};}catch(e){}return{bosses:{},ach:{},stars:{}};}
+function load(){try{var v=JSON.parse(localStorage.getItem(KEY)||'null');if(v&&typeof v==='object')return{bosses:v.bosses||{},ach:v.ach||{},stars:v.stars||{},achReset:v.achReset||{}};}catch(e){}return{bosses:{},ach:{},stars:{},achReset:{}};}
 var data=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}}
 function bossCount(){var n=0;for(var i=0;i<12;i++)if(data.bosses[i])n++;return n;}
@@ -12880,7 +12880,7 @@ function phaseLabel(i){var l=LEVELS[i];return t('phase')+' '+(i+1)+t('phaseSuffi
    if(done&&!data.bosses[i]){data.bosses[i]='antes';changed=true;}
   }
  }catch(e){}
- function silent(id,date){if(!(id in data.ach)){data.ach[id]=date||null;changed=true;}}
+ function silent(id,date){if(data.achReset&&data.achReset[id])return;if(!(id in data.ach)){data.ach[id]=date||null;changed=true;}}
  /* revisão do Alair: 1 conquista por chefão, com o nome dele; quem já
     derrotou não perde, e a data antiga de boss1/boss6/boss12 fica */
  for(var bi=0;bi<12;bi++)if(data.bosses[bi])silent('boss'+(bi+1),(typeof data.bosses[bi]==='string'&&data.bosses[bi]!=='antes')?data.bosses[bi]:null);
@@ -12910,8 +12910,10 @@ function nextToast(){
 }
 function achById(id){for(var i=0;i<ACH.length;i++)if(ACH[i].id===id)return ACH[i];return null;}
 function achText(a,field){var i=LANG_ORDER.indexOf(lang());return a[field][i<0?0:i];}
-function unlock(id){
+function unlock(id,auto){
  if(id in data.ach)return false;
+ if(auto&&data.achReset&&data.achReset[id])return false;
+ if(data.achReset)delete data.achReset[id];
  data.ach[id]=new Date().toISOString();save();refreshButtons();
  var a=achById(id);
  if(a)showToast(a.icon,t('achUnlocked'),achText(a,'name'),achText(a,'desc'));
@@ -12919,7 +12921,7 @@ function unlock(id){
 }
 var pendingGalleryNotice=false;
 function unlockBoss(i){
- if(data.bosses[i])return false;
+ if(data.bosses[i]){unlock('boss'+(i+1));if(i===11)unlock('finishGame');if(bossCount()>=12)unlock('gallery12');return false;}
  data.bosses[i]=new Date().toISOString();save();refreshButtons();
  pendingGalleryNotice=true;
  showToast('🖼️',t('newArt'),phaseLabel(i),'');
@@ -13422,28 +13424,28 @@ function toast(icon,kicker,name){
  el.classList.add('show');try{if(typeof sfx==='function')sfx('checkpoint');}catch(e){}
  setTimeout(function(){el.classList.remove('show');},3000);
 }
-function checkComplete(){
+function checkComplete(earned){
  try{
   if(window.__guardiaoGaleria){
-   if(count(data.outfits,HEROES)>=HEROES.length)window.__guardiaoGaleria.unlock('allOutfits');
-   if(count(data.enemies,ENEMIES)>=ENEMIES.length)window.__guardiaoGaleria.unlock('allEnemies');
+   if(count(data.outfits,HEROES)>=HEROES.length)window.__guardiaoGaleria.unlock('allOutfits',!earned);
+   if(count(data.enemies,ENEMIES)>=ENEMIES.length)window.__guardiaoGaleria.unlock('allEnemies',!earned);
   }
  }catch(e){}
 }
 function unlockEnemy(id){
- if(data.enemies[id]){checkComplete();return false;}
+ if(data.enemies[id]){checkComplete(true);return false;}
  data.enemies[id]=new Date().toISOString();save();
  var it=ENEMIES.filter(function(x){return x.id===id;})[0];
  if(it)toast('🦀',t('newEnemy'),it.name[li()]);
- setTimeout(checkComplete,3200);
+ setTimeout(function(){checkComplete(true);},3200);
  return true;
 }
 function unlockOutfit(id){
- if(data.outfits[id]){checkComplete();return false;}
+ if(data.outfits[id]){checkComplete(true);return false;}
  data.outfits[id]=new Date().toISOString();save();
  var it=HEROES.filter(function(x){return x.id===id;})[0];
  if(it)toast('🦸',t('newHero'),it.name[li()]);
- setTimeout(checkComplete,3200);
+ setTimeout(function(){checkComplete(true);},3200);
  return true;
 }
 function enemyId(e){
@@ -14161,7 +14163,124 @@ refreshLabels();
 if(desktop)sincronizarComDocumentos();
 else setTimeout(decidirUmaVez,350);
 window.__guardiaoSavePerfis={montarSave:montarSave,validarSave:validarSave,resumoDe:resumoDe,
- aplicarDados:aplicarDados,lerRegistro:lerRegistro,KEYS:KEYS};
+ aplicarDados:aplicarDados,lerRegistro:lerRegistro,KEYS:KEYS,gravarAgora:gravarAtivoEmDocumentos};
+})();
+</script>
+
+
+<!-- RESET_CONQUISTAS_V1: botao de resetar conquistas do perfil atual
+     (confirmacao antes; reset gravado no save do perfil) + opcao
+     separada e bem avisada de resetar galeria/progresso -->
+<style>
+.ga-resetbar{flex:none;width:min(1120px,97vw);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.ga-resetbar button{border:3px solid rgba(255,255,255,.9);border-radius:999px;cursor:pointer;color:#fff;font-family:"Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;font-weight:900;font-size:15px;line-height:1.15;padding:9px 18px;box-shadow:0 3px 10px rgba(0,40,70,.35)}
+#gaResetAchBtn{background:linear-gradient(180deg,#f59e0b,#d97706)}
+#gaResetAllBtn{background:linear-gradient(180deg,#dc2626,#991b1b)}
+.ga-resetbar button:active{transform:translateY(2px)}
+.ga-resetbar button:focus-visible{outline:4px solid #ffd93b;outline-offset:2px}
+#gaResetOverlay{position:absolute;inset:0;z-index:98;display:none;align-items:center;justify-content:center;background:rgba(4,12,28,.72);padding:14px}
+#gaResetOverlay.show{display:flex}
+.ga-reset-card{background:linear-gradient(180deg,#075985,#0c3a5e);border:3px solid #facc15;border-radius:22px;padding:18px 22px;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.55);max-width:min(96%,560px);width:100%;font-family:"Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif}
+.ga-reset-card h2{margin:0 0 8px;font-size:27px;color:#facc15;text-shadow:0 2px 0 #7c4a00}
+.ga-reset-card p{font-size:16px;font-weight:700;color:#e0f2fe;line-height:1.45;margin:0 0 14px}
+.ga-reset-btns{display:flex;flex-direction:column;gap:9px}
+.ga-reset-btns button{border:2px solid #fff;border-radius:999px;padding:11px 18px;font:900 17px "Baloo 2","Noto Sans SC","Noto Sans JP",sans-serif;cursor:pointer;color:#fff;background:#0284c7}
+#gaResetYes{background:#dc2626}
+.ga-reset-btns button:hover,.ga-reset-btns button:focus-visible{background:#facc15;color:#713f00;outline:3px solid #fff;outline-offset:2px}
+@media (orientation:portrait){.ga-resetbar button{font-size:13px;padding:8px 12px}}
+</style>
+<script>
+(function(){
+'use strict';
+if(window.__guardiaoReset)return;window.__guardiaoReset=true;
+var LANG_ORDER=['pt','en','es','it','de','ru','zh','ja'];
+function lang(){try{return (window.__guardiaoI18n&&window.__guardiaoI18n.lang)||localStorage.getItem('o-guardiao-idioma-v1')||'pt';}catch(e){return 'pt';}}
+var TX={
+ resetAch:['🧹 Resetar conquistas','🧹 Reset achievements','🧹 Reiniciar logros','🧹 Azzera traguardi','🧹 Erfolge zurücksetzen','🧹 Сбросить достижения','🧹 重置成就','🧹 実績をリセット'],
+ resetAll:['⚠️ Resetar galeria e progresso','⚠️ Reset gallery and progress','⚠️ Reiniciar galería y progreso','⚠️ Azzera galleria e progressi','⚠️ Galerie und Fortschritt zurücksetzen','⚠️ Сбросить галерею и прогресс','⚠️ 重置画廊和进度','⚠️ ギャラリーと進行をリセット'],
+ titleAch:['🧹 Resetar as conquistas?','🧹 Reset achievements?','🧹 ¿Reiniciar los logros?','🧹 Azzerare i traguardi?','🧹 Erfolge zurücksetzen?','🧹 Сбросить достижения?','🧹 重置成就？','🧹 実績をリセット？'],
+ bodyAch:['Apaga só as conquistas deste perfil, para começar do zero. Galeria, progresso e ranking ficam. O reset fica gravado no save do perfil.','Deletes only this profile’s achievements, to start from zero. Gallery, progress and ranking stay. The reset is saved in the profile save.','Borra solo los logros de este perfil, para empezar de cero. Galería, progreso y ranking quedan. El reinicio se guarda en la partida del perfil.','Cancella solo i traguardi di questo profilo, per ricominciare da zero. Galleria, progressi e classifica restano. L’azzeramento viene salvato nel salvataggio del profilo.','Löscht nur die Erfolge dieses Profils, um von null zu starten. Galerie, Fortschritt und Rangliste bleiben. Das Zurücksetzen wird im Profil-Spielstand gespeichert.','Удаляет только достижения этого профиля, чтобы начать с нуля. Галерея, прогресс и рейтинг остаются. Сброс сохраняется в сохранении профиля.','只删除这个档案的成就，从零开始。画廊、进度和排行榜保留。重置会写入档案存档。','このプロフィールの実績だけを消してゼロから始めます。ギャラリー、進行、ランキングは残ります。リセットはプロフィールのセーブに記録されます。'],
+ titleAll:['⚠️ Resetar galeria e progresso?','⚠️ Reset gallery and progress?','⚠️ ¿Reiniciar galería y progreso?','⚠️ Azzerare galleria e progressi?','⚠️ Galerie und Fortschritt zurücksetzen?','⚠️ Сбросить галерею и прогресс?','⚠️ 重置画廊和进度？','⚠️ ギャラリーと進行をリセット？'],
+ bodyAll:['ATENÇÃO: apaga a galeria inteira (chefões, inimigos e roupas), as fases vencidas, o progresso e o ranking deste perfil. As conquistas ficam. Não tem volta!','WARNING: deletes the whole gallery (bosses, enemies and outfits), beaten levels, progress and ranking of this profile. Achievements stay. No undo!','ATENCIÓN: borra toda la galería (jefes, enemigos y trajes), las fases vencidas, el progreso y el ranking de este perfil. Los logros quedan. ¡Sin vuelta atrás!','ATTENZIONE: cancella tutta la galleria (boss, nemici e vestiti), i livelli superati, i progressi e la classifica di questo profilo. I traguardi restano. Non si torna indietro!','ACHTUNG: löscht die ganze Galerie (Bosse, Gegner und Outfits), geschaffte Level, Fortschritt und Rangliste dieses Profils. Erfolge bleiben. Kein Zurück!','ВНИМАНИЕ: удаляет всю галерею (боссы, враги и наряды), пройденные уровни, прогресс и рейтинг этого профиля. Достижения остаются. Без возврата!','注意：删除这个档案的全部画廊（首领、敌人和服装）、已通关关卡、进度和排行榜。成就保留。无法撤销！','注意：このプロフィールのギャラリー全部（ボス、敵、衣装）、クリア済みステージ、進行、ランキングを消します。実績は残ります。戻せません！'],
+ yes:['✅ Sim, resetar','✅ Yes, reset','✅ Sí, reiniciar','✅ Sì, azzera','✅ Ja, zurücksetzen','✅ Да, сбросить','✅ 是，重置','✅ はい、リセット'],
+ cancel:['↩ Cancelar','↩ Cancel','↩ Cancelar','↩ Annulla','↩ Abbrechen','↩ Отмена','↩ 取消','↩ キャンセル'],
+ doneAch:['🧹 Conquistas resetadas! Começando do zero, herói!','🧹 Achievements reset! Starting from zero, hero!','🧹 ¡Logros reiniciados! Empezando de cero, héroe!','🧹 Traguardi azzerati! Si ricomincia da zero, eroe!','🧹 Erfolge zurückgesetzt! Neustart, Held!','🧹 Достижения сброшены! Начинаем с нуля, герой!','🧹 成就已重置！从零开始，英雄！','🧹 実績をリセット！ゼロからスタート、ヒーロー！']
+};
+function t(k){var a=TX[k];var i=LANG_ORDER.indexOf(lang());return a[i<0?0:i];}
+var GAL_KEY='guardiao-cap1-galeria-conquistas-v1';
+var stage=document.getElementById('stage')||document.body;
+var overlay=document.createElement('div');overlay.id='gaResetOverlay';overlay.setAttribute('data-no-i18n','1');
+overlay.innerHTML='<div class="ga-reset-card" role="alertdialog" aria-modal="true"><h2 id="gaResetTitle"></h2><p id="gaResetBody"></p>'
+ +'<div class="ga-reset-btns"><button type="button" id="gaResetYes"></button><button type="button" id="gaResetCancel"></button></div></div>';
+stage.appendChild(overlay);
+var mode=null;
+function openConfirm(m){
+ mode=m;
+ document.getElementById('gaResetTitle').textContent=t(m==='ach'?'titleAch':'titleAll');
+ document.getElementById('gaResetBody').textContent=t(m==='ach'?'bodyAch':'bodyAll');
+ document.getElementById('gaResetYes').textContent=t('yes');
+ document.getElementById('gaResetCancel').textContent=t('cancel');
+ overlay.classList.add('show');
+ document.getElementById('gaResetCancel').focus({preventScroll:true});
+}
+function closeConfirm(){overlay.classList.remove('show');mode=null;}
+document.getElementById('gaResetCancel').addEventListener('click',closeConfirm);
+overlay.addEventListener('click',function(e){if(e.target===overlay)closeConfirm();});
+function gravarSaveAgora(){
+ try{if(window.__guardiaoSavePerfis&&window.__guardiaoSavePerfis.gravarAgora)window.__guardiaoSavePerfis.gravarAgora();}catch(e){}
+}
+function resetAchievements(){
+ var g=window.__guardiaoGaleria;if(!g)return;
+ var data=g.data();
+ data.ach={};
+ data.achReset={};
+ g.ach().forEach(function(a){data.achReset[a.id]=true;});
+ try{localStorage.setItem(GAL_KEY,JSON.stringify(data));}catch(e){}
+ gravarSaveAgora();
+ var btn=document.getElementById('gaAchBtn');
+ if(btn)btn.textContent=btn.textContent.replace(/\d+\/\d+/,'0/'+g.ach().length);
+ if(g.renderAch)g.renderAch();
+ addBar();
+ showDone();
+}
+function resetGalleryProgress(){
+ var g=window.__guardiaoGaleria;
+ if(g){var data=g.data();data.bosses={};data.stars={};
+  try{localStorage.setItem(GAL_KEY,JSON.stringify(data));}catch(e){}}
+ ['guardiao-cap1-galeria-inimigos-heroi-v1','o-guardiao-capitulo1-progresso-v1',
+  'guardiaoPraiaMelhoresV1','guardiaoPraiaRankingGeralV1'].forEach(function(k){
+  try{localStorage.removeItem(k);}catch(e){}});
+ for(var i=1;i<=12;i++){try{localStorage.removeItem('guardiao-antigo-cap1-fase'+i+'-top10');}catch(e){}}
+ gravarSaveAgora();
+ setTimeout(function(){location.reload();},700);
+}
+function showDone(){
+ var el=document.getElementById('saveToast');
+ if(el){el.textContent=t('doneAch');el.classList.remove('erro');el.classList.add('show');
+  setTimeout(function(){el.classList.remove('show');},3400);}
+}
+document.getElementById('gaResetYes').addEventListener('click',function(){
+ var m=mode;closeConfirm();
+ if(m==='ach')resetAchievements();
+ else if(m==='all')resetGalleryProgress();
+});
+function addBar(){
+ var screen=document.getElementById('gaAchScreen');if(!screen)return;
+ if(screen.querySelector('.ga-resetbar'))return;
+ var bar=document.createElement('div');bar.className='ga-resetbar';bar.setAttribute('data-no-i18n','1');
+ var b1=document.createElement('button');b1.type='button';b1.id='gaResetAchBtn';b1.textContent=t('resetAch');
+ b1.addEventListener('click',function(){openConfirm('ach');});
+ var b2=document.createElement('button');b2.type='button';b2.id='gaResetAllBtn';b2.textContent=t('resetAll');
+ b2.addEventListener('click',function(){openConfirm('all');});
+ bar.appendChild(b1);bar.appendChild(b2);
+ screen.appendChild(bar);
+}
+var achScreen=document.getElementById('gaAchScreen');
+if(achScreen&&window.MutationObserver){
+ new MutationObserver(function(){addBar();}).observe(achScreen,{childList:true});
+}
+addBar();
+window.__guardiaoReset={resetAchievements:resetAchievements,resetGalleryProgress:resetGalleryProgress};
 })();
 </script>
 
