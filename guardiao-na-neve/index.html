@@ -548,7 +548,7 @@ const KIND = {
   bode:       { w:84, h:78, beh:'charger', hp:2 },
   bezerro:    { w:84, h:76, beh:'charger', hp:1 },
   vacaBranca: { w:88, h:80, beh:'charger', hp:2 },   /* vaca branca: 2 golpes */
-  vacaMarrom: { w:92, h:84, beh:'charger', hp:3 },   /* vaca marrom: 3 golpes */
+  vacaMarrom: { w:92, h:84, beh:'charger', hp:2 },   /* rena marrom forte: 2 golpes, igual aos outros fortes */
   galo:       { w:72, h:82, beh:'charger', hp:2 },   /* colorido: vem para cima bicando */
   tatu:       { w:84, h:60, beh:'charger', hp:2, low:true },
   calango:    { w:72, h:60, beh:'shooter', hp:1, shot:'cenoura' },   /* coelho branco: joga cenoura */
@@ -928,7 +928,7 @@ function buildRioGelado() {
   addEnemy('garca', 1022);                                   // voando sobre a 2ª plataforma
   addEnemy('caranguejo', 1738, elevPlats[1]);                // foquinha na plataforma alta: jato com aviso
   addEnemy('sapo', 3642, mainPlats[5]);                      // foca pulando só na plataforma firme
-  addEnemy('caranguejo', 5778, elevPlats[2]);                // foquinha na plataforma alta
+  addEnemy('galinha', 5778, elevPlats[2]);                   // pinguim da bola de neve na plataforma alta (no lugar de uma foquinha)
   addEnemy('sapo', 6520, mainPlats[9]);                      // foca na plataforma firme
   RIO_BAGRE_GAPS.forEach(gx => {                            // castor só dentro da água do vão
     const e = addEnemy('bagre', gx + 85 - 38);
@@ -1026,6 +1026,34 @@ function buildLevel(idx) {
     if (flyCount < 3 && enemyPlan.every(e => Math.abs(e.x - x) > 380))
       enemyPlan.push({ kind: c.fly, x });
   });
+
+  /* Melhorias de inimigos aprovadas (Capítulo 4): trocas e acréscimos
+     pontuais no plano já espaçado, só com bichos que já existem neste
+     capítulo — nenhum inimigo novo. Aplicadas ANTES das plataformas
+     para quem joga coisa nascer na plataforma dele e voador trocado
+     não deixar plataforma solta. O total da roupa especial é contado
+     depois (levelEnemyTotal = enemies.length), então os acréscimos
+     das Fases 4, 9 e 12 entram na contagem certinha.
+     F1: 1 águiazinha vira lobo no chão · F2: 1 pinguim vira foquinha
+     do jato na plataforma · F3: pombo final vira rena marrom forte
+     (2 golpes) · F4: +1 morceguinho no vão final · F5: 1 gavião vira
+     lobo no chão (a corujinha vira pinheirinho lá nos atiradores de
+     plataforma) · F6: segunda gaivota vira foquinha puladora (com
+     aviso antes do pulo) · F8: duende do começo vira presente voador,
+     separando os 3 atiradores colados · F9: +1 corujinha da aurora
+     no vão final · F11: pedra repetida vira corujinha de plataforma
+     (lá nos atiradores) · F12: +1 floco de gelo voador no vão final.
+     Fase 7 não muda quantidade e a Fase 10 não ganha ninguém. */
+  const ENEMY_SWAPS = { 0:{3350:'bode'}, 1:{5150:'caranguejo'},
+    2:{6350:'vacaMarrom'}, 4:{3350:'bode'}, 5:{6350:'sapo'},
+    7:{980:'balao'} };
+  const ENEMY_EXTRAS = { 3:[['morcego',6350]], 8:[['corujaMini',6350]],
+    11:[['chama',6350]] };
+  enemyPlan.forEach(e => {
+    const swap = (ENEMY_SWAPS[idx] || {})[e.x];
+    if (swap) e.kind = swap;
+  });
+  (ENEMY_EXTRAS[idx] || []).forEach(([kind, x]) => enemyPlan.push({ kind, x }));
 
   /* Plataformas SÓ estratégicas (pedido do diretor): uma IMEDIATAMENTE
      antes de CADA voador da fase (termina 120 antes dele, para atingir o
@@ -1149,7 +1177,10 @@ function buildLevel(idx) {
   enemyPlan.forEach(e => addEnemy(e.kind, e.x, e.platRef || null));
   /* Plataforma é lugar de bichinho pequeno que joga poder com aviso;
      animal de 4 patas fica sempre no chão */
-  const platKinds = idx === 7 ? ['sanfoninha', 'dancarino'] : [PLAT_KIND[idx]];
+  const platKinds = idx === 7 ? ['sanfoninha', 'dancarino']
+    : idx === 4 ? ['corujinha', 'espiga']      /* F5: 1 corujinha vira pinheirinho vivo */
+    : idx === 10 ? ['corujinha', 'pedraViva']  /* F11: pedra repetida do começo vira corujinha */
+    : [PLAT_KIND[idx]];
   const platCands = solids.filter(s => s.plat && !s.throwerPlat && s.w >= 150 && s.y <= 332)
     .sort((a, b) => a.x - b.x);
   const usedPlat = new Set();
@@ -2177,10 +2208,10 @@ function shieldBlock(e, dir, top) {
 }
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
-     Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
+     Quem tem mais vida (rena branca 2, rena marrom 2) só perde 1 por pisão:
      pisca, achata, fica tonto com estrelinhas e continua na luta.
      SUPER/roupa especial: o pisão mata QUALQUER inimigo de uma vez,
-     tenha ele 2 ou 3 de vida. Chefão não passa por aqui: continua
+     tenha ele 2 de vida. Chefão não passa por aqui: continua
      tirando life golpe a golpe (hitBoss(1) no contato com o chefão). */
   if (e.dead || e.state === 'squash') return;
   /* bonequinho de escudo: NENHUM pisão mata nem fura a barriga de
@@ -2671,11 +2702,21 @@ function updateEnemies(dt) {
       else { e.dir = e.x < e.baseX - 90 ? 1 : (e.x > e.baseX + 90 ? -1 : e.dir); e.x += e.dir * 0.8; }
     }
     else if (d.beh === 'hop') {
+      /* foquinha puladora: AVISO antes do pulo (! e bola no focinho,
+         igual aos outros ataques) — ela para, mira no herói por
+         0,45s e só então pula; longe do herói ela espera no chão
+         em vez de pular sem aviso */
       const floorY = e.plat ? e.plat.y : GROUND_Y;
       e.vy += 0.7; e.y += e.vy;
       if (e.y >= floorY - e.h) {
         e.y = floorY - e.h; e.vy = 0;
-        if (e.t <= 0) { e.vy = -10.5; e.dir = adist < 460 ? facePlayer : e.dir; e.t = 0.75 + hash(e.x + time) * 0.5; if (adist < 460) sfx('jump'); }
+        if (e.state === 'warn') {
+          e.dir = facePlayer;
+          if (e.t <= 0) { e.state = 'patrol'; e.vy = -10.5; e.t = 0.75 + hash(e.x + time) * 0.5; sfx('jump'); }
+        } else if (e.t <= 0) {
+          if (adist < 520) { e.state = 'warn'; e.t = 0.45; e.dir = facePlayer; sfx('warn'); }
+          else e.t = 0.35;
+        }
       } else e.x += e.dir * 2.6;
     }
     else if (d.beh === 'water') {
@@ -2958,7 +2999,7 @@ const BOSS_SIZE = {
 };
 const BOSS_MOVES = {
   bode:       ['chifrada', 'chifre', 'pulo', 'chifrada', 'coice'],
-  calango:    ['bolaVerde', 'puloPega', 'lingua', 'bolaVerde', 'corrida'],
+  calango:    ['bolaVerde', 'puloPega', 'ventoGarra', 'bolaVerde', 'corrida'],   // Águia da Neve: vento de garra, sem língua
   galo:       ['ciscar', 'milho', 'ciscar', 'pena', 'milho', 'ciscar'],   // pena é rara: 1 em 6 golpes
   bagre:      ['puloAgua', 'jato', 'puloAgua', 'bolha', 'redemoinho', 'puloAgua', 'jato', 'bolha'],
   espantalho: ['copinhos'],
@@ -2970,7 +3011,7 @@ const BOSS_MOVES = {
   sanfoneiro: ['dancaNotas'],   // batalha de dança: sequência de notas no ritmo
   sol:        ['raios', 'labareda', 'calor', 'labareda', 'raios', 'calor'],
 };
-const MOVE_WARN = { cabecada:.72, chifre:.78, bolaVerde:.78, puloPega:.82, coice:.62, pulo:.62, lingua:.68, corrida:.58, ciscar:.5,
+const MOVE_WARN = { cabecada:.72, chifre:.78, bolaVerde:.78, puloPega:.82, coice:.62, pulo:.62, lingua:.68, ventoGarra:.68, corrida:.58, ciscar:.5,
   pena:.55, milho:.55, jato:.75, bolha:.7, puloAgua:.9, redemoinho:.95, palha:.62, corvo:.72, giro:.72,
   chifrada:.88, poeira:.66, pisao:.72, espingarda:.85, peixeira:.66, rasante:.6, grito:.66,
   notas:.6, fole:.72, danca:.72, raios:.72, calor:.72, labareda:.66 };
@@ -4712,10 +4753,15 @@ function updateBoss(dt) {
         sfx('jump');
         burst(cx, bossSurfY(cx) - 6, '#e8c48a', 18, 4);
       }
-      else if (m === 'lingua') {
+      else if (m === 'lingua' || m === 'ventoGarra') {
+        /* Foca do Iglu: língua com a bola no focinho. Águia da Neve:
+           VENTO DE GARRA — rajada de neve das asas até o herói, com o
+           mesmo aviso, tempo e alcance da língua antiga (a luta não
+           muda de dificuldade, só o golpe combina com a águia) */
         b.state = 'tongue'; b.tongueT = 0;
         b.tongue = { x: px, y: player.y + 30 };
-        noiseHit(.14, .22, 2600);   // estalo da língua
+        if (m === 'ventoGarra') { noiseHit(.4, .24, 900); tone(1175, .3, 'sawtooth', .08, 587); }
+        else noiseHit(.14, .22, 2600);   // estalo da língua
       }
       else if (m === 'rasante') { b.state = 'swoop'; b.t = 0.95; b.vx = face * 7.2; b.vy = 4.6; }
       else if (m === 'raios') {
@@ -6957,7 +7003,7 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     }
   }
   else if (kind === 'vacaBranca' || kind === 'vacaMarrom' || kind === 'boi') {
-    /* RENA (branca 2 golpes, marrom 3 golpes, chefona com nariz vermelho) */
+    /* RENA (branca 2 golpes, marrom 2 golpes, chefona com nariz vermelho) */
     const body = kind === 'vacaBranca' ? '#f2ede2' : (kind === 'boi' ? '#a8764e' : '#b88458');
     const patch = kind === 'vacaBranca' ? '#d8c8ae' : '#8a5f38';
     legs4(patch);
@@ -8297,9 +8343,9 @@ function drawBoss() {
       warnMark(bx - camX, GROUND_Y - 34, 1.1);
     });
   }
-  /* mira tracejada: língua do calango/sapo e espingarda do cangaceiro */
-  if (b.state === 'warn' && (b.next === 'lingua' || b.next === 'espingarda')) {
-    const from = b.next === 'lingua' ? bossMouth()
+  /* mira tracejada: língua da Foca, vento de garra da Águia e espingarda do cangaceiro */
+  if (b.state === 'warn' && (b.next === 'lingua' || b.next === 'ventoGarra' || b.next === 'espingarda')) {
+    const from = (b.next === 'lingua' || b.next === 'ventoGarra') ? bossMouth()
       : { x: b.x + b.w / 2 + b.dir * 118, y: b.y + b.h - 128 };
     ctx.save();
     ctx.setLineDash([9, 9]);
@@ -8336,19 +8382,40 @@ function drawBoss() {
   if (spinning) ctx.restore();
   if (headDown) ctx.restore();
   if (crouch) ctx.restore();
-  /* língua comprida do Calango chefão e do Foca do Iglu */
+  /* vento de garra da Águia da Neve e língua da Foca do Iglu */
   if (b.state === 'tongue' && b.tongue) {
     const mouth = bossMouth();
     const ext = b.tongueExt || 0;
     const tipX = mouth.x + (b.tongue.x - mouth.x) * ext - camX;
     const tipY = mouth.y + (b.tongue.y - mouth.y) * ext;
-    const tongueCol = b.kind === 'calango' ? '#8a6a42' : '#d62839';
-    const tongueCol2 = b.kind === 'calango' ? '#c49a6a' : '#ff5964';
-    line(mouth.x - camX, mouth.y, tipX, tipY, tongueCol, 15);
-    line(mouth.x - camX, mouth.y, tipX, tipY, tongueCol2, 9);
     if (b.kind === 'calango') {
-      poly([[tipX - 14, tipY - 8], [tipX + 18, tipY], [tipX - 10, tipY + 12]], '#f4a41a', 3);
+      /* rajada das asas: 3 riscos de vento com neve até a garra aberta */
+      const mx = mouth.x - camX, my = mouth.y;
+      const dx = tipX - mx, dy = tipY - my, len = Math.max(1, Math.hypot(dx, dy));
+      const nx = -dy / len, ny = dx / len;
+      [-26, 0, 26].forEach(off => {
+        const sx = mx + nx * off, sy = my + ny * off;
+        const ex2 = tipX + nx * off * 0.35, ey2 = tipY + ny * off * 0.35;
+        line(sx, sy, ex2, ey2, 'rgba(140,200,240,.55)', 13);
+        line(sx, sy, ex2, ey2, 'rgba(255,255,255,.92)', 6);
+      });
+      for (let i = 1; i <= 5; i++) {
+        const u = i / 6;
+        circ(mx + dx * u + nx * Math.sin(time * 18 + i * 2.1) * 20,
+             my + dy * u + ny * Math.sin(time * 18 + i * 2.1) * 20,
+             5.5 - u * 2, 'rgba(255,255,255,.95)', 2);
+      }
+      /* garra dourada aberta na ponta da rajada */
+      [-0.55, 0, 0.55].forEach(a => {
+        const gx = tipX + Math.cos(Math.atan2(dy, dx) + a) * 30;
+        const gy = tipY + Math.sin(Math.atan2(dy, dx) + a) * 30;
+        line(tipX, tipY, gx, gy, '#f4a41a', 8);
+        poly([[gx - 5, gy - 5], [gx + 12 * Math.cos(Math.atan2(dy, dx) + a), gy + 12 * Math.sin(Math.atan2(dy, dx) + a)], [gx + 5, gy + 5]], '#22344f', 2.4);
+      });
+      circ(tipX, tipY, 10, '#f4a41a', 3);
     } else {
+      line(mouth.x - camX, mouth.y, tipX, tipY, '#d62839', 15);
+      line(mouth.x - camX, mouth.y, tipX, tipY, '#ff5964', 9);
       circ(tipX, tipY, 17, '#e63946', 3.4);
       ctx.beginPath(); ctx.arc(tipX, tipY, 17, -0.7, 1.8);
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.stroke();
