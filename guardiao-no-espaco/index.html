@@ -10042,6 +10042,199 @@ function drawVictory(now){
   c.fillStyle='#123a66';c.textAlign='center';c.textBaseline='middle';
   lines.forEach(function(L,i){c.fillText(L,x,y-bh/2+24*u+i*30*u);});
  }
+
+ /* Cena da rede igual a abertura do Capitulo 1: praia com mar e areia,
+    rede colorida entre 2 coqueiros desenhados e o heroi dele mesmo
+    deitado, de roupa da praia e oculos dele, tomando agua de coco.
+    Nada de emoji no lugar do personagem, dos coqueiros ou do coco. */
+ function beachRede(finale){
+  var sway=Math.sin(t*1.6)*5,tilt=Math.sin(t*1.6)*.02;
+  function ell2(x,y,rx,ry,col){c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill();}
+  function circ2(x,y,r,col){ell2(x,y,r,r,col);}
+  function seg2(x0,y0,x1,y1,w,col){c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(x0,y0);c.lineTo(x1,y1);c.stroke();}
+  function rr2(x,y,w,h,r){c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);}
+  c.save();c.translate(cx,H/2);c.scale(u,u);c.translate(-480,-270);
+  /* ceu, sol e nuvens */
+  var sky=c.createLinearGradient(0,0,0,540);
+  sky.addColorStop(0,'#0284c7');sky.addColorStop(.35,'#38bdf8');sky.addColorStop(.62,'#bae6fd');sky.addColorStop(1,'#fef3c7');
+  c.fillStyle=sky;c.fillRect(-480,-270,1920,1080);
+  var sg=c.createRadialGradient(720,140,10,720,140,170);
+  sg.addColorStop(0,'rgba(255,240,180,.95)');sg.addColorStop(.35,'rgba(253,224,71,.55)');sg.addColorStop(1,'rgba(253,224,71,0)');
+  c.fillStyle=sg;c.fillRect(520,-40,400,360);
+  circ2(720,140,52,'#fde047');circ2(720,140,44,'#fef08a');
+  [[150,80,1],[420,55,.7],[850,110,.85]].forEach(function(cl){
+   var ox=Math.sin(t*.5+cl[0])*8;
+   ell2(cl[0]+ox,cl[1],62*cl[2],20*cl[2],'rgba(255,255,255,.85)');
+   ell2(cl[0]+38*cl[2]+ox,cl[1]+8,44*cl[2],16*cl[2],'rgba(255,255,255,.8)');});
+  /* mar com ondinhas */
+  var sea=c.createLinearGradient(0,300,0,450);
+  sea.addColorStop(0,'#38bdf8');sea.addColorStop(1,'#0369a1');
+  c.fillStyle=sea;c.fillRect(-480,300,1920,150);
+  c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=3.5;c.lineCap='round';
+  for(var wi=0;wi<7;wi++){var wy=318+wi*18,off=(t*36+wi*90)%180;
+   c.beginPath();for(var wx=-660;wx<1500;wx+=60){c.moveTo(wx+off,wy);c.quadraticCurveTo(wx+off+18,wy-7,wx+off+38,wy);}c.stroke();}
+  /* areia */
+  var sand=c.createLinearGradient(0,432,0,540);
+  sand.addColorStop(0,'#fde68a');sand.addColorStop(1,'#d9a441');
+  c.fillStyle=sand;c.beginPath();c.moveTo(-480,448);
+  c.quadraticCurveTo(336,428,595,444);c.quadraticCurveTo(816,454,1440,446);
+  c.lineTo(1440,810);c.lineTo(-480,810);c.closePath();c.fill();
+  c.strokeStyle='rgba(255,255,255,.95)';c.lineWidth=5;
+  c.beginPath();c.moveTo(-480,448);c.quadraticCurveTo(336,428,595,444);c.quadraticCurveTo(816,454,1440,446);c.stroke();
+  /* coqueiros desenhados, inclinados um para o outro */
+  function palm(x,lean){
+   c.save();c.translate(x,502);c.scale(1.18,1.18);
+   c.strokeStyle='#92400e';c.lineWidth=17;c.lineCap='round';
+   c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(lean*46,-120,lean*92,-196);c.stroke();
+   c.strokeStyle='rgba(120,53,15,.55)';c.lineWidth=4;
+   for(var r=0;r<5;r++){c.beginPath();c.moveTo(lean*(10+r*16)-8,-34-r*36);c.lineTo(lean*(10+r*16)+9,-40-r*36);c.stroke();}
+   var tx=lean*92,ty=-196;
+   c.strokeStyle='#15803d';c.lineWidth=10;
+   for(var f=0;f<7;f++){var a=-2.9+f*.48;
+    c.beginPath();c.moveTo(tx,ty);
+    c.quadraticCurveTo(tx+Math.cos(a)*88,ty+Math.sin(a)*52-30,tx+Math.cos(a)*140,ty+Math.sin(a)*92+26);c.stroke();}
+   c.strokeStyle='#22c55e';c.lineWidth=6;
+   for(var f2=0;f2<5;f2++){var a2=-2.6+f2*.55;
+    c.beginPath();c.moveTo(tx,ty-4);
+    c.quadraticCurveTo(tx+Math.cos(a2)*70,ty+Math.sin(a2)*40-26,tx+Math.cos(a2)*112,ty+Math.sin(a2)*72+18);c.stroke();}
+   circ2(tx-14,ty+14,12,'#65a30d');circ2(tx+13,ty+16,11,'#4d7c0f');circ2(tx,ty+24,10,'#84cc16');
+   c.restore();
+  }
+  var cy=362,lx=242,rx=718,ay=cy-58;
+  palm(lx-16,1);palm(rx+16,-1);
+  ell2(480,500,250,16,'rgba(120,72,20,.22)');
+  c.save();c.translate(480,cy);c.rotate(tilt);c.translate(-480,-cy);
+  /* cordas da rede */
+  c.strokeStyle='#78350f';c.lineWidth=4.5;c.lineCap='round';
+  for(var i=-2;i<=2;i++){
+   c.beginPath();c.moveTo(lx+34,ay);c.lineTo(284,cy+6+i*9);c.stroke();
+   c.beginPath();c.moveTo(rx-34,ay);c.lineTo(676,cy+6+i*9);c.stroke();}
+  /* tecido colorido da rede */
+  var hg=c.createLinearGradient(270,0,690,0);
+  hg.addColorStop(0,'#f43f5e');hg.addColorStop(.28,'#fb923c');hg.addColorStop(.52,'#facc15');
+  hg.addColorStop(.76,'#22c55e');hg.addColorStop(1,'#0ea5e9');
+  c.fillStyle=hg;c.beginPath();
+  c.moveTo(272,cy-6);c.quadraticCurveTo(480,cy+118,688,cy-6);
+  c.quadraticCurveTo(480,cy+44,272,cy-6);c.closePath();c.fill();
+  c.strokeStyle='rgba(120,53,15,.75)';c.lineWidth=3.5;c.stroke();
+  c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=3;
+  for(var v=-3;v<=3;v++){c.beginPath();
+   c.moveTo(480+v*52,cy+16-Math.abs(v)*4);
+   c.quadraticCurveTo(480+v*46,cy+58,480+v*40,cy+70-Math.abs(v)*9);c.stroke();}
+  /* heroi dele mesmo deitado na rede, roupa da praia igual ao Cap. 1 */
+  var SKIN='#d98a4e',SKIN_D='#b96f38',OUT='rgba(74,42,22,.9)';
+  var bob=sway*.4;
+  /* braco de tras, mao atras da cabeca */
+  seg2(452,348+bob,408,362+bob,25,SKIN_D);
+  seg2(408,362+bob,388,322+bob,22,SKIN_D);
+  circ2(390,318+bob,15,SKIN_D);
+  /* pernas esticadas para a direita, bermuda azul e chinelos azuis */
+  seg2(522,392+bob,592,378+bob,34,SKIN_D);
+  seg2(592,378+bob,652,356+bob,27,SKIN_D);
+  seg2(516,372+bob,586,352+bob,36,SKIN);
+  seg2(586,352+bob,648,332+bob,28,SKIN);
+  /* bermuda por cima das coxas */
+  c.fillStyle='#2563eb';c.strokeStyle=OUT;c.lineWidth=3.5;
+  c.beginPath();c.moveTo(492,352+bob);c.quadraticCurveTo(536,336+bob,566,338+bob);
+  c.lineTo(588,364+bob);c.lineTo(532,392+bob);c.lineTo(580,384+bob);c.lineTo(594,410+bob);
+  c.lineTo(510,424+bob);c.quadraticCurveTo(478,392+bob,492,352+bob);c.closePath();c.fill();c.stroke();
+  c.strokeStyle='rgba(255,255,255,.75)';c.lineWidth=5;
+  c.beginPath();c.moveTo(562,342+bob);c.lineTo(584,364+bob);c.stroke();
+  c.beginPath();c.moveTo(576,388+bob);c.lineTo(590,408+bob);c.stroke();
+  c.strokeStyle='rgba(30,58,138,.65)';c.lineWidth=4;
+  c.beginPath();c.moveTo(508,368+bob);c.quadraticCurveTo(528,386+bob,524,408+bob);c.stroke();
+  /* pes com chinelos */
+  [[656,330],[660,354]].forEach(function(ft,fi){
+   c.save();c.translate(ft[0],ft[1]+bob);c.rotate(-.5+fi*.22);
+   ell2(4,4,24,10,'#1d4ed8');ell2(8,0,20,8,SKIN);
+   c.strokeStyle='#facc15';c.lineWidth=4;c.beginPath();
+   c.moveTo(14,-4);c.lineTo(2,4);c.moveTo(14,-4);c.lineTo(20,5);c.stroke();
+   c.restore();});
+  /* tronco reclinado: regata branca */
+  c.fillStyle='#ffffff';c.strokeStyle=OUT;c.lineWidth=3.5;
+  c.beginPath();c.moveTo(430,322+bob);
+  c.quadraticCurveTo(486,330+bob,522,362+bob);
+  c.quadraticCurveTo(540,398+bob,512,420+bob);
+  c.quadraticCurveTo(462,424+bob,438,392+bob);
+  c.quadraticCurveTo(420,356+bob,430,322+bob);c.closePath();c.fill();c.stroke();
+  c.strokeStyle='#2563eb';c.lineWidth=6;
+  c.beginPath();c.moveTo(434,330+bob);c.quadraticCurveTo(452,362+bob,446,396+bob);c.stroke();
+  c.strokeStyle='#22c55e';c.lineWidth=5;
+  c.beginPath();c.moveTo(470,342+bob);c.quadraticCurveTo(492,372+bob,492,410+bob);c.stroke();
+  /* pochete preta transversal, marca dele */
+  seg2(448,334+bob,512,404+bob,13,'#1f2937');
+  c.save();c.translate(500,398+bob);c.rotate(.18);
+  c.fillStyle='#111827';rr2(-36,-20,72,42,14);c.fill();
+  c.strokeStyle=OUT;c.lineWidth=3;rr2(-36,-20,72,42,14);c.stroke();
+  c.strokeStyle='#9ca3af';c.lineWidth=4;c.beginPath();c.moveTo(-28,-4);c.lineTo(28,-4);c.stroke();
+  ell2(-12,-11,16,6,'rgba(255,255,255,.35)');
+  c.restore();
+  /* cabeca grande, careca com brilho e os oculos dele mesmo */
+  circ2(366,306+bob,14,SKIN_D);circ2(452,300+bob,13,SKIN_D);
+  ell2(408,302+bob,46,48,SKIN);
+  c.strokeStyle=OUT;c.lineWidth=3.5;c.beginPath();c.ellipse(408,302+bob,46,48,0,0,Math.PI*2);c.stroke();
+  ell2(386,268+bob,20,10,'rgba(255,255,255,.65)');
+  ell2(372,326+bob,11,7,'rgba(244,114,182,.45)');ell2(444,322+bob,11,7,'rgba(244,114,182,.45)');
+  /* sobrancelhas marcadas */
+  seg2(372,282+bob,398,276+bob,7,'#292524');
+  seg2(418,276+bob,444,282+bob,7,'#292524');
+  /* olhos olhando para cima, descansando */
+  ell2(386,300+bob,11,13,'#ffffff');ell2(430,300+bob,11,13,'#ffffff');
+  circ2(389,296+bob,5,'#111827');circ2(433,296+bob,5,'#111827');
+  circ2(391,294+bob,1.8,'#ffffff');circ2(435,294+bob,1.8,'#ffffff');
+  /* oculos pretos grandes quadrados */
+  c.strokeStyle='#111827';c.lineWidth=7;
+  rr2(366,282+bob,42,40,9);c.stroke();
+  rr2(410,282+bob,42,40,9);c.stroke();
+  seg2(408,292+bob,410,292+bob,7,'#111827');
+  seg2(366,290+bob,352,300+bob,6,'#111827');
+  seg2(452,290+bob,464,298+bob,6,'#111827');
+  /* nariz e sorriso tranquilo */
+  c.strokeStyle=SKIN_D;c.lineWidth=4;c.lineCap='round';
+  c.beginPath();c.moveTo(410,306+bob);c.quadraticCurveTo(418,316+bob,408,320+bob);c.stroke();
+  c.strokeStyle='#7f1d1d';c.lineWidth=4.5;
+  c.beginPath();c.arc(408,322+bob,17,.15*Math.PI,.8*Math.PI);c.stroke();
+  /* braco da frente segurando o coco, tatuagem no braco esquerdo */
+  seg2(452,356+bob,424,394+bob,27,SKIN);
+  c.strokeStyle='rgba(38,26,20,.9)';c.lineWidth=4;
+  c.beginPath();c.moveTo(440,366+bob);c.quadraticCurveTo(452,378+bob,438,388+bob);c.stroke();
+  c.beginPath();c.moveTo(448,362+bob);c.quadraticCurveTo(460,376+bob,446,390+bob);c.stroke();
+  seg2(424,394+bob,398,382+bob,23,SKIN);
+  /* coco verde com canudo ate a boca */
+  circ2(378,378+bob,27,'#65a30d');
+  ell2(368,368+bob,14,9,'#a3e635');
+  ell2(378,356+bob,16,7,'#fef9c3');
+  c.strokeStyle=OUT;c.lineWidth=3;c.beginPath();c.arc(378,378+bob,27,0,Math.PI*2);c.stroke();
+  seg2(384,354+bob,404,330+bob,6,'#f43f5e');
+  /* dedinhos segurando o coco */
+  circ2(398,372+bob,10,SKIN);circ2(402,386+bob,9,SKIN);
+  /* borda da frente da rede por cima das pernas */
+  c.fillStyle='rgba(249,115,22,.92)';c.beginPath();
+  c.moveTo(498,cy+34);c.quadraticCurveTo(598,cy+58,684,cy-2);
+  c.quadraticCurveTo(592,cy+34,504,cy+52);c.closePath();c.fill();
+  c.strokeStyle='rgba(120,53,15,.6)';c.lineWidth=3;c.stroke();
+  c.restore();
+  if(finale){
+   /* trofeu desenhado e estrelinhas da zerada */
+   c.save();c.translate(150,208+Math.sin(t*3)*7);
+   c.fillStyle='#facc15';c.strokeStyle='#a16207';c.lineWidth=4;
+   c.beginPath();c.moveTo(-34,-42);c.lineTo(34,-42);c.quadraticCurveTo(32,8,0,20);
+   c.quadraticCurveTo(-32,8,-34,-42);c.closePath();c.fill();c.stroke();
+   c.beginPath();c.arc(-40,-24,16,Math.PI*.5,Math.PI*1.5);c.stroke();
+   c.beginPath();c.arc(40,-24,16,-Math.PI*.5,Math.PI*.5);c.stroke();
+   c.fillStyle='#eab308';c.fillRect(-7,20,14,22);c.fillRect(-26,42,52,12);
+   ell2(-12,-28,12,7,'rgba(255,255,255,.65)');
+   c.restore();
+   c.fillStyle='#fde047';c.strokeStyle='#a16207';c.lineWidth=2.5;
+   [[820,190],[872,248],[118,300]].forEach(function(st,si){
+    var r=17+Math.sin(t*4+si*2)*3;c.beginPath();
+    for(var k=0;k<10;k++){var aa=-Math.PI/2+k*Math.PI/5,rrad=k%2?r*.45:r;
+     var px=st[0]+Math.cos(aa)*rrad,py=st[1]+Math.sin(aa)*rrad;
+     if(k===0)c.moveTo(px,py);else c.lineTo(px,py);}
+    c.closePath();c.fill();c.stroke();});
+  }
+  c.restore();
+ }
  var bounce=Math.abs(Math.sin(t*5))*16*u;
  if(!victory.finale){
   emoji(BOSS_FACE[lv-1],cx+150*u,gy-90*u+Math.sin(t*3)*6*u,120*u);
@@ -10079,36 +10272,16 @@ function drawVictory(now){
   balloon('Um portal se abriu… hora de voltar para casa! 🏖️',cx,H*.16,Math.min(W*.82,600));
  }else if(scene===2){
   /* praia de casa: rede entre coqueiros, agua de coco, igual ao comeco do Capitulo 1 */
-  emoji('☀️',cx+245*u,gy-275*u,88*u);
-  emoji('🌴',cx-235*u,gy-105*u,168*u);emoji('🌴',cx+235*u,gy-105*u,168*u);
-  c.strokeStyle='#8a5a2b';c.lineWidth=7*u;c.lineCap='round';
-  c.beginPath();c.moveTo(cx-205*u,gy-118*u);c.quadraticCurveTo(cx,gy-28*u+Math.sin(t*2)*7*u,cx+205*u,gy-118*u);c.stroke();
-  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=16*u;
-  c.beginPath();c.moveTo(cx-170*u,gy-104*u);c.quadraticCurveTo(cx,gy-38*u+Math.sin(t*2)*7*u,cx+170*u,gy-104*u);c.stroke();
-  heroAt(cx-28*u,gy-104*u+Math.sin(t*2)*7*u,84*u);
-  emoji('🥥',cx+58*u,gy-96*u+Math.sin(t*2)*7*u,58*u);
-  emoji('🩴',cx+120*u,gy-26*u,52*u);emoji('🏖️',cx-215*u,gy-34*u,66*u);
-  emoji('🎗️',cx+205*u,gy-165*u+Math.sin(t*3)*6*u,44*u);
+  beachRede(false);
   balloon('De volta à praia, na rede entre os coqueiros, tomando água de coco… 🌴🥥',cx,H*.16,Math.min(W*.82,600));
  }else{
   /* encerramento de tudo: sem continua, sem Capitulo 6 */
-  emoji('☀️',cx+245*u,gy-275*u,88*u);
-  emoji('🌴',cx-245*u,gy-100*u,158*u);emoji('🌴',cx+245*u,gy-100*u,158*u);
-  c.strokeStyle='#8a5a2b';c.lineWidth=7*u;c.lineCap='round';
-  c.beginPath();c.moveTo(cx-215*u,gy-112*u);c.quadraticCurveTo(cx,gy-24*u+Math.sin(t*2)*7*u,cx+215*u,gy-112*u);c.stroke();
-  c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=16*u;
-  c.beginPath();c.moveTo(cx-178*u,gy-98*u);c.quadraticCurveTo(cx,gy-34*u+Math.sin(t*2)*7*u,cx+178*u,gy-98*u);c.stroke();
-  heroAt(cx-30*u,gy-100*u+Math.sin(t*2)*7*u,86*u);
-  emoji('🥥',cx+56*u,gy-92*u+Math.sin(t*2)*7*u,58*u);
-  emoji('🏆',cx+150*u,gy-215*u+Math.sin(t*3)*7*u,76*u);
-  emoji('⭐',cx-165*u,gy-225*u-bounce,42*u);
-  for(var i=0;i<40;i++){
-   var sx=((i*137)%Math.max(1,W)),sy=((i*89)%Math.max(1,H*.5));
-   emoji('✦',sx,sy,(10+(i%3)*5)*u);
-  }
-  c.font='900 '+Math.max(20,38*u)+'px "Baloo 2",sans-serif';
-  c.textAlign='center';c.lineWidth=8;c.strokeStyle='rgba(8,20,50,.95)';c.lineJoin='round';
+  beachRede(true);
   var endTxt=translate('Fim — Obrigado por jogar O Guardião!');
+  var endFs=Math.max(16,38*u);
+  c.font='900 '+endFs+'px "Baloo 2",sans-serif';
+  while(endFs>13&&c.measureText(endTxt).width>W*.92){endFs-=2;c.font='900 '+endFs+'px "Baloo 2",sans-serif';}
+  c.textAlign='center';c.lineWidth=Math.max(4,endFs*.2);c.strokeStyle='rgba(8,20,50,.95)';c.lineJoin='round';
   c.strokeText(endTxt,cx,H*.88);c.fillStyle='#ffffff';c.fillText(endTxt,cx,H*.88);
  }
  if(t>=victory.dur){finishVictory();return;}
