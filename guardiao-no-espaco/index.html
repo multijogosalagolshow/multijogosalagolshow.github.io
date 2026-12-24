@@ -372,7 +372,7 @@
     </div>
     <div class="pad" id="padAct">
       <button class="ctl med" id="btnPower" type="button" aria-label="Poder"><span class="ic" id="powerBtnIcon">⚡</span><span class="lb">Poder</span></button>
-      <button class="ctl med" id="btnSandal" type="button" aria-label="Jogar a sandália voadora nos inimigos de longe"><span class="charge" id="sandalCharge"></span><span class="ic">🩴</span><span class="lb" id="sandalLabel">Sandalhada</span></button>
+      <button class="ctl med" id="btnSandal" type="button" aria-label="Jogar o Disco Laser nos inimigos de longe"><span class="charge" id="sandalCharge"></span><span class="ic">💿</span><span class="lb" id="sandalLabel">Disco</span></button>
       <button class="ctl med" id="btnPunch" type="button" aria-label="Soco"><span class="ic">✊</span><span class="lb">Soco</span></button>
       <button class="ctl big" id="btnJump" type="button" aria-label="Pular"><span class="ic">⬆</span><span class="lb">Pular</span></button>
     </div>
@@ -691,7 +691,7 @@ const SANDAL_CD = 6.5;
    Saldo: ⭐ estrelas (player.coins) e 💎 cristais cósmicos (player.stars). */
 const ESPACO_SHOP_KEY = 'guardiaoEspacoLojaV1';
 let espacoShop = { totalEstrelas:0, totalCristais:0, heartLevel:0, ammoLevel:0,
-  sandalFast:false, magnetUnlocked:false, nextStageShield:false };
+  sandalFast:false, discoFast:false, magnetUnlocked:false, nextStageShield:false };
 try {
   const _es = JSON.parse(localStorage.getItem(ESPACO_SHOP_KEY) || 'null');
   if (_es && typeof _es === 'object') Object.assign(espacoShop, _es);
@@ -703,7 +703,8 @@ espacoShop.totalCristais = Math.max(0, espacoShop.totalCristais|0);
 function espacoShopSave() { try { localStorage.setItem(ESPACO_SHOP_KEY, JSON.stringify(espacoShop)); } catch (e) {} }
 window.__espacoShopState = () => espacoShop;
 window.__espacoShopSave = espacoShopSave;
-function espacoSandalCd() { return specialOutfit ? 0 : (espacoShop.sandalFast ? 4.0 : SANDAL_CD); }
+if (espacoShop.sandalFast) espacoShop.discoFast = true; /* migra quem ja tinha a Turbo */
+function espacoSandalCd() { return specialOutfit ? 0 : ((espacoShop.discoFast || espacoShop.sandalFast) ? 4.0 : SANDAL_CD); }
 let sandalBtnKey = '';
 function updateSandalButton(force) {
   const cd = Math.max(0, player.sandalCd || 0);
@@ -714,14 +715,14 @@ function updateSandalButton(force) {
   const btn = $('btnSandal');
   if (cd > 0) {
     btn.classList.add('charging'); btn.classList.remove('ready');
-    $('sandalCharge').style.height = ((1 - cd / (espacoShop.sandalFast ? 4.0 : SANDAL_CD)) * 100).toFixed(1) + '%';
+    $('sandalCharge').style.height = ((1 - cd / ((espacoShop.discoFast || espacoShop.sandalFast) ? 4.0 : SANDAL_CD)) * 100).toFixed(1) + '%';
     $('sandalLabel').textContent = '⏳ ' + cd.toFixed(1).replace('.', ',') + 's';
-    btn.setAttribute('aria-label', 'Sandalhada carregando, faltam ' + Math.ceil(cd) + ' segundos');
+    btn.setAttribute('aria-label', 'Disco Laser carregando, faltam ' + Math.ceil(cd) + ' segundos');
   } else {
     btn.classList.remove('charging');
     $('sandalCharge').style.height = '0%';
-    $('sandalLabel').textContent = 'Sandalhada';
-    btn.setAttribute('aria-label', 'Jogar a sandália voadora nos inimigos de longe');
+    $('sandalLabel').textContent = 'Disco';
+    btn.setAttribute('aria-label', 'Jogar o Disco Laser nos inimigos de longe');
     if (wasCharging && mode === 'playing') {
       btn.classList.remove('ready'); void btn.offsetWidth; btn.classList.add('ready');
       sfx('sandalCatch');   // dinzinho de "sandalhada pronta!"
@@ -2021,12 +2022,12 @@ function pressSandal() {
     /* ainda carregando: avisa (sem repetir o aviso a cada aperto) */
     if (!player.sandalCdToast || time - player.sandalCdToast > 1.1) {
       player.sandalCdToast = time;
-      toast('🩴 Sandalhada carregando… faltam ' +
+      toast('💿 Disco Laser carregando… faltam ' +
         player.sandalCd.toFixed(1).replace('.', ',') + 's', 1100);
     }
     sfx('clang'); return;
   }
-  player.sandalT = 0.32; player.sandalCd = espacoSandalCd(); sfx('sandal');
+  player.throwT = 0.34; player.sandalCd = espacoSandalCd(); sfx('sandal');
   updateSandalButton(true);
   const hb = sandalBox();
   const meleeHit = [];
@@ -2042,7 +2043,7 @@ function pressSandal() {
   }
   if (boss && bossStarted && overlap(hb, bossBox()) && !boss.flying) hitBoss(1, false, 'sandal');
   burst(player.x + player.w / 2 + player.dir * 44, player.y + player.h - 8, '#ffffff', 6, 2.6);
-  throwSandal(meleeHit);   /* e o chinelo azul sai voando, igual ao Guardião da Praia */
+  throwSandal(meleeHit);   /* e o Disco Laser sai girando da mao */
 }
 
 /* ---------- Poder da sandália, igual ao Guardião da Praia ----------
@@ -2098,7 +2099,7 @@ function throwSandal(meleeHit) {
   if (boss && bossStarted && !boss.dead) {   /* na arena, mira no chefão */
     dir = (boss.x + boss.w / 2) < pcx ? -1 : 1; player.dir = dir;
   }
-  const sx = pcx + dir * 36, sy = player.y + player.h - 20;
+  const sx = pcx + dir * 36, sy = player.y + 30; /* sai da mao do astronauta */
   let best = null, bestScore = 1150;
   sandalTargets(meleeHit).forEach(t => {
     const dx = t.cx - pcx, dy = t.cy - sy;
@@ -2130,7 +2131,7 @@ function sandalShotHit(s) {
     if (!e.dead && e.state !== 'squash' && !(s.age < 0.3 && s.ignore && s.ignore.includes(e)) && overlap(box, e)) {
       if (KIND[e.kind].shield) { hitEnemy(e, 1, s.vx > 0 ? 1 : -1); return true; }   /* placa: clang e a sandália volta */
       landed(); hitEnemy(e, 1, s.vx > 0 ? 1 : -1);
-      floater(e.x + e.w / 2, e.y - 18, 'Sandalhada voadora! 🩴💥', '#bae6fd');
+      floater(e.x + e.w / 2, e.y - 18, 'Disco Laser! 💿💥', '#67e8f9');
       return true;
     }
   }
@@ -2173,7 +2174,7 @@ function sandalShotHit(s) {
     const shot = enemyShots[i];
     if (Math.hypot(shot.x - s.x, shot.y - s.y) < 42) {
       burst(shot.x, shot.y, '#7dd3fc', 8, 3.2); burst(shot.x, shot.y, '#ffd93b', 6, 3);
-      floater(shot.x, shot.y - 34, 'Rebateu na sandália! 🩴', '#7dd3fc');
+      floater(shot.x, shot.y - 34, 'Rebateu no Disco Laser! 💿', '#67e8f9');
       enemyShots.splice(i, 1);
       return true;
     }
@@ -2239,39 +2240,36 @@ function drawSandalPath() {
   ctx.closePath();
 }
 function drawSandalFlipFlop(ghostAlpha) {
+  /* Disco Laser do astronauta: anel de luz ciano brilhante com núcleo
+     branco, girando com rastro luminoso, indo e voltando para a mão */
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  if (ghostAlpha !== undefined) {
-    drawSandalPath();
-    ctx.fillStyle = 'rgba(14,165,233,' + Math.min(0.55, ghostAlpha * 1.5) + ')';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(186,230,253,' + (ghostAlpha * 0.85) + ')';
-    ctx.lineWidth = 3; ctx.stroke();
-    return;
-  }
-  const g = ctx.createLinearGradient(0, -26, 0, 26);
-  g.addColorStop(0, '#7dd3fc'); g.addColorStop(0.45, '#0ea5e9');
-  g.addColorStop(0.78, '#2563eb'); g.addColorStop(1, '#1e40af');
-  drawSandalPath(); ctx.fillStyle = g; ctx.fill();
-  ctx.strokeStyle = '#082f49'; ctx.lineWidth = 7; ctx.stroke();
-  ctx.save(); ctx.scale(0.84, 0.8); drawSandalPath();
-  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 3.4; ctx.stroke();
+  const ghost = ghostAlpha !== undefined;
+  const a = ghost ? Math.min(0.6, ghostAlpha * 1.6) : 1;
+  ctx.save();
+  ctx.shadowColor = 'rgba(34,211,238,' + (0.9 * a) + ')';
+  ctx.shadowBlur = ghost ? 6 : 18;
+  ctx.beginPath(); ctx.arc(0, 0, 34, 0, 6.283);
+  ctx.strokeStyle = 'rgba(34,211,238,' + a + ')'; ctx.lineWidth = 11; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 34, 0, 6.283);
+  ctx.strokeStyle = 'rgba(207,250,254,' + (0.95 * a) + ')'; ctx.lineWidth = 4; ctx.stroke();
   ctx.restore();
-  ctx.strokeStyle = 'rgba(8,47,73,.4)'; ctx.lineWidth = 3;
-  [-26, -15].forEach(gx => {
-    ctx.beginPath(); ctx.moveTo(gx, -13);
-    ctx.quadraticCurveTo(gx + 6, 0, gx, 13); ctx.stroke();
-  });
-  [[2, -21], [2, 21]].forEach(side => {
-    ctx.beginPath(); ctx.moveTo(side[0], side[1]);
-    ctx.quadraticCurveTo(18, side[1] * 0.62, 30, 0);
-    ctx.strokeStyle = '#082f49'; ctx.lineWidth = 15; ctx.stroke();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.stroke();
-    ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 3.4; ctx.stroke();
-  });
-  ell(30, 0, 8, 8, '#facc15'); ctx.strokeStyle = '#082f49'; ctx.lineWidth = 3.4;
-  ctx.beginPath(); ctx.ellipse(30, 0, 8, 8, 0, 0, 6.283); ctx.stroke();
-  ell(27, -3, 3, 2, 'rgba(255,255,255,.95)');
-  ell(-8, -14, 15, 5, 'rgba(255,255,255,.55)');
+  ctx.strokeStyle = 'rgba(103,232,249,' + (0.9 * a) + ')'; ctx.lineWidth = 5;
+  for (let i = 0; i < 4; i++) {
+    const ang = i * Math.PI / 2 + 0.4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(ang) * 13, Math.sin(ang) * 13);
+    ctx.lineTo(Math.cos(ang) * 29, Math.sin(ang) * 29);
+    ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, 6.283);
+  ctx.strokeStyle = 'rgba(34,211,238,' + (0.55 * a) + ')'; ctx.lineWidth = 3; ctx.stroke();
+  const core = ctx.createRadialGradient(-4, -4, 1, 0, 0, 14);
+  core.addColorStop(0, 'rgba(255,255,255,' + a + ')');
+  core.addColorStop(0.6, 'rgba(207,250,254,' + a + ')');
+  core.addColorStop(1, 'rgba(34,211,238,' + (0.85 * a) + ')');
+  ctx.beginPath(); ctx.arc(0, 0, 13, 0, 6.283); ctx.fillStyle = core; ctx.fill();
+  ctx.strokeStyle = 'rgba(8,145,178,' + a + ')'; ctx.lineWidth = 2.6; ctx.stroke();
+  ell(-4, -5, 4.5, 2.6, 'rgba(255,255,255,' + (0.95 * a) + ')');
 }
 function drawSandalShots() {
   sandalShots.forEach(s => {
@@ -2285,7 +2283,7 @@ function drawSandalShots() {
       ctx.restore();
     });
     const halo = ctx.createRadialGradient(sx, sy, 4, sx, sy, 38);
-    halo.addColorStop(0, 'rgba(255,244,180,.75)');
+    halo.addColorStop(0, 'rgba(207,250,254,.85)');
     halo.addColorStop(0.55, 'rgba(125,211,252,.38)');
     halo.addColorStop(1, 'rgba(125,211,252,0)');
     ctx.fillStyle = halo;
@@ -2312,7 +2310,7 @@ function pressPower() {
     /* recarga do poder: obriga a variar (soco, sandalhada, pisão), sem spam de longe */
     if (!player.cdToast || time - player.cdToast > 1.1) {
       player.cdToast = time;
-      toast('⏳ Poder recarregando… varia o golpe: soco, sandalhada, pisão!', 1300);
+      toast('⏳ Poder recarregando… varia o golpe: soco, Disco Laser, pisão!', 1300);
     }
     sfx('clang'); return;
   }
@@ -2352,7 +2350,7 @@ function burst(x, y, color, n, sp) {
     particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.4, life: .45 + Math.random() * .4, t: 0, color, r: 2.5 + Math.random() * 4, grav: .16 });
   }
 }
-function floater(x, y, text, color) { floaters.push({ x, y, text, color, t: 0 }); }
+function floater(x, y, text, color) { if (text.indexOf('ponta da estrela furou') >= 0 && floaters.some(f => f.text === text)) return; floaters.push({ x, y, text, color, t: 0 }); }
 
 /* ---------------- Dano e coleta ---------------- */
 function hurtPlayer(fromX) {
@@ -3456,7 +3454,7 @@ function hitBoss(dmg, lasso, source) {
     return;
   }
   if (source === 'power' && boss.powerGuard > 0 && boss.kind !== 'cangaceiro') {
-    bossClang('Ele já conhece esse poder! Chega perto: soco, sandalhada, pisão!');
+    bossClang('Ele já conhece esse poder! Chega perto: soco, Disco Laser, pisão!');
     return;
   }
   /* Espantalho Rei: só perde vida quando o herói acha a bolinha */
@@ -3707,7 +3705,6 @@ function espSetupRound(b) {
   b.state = 'hide'; b.t = 1.6; b.hideP = 0;
   b.x = 8794; b.y = 252 - b.h; b.dir = -1;    // na prateleira, olhando
   if (player.ammo < 6) { player.ammo = 6; updateHUD(); }
-  floater(8860, 150, '🤖 Escondi o robôzinho! Duas trilhas de pegadas!', '#fff');
   tone(784, .14, 'triangle', .16); tone(1046, .18, 'triangle', .16, null, .13);
 }
 function espChooseDoor(di) {
@@ -4532,7 +4529,7 @@ function solStartWarn(b) {
     b.beamX = px;
     if (solPlat && solPlat.state === 'ok') {
       solPlat.state = 'burnWarn'; solPlat.t = b.t + 0.78;
-      floater(solPlat.x + solPlat.w / 2, solPlat.y - 46, '⚠️ A plataforma vai quebrar!', '#fff');
+      floater(solPlat.x + solPlat.w / 2, solPlat.y - 46, '⚠️ A plataforma vai quebrar!', '#ffd93b');
     }
   }
   if (b.next === 'labareda') {
@@ -8565,7 +8562,7 @@ function drawBoss() {
       (b.state === 'warn' ? '⚠️ Desvia!' :
       '🛡️ Acerte os escudos de energia! ' + b.targetsHit + '/' + b.maxHp);
     const lx = 8800 - camX;
-    rr(lx - 168, 104, 336, 46, 14);
+    rr(lx - 195, 104, 390, 46, 14);
     ctx.fillStyle = '#fff7ea'; ctx.fill(); ctx.lineWidth = 3.4; ctx.strokeStyle = '#9a4a12'; ctx.stroke();
     ctx.fillStyle = '#7a2c08';
     ctx.font = '900 23px "Baloo 2", sans-serif';
@@ -10022,6 +10019,9 @@ function drawVictory(now){
   c.save();c.translate(p.x,p.y);c.rotate(p.r);c.fillStyle=p.col;c.fillRect(-5*u,-3*u,10*u,6*u);c.restore();
  });
  function emoji(txt,x,y,size){c.font=size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x,y);}
+ /* heroi de verdade do jogo, de astronauta (outfit:false), no lugar de
+    qualquer emoji de heroi: mesmo centro, tamanho e bounce do emoji */
+ function heroAt(x,y,size){var old=ctx;try{ctx=c;drawHero(x,y+size/2,{dir:1,phase:0,scale:size/128,outfit:false});}finally{ctx=old;}}
  function balloon(text,x,y,maxW){
   c.font='900 '+Math.max(15,24*u)+'px "Baloo 2",sans-serif';
   var words=translate(text).split(' '),lines=[],line='';
@@ -10039,7 +10039,7 @@ function drawVictory(now){
  if(!victory.finale){
   emoji(BOSS_FACE[lv-1],cx+150*u,gy-90*u+Math.sin(t*3)*6*u,120*u);
   emoji('💫',cx+150*u,gy-175*u,44*u);
-  emoji('🦸',cx-150*u,gy-80*u-bounce,110*u);
+  heroAt(cx-150*u,gy-80*u-bounce,110*u);
   emoji('⭐',cx-215*u,gy-165*u-bounce,40*u);
   emoji('🚀',cx,gy-42*u,84*u);
   emoji('✨',cx-52*u,gy-105*u-Math.abs(Math.sin(t*4))*22*u,38*u);
@@ -10055,7 +10055,7 @@ function drawVictory(now){
    var fx=cx+(-300+fi*75)*u,fy=gy-(175+((fi*53)%95))*u+Math.sin(t*5+fi*2)*10*u;
    emoji(fw[fi%fw.length],fx,fy,(44+((fi*29)%34))*u);
   }
-  emoji('🧑‍🚀',cx-190*u,gy-80*u-bounce,110*u);
+  heroAt(cx-190*u,gy-80*u-bounce,110*u);
   balloon('O Imperador do Espaço se apaziguou… e a nave explodiu em fogos no céu! 🎆',cx,H*.16,Math.min(W*.82,600));
  }else if(scene===1){
   /* portal se abre para voltar para casa */
@@ -10068,7 +10068,7 @@ function drawVictory(now){
   emoji('🌍',cx-235*u,gy-265*u,84*u);
   var enter=Math.min(1,Math.max(0,(t-6.2)/3.2));
   var hx2=cx-190*u+enter*300*u;
-  if(enter<.97)emoji('🧑‍🚀',hx2,gy-80*u-Math.abs(Math.sin(t*7))*10*u,(112-enter*36)*u);
+  if(enter<.97)heroAt(hx2,gy-80*u-Math.abs(Math.sin(t*7))*10*u,(112-enter*36)*u);
   balloon('Um portal se abriu… hora de voltar para casa! 🏖️',cx,H*.16,Math.min(W*.82,600));
  }else if(scene===2){
   /* praia de casa: rede entre coqueiros, agua de coco, igual ao comeco do Capitulo 1 */
@@ -10078,7 +10078,7 @@ function drawVictory(now){
   c.beginPath();c.moveTo(cx-205*u,gy-118*u);c.quadraticCurveTo(cx,gy-28*u+Math.sin(t*2)*7*u,cx+205*u,gy-118*u);c.stroke();
   c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=16*u;
   c.beginPath();c.moveTo(cx-170*u,gy-104*u);c.quadraticCurveTo(cx,gy-38*u+Math.sin(t*2)*7*u,cx+170*u,gy-104*u);c.stroke();
-  emoji('😌',cx-28*u,gy-104*u+Math.sin(t*2)*7*u,84*u);
+  heroAt(cx-28*u,gy-104*u+Math.sin(t*2)*7*u,84*u);
   emoji('🥥',cx+58*u,gy-96*u+Math.sin(t*2)*7*u,58*u);
   emoji('🩴',cx+120*u,gy-26*u,52*u);emoji('🏖️',cx-215*u,gy-34*u,66*u);
   emoji('🎗️',cx+205*u,gy-165*u+Math.sin(t*3)*6*u,44*u);
@@ -10091,7 +10091,7 @@ function drawVictory(now){
   c.beginPath();c.moveTo(cx-215*u,gy-112*u);c.quadraticCurveTo(cx,gy-24*u+Math.sin(t*2)*7*u,cx+215*u,gy-112*u);c.stroke();
   c.strokeStyle='rgba(255,255,255,.85)';c.lineWidth=16*u;
   c.beginPath();c.moveTo(cx-178*u,gy-98*u);c.quadraticCurveTo(cx,gy-34*u+Math.sin(t*2)*7*u,cx+178*u,gy-98*u);c.stroke();
-  emoji('😌',cx-30*u,gy-100*u+Math.sin(t*2)*7*u,86*u);
+  heroAt(cx-30*u,gy-100*u+Math.sin(t*2)*7*u,86*u);
   emoji('🥥',cx+56*u,gy-92*u+Math.sin(t*2)*7*u,58*u);
   emoji('🏆',cx+150*u,gy-215*u+Math.sin(t*3)*7*u,76*u);
   emoji('⭐',cx-165*u,gy-225*u-bounce,42*u);
@@ -10145,7 +10145,7 @@ winLevel=function(){
  /* desfecho longo so na 1a conclusao da Fase 12; rejogar mostra a
     despedida curtinha do Gelao e o showFinal nao se repete */
  var finale=(level===12&&!completed.has(11));
- startVictory(level,function(){var go=function(){origWinLevel.apply(self,args);};if(window.__cap5ShopThen)window.__cap5ShopThen(go);else go();},finale);
+ startVictory(level,function(){var go=function(){origWinLevel.apply(self,args);};if(!finale&&window.__cap5ShopThen)window.__cap5ShopThen(go);else go();},finale);
 };
 
 /* ---------- controles remapeaveis ---------- */
@@ -10749,7 +10749,7 @@ var TX={
  hero:['🦸 Herói','🦸 Hero','🦸 Héroe','🦸 Eroe','🦸 Held','🦸 Герой','🦸 英雄','🦸 ヒーロー'],
  locked:['🔒 Derrote para desbloquear','🔒 Defeat to unlock','🔒 Derrota para desbloquear','🔒 Sconfiggi per sbloccare','🔒 Besiege zum Freischalten','🔒 Победи, чтобы открыть','🔒 击败后解锁','🔒 倒して解放'],
  shop:['🚀 Loja do Espaço','🚀 Space Shop','🚀 Tienda del Espacio','🚀 Negozio dello Spazio','🚀 Weltraumladen','🚀 Космический магазин','🚀 太空商店','🚀 宇宙のお店'],
- insufficient:['Saldo insuficiente! Junte mais estrelas ou cristais ⭐','Not enough! Collect more stars or crystals ⭐','¡Saldo insuficiente! Junta más estrellas o cristales ⭐','Saldo insufficiente! Raccogli altre stelle o cristalli ⭐','Nicht genug! Sammle mehr Sterne oder Kristalle ⭐','Не хватает! Собери ещё звёзд или кристаллов ⭐','余额不足！收集更多星星或水晶 ⭐','足りないよ！星やクリスタルを集めよう ⭐'],
+ insufficient:['Saldo insuficiente! Junte mais estrelas ou cristais 🚀','Not enough! Collect more stars or crystals ⭐','¡Saldo insuficiente! Junta más estrellas o cristales ⭐','Saldo insufficiente! Raccogli altre stelle o cristalli ⭐','Nicht genug! Sammle mehr Sterne oder Kristalle ⭐','Не хватает! Собери ещё звёзд или кристаллов ⭐','余额不足！收集更多星星或水晶 ⭐','足りないよ！星やクリスタルを集めよう ⭐'],
  max:['MÁXIMO','MAX','MÁXIMO','MASSIMO','MAX','МАКС','最高','最大'],
  active:['ATIVO','ACTIVE','ACTIVO','ATTIVO','AKTIV','АКТИВНО','已激活','有効'],
  controlsTitle:['⚙️ Controles','⚙️ Controls','⚙️ Controles','⚙️ Controlli','⚙️ Steuerung','⚙️ Управление','⚙️ 操作','⚙️ 操作'],
@@ -10811,7 +10811,7 @@ LEVELS.forEach(function(c,i){ACH.push({id:'boss'+(i+1),icon:BOSS_EMOJI[i],name:c
 ACH.push({id:'flakesPhase',icon:'⭐',name:'Todas as estrelas',desc:'Pegue todas as estrelas de uma fase'});
 ACH.push({id:'heroSuit',icon:'⚡',name:'Virou herói!',desc:'Vista a roupa especial MAG'});
 ACH.push({id:'crystalsAll',icon:'💎',name:'Todos os cristais cósmicos',desc:'Pegue todos os Cristais Cósmicos das 12 fases'});
-ACH.push({id:'punchSandal',icon:'🥊',name:'Só soco e sandalhada',desc:'Chegue ao chefão sem usar o poder'});
+ACH.push({id:'punchSandal',icon:'🥊',name:'Só soco e Disco Laser',desc:'Chegue ao chefão sem usar o poder'});
 ACH.push({id:'bossNoHit',icon:'♥️',name:'Chefão sem perder coração',desc:'Derrote um chefão sem perder coração'});
 ACH.push({id:'finish',icon:'🏆',name:'Zerou o jogo!',desc:'Vença as 12 fases do Capítulo 5 e feche a série!'});
 ACH.push({id:'duels',icon:'🖼️',name:'Colecionador de duelos',desc:'Desbloqueie todos os chefões da galeria'});
@@ -10883,23 +10883,23 @@ var SHOP_ITEMS=[
  {id:'heart',icon:'❤️',name:'Coração Extra Base',desc:'+1 coração na vida máxima base (teto de 6)',cur:'estrelas',cost:80,
   label:function(s){return '❤️ Coração Extra Base (Nível '+s.heartLevel+'/2) — 80 Estrelas';},
   can:function(s){return s.heartLevel<2;},buy:function(s){s.heartLevel++;}},
- {id:'ammo',icon:'⚡',name:'Mochila de Poder',desc:'+2 cargas iniciais do poder da fase',cur:'estrelas',cost:100,
-  label:function(s){return '⚡ Mochila de Poder (Nível '+s.ammoLevel+'/3) — 100 Estrelas';},
+ {id:'ammo',icon:'⚡',name:'Mochila Espacial',desc:'+2 cargas iniciais do poder da fase',cur:'estrelas',cost:100,
+  label:function(s){return '⚡ Mochila Espacial (Nível '+s.ammoLevel+'/3) — 100 Estrelas';},
   can:function(s){return s.ammoLevel<3;},buy:function(s){s.ammoLevel++;}},
- {id:'magnet',icon:'🧲',name:'Ímã de Estrelas',desc:'Puxa as estrelas próximas (raio de 160px)',cur:'estrelas',cost:120,
-  label:function(s){return '🧲 Ímã de Estrelas — 120 Estrelas'+(s.magnetUnlocked?' • '+t('active'):'');},
+ {id:'magnet',icon:'🧲',name:'Ímã Gravitacional',desc:'Puxa as estrelas próximas (raio de 160px)',cur:'estrelas',cost:120,
+  label:function(s){return '🧲 Ímã Gravitacional — 120 Estrelas'+(s.magnetUnlocked?' • '+t('active'):'');},
   can:function(s){return !s.magnetUnlocked;},buy:function(s){s.magnetUnlocked=true;}},
  {id:'shield',icon:'🛡️',name:'Escudo de Energia',desc:'5 segundos de escudo brilhante na próxima fase',cur:'estrelas',cost:50,
   label:function(s){return '🛡️ Escudo de Energia (Próxima Fase) — 50 Estrelas'+(s.nextStageShield?' • '+t('active'):'');},
   can:function(s){return !s.nextStageShield;},buy:function(s){s.nextStageShield=true;}},
- {id:'sandal',icon:'🩴',name:'Sandalhada Turbo',desc:'Recarga da sandália de 6,5s para 4,0s',cur:'cristais',cost:15,
-  label:function(s){return '🩴 Sandalhada Turbo — 15 Cristais'+(s.sandalFast?' • '+t('active'):'');},
-  can:function(s){return !s.sandalFast;},buy:function(s){s.sandalFast=true;}}
+ {id:'sandal',icon:'💿',name:'Disco Laser Turbo',desc:'Recarga do Disco Laser de 6,5s para 4,0s',cur:'cristais',cost:15,
+  label:function(s){return '💿 Disco Laser Turbo — 15 Cristais'+((s.discoFast||s.sandalFast)?' • '+t('active'):'');},
+  can:function(s){return !(s.discoFast||s.sandalFast);},buy:function(s){s.discoFast=true;s.sandalFast=true;}}
 ];
 function renderShop(){
  var s=shopState();
  document.getElementById('shopTitle').textContent=t('shop');
- document.getElementById('shopBalance').textContent='⭐ Estrelas: '+s.totalEstrelas+'  •  💎 Cristais Cósmicos: '+s.totalCristais;
+ document.getElementById('shopBalance').textContent='⭐ Estrelas: '+s.totalEstrelas+'  •  💎 Cristais: '+s.totalCristais;
  var box=document.getElementById('shopItems');box.innerHTML='';
  SHOP_ITEMS.forEach(function(it){
   var b=mkEl('button',null,'cap5-shop-item');b.type='button';
@@ -11312,7 +11312,7 @@ function sincronizarComDocumentos(){
 
 /* ---------- controles J1/J2 ---------- */
 var CTRL_ACTIONS=[['left','Andar para a esquerda'],['right','Andar para a direita'],['up','Andar para cima'],['down','Andar para baixo'],
- ['jump','Pular'],['punch','Soco'],['sandal','Sandalhada'],['power','Poder'],['join','Entrar (J2)'],['pause','Pausa']];
+ ['jump','Pular'],['punch','Soco'],['sandal','Disco Laser'],['power','Poder'],['join','Entrar (J2)'],['pause','Pausa']];
 var DEFAULT_J1={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'Space',punch:'KeyH',sandal:'KeyJ',power:'KeyK',join:'Enter',pause:'KeyP'};
 var DEFAULT_J2={left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',jump:'Numpad0',punch:'Numpad4',sandal:'Numpad5',power:'Numpad6',join:'Enter',pause:'NumpadEnter'};
 var PAD_NAMES=['🎮 A','🎮 B','🎮 X','🎮 Y','🎮 LB','🎮 RB','🎮 LT','🎮 RT','🎮 Select','🎮 Start','🎮 L3','🎮 R3','🎮 ↑','🎮 ↓','🎮 ←','🎮 →','🎮 Home'];
@@ -11430,7 +11430,7 @@ function makeP2(x,y){
 function joinP2(x,y){
  p2=makeP2(x,y);duoJoined=true;duoOut=0;duoCanReturnNext=false;
  unlockOutfit('p2');updateJ2Hud();
- toast('🧢 Jogador 2 entrou! Setas andam, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder',3200);
+ toast('🧢 Jogador 2 entrou! Setas andam, Num0 pula, Num4 soco, Num5 Disco Laser, Num6 poder',3200);
  try{sfx('power');}catch(e){}
 }
 function updateJ2Hud(){
@@ -11800,7 +11800,7 @@ stageEl.appendChild(introEl);
 var CAPS=[
  ['🌀 O Guardião saiu do portal da Neve e caiu na Lua, de astronauta, olhando a Terra bem longe, com a nave caída do lado!','🌀 The Guardian came out of the Snow portal and landed on the Moon, in his astronaut suit, looking at Earth far away, with the fallen ship beside him!','🌀 ¡El Guardián salió del portal de la Nieve y cayó en la Luna, de astronauta, mirando la Tierra muy lejos, con la nave caída al lado!','🌀 Il Guardiano uscì dal portale della Neve e cadde sulla Luna, da astronauta, guardando la Terra lontana, con la nave caduta accanto!','🌀 Der Wächter kam aus dem Schneeportal und landete auf dem Mond, im Astronautenanzug, die Erde weit weg, das abgestürzte Schiff daneben!','🌀 Страж вышел из снежного портала и упал на Луну в скафандре, глядя на далёкую Землю, а рядом — упавший корабль!','🌀 守护者从雪地传送门出来，落在月球上，穿着宇航服望着远方的地球，旁边是坠落的飞船！','🌀 ガーディアンは雪のポータルから出て月に落ちた。宇宙服で遠くの地球を見つめ、そばには落ちた宇宙船！'],
  ['😡 Mas os alienígenas e robôs estavam agitados e violentos!','😡 But the aliens and robots were restless and violent!','😡 ¡Pero los alienígenas y robots estaban agitados y violentos!','😡 Ma alieni e robot erano agitati e violenti!','😡 Doch Aliens und Roboter waren aufgeregt und gewalttätig!','😡 Но инопланетяне и роботы были взволнованы и агрессивны!','😡 但外星人和机器人躁动又凶暴！','😡 でも宇宙人とロボットが騒いで暴れている！'],
- ['🧑‍🚀 Ele colocou o capacete, pegou a sandália…','🧑‍🚀 He put on his helmet, picked up his flip-flop…','🧑‍🚀 Se puso el casco, agarró la sandalia…','🧑‍🚀 Mise il casco, prese il sandalo…','🧑‍🚀 Er setzte den Helm auf, nahm die Sandale…','🧑‍🚀 Он надел шлем, взял сандалию…','🧑‍🚀 他戴上头盔，拿起凉鞋……','🧑‍🚀 ヘルメットをかぶり、サンダルを手に取った…'],
+ ['Ele colocou o capacete, pegou o Disco Laser…','He put on his helmet, picked up his flip-flop…','Se puso el casco, agarró la sandalia…','Mise il casco, prese il sandalo…','Er setzte den Helm auf, nahm die Sandale…','Он надел шлем, взял сандалию…','他戴上头盔，拿起凉鞋……','ヘルメットをかぶり、サンダルを手に取った…'],
  ['🚀 “O espaço precisa de um guardião!”','🚀 “Space needs a guardian!”','🚀 “¡El espacio necesita un guardián!”','🚀 “Lo spazio ha bisogno di un guardiano!”','🚀 „Der Weltraum braucht einen Wächter!“','🚀 «Космосу нужен страж!»','🚀 “太空需要一位守护者！”','🚀 「宇宙にはガーディアンが必要だ！」'],
  ['🚀 “O espaço precisa de um guardião!”','🚀 “Space needs a guardian!”','🚀 “¡El espacio necesita un guardián!”','🚀 “Lo spazio ha bisogno di un guardiano!”','🚀 „Der Weltraum braucht einen Wächter!“','🚀 «Космосу нужен страж!»','🚀 “太空需要一位守护者！”','🚀 「宇宙にはガーディアンが必要だ！」']];
 var intro={active:false,t0:0,raf:0,audioOn:false,finished:true,hidden:[]};
@@ -11825,6 +11825,9 @@ function drawIntro(now){
  g.fillStyle='rgba(90,100,130,.55)';
  [[.18,.88,.07],[.55,.93,.09],[.84,.87,.06]].forEach(function(cr){g.beginPath();g.ellipse(W*cr[0],H*cr[1],W*cr[2],H*cr[2]*.28,0,0,6.283);g.fill();});
  function emoji(txt,x,y,size){g.font=size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,x,y);}
+ /* heroi de verdade do jogo, de astronauta (outfit:false), no lugar de
+    qualquer emoji de heroi: mesmo centro, tamanho e animacao do emoji */
+ function heroAt(x,y,size){var old=ctx;try{ctx=g;drawHero(x,y+size/2,{dir:1,phase:0,scale:size/128,outfit:false});}finally{ctx=old;}}
  function portal(px,py,scale){
   for(var ring=0;ring<4;ring++){
    g.strokeStyle=['#38bdf8','#a78bfa','#f472b6','#facc15'][ring];g.lineWidth=(9-ring)*u*scale;
@@ -11843,38 +11846,37 @@ function drawIntro(now){
   g.save();g.translate(W*.78,gy-38*u);g.rotate(.42);emoji('🛸',0,0,124*u);g.restore();
   emoji('💨',W*.78+72*u,gy-96*u+Math.sin(t*4)*6*u,46*u);
   var hx=W*.24+ease*W*.22,hy=gy-250*u+ease*162*u-(fall>=1?bounce:0);
-  emoji('🧑‍🚀',hx,hy,128*u);
-  emoji('👀',hx+64*u,hy-52*u,42*u);
-  emoji('🩴',hx+58*u,gy-22*u,50*u);
+  heroAt(hx,hy,128*u);
+  emoji('💿',hx+58*u,gy-22*u,50*u);
  }else if(scene===1){
   /* aliens, robos e bichos agitados */
   emoji('👽',W*.18,gy-62*u+Math.sin(t*9)*14*u,98*u);emoji('💢',W*.18,gy-140*u,44*u);
   emoji('🤖',W*.82,gy-66*u+Math.cos(t*8)*12*u,104*u);emoji('💢',W*.82,gy-148*u,44*u);
   emoji('🛸',W*.66,gy-190*u+Math.sin(t*7)*10*u,88*u);emoji('💢',W*.66,gy-255*u,40*u);
-  emoji('🧑‍🚀',W*.42,gy-88*u-bounce,124*u);emoji('😟',W*.42,gy-190*u,50*u);
+  heroAt(W*.42,gy-88*u-bounce,124*u);
  }else if(scene===2){
   /* ajeita capacete/mochila, sandalia fica */
   var swap=Math.min(1,(t%3)/1.8);
-  emoji('🧑‍🚀',W*.42,gy-92*u,136*u);
+  heroAt(W*.42,gy-92*u,136*u);
   /* capacete de vidro desce e encaixa na cabeca */
-  var hxx=W*.42-118*u+swap*118*u,hyy=gy-150*u-(1-swap)*85*u;
-  g.save();g.beginPath();g.arc(hxx,hyy,62*u,0,6.283);
+  var hxx=W*.42-118*u+swap*118*u,hyy=gy-123*u-(1-swap)*85*u;
+  g.save();g.beginPath();g.arc(hxx,hyy,40*u,0,6.283);
   g.fillStyle='rgba(160,225,255,.20)';g.fill();
   g.lineWidth=6*u;g.strokeStyle='rgba(190,240,255,.95)';g.stroke();
-  g.beginPath();g.arc(hxx-22*u,hyy-26*u,20*u,3.4,5.2);g.lineWidth=7*u;g.strokeStyle='rgba(255,255,255,.85)';g.stroke();g.restore();
-  if(swap>=1)emoji('✨',W*.42,gy-205*u,42*u);
+  g.beginPath();g.arc(hxx-14*u,hyy-17*u,13*u,3.4,5.2);g.lineWidth=7*u;g.strokeStyle='rgba(255,255,255,.85)';g.stroke();g.restore();
+  if(swap>=1)emoji('✨',W*.42,gy-182*u,42*u);
   /* sandalia sai do chao e vai para a mao dele */
-  emoji('🩴',W*.42+150*u-swap*72*u,gy-22*u-swap*88*u,62*u);
+  emoji('💿',W*.42+150*u-swap*72*u,gy-22*u-swap*88*u,62*u);
   emoji('⭐',W*.42+150*u,gy-40*u,40*u);
   emoji('🪐',W*.84,gy-260*u,84*u);
  }else if(scene===3){
   emoji('👽',W*.15,gy-55*u+Math.sin(t*8)*10*u,82*u);
   emoji('🤖',W*.86,gy-60*u+Math.cos(t*7)*10*u,90*u);
   emoji('🛸',W*.72,gy-200*u,82*u);
-  emoji('🧑‍🚀',W*.46,gy-98*u-bounce,148*u);
+  heroAt(W*.46,gy-98*u-bounce,148*u);
   emoji('🩴',W*.46+72*u,gy-26*u,58*u);
  }else{
-  emoji('🧑‍🚀',W/2-130*u,gy-98*u-bounce,144*u);
+  heroAt(W/2-130*u,gy-98*u-bounce,144*u);
   emoji('🩴',W/2-58*u,gy-26*u,58*u);
   emoji('👽',W/2+150*u,gy-66*u,102*u);emoji('🪐',W/2+262*u,gy-215*u,104*u);
   emoji('🚀',W/2+40*u,gy-285*u+Math.sin(t*2.4)*8*u,72*u);
