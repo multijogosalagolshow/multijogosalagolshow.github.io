@@ -638,7 +638,7 @@ const KIND = {
   bode:       { w:84, h:78, beh:'charger', hp:2 },
   bezerro:    { w:84, h:76, beh:'charger', hp:1 },
   vacaBranca: { w:88, h:80, beh:'charger', hp:2 },   /* vaca branca: 2 golpes */
-  vacaMarrom: { w:92, h:84, beh:'charger', hp:3 },   /* vaca marrom: 3 golpes */
+  vacaMarrom: { w:92, h:84, beh:'charger', hp:2 },   /* vaca marrom: forte, 2 golpes (regra do Alair) */
   galo:       { w:72, h:82, beh:'charger', hp:2 },   /* colorido: vem para cima bicando */
   /* Tatu-bola comum FECHADO e blindado (upgrade do tatu que já existia
      no chão da Serra, sem duplicar e sem mexer no chefão Tatu-Bola
@@ -660,7 +660,7 @@ const KIND = {
   morcego:    { w:68, h:48, beh:'fly',     hp:1 },
   corujaMini: { w:68, h:56, beh:'fly',     hp:2, shot:'pena' },
   nota:       { w:60, h:72, beh:'fly',     hp:1 },
-  chama:      { w:64, h:76, beh:'fly',     hp:1 },
+  chama:      { w:64, h:76, beh:'fly',     hp:1, shot:'fogo' },  /* cospe fogo com aviso; perto, rasante */
   queroquero: { w:68, h:48, beh:'fly',     hp:1 },
   andorinha:  { w:64, h:44, beh:'fly',     hp:1 },
   gaviao:     { w:76, h:50, beh:'fly',     hp:2 },
@@ -681,7 +681,7 @@ const KIND = {
   solzinho:   { w:60, h:60, beh:'shooter', hp:1, shot:'fogo' },
 };
 /* inimiguinho de plataforma de cada fase, combinando com o lugar */
-const PLAT_KIND = ['cacto','cobra','galinhaMilho','caranguejo','espiga','pedraViva',
+const PLAT_KIND = ['cacto','cacto','galinhaMilho','caranguejo','espiga','pedraViva',  /* Rio Seco: perch é cacto, não mais cobra (veneno repetido) */
                    'pintinho','cobra','corujinha','caracol','sanfoninha','solzinho'];
 
 
@@ -1090,18 +1090,57 @@ function buildLevel(idx) {
   pickups.push({ x: 7960, y: GROUND_Y - 52, kind: 'power', taken: false, ph: 0 });
   pickups.push({ x: 4700, y: GROUND_Y - 52, kind: 'heart', taken: false, ph: 1 });
 
+  /* Melhorias de inimigos (?v=inimigos1), sem inimigo novo e sem juntar
+     desafios: trocas 1-por-1 nos slots já existentes (total igual,
+     contagem da roupa especial recalculada abaixo como sempre).
+     Fase 3 Feira: galinha do ovo de 3350 vira pintinho do milho, na
+     mesma plataforma dela. Fase 5 Festa: espantalho de 5150 (palha
+     igual à do balão) vira galo já existente, no chão; a plataforma
+     dele fica livre para o herói. Fase 8 Cangaço: urubu de 5150 vira
+     corvo já existente. Fase 10 Chuva: andorinha de 7520 vira garça
+     já existente. */
+  const slotKind = (x, kind) => { const s = enemySlots.find(s => s.x === x); if (s) s.kind = kind; };
+  if (idx === 2) slotKind(3350, 'pintinho');
+  if (idx === 7) slotKind(5150, 'corvo');
+  if (idx === 9) slotKind(7520, 'garca');
+
   /* Inimigos bem separados: um desafio de cada vez, nas posições
      reais já calculadas para as plataformas dos voadores */
-  enemySlots.forEach(s => addEnemy(s.kind, s.x, shooterPlats[s.x] || null));
+  enemySlots.forEach(s => {
+    /* Fase 1 Caatinga: 1 urubu (o de 3350) vira cobra já existente, em
+       cima da plataforma que já existia antes dele (x=3120, y=300):
+       quem joga coisa fica em plataforma, longe dos calangos do chão. */
+    if (idx === 0 && s.x === 3350) {
+      const plat = flyerPlats.find(pl => pl.x === 3120);
+      if (plat) { addEnemy('cobra', plat.x + plat.w / 2 - 36, plat); return; }
+    }
+    /* Fase 5 Festa: galo no chão, onde ficava o espantalho de 5150 */
+    if (idx === 4 && s.x === 5150) { addEnemy('galo', s.x, null); return; }
+    addEnemy(s.kind, s.x, shooterPlats[s.x] || null);
+  });
   /* Bagre só na água do açude */
   if (c.water) pits.forEach(p => addEnemy('bagre', p.x + p.w / 2 - 31));
   /* Voador próprio da fase, circulando com aviso antes do rasante */
   extraFlyerXs.forEach(x => addEnemy(c.fly, x));
+  /* Vão final vazio antes da arena: Fase 9 Noite ganha 1 morcego já
+     existente e Fase 11 Forró ganha 1 nota musical já existente, os
+     dois em x=8000 (depois do último inimigo de 7520, antes do portão
+     de 8360, com respiro dos dois lados). Entram antes do total abaixo,
+     então contam para a roupa especial como todos os outros. */
+  if (idx === 8) addEnemy('morcego', 8000);
+  if (idx === 10) addEnemy('nota', 8000);
   /* Bichinhos pequenos que jogam poder com aviso, nas duas plataformas
      de bichinho da fase (cacto, caranguejinho do açude etc.), como já
      era. As plataformas dos voadores ficam livres para o herói subir,
      e animal de 4 patas e o tatu blindado ficam sempre no chão. */
-  const platKinds = idx === 10 ? ['sanfoninha', 'dancarino'] : [PLAT_KIND[idx]];
+  /* Fase 6 Serra: a 2ª pedra viva (5450, colada no tatu blindado de
+     5150) vira cacto já existente, respiro no meio de tanto forte.
+     Fase 7 Vaquejada: o 2º pintinho (4200) vira galinha já existente,
+     variando a investida repetitiva do gado com ovo de plataforma. */
+  const platKinds = idx === 10 ? ['sanfoninha', 'dancarino']
+    : idx === 5 ? ['pedraViva', 'cacto']
+    : idx === 6 ? ['pintinho', 'galinha']
+    : [PLAT_KIND[idx]];
   perchPlats.forEach((s, ti) => {
     const ex = s.x + s.w / 2 - 36;
     if (enemies.some(e => !e.plat && KIND[e.kind].beh !== 'fly' && Math.abs(e.x - ex) < 300)) return;
@@ -2298,7 +2337,7 @@ function shieldClang(e, dir) {
 }
 function stompEnemy(e) {
   /* pisão igual ao Guardião da Praia: achata, tonto com estrelinhas, some.
-     Quem tem mais vida (vaca branca 2, vaca marrom 3) só perde 1 por pisão:
+     Quem tem mais vida (vacas, bode, galo: 2) só perde 1 por pisão:
      pisca, achata, fica tonto com estrelinhas e continua na luta. */
   if (e.dead || e.state === 'squash' || e.state === 'knockDead') return;
   /* tatu blindado: pisão nenhum mata nem fura o casco fechado — nem o
@@ -2809,7 +2848,15 @@ function updateEnemies(dt) {
       const arcShot = whiteEgg || e.kind === 'dancarino';
       e.dir = arcShot && e.state === 'warn' && e.eggTargetX != null
         ? (e.eggTargetX >= cx ? 1 : -1) : facePlayer;
-      if (adist < 520 && e.state === 'patrol') {
+      /* Desafios separados: atirador de plataforma segura o tiro
+         enquanto o herói está lutando com um vizinho colado (outro
+         inimigo vivo a menos de 260px dele) e o atirador ainda está
+         longe (mais de 280px). Chegando perto do atirador, ele avisa
+         e atira normal, um desafio de cada vez. */
+      const busyNeighbor = e.plat && adist > 280 && enemies.some(o =>
+        o !== e && !o.dead && o.state !== 'squash' && o.state !== 'knockDead' &&
+        Math.abs(px - (o.x + o.w / 2)) < 260);
+      if (adist < 520 && e.state === 'patrol' && !busyNeighbor) {
         e.state = 'warn'; e.t = 0.65; sfx('warn');
         if (arcShot) {
           /* Regra de todas as fases: galo/galinha branca joga ovo. O alvo é
@@ -2842,12 +2889,27 @@ function updateEnemies(dt) {
       else { e.dir = e.x < e.baseX - 90 ? 1 : (e.x > e.baseX + 90 ? -1 : e.dir); e.x += e.dir * 0.8; }
     }
     else if (d.beh === 'hop') {
+      /* Sapo avisa antes de pular: agacha tremendo com o ! do warn
+         por 0,45s, virado para o herói, e só então pula. Sem pulo
+         surpresa em cima do herói (vale no Açude e na Chuva). */
       const floorY = e.plat ? e.plat.y : GROUND_Y;
-      e.vy += 0.7; e.y += e.vy;
-      if (e.y >= floorY - e.h) {
-        e.y = floorY - e.h; e.vy = 0;
-        if (e.t <= 0) { e.vy = -10.5; e.dir = adist < 460 ? facePlayer : e.dir; e.t = 0.75 + hash(e.x + time) * 0.5; if (adist < 460) sfx('jump'); }
-      } else e.x += e.dir * 2.6;
+      if (e.state === 'warn') {
+        e.y = floorY - e.h; e.vy = 0; e.dir = facePlayer;
+        if (e.t <= 0) {
+          e.state = 'patrol'; e.vy = -10.5;
+          e.t = 0.75 + hash(e.x + time) * 0.5;
+          if (adist < 460) sfx('jump');
+        }
+      } else {
+        e.vy += 0.7; e.y += e.vy;
+        if (e.y >= floorY - e.h) {
+          e.y = floorY - e.h; e.vy = 0;
+          if (e.t <= 0) {
+            e.state = 'warn'; e.t = 0.45; e.dir = facePlayer;
+            if (adist < 520) sfx('warn');
+          }
+        } else e.x += e.dir * 2.6;
+      }
     }
     else if (d.beh === 'water') {
       /* bagre nadando DENTRO da água funda do açude (superfície em GROUND_Y+6):
