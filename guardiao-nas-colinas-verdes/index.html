@@ -1656,7 +1656,7 @@ function buildLevel() {
     { kind: "stoneArmadillo", x: 1880, y: 460, min: 1760, max: 2000, dir: -1, speed: 0.30 }, /* tatu de pedra: só morre no combo de 3 socos */
     { kind: "parrot", x: 2480, y: 140, min: 2360, max: 2600, dir: -1, speed: 1.85 },
     { kind: "monkey", x: 3298, y: 292, min: 3298, max: 3298, dir: -1, speed: 0 },
-    { kind: "stoneArmadillo", x: 3550, y: 460, min: 3460, max: 3640, dir: -1, speed: 0.30 },
+    { kind: "stoneArmadillo", x: 3680, y: 460, min: 3580, max: 3780, dir: -1, speed: 0.30 }, /* afastado do macaquinho da plataforma */
     { kind: "lizard", x: 4150, y: 428, min: 4070, max: 4230, dir: 1,  speed: 0.72 },
     /* checkpoint e respiro de blocos antes do próximo desafio */
     { kind: "beetle", x: 5100, y: 460, min: 5010, max: 5190, dir: 1,  speed: 0.52 },
@@ -1779,7 +1779,7 @@ function buildLevel2() {
   var enemies = [
     { kind: "bat", x: 520,  y: 315, min: 420,  max: 660,  dir: 1,  speed: 1.5 },
     { kind: "bat", x: 2050, y: 310, min: 1940, max: 2220, dir: -1, speed: 1.6 },
-    { kind: "bat", x: 3250, y: 315, min: 3140, max: 3400, dir: 1,  speed: 1.6 },
+    { kind: "spider", x: 3250, y: 300, anchorY: 108, baseLen: 192, amp: 62 }, /* aranhinha pendurada no teto da caverna */
     { kind: "bat", x: 4350, y: 310, min: 4240, max: 4520, dir: -1, speed: 1.7 },
     { kind: "stoneArmadillo", x: 5580, y: 460, min: 5510, max: 5650, dir: -1, speed: 0.5 }, /* tatu de pedra da caverna */
     { kind: "bat", x: 5820, y: 315, min: 5710, max: 5980, dir: 1,  speed: 1.7 },
@@ -1787,8 +1787,13 @@ function buildLevel2() {
   ].map(function (e, idx) {
     e.alive = true; e.phase = Math.random() * 6; e.low = false; e.hp = 1;
     e.lastPunchId = 0; e.lastSandalId = 0; e.hintAt = 0;
-    e.baseY = e.y; e.attackCd = idx === 0 ? 3.0 : 1.3 + idx * 0.55; /* folguinha na entrada da fase */
+    e.baseY = e.y; e.homeX = e.x; e.homeY = e.y;
+    e.state = "idle"; e.t = 0; e.dir = e.dir || -1; e.speed = e.speed || 0;
+    e.min = e.min == null ? e.x : e.min;
+    e.max = e.max == null ? e.x : e.max;
+    e.attackCd = idx === 0 ? 3.0 : 1.3 + idx * 0.55; /* folguinha na entrada da fase */
     e.windup = 0; e.windupTotal = 0.78; e.gasTimer = 0;
+    e.mouth = 0; e.fromX = e.x; e.fromY = e.y; e.toX = e.x; e.toY = e.y;
     return e;
   });
 
@@ -1930,11 +1935,13 @@ function buildLevel3() {
     { kind: "stoneArmadillo", x: 5250, y: 428, min: 5150, max: 5370, dir: -1, speed: 0.5 },
     { kind: "frog",      x: 5780, y: 428, min: 5780, max: 5780, dir: -1, speed: 0 },
     { kind: "stoneArmadillo", x: 6750, y: 460, min: 6650, max: 6870, dir: -1, speed: 0.5 },
+    { kind: "crab",      x: 4080, y: 460, min: 4000, max: 4160, dir: -1, speed: 0.95 }, /* caranguejo na beira, antes da subida */
     { kind: "dragonfly", x: 7120, y: 238, min: 7000, max: 7260, dir: 1,  speed: 1.9 }
   ].map(function (e, idx) {
     e.alive = true; e.phase = Math.random() * 6; e.low = false; e.hp = 1;
     e.lastPunchId = 0; e.lastSandalId = 0; e.hintAt = 0;
-    e.baseY = e.y;
+    e.baseY = e.y; e.homeX = e.x; e.homeY = e.y;
+    e.state = "idle"; e.t = 0; e.fromX = e.x; e.fromY = e.y; e.toX = e.x; e.toY = e.y;
     e.attackCd = idx === 0 ? 2.6 : 1.4 + idx * 0.4; /* folguinha na entrada */
     e.windup = 0; e.windupTotal = 0.7; e.gasTimer = 0;
     return e;
@@ -2421,6 +2428,7 @@ function buildLevel7() {
     { kind: "caterpillar", x: 1980, y: 460, min: 1880, max: 2080, dir: -1, speed: 0.55 },
     { kind: "egg",         x: 2225, y: 300 },
     { kind: "beetleFly",   x: 3380, y: 300, min: 3260, max: 3520, dir: 1, speed: 1.5 },
+    { kind: "monkey",      x: 4350, y: 420, min: 4350, max: 4350, dir: -1, speed: 0 }, /* macaquinho no galho do vão do meio */
     { kind: "wasp",        x: 4780, y: 298, min: 4660, max: 4900, dir: -1, speed: 1.9 },
     { kind: "spider",      x: 5120, y: 300, anchorY: 108, baseLen: 192, amp: 62 },
     { kind: "caterpillar", x: 6130, y: 332, min: 6080, max: 6180, dir: -1, speed: 0.55 }, /* em cima da folha: cospe seda de cima, passagem por baixo livre */
@@ -2528,6 +2536,7 @@ function buildLevel8() {
     { kind: "hawk",    x: 1720, y: 240 },
     { kind: "vulture", x: 2580, y: 215 },
     { kind: "hawk",    x: 3920, y: 260 },
+    { kind: "parrot",  x: 4700, y: 235 }, /* papagaio com frutinha no vão do meio */
     { kind: "vulture", x: 5480, y: 210 },
     { kind: "hawk",    x: 6320, y: 245 },
     { kind: "vulture", x: 7380, y: 220 }
@@ -2773,7 +2782,7 @@ function buildLevel10() {
     { kind: "stoneArmadillo", x: 3350, y: 460, min: 3260, max: 3440, dir: -1, speed: 0.5 },
     { kind: "bee",     x: 3900, y: 292, min: 3790, max: 4010, dir: -1, speed: 1.4 },
     { kind: "ladybug", x: 4850, y: 460, min: 4700, max: 5000, dir: -1, speed: 1.6 },
-    { kind: "plant",   x: 5280, y: 460 },
+    { kind: "caterpillar", x: 5525, y: 380, min: 5480, max: 5570, dir: -1, speed: 0.55 }, /* lagarta em cima da cerca viva */
     { kind: "bee",     x: 6050, y: 292, min: 5940, max: 6160, dir: -1, speed: 1.45 },
     { kind: "stoneArmadillo", x: 6500, y: 460, min: 6410, max: 6590, dir: -1, speed: 0.5 },
     { kind: "plant",   x: 6830, y: 460 },
@@ -2887,6 +2896,7 @@ function buildLevel11() {
   ].map(function (a) { a.hintAt = 0; return a; });
 
   var enemies = [
+    { kind: "ghost",  x: 1050, y: 292 }, /* fantasma no começo vazio da masmorra */
     { kind: "mole",   x: 1650, y: 460 },
     { kind: "zombie", x: 2050, y: 460, min: 1930, max: 2170, dir: -1, speed: 0.85 },
     { kind: "stoneArmadillo", x: 2900, y: 460, min: 2820, max: 2980, dir: -1, speed: 0.5 },
@@ -2901,7 +2911,7 @@ function buildLevel11() {
     e.alive = true; e.phase = Math.random() * 6; e.low = e.kind === "mole"; e.hp = 1;
     e.lastPunchId = 0; e.lastSandalId = 0; e.hintAt = 0;
     e.baseY = e.y; e.homeX = e.x; e.homeY = e.y;
-    e.state = e.kind === "mole" ? "hidden" : "idle";
+    e.state = e.kind === "mole" ? "hidden" : (e.kind === "ghost" ? "hover" : "idle");
     e.t = 0; e.dir = e.dir || -1; e.speed = e.speed || 0;
     e.min = e.min == null ? e.x : e.min;
     e.max = e.max == null ? e.x : e.max;
@@ -4536,7 +4546,7 @@ function hitEnemy(e, strongHit, label, punchStep) {
     e.hp--;
     sfx("stomp");
     burst(e.x, e.y - 52, ["#ffd93b", "#fff3b0"], 14, 3.2, 0.14, ["star"]);
-    floater(e.x, e.y - 92, e.kind === "armor" ? "Armadura dura! Mais um golpe, ou joga ✨ Luz nela!" : "Caranguejão duro! Mais um golpe, ou um 👊 Soco Forte!", "#ffe45e");
+    floater(e.x, e.y - 92, e.kind === "armor" ? "Armadura dura! Mais um golpe, ou joga ✨ Luz nela!" : e.kind === "soldier" ? "Soldado duro! Mais um golpe, herói! 🛡️" : e.kind === "zombie" ? "Morto-vivo duro! Mais um golpe, herói! 🧟" : e.kind === "ladybug" ? "Joaninha dura! Mais um golpe, herói! 🐞" : e.kind === "beetleFly" ? "Besouro duro! Mais um golpe, herói! 🪲" : "Caranguejão duro! Mais um golpe, ou um 👊 Soco Forte!", "#ffe45e");
     e.comboHoldT = Math.max(e.comboHoldT || 0, 0.85); e.windup = 0; e.attackCd = Math.max(e.attackCd || 0, 1.0);
     e.dir = e.x < player.x ? -1 : 1;
     return;
@@ -4556,11 +4566,12 @@ function stompEnemy(e, label) {
   burst(cx, top + 8, ["#fde047", "#fff7cc", "#ffffff"], 14, 3.6, 0.12, ["star", "circle"]);
   burst(cx, box.y + box.h - 4, ["#e7e5e4", "#d9f99d"], 9, 2.6, 0.2, ["circle"]);
   if (isShieldEnemy(e)) { shieldRicochet(e, cx, top + 10); return; } /* tatu blindado: pisão nunca mata, nem o do super — só combo de 3 socos */ /* pisão normal quica no casco: não mata, não fura, não tira coração */
-  if (!specialSuit && (e.kind === "wasp" || e.kind === "bee" || e.kind === "crab" || e.kind === "bigcrab" || e.kind === "mole")) {
+  if (!specialSuit && (e.kind === "wasp" || e.kind === "bee" || e.kind === "crab" || e.kind === "bigcrab" || e.kind === "mole" || e.kind === "soldier")) {
     /* garra/ferrão/garronas: pisar fura e tira coração (super mata) */
     hurtPlayer(e.x, e.kind === "wasp" ? "🐝 Ai! O ferrão da vespa furou! Não pisa nela, herói!"
       : e.kind === "bee" ? "🐝 Ai! O ferrão da abelhinha furou! Não pisa nela, herói!"
       : e.kind === "mole" ? "🦡 Ai! As garronas da toupeira furaram! Não pisa nela, herói!"
+      : e.kind === "soldier" ? "🛡️ Ai! A lança do soldado furou! Não pisa nele, herói!"
       : "🦀 Ai! A garra do caranguejo beliscou! Não pisa nele, herói!");
     player.vy = -9; player.onGround = false;
     return;
@@ -5433,7 +5444,8 @@ function shotHitPlayer(s) {
     }
   } else if (s.kind === "fruit") {
     burst(s.x, s.y, ["#fb923c", "#f43f5e", "#fde68a"], 20, 3.6, 0.2, ["circle", "star"]);
-    if (hurtPlayer(s.x, "Ai, herói! O papagaio largou uma frutinha bem na sua cabeça! 🦜")) {
+    if (hurtPlayer(s.x, "Ai, herói! O papagaio largou uma frutinha bem na sua cabeça! 🦜",
+        currentLevel === 8 ? { noKnock: true } : null)) {
       player.dizzyTimer = 2.2;
     }
   } else {
@@ -8583,11 +8595,11 @@ function updateRiver(dt) {
    baixo demais só devolve para cima, sem perder coração. */
 function skyBirdHit(e, kind) {
   e.alive = false;
-  sfx(e.kind === "hawk" ? "hawk" : "vulture");
+  sfx(e.kind === "hawk" ? "hawk" : (e.kind === "parrot" ? "squawk" : "vulture"));
   burst(e.x, e.y, ["#ffffff", "#fde68a", "#fda4af", "#bae6fd"], 24, 3.9, 0.12, ["star", "circle"]);
   floater(e.x, e.y - 58, kind === "sandal"
-    ? (e.kind === "hawk" ? "🩴 Sandalhada no gavião! Boa, herói!" : "🩴 Sandalhada no urubu! Boa, herói!")
-    : (e.kind === "hawk" ? "🍎 Acertou o gavião! Boa, herói!" : "🍎 Acertou o urubu! Boa, herói!"), "#ffffff");
+    ? (e.kind === "hawk" ? "🩴 Sandalhada no gavião! Boa, herói!" : e.kind === "parrot" ? "🩴 Sandalhada no papagaio! Boa, herói!" : "🩴 Sandalhada no urubu! Boa, herói!")
+    : (e.kind === "hawk" ? "🍎 Acertou o gavião! Boa, herói!" : e.kind === "parrot" ? "🍎 Acertou o papagaio! Boa, herói!" : "🍎 Acertou o urubu! Boa, herói!"), "#ffffff");
 }
 function updateSky(dt) {
   var f = dt * 60;
@@ -8820,14 +8832,46 @@ function updateSky(dt) {
     if (eb.alive && (eb.state === "warn" || eb.state === "swoop")) birdBusy = true;
   }
   for (i = 0; i < enemyShots.length; i++) {
-    if (enemyShots[i].kind === "feather") birdBusy = true;
+    if (enemyShots[i].kind === "feather" || enemyShots[i].kind === "fruit") birdBusy = true;
   }
   for (i = 0; i < level.birds.length; i++) {
     var e = level.birds[i];
     if (!e.alive || e.state === "gone") continue;
     e.phase += dt * 10;
     e.attackCd = Math.max(0, e.attackCd - dt);
-    if (e.kind === "hawk") {
+    if (e.kind === "parrot") {
+      /* papagaio voando no vão do meio: paira, avisa com grasnido
+         e larga a frutinha mirando onde o herói está (sem perseguir) */
+      if (e.state === "idle" || e.state === "cool") {
+        e.x = e.homeX + Math.sin(timeSec * 0.9 + e.phase) * 70;
+        e.y = e.homeY + Math.sin(timeSec * 2.6 + e.phase) * 24;
+        e.dir = pcx < e.x ? -1 : 1;
+        if (e.state === "cool") {
+          e.t -= dt;
+          if (e.t <= 0) e.state = "idle";
+        } else if (!birdBusy && e.attackCd <= 0 && pcx > e.homeX - 640 && pcx < e.homeX + 200) {
+          e.state = "warn"; e.t = 0.85; birdBusy = true;
+          sfx("squawk");
+          floater(e.x + 170, topSafeWorldY(148), "🦜 O papagaio vai largar a frutinha! Olha o aviso, herói!", "#fda4af");
+        }
+        if (pcx > e.homeX + 780) e.state = "gone";
+      } else if (e.state === "warn") {
+        e.dir = pcx < e.x ? -1 : 1;
+        e.x += Math.sin(timeSec * 30 + e.phase) * 0.55 * f;
+        e.t -= dt;
+        if (e.t <= 0) {
+          e.state = "cool"; e.t = 3.0; e.attackCd = 3.0;
+          var fdx = pcx - e.x, fdy = pcy - e.y;
+          var flen = Math.max(1, Math.sqrt(fdx * fdx + fdy * fdy));
+          enemyShots.push({ kind: "fruit", x: e.x + e.dir * 30, y: e.y + 18,
+            vx: fdx / flen * 3.3, vy: fdy / flen * 3.3, rot: 0, t: 0 });
+          sfx("squawk"); sfx("whistle");
+          floater(e.x, e.y - 54, "Frutinha do papagaio! 🦜", "#fda4af");
+        }
+      } else if (e.state === "return") {
+        e.state = "cool"; e.t = 2.6; e.attackCd = 2.6;
+      }
+    } else if (e.kind === "hawk") {
       if (e.state === "idle") {
         e.x = e.homeX + Math.sin(timeSec * 0.9 + e.phase) * 46;
         e.y = e.homeY + Math.sin(timeSec * 2.1 + e.phase) * 20;
@@ -8924,6 +8968,7 @@ function updateSky(dt) {
       if (cdx * cdx + cdy * cdy < 56 * 56) {
         if (hurtPlayer(e.x, e.kind === "hawk"
             ? "Ai, herói! Bateu no gavião! 🍎 Fruta nele!"
+            : e.kind === "parrot" ? "Ai, herói! Bateu no papagaio! 🍎 Fruta nele!"
             : "Ai, herói! Bateu no urubu girador! 🍎 Fruta nele!", { noKnock: true })) {
           player.dizzyTimer = Math.max(player.dizzyTimer, 1.1);
         }
@@ -9409,6 +9454,13 @@ function updateMountain(dt) {
       sfx("stomp"); sfx("ant");
       burst(a.x, a.y - 32, ["#fdba74", "#ffd93b", "#ffffff"], 22, 3.8, 0.16, ["star", "circle"]);
       floater(a.x, a.y - 96, "💫 Pisão do super! Boa, herói! 🐜", "#ffe45e");
+    } else if (a.alive && player.vy > 1.5 && Math.abs(pcx - a.x) < 52 &&
+               (player.y + player.h) - (a.y - 62) < 34 &&
+               (player.y + player.h) - (a.y - 62) > -20) {
+      /* mandíbula fura no pisão: tira coração e quica, não mata ela */
+      hurtPlayer(a.x, "🐜 Ai! A mandíbula da formiga furou! Não pisa nela, herói!", { noKnock: true });
+      player.vy = -9; player.onGround = false; player.doubleUsed = false;
+      a.attackCd = Math.max(a.attackCd, 2.4);
     } else if (a.alive && Math.abs(pcx - a.x) < 52 &&
                Math.abs((player.y + player.h) - a.y) < 62) {
       if (hurtPlayer(a.x, "Ai, herói! A formiga beliscou com as mandíbulas! 🐜", { noKnock: true })) {
@@ -11378,12 +11430,51 @@ function update(dt) {
       if (e.x > e.max) { e.x = e.max; e.dir = -1; }
       e.y = e.baseY + Math.sin(timeSec * 2.6 + e.phase * 0.35) * 26;
     } else if (e.kind === "dragonfly") {
-      /* libélula voando em zigue-zague, sem cuspir nada */
-      e.x += e.dir * e.speed * f;
-      if (e.x < e.min) { e.x = e.min; e.dir = 1; }
-      if (e.x > e.max) { e.x = e.max; e.dir = -1; }
-      e.y = e.baseY + Math.sin(timeSec * 3.4 + e.phase) * 40 +
-        Math.sin(timeSec * 8.2 + e.phase * 2) * 9;
+      /* libélula em zigue-zague: treme de aviso e avança uma vez,
+         depois volta para o cantinho dela (um desafio de cada vez) */
+      if (!e.state || e.state === "idle" || e.state === "patrol") {
+        e.state = "patrol";
+        e.x += e.dir * e.speed * f;
+        if (e.x < e.min) { e.x = e.min; e.dir = 1; }
+        if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+        e.y = e.baseY + Math.sin(timeSec * 3.4 + e.phase) * 40 +
+          Math.sin(timeSec * 8.2 + e.phase * 2) * 9;
+        var dfBusy = enemyShots.length > 0;
+        for (var dfj = 0; dfj < level.enemies.length; dfj++) {
+          var dfe = level.enemies[dfj];
+          if (dfe !== e && dfe.alive && (dfe.windup > 0 ||
+              dfe.state === "warn" || dfe.state === "dash")) dfBusy = true;
+        }
+        if (!dfBusy && e.attackCd <= 0 && distE > 170 && distE < 460 &&
+            Math.abs(player.y + player.h / 2 - e.y) < 220 && player.invincible < 0.4) {
+          e.state = "warn"; e.t = 0.65;
+          floater(e.x, e.y - 58, "A libélula vai avançar! Desvia, herói!", "#bae6fd");
+          sfx("whistle");
+        }
+      } else if (e.state === "warn") {
+        e.dir = pcxE < e.x ? -1 : 1;
+        e.x += Math.sin(timeSec * 36 + e.phase) * 0.5 * f;
+        e.t -= dt;
+        if (e.t <= 0) {
+          e.state = "dash"; e.t = 0;
+          e.fromX = e.x; e.fromY = e.y;
+          e.toX = pcxE + (pcxE < e.x ? -130 : 130);
+          e.toY = player.y + player.h / 2;
+        }
+      } else if (e.state === "dash") {
+        e.t += dt / 0.85;
+        var dfdt = Math.min(e.t, 1);
+        e.x = lerp(e.fromX, e.toX, dfdt);
+        e.y = lerp(e.fromY, e.toY, Math.sin(dfdt * Math.PI * 0.5));
+        e.dir = e.toX < e.fromX ? -1 : 1;
+        if (e.t >= 1) { e.state = "return"; e.t = 0; e.fromX = e.x; e.fromY = e.y; }
+      } else if (e.state === "return") {
+        e.t += dt / 1.1;
+        var dfrt = Math.min(e.t, 1);
+        e.x = lerp(e.fromX, clamp(e.homeX || e.x, e.min, e.max), dfrt);
+        e.y = lerp(e.fromY, e.baseY, dfrt) - Math.sin(dfrt * Math.PI) * 46;
+        if (e.t >= 1) { e.state = "patrol"; e.attackCd = 3.4 + Math.random(); }
+      }
     } else if (e.kind === "frog") {
       /* sapo quietinho na pedra, virado para o herói, bochechas
          enchendo no aviso da bolha */
@@ -11545,12 +11636,52 @@ function update(dt) {
         if (e.t >= 1) { e.state = "patrol"; e.attackCd = 3.4 + Math.random(); }
       }
     } else if (e.kind === "wasp") {
-      /* vespa em zigue-zague rapidinho entre as folhas */
-      e.x += e.dir * e.speed * f;
-      if (e.x < e.min) { e.x = e.min; e.dir = 1; }
-      if (e.x > e.max) { e.x = e.max; e.dir = -1; }
-      e.y = e.baseY + Math.sin(timeSec * 5.2 + e.phase) * 44 +
-        Math.sin(timeSec * 11 + e.phase * 2) * 8;
+      /* vespa em zigue-zague: treme de aviso e avança com o ferrão,
+         depois volta (um desafio de cada vez, sem juntar com outro) */
+      if (!e.state || e.state === "idle" || e.state === "patrol") {
+        e.state = "patrol";
+        e.x += e.dir * e.speed * f;
+        if (e.x < e.min) { e.x = e.min; e.dir = 1; }
+        if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+        e.y = e.baseY + Math.sin(timeSec * 5.2 + e.phase) * 44 +
+          Math.sin(timeSec * 11 + e.phase * 2) * 8;
+        var waspBusy = enemyShots.length > 0;
+        for (var wj = 0; wj < level.enemies.length; wj++) {
+          var we = level.enemies[wj];
+          if (we !== e && we.alive && (we.windup > 0 || we.__evoWarn > 0 ||
+              we.state === "warn" || we.state === "dash")) waspBusy = true;
+        }
+        if (!waspBusy && e.attackCd <= 0 && distE > 170 && distE < 460 &&
+            Math.abs(player.y + player.h / 2 - e.y) < 220 && player.invincible < 0.4) {
+          e.state = "warn"; e.t = 0.75;
+          floater(e.x, e.y - 58, "🐝 Zumbido da vespa! Ela vai avançar com o ferrão!", "#fde047");
+          sfx("bee");
+        }
+      } else if (e.state === "warn") {
+        e.dir = pcxE < e.x ? -1 : 1;
+        e.x += Math.sin(timeSec * 38 + e.phase) * 0.6 * f;
+        e.t -= dt;
+        if (e.t <= 0) {
+          e.state = "dash"; e.t = 0;
+          e.fromX = e.x; e.fromY = e.y;
+          e.toX = pcxE + (pcxE < e.x ? -135 : 135);
+          e.toY = player.y + player.h / 2;
+          sfx("bee");
+        }
+      } else if (e.state === "dash") {
+        e.t += dt / 0.88;
+        var wdt = Math.min(e.t, 1);
+        e.x = lerp(e.fromX, e.toX, wdt);
+        e.y = lerp(e.fromY, e.toY, Math.sin(wdt * Math.PI * 0.5));
+        e.dir = e.toX < e.fromX ? -1 : 1;
+        if (e.t >= 1) { e.state = "return"; e.t = 0; e.fromX = e.x; e.fromY = e.y; }
+      } else if (e.state === "return") {
+        e.t += dt / 1.1;
+        var wrt = Math.min(e.t, 1);
+        e.x = lerp(e.fromX, clamp(e.homeX || e.x, e.min, e.max), wrt);
+        e.y = lerp(e.fromY, e.baseY, wrt) - Math.sin(wrt * Math.PI) * 44;
+        if (e.t >= 1) { e.state = "patrol"; e.attackCd = 3.5 + Math.random(); }
+      }
     } else if (e.kind === "caterpillar") {
       /* lagarta no galho: anda devagarinho e cospe fio de seda */
       e.dir = pcxE < e.x ? -1 : 1;
@@ -11593,6 +11724,8 @@ function update(dt) {
               (bbe.state === "warn" || bbe.state === "dash")) beeBusy = true;
           if (bbe !== e && bbe.alive && bbe.kind === "plant" &&
               (bbe.state === "warn" || bbe.state === "snap")) beeBusy = true;
+          if (bbe !== e && bbe.alive && bbe.kind === "caterpillar" &&
+              bbe.windup > 0) beeBusy = true;
         }
         for (var bjk = 0; bjk < enemyShots.length; bjk++) {
           if (enemyShots[bjk].kind === "honey" || enemyShots[bjk].kind === "pollen") beeBusy = true;
@@ -11830,6 +11963,50 @@ function update(dt) {
           }
         }
       }
+    } else if (e.kind === "lizard") {
+      /* lagartinho rasteiro: para, treme de aviso e dá o bote */
+      if (!e.state || e.state === "idle" || e.state === "patrol") {
+        e.state = "patrol";
+        if (e.windup <= 0 && e.gasTimer <= 0) {
+          e.x += e.dir * e.speed * f;
+          if (e.x < e.min) { e.x = e.min; e.dir = 1; }
+          if (e.x > e.max) { e.x = e.max; e.dir = -1; }
+        }
+        var lizBusy = enemyShots.length > 0;
+        for (var lj = 0; lj < level.enemies.length; lj++) {
+          var le = level.enemies[lj];
+          if (le !== e && le.alive && (le.windup > 0 ||
+              le.state === "warn" || le.state === "dash")) lizBusy = true;
+        }
+        if (!lizBusy && e.attackCd <= 0 && distE > 150 && distE < 420 &&
+            Math.abs(player.y + player.h - e.y) < 150 && player.invincible < 0.4) {
+          e.state = "warn"; e.t = 0.7;
+          e.dir = pcxE < e.x ? -1 : 1;
+          floater(e.x, e.y - 66, "🦎 O lagartinho vai dar o bote! Desvia, herói!", "#bbf7d0");
+          sfx("whistle");
+        }
+      } else if (e.state === "warn") {
+        e.dir = pcxE < e.x ? -1 : 1;
+        e.x += Math.sin(timeSec * 34 + e.phase) * 0.4 * f;
+        e.t -= dt;
+        if (e.t <= 0) {
+          e.state = "dash"; e.t = 0;
+          e.fromX = e.x;
+          e.toX = clamp(pcxE + (pcxE < e.x ? -120 : 120), e.min - 150, e.max + 150);
+        }
+      } else if (e.state === "dash") {
+        e.t += dt / 0.6;
+        var ldt = Math.min(e.t, 1);
+        e.x = lerp(e.fromX, e.toX, ldt);
+        e.dir = e.toX < e.fromX ? -1 : 1;
+        if (e.t >= 1) { e.state = "recover"; e.t = 0.8; }
+      } else if (e.state === "recover") {
+        e.t -= dt;
+        if (e.t <= 0) {
+          e.state = "patrol"; e.attackCd = 3.2 + Math.random() * 0.9;
+          e.min = Math.min(e.min, e.x - 60); e.max = Math.max(e.max, e.x + 60);
+        }
+      }
     } else if (e.kind === "monkey") {
       e.dir = pcxE < e.x ? -1 : 1;
     } else if (e.windup <= 0 && e.gasTimer <= 0) {
@@ -11858,7 +12035,13 @@ function update(dt) {
       ((pcxE > 860 && pcxE < 1580) || (pcxE > 5960 && pcxE < 6780) ||
        (currentLevel === 2 && ((pcxE > 920 && pcxE < 1580) || (pcxE > 4840 && pcxE < 5500))) ||
        (currentLevel === 3 && pcxE > 2500 && pcxE < 3380));
-    var canAttack = !otherWindup && !onBigBridge && (
+    var beeDashing = false;
+    for (var bdj = 0; bdj < level.enemies.length; bdj++) {
+      var bde = level.enemies[bdj];
+      if (bde !== e && bde.alive && (bde.kind === "bee" || bde.kind === "wasp") &&
+          (bde.state === "warn" || bde.state === "dash")) beeDashing = true;
+    }
+    var canAttack = !otherWindup && !onBigBridge && !beeDashing && (
       ((e.kind === "crab" || e.kind === "bigcrab") && distE < 480 && Math.abs(player.y - e.y) < 230) ||
       (e.kind === "monkey" && distE < 460) ||
       (e.kind === "parrot" && distE < 430 && player.y > e.y + 60) ||
@@ -21021,6 +21204,7 @@ function renderCanopy() {
     else if (e.kind === "beetleFly") drawBeetleFly(e);
     else if (e.kind === "caterpillar") drawCaterpillar(e);
     else if (e.kind === "wasp") drawWasp(e);
+    else if (e.kind === "monkey") drawMonkey(e);
     else if (e.kind === "egg") drawEgg(e);
     endSquash(e, sqC);
   }
@@ -22039,11 +22223,18 @@ function renderSky() {
     if (Math.sin(timeSec * 14 + i) > 0.2) drawSparkle(c.x - cameraX + 18, c.y - 18, 8, "#fda4af");
   }
   for (i = 0; i < level.birds.length; i++) {
-    if (level.birds[i].alive && level.birds[i].state !== "gone") drawSkyBird(level.birds[i]);
+    if (level.birds[i].alive && level.birds[i].state !== "gone") {
+      if (level.birds[i].kind === "parrot") drawParrot(level.birds[i]);
+      else drawSkyBird(level.birds[i]);
+    }
   }
-  /* penas grandes do urubu */
+  /* penas grandes do urubu e frutinha do papagaio */
   for (i = 0; i < enemyShots.length; i++) {
     var s = enemyShots[i];
+    if (s.kind === "fruit") {
+      drawAppleShape(s.x - cameraX, s.y, 0.95, s.rot);
+      continue;
+    }
     ctx.save();
     ctx.translate(s.x - cameraX, s.y);
     ctx.rotate(s.rot + Math.PI / 2 + Math.sin(s.t * 9) * 0.3);
@@ -23677,6 +23868,7 @@ function renderGarden() {
       }
     }
     else if (e.kind === "bee") drawBee(e);
+    else if (e.kind === "caterpillar") drawCaterpillar(e);
     else if (e.kind === "ladybug") drawLadybug(e);
     else if (e.kind === "stoneArmadillo") drawStoneArmadillo(e);
     endSquash(e, sqG);
@@ -24659,6 +24851,7 @@ function renderDungeon() {
     if (!e.alive) continue;
     var sqD = beginSquash(e);
     if (e.kind === "mole") drawMole(e);
+    else if (e.kind === "ghost") drawGhost(e);
     else if (e.kind === "zombie") drawZombie(e);
     else if (e.kind === "stoneArmadillo") drawStoneArmadillo(e);
     endSquash(e, sqD);
@@ -26230,6 +26423,7 @@ function renderFalls() {
     var sqF = beginSquash(e);
     if (e.kind === "frog") drawFrogEnemy(e);
     else if (e.kind === "dragonfly") drawDragonfly(e);
+    else if (e.kind === "crab") drawCrab(e);
     else if (e.kind === "stoneArmadillo") drawStoneArmadillo(e);
     endSquash(e, sqF);
   }
@@ -26306,6 +26500,7 @@ function renderCave() {
     if (!level.enemies[i].alive) continue;
     var sqV = beginSquash(level.enemies[i]);
     if (level.enemies[i].kind === "stoneArmadillo") drawStoneArmadillo(level.enemies[i]);
+    else if (level.enemies[i].kind === "spider") drawSpiderHang(level.enemies[i]);
     else drawBatEnemy(level.enemies[i]);
     endSquash(level.enemies[i], sqV);
   }
