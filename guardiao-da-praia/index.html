@@ -733,6 +733,8 @@ var specialSuit=false,suitLevels={},enemiesTotal=0,enemiesDown=0,suitShowT=0;
    loja abre antes da tela de vitória; CONTINUAR mostra a
    vitória/ranking de sempre. A chave entra no save do perfil. */
 var SHOP_KEY='guardiaoPraiaLojaPermV1';
+var SHOP_SHIELD_COST=25;
+var SHOP_POWER_COSTS=[3,6,9];
 var SHOP_LANGS=['pt','en','es','it','de','ru','zh','ja'];
 var SHOP_TX={
  title:['🏖️ Loja do Guardião','🏖️ Guardian Shop','🏖️ Tienda del Guardián','🏖️ Negozio del Guardiano','🏖️ Shop des Wächters','🏖️ Магазин Стража','🏖️ 守护者商店','🏖️ ガーディアンショップ'],
@@ -803,11 +805,11 @@ function renderShop(){
  magnetBtn.disabled=shopPerm.magnetUnlocked;
  var shieldBtn=document.getElementById('shopShieldBtn');
  shieldBtn.innerHTML=shopItemHTML(shopPerm.nextStageShield?shopT('shieldReady'):shopT('shield'),shopT('shieldDesc'),
-  shopPerm.nextStageShield?shopT('shieldReady'):'40 🐚');
+  shopPerm.nextStageShield?shopT('shieldReady'):SHOP_SHIELD_COST+' 🐚');
  shieldBtn.disabled=shopPerm.nextStageShield;
  var powerBtn=document.getElementById('shopPowerBtn');
  powerBtn.innerHTML=shopItemHTML(shopT('power')+' — '+shopT('level')+' '+shopPerm.powerLevel+'/3',shopT('powerDesc'),
-  shopPerm.powerLevel>=3?shopT('max'):'3 ⭐');
+  shopPerm.powerLevel>=3?shopT('max'):SHOP_POWER_COSTS[shopPerm.powerLevel]+' ⭐');
  powerBtn.disabled=shopPerm.powerLevel>=3;
  document.getElementById('shopContinueBtn').textContent=shopT('continue');
 }
@@ -824,12 +826,13 @@ function buyShopItem(kind){
   shopPerm.totalShells-=90;shopPerm.magnetUnlocked=true;
  }else if(kind==='shield'){
   if(shopPerm.nextStageShield)return false;
-  if(shopPerm.totalShells<40){shopInsufficient();return false;}
-  shopPerm.totalShells-=40;shopPerm.nextStageShield=true;
+  if(shopPerm.totalShells<SHOP_SHIELD_COST){shopInsufficient();return false;}
+  shopPerm.totalShells-=SHOP_SHIELD_COST;shopPerm.nextStageShield=true;
  }else if(kind==='power'){
   if(shopPerm.powerLevel>=3)return false;
-  if(shopPerm.totalStars<3){shopInsufficient();return false;}
-  shopPerm.totalStars-=3;shopPerm.powerLevel++;
+  var powerCost=SHOP_POWER_COSTS[shopPerm.powerLevel];
+  if(shopPerm.totalStars<powerCost){shopInsufficient();return false;}
+  shopPerm.totalStars-=powerCost;shopPerm.powerLevel++;
  }else return false;
  saveShopPerm();sfx('checkpoint');renderShop();updateHUD();
  return true;
