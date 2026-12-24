@@ -44,12 +44,9 @@
   #hearts.six { font-size: 15px; letter-spacing: -1px; padding-left: 9px; padding-right: 7px; }
   #hearts .on { color: #ff4d6d; text-shadow: 0 0 6px rgba(255,77,109,.8), 0 2px 0 rgba(0,0,0,.3); }
   #hearts .off { color: rgba(255,255,255,.28); }
-  .coin-icon {
-    width: 19px; height: 19px; border-radius: 50%; flex: none; display: grid; place-items: center;
-    background: radial-gradient(circle at 35% 30%, #fff3b0, #ffc61a 55%, #e08a00);
-    color: #9a5b00; font-size: 12px; box-shadow: 0 0 8px rgba(255,198,26,.8);
-  }
-  .star-icon { color: #ffd93b; font-size: 19px; text-shadow: 0 0 8px rgba(255,217,59,.9), 0 2px 0 rgba(0,0,0,.3); }
+  .coin-icon { flex: none; display: grid; place-items: center; font-size: 19px; line-height: 1;
+    filter: drop-shadow(0 0 5px rgba(255,170,20,.9)); }
+  .star-icon { font-size: 19px; line-height: 1; filter: drop-shadow(0 0 5px rgba(255,105,180,.9)); }
   #powerChip { position: absolute; top: 52px; left: 0; font-size: 14px; line-height: 1.25; padding: 2px 8px; background: rgba(255,198,26,.92); color: #713f00; border-color: rgba(255,255,255,.8); text-shadow: none; }
   #powerChip.special { background: linear-gradient(180deg, #1d7fd1, #0b4f9e); color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); box-shadow: 0 0 12px rgba(76,201,240,.85); }
   #enemyChip { position: absolute; top: 86px; left: 0; font-size: 14px; line-height: 1.25; padding: 2px 8px; background: rgba(62,32,8,.72); }
@@ -78,7 +75,7 @@
   #toast {
     position: absolute; top: calc(max(10px, env(safe-area-inset-top)) + 54px); left: 50%;
     transform: translateX(-50%); z-index: 11; pointer-events: none;
-    background: rgba(62, 32, 8, .62); color: #fff; border: 2px solid rgba(255,255,255,.5);
+    background: rgba(15,23,42,.85); color: #fff; border: 2px solid #f5c542;
     font-family: "Baloo 2", sans-serif; font-weight: 800; font-size: 17px;
     padding: 6px 18px; border-radius: 999px; opacity: 0; transition: opacity .3s; white-space: nowrap;
     max-width: 92vw; text-overflow: ellipsis; overflow: hidden;
@@ -96,7 +93,7 @@
   .pad { position: absolute; display: flex; gap: 14px; align-items: flex-end;
     bottom: calc(66px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
   #padMove { left: max(16px, env(safe-area-inset-left)); }
-  #padAct { right: max(16px, env(safe-area-inset-right)); display: grid; grid-template-columns: repeat(2, auto); gap: 10px; }
+  #padAct { right: calc(max(16px, env(safe-area-inset-right)) + 8px); /* 8px p/ esquerda: borda do Sandalhada sem encostar na tela */ display: grid; grid-template-columns: repeat(2, auto); gap: 10px; }
   .ctl {
     pointer-events: auto; touch-action: none; border: 3px solid rgba(255,255,255,.75);
     background: rgba(62, 32, 8, .5); color: #fff; backdrop-filter: blur(3px);
@@ -444,8 +441,8 @@
 
   <div id="hud" class="hidden">
     <div class="hud-pill" id="hearts" aria-label="Corações"></div>
-    <div class="hud-pill"><span class="coin-icon">●</span><span id="coinCount">0</span></div>
-    <div class="hud-pill"><span class="star-icon">★</span><span id="starCount">0</span></div>
+    <div class="hud-pill" title="Cajus Dourados"><span class="coin-icon">🥭</span><span id="coinCount">0</span></div>
+    <div class="hud-pill" title="Flores de Mandacaru"><span class="star-icon">🌺</span><span id="starCount">0</span></div>
     <div class="hud-pill" id="powerChip"><span id="powerIcon">🍎</span><span id="powerCount">0</span></div>
     <div class="hud-pill" id="enemyChip" aria-label="Inimigos derrotados"><span>👹</span><span id="enemyCount">0/0</span></div>
     <div class="spacer"></div>
@@ -478,7 +475,7 @@
   <div id="menu">
     <h1>O Guardião<br><span class="gold chapter">Capítulo 3: Sertão</span></h1>
     <div class="choose">Escolha a fase:</div>
-    <div class="combo-hint">🥊 Combo de soco: Z (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!</div>
+    <div class="combo-hint">🥊 Combo de soco: H (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!</div>
     <div id="levelGrid"></div>
     <button class="menu-rank-btn" id="menuRankBtn" type="button">🏆 Ranking</button>
   </div>
@@ -718,6 +715,11 @@ let lastPhaseRank = null;     // resultado do Top 10 da última vitória
 let rankViewOpen = false;     // visão 🏆 Ranking aberta a partir do menu
 let menuRankLevel = 0;        // fase mostrada na visão de ranking do menu
 let soundOn = true;
+/* Loja do Sertão (módulo CAP3_ETAPA1 sincroniza estes valores) */
+let shopHeartLevel = 0, shopAmmoLevel = 0, shopSandalFast = false, shopMagnet = false;
+function shopStartHearts() { return Math.min(6, 3 + shopHeartLevel); }
+function shopStartAmmo() { return Math.min(10, 4 + 2 * shopAmmoLevel); }
+function sandalRecharge() { return specialOutfit ? 0 : (shopSandalFast ? 4.0 : SANDAL_COOLDOWN); }
 
 const player = {
   x: 120, y: GROUND_Y - 64, w: 32, h: 64,   // mesma caixa do herói das Colinas vx: 0, vy: 0, dir: 1,
@@ -1132,8 +1134,8 @@ function buildLevel(idx) {
 
   /* Jogador */
   Object.assign(player, {
-    x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: 3, maxHearts: 3,
-    coins: 0, stars: 0, ammo: 4, invuln: 0, punchT: 0, punchStep: 0, punchNext: 0, punchDur: 0.22,
+    x: 120, y: GROUND_Y - player.h, vx: 0, vy: 0, dir: 1, hearts: shopStartHearts(), maxHearts: shopStartHearts(),
+    coins: 0, stars: 0, ammo: shopStartAmmo(), invuln: 0, punchT: 0, punchStep: 0, punchNext: 0, punchDur: 0.22,
     punchBuf: 0, punchComboUntil: -1, sandalT: 0, sandalCd: 0, throwT: 0, powerCd: 0,
     hurtT: 0, stompT: 0, dead: false, lastSafeX: 120,
     flyT: FLY_MAX, flying: false, gliding: false, flewAir: false,
@@ -1153,7 +1155,8 @@ function buildLevel(idx) {
    roupa especial continua vestida. Só zera ao recomeçar a fase do zero
    ou entrar em outra fase. */
 function heartCapacity() {
-  return 3 + (allCoinsBonus ? 1 : 0) + (extraHeartBonus ? 1 : 0) + (specialOutfit ? 1 : 0);
+  return Math.min(6, 3 + shopHeartLevel + (allCoinsBonus ? 1 : 0) +
+    (extraHeartBonus ? 1 : 0) + (specialOutfit ? 1 : 0));
 }
 
 /* Derrotou um inimigo da fase: conta para a roupa especial. Quando o
@@ -1221,7 +1224,7 @@ function awardAllCoinsBonus(x, y) {
   burst(x, y, '#ffd93b', 22, 4);
   burst(x, y, '#ff6b8a', 14, 3.2);
   sfx('heart');
-  toast('🪙 Todas as moedas! Agora são ' + player.maxHearts + ' corações ' +
+  toast('🥭 Todos os Cajus Dourados! Agora são ' + player.maxHearts + ' corações ' +
     heartIcons(player.maxHearts), 3400);
   updateHUD();
 }
@@ -1328,8 +1331,8 @@ function showOverlay(html, panelClass) {
   $('panel').scrollTop = 0;
 }
 function statsHTML() {
-  return '<div class="stats"><div class="stat">🪙 ' + player.coins + '</div>' +
-         '<div class="stat">★ ' + player.stars + '</div>' +
+  return '<div class="stats"><div class="stat">🥭 ' + player.coins + '</div>' +
+         '<div class="stat">🌺 ' + player.stars + '</div>' +
          '<div class="stat">♥ ' + Math.max(0, player.hearts) + '</div></div>';
 }
 function levelScore() { return player.coins * 10 + player.stars * 100 + Math.max(0, player.hearts) * 50 + 500; }
@@ -1444,7 +1447,7 @@ function phaseRankingHTML(list, highlightId) {
   let h = '<div class="phase-rank-table" role="table" aria-label="Ranking Top 10 da fase">' +
     '<div class="phase-rank-row phase-rank-head" role="row">' +
     '<span>Pos.</span><span>Nome</span><span style="text-align:right">Pontos</span>' +
-    '<span style="text-align:center">★/🪙</span><span style="text-align:center">Data</span></div>';
+    '<span style="text-align:center">🌺/🥭</span><span style="text-align:center">Data</span></div>';
   for (let i = 0; i < 10; i++) {
     const r = list[i];
     if (!r) {
@@ -1459,7 +1462,7 @@ function phaseRankingHTML(list, highlightId) {
         '<span class="pr-pos">' + (medals[i] ? medals[i] + ' ' : '') + (i + 1) + 'º</span>' +
         '<span class="pr-name">' + escapeRankHTML(r.name) + '</span>' +
         '<span class="pr-score">' + r.score.toLocaleString('pt-BR') + '</span>' +
-        '<span class="pr-collect">★' + r.stars + ' 🪙' + r.coins + '</span>' +
+        '<span class="pr-collect">🌺' + r.stars + ' 🥭' + r.coins + '</span>' +
         '<span class="pr-date" title="' + escapeRankHTML(r.date) + '">' + formatRankDate(r.date) + '</span></div>';
     }
   }
@@ -1614,7 +1617,7 @@ function respawnRetry() {
   $('overlay').classList.add('hidden');
   player.hearts = respawnHeartCount(); player.maxHearts = respawnHeartCount();
   player.dead = false; player.vx = 0; player.vy = 0; player.invuln = 2;
-  player.ammo = Math.max(player.ammo, 4);
+  player.ammo = Math.max(player.ammo, shopStartAmmo());
   player.x = checkpointOn ? CHECKPOINT_X + 30 : 120;
   player.y = GROUND_Y - player.h;
   enemies.forEach(e => {
@@ -1637,7 +1640,7 @@ function restartBoss() {
   $('overlay').classList.add('hidden');
   player.hearts = respawnHeartCount(); player.maxHearts = respawnHeartCount();
   player.dead = false; player.vx = 0; player.vy = 0; player.invuln = 2;
-  player.ammo = Math.max(player.ammo, 4);
+  player.ammo = Math.max(player.ammo, shopStartAmmo());
   if (cfg().kind === 'bagre' && bagreRaft) {
     /* revanche direto na arena: herói de volta na jangadinha */
     player.x = bagreRaft.baseX + bagreRaft.w / 2 - player.w / 2;
@@ -1937,7 +1940,7 @@ function sandalTargetCenter(t) {
 let sandalBtnCharge = -1, sandalBtnCharging = null;
 function updateSandalButton() {
   const charging = player.sandalCd > 0;
-  const charge = charging ? clamp(1 - player.sandalCd / SANDAL_COOLDOWN, 0, 1) : 1;
+  const charge = charging ? clamp(1 - player.sandalCd / (shopSandalFast ? 4.0 : SANDAL_COOLDOWN), 0, 1) : 1;
   const rounded = Math.round(charge * 200) / 200;
   if (rounded === sandalBtnCharge && charging === sandalBtnCharging) return;
   sandalBtnCharge = rounded; sandalBtnCharging = charging;
@@ -1982,7 +1985,7 @@ function pressSandal() {
       if (dx !== 0) player.dir = dx < 0 ? -1 : 1;
     }
   }
-  player.sandalT = 0.34; player.sandalCd = specialOutfit ? 0 : SANDAL_COOLDOWN; sfx('sandalThrow'); updateSandalButton();
+  player.sandalT = 0.34; player.sandalCd = sandalRecharge(); sfx('sandalThrow'); updateSandalButton();
   sandalShots.push({
     x: sx, y: sy, vx, vy, dir, spin: dir > 0 ? -0.5 : Math.PI + 0.5, age: 0,
     returning: false, hitDone: false, target: best, trail: [], trailT: 0, sparkT: 0,
@@ -2197,11 +2200,11 @@ function breakBlock(b) {
   burst(b.x + 27, b.y + 27, '#ffc61a', 14, 3.6);
   burst(b.x + 27, b.y + 27, '#b06a35', 8, 3); burst(b.x + 27, b.y - 6, '#fff3b0', 10, 3.2);
   const cx = b.x + 27, cy = b.y - 8;
-  if (b.content === '?coin') { player.coins += 5; floater(cx, cy, '+5 🪙', '#ffd93b'); sfx('coin'); }
-  else if (b.content === '?star') { player.stars += 1; floater(cx, cy, '★ +1', '#ffd93b'); sfx('star'); }
+  if (b.content === '?coin') { player.coins += 5; floater(cx, cy, '+5 🥭', '#ffd93b'); sfx('coin'); }
+  else if (b.content === '?star') { player.stars += 1; floater(cx, cy, '🌺 +1', '#ff8fab'); sfx('star'); }
   else if (b.content === '?heart') {
     if (gainHeart()) { floater(cx, cy, '♥ +1', '#ff6b8a'); }
-    else { player.coins += 10; floater(cx, cy, '+10 🪙', '#ffd93b'); }
+    else { player.coins += 10; floater(cx, cy, '+10 🥭', '#ffd93b'); }
     sfx('heart');
   } else if (specialOutfit) { floater(cx, cy, '⚡ ∞', '#4cc9f0'); sfx('power'); }
   else { player.ammo = Math.min(10, player.ammo + 6); floater(cx, cy, cfg().pIcon + ' +6', '#fff'); sfx('power'); }
@@ -2247,8 +2250,7 @@ function shieldClang(e, dir) {
       color: i % 2 ? '#fff3b0' : '#bae6fd', r: 2.6 + Math.random() * 2, grav: .14 });
   if (!shieldWarned) {
     shieldWarned = true;
-    toast('Imune! Só no soco 🥊', 2400);
-    floater(e.x + e.w / 2, e.y - 20, '🛡️ Imune! Só no soco 🥊', '#bae6fd');
+    toast('🛡️ Imune! Só no soco 🥊', 2400);   /* só a faixa escura no topo, sem texto flutuante duplicado */
   }
 }
 function stompEnemy(e) {
@@ -2400,7 +2402,7 @@ function hitEnemy(e, dmg, dir, punchStep) {
     e.dead = true; player.coins += 2;
     registerEnemyDefeated(e);
     burst(e.x + e.w / 2, e.y + e.h / 2, '#fff3b0', 16, 4);
-    floater(e.x + e.w / 2, e.y - 8, '+2 🪙', '#ffd93b');
+    floater(e.x + e.w / 2, e.y - 8, '+2 🥭', '#ffd93b');
     sfx('coin'); updateHUD();
   } else if (finisher) {
     /* 3º soco: empurra deslizando (~78px) e deixa tonto um pouco mais;
@@ -2421,6 +2423,14 @@ function hitEnemy(e, dmg, dir, punchStep) {
 }
 function collectCheck() {
   const pc = { x: player.x - 6, y: player.y - 6, w: player.w + 12, h: player.h + 12 };
+  if (shopMagnet && !player.dead) {   /* Ímã de Cajus: puxa cajus num raio de 160px */
+    const pcx = player.x + 16, pcy = player.y + 32;
+    coins.forEach(c => {
+      if (c.taken) return;
+      const dx = pcx - c.x, dy = pcy - c.y, d = Math.hypot(dx, dy);
+      if (d > 26 && d < 160) { const sp = 5.2 * (1 - d / 220); c.x += dx / d * sp; c.y += dy / d * sp; }
+    });
+  }
   coins.forEach(c => {
     if (!c.taken && Math.abs(c.x - (player.x + 16)) < 44 && Math.abs(c.y - (player.y + 32)) < 54) {
       c.taken = true; player.coins++; levelCoinsCollected++; sfx('coin');
@@ -2435,7 +2445,7 @@ function collectCheck() {
     const missingCoins = levelCoinTotal - levelCoinsCollected;
     if (player.x > 8150 && missingCoins > 0 && !coinBonusWarned) {
       coinBonusWarned = true;
-      toast('🪙 Faltam ' + missingCoins + (missingCoins === 1 ? ' moeda' : ' moedas') +
+      toast('🥭 Faltam ' + missingCoins + (missingCoins === 1 ? ' Caju Dourado' : ' Cajus Dourados') +
         ' para ter ' + (heartCapacity() + 1) + ' corações — dá para voltar!', 3000);
     } else if (player.x < 8000) {
       coinBonusWarned = false;
@@ -2445,7 +2455,7 @@ function collectCheck() {
     if (!s.taken && Math.abs(s.x - (player.x + 16)) < 48 && Math.abs(s.y - (player.y + 32)) < 58) {
       s.taken = true; player.stars++; sfx('star');
       burst(s.x, s.y, '#ffd93b', 16, 3.6);
-      floater(s.x, s.y - 26, '★', '#ffd93b'); updateHUD();
+      floater(s.x, s.y - 26, '🌺', '#ff8fab'); updateHUD();
     }
   });
   pickups.forEach(p => {
@@ -2453,7 +2463,7 @@ function collectCheck() {
       p.taken = true;
       if (p.kind === 'heart') {
         if (gainHeart()) floater(p.x, p.y - 30, '♥ +1', '#ff6b8a');
-        else { player.coins += 10; floater(p.x, p.y - 30, '+10 🪙', '#ffd93b'); }
+        else { player.coins += 10; floater(p.x, p.y - 30, '+10 🥭', '#ffd93b'); }
         sfx('heart');
       } else if (specialOutfit) {
         floater(p.x, p.y - 30, '⚡ ∞', '#4cc9f0'); sfx('power');
@@ -2485,6 +2495,7 @@ function allSolids() {
 function updatePlayer(dt) {
   const p = player;
   p.invuln = Math.max(0, p.invuln - dt);
+  p.shopShieldT = Math.max(0, (p.shopShieldT || 0) - dt);
   p.punchT = Math.max(0, p.punchT - dt);
   p.punchBuf = Math.max(0, (p.punchBuf || 0) - dt);
   /* aperto guardado do combo: sai assim que a animação deixa emendar */
@@ -2665,7 +2676,7 @@ function updateEnemies(dt) {
         registerEnemyDefeated(e);
         burst(e.x + e.w / 2, e.y + e.h - 12, '#fff3b0', 18, 4.2);
         burst(e.x + e.w / 2, e.y + e.h - 12, '#ffd93b', 10, 3);
-        floater(e.x + e.w / 2, e.y - 16, '+2 🪙', '#ffd93b');
+        floater(e.x + e.w / 2, e.y - 16, '+2 🥭', '#ffd93b');
         sfx('coin'); updateHUD();
       }
       return;
@@ -2693,7 +2704,7 @@ function updateEnemies(dt) {
         registerEnemyDefeated(e);
         burst(e.x + e.w / 2, e.y + e.h - 12, '#fff3b0', 18, 4.2);
         burst(e.x + e.w / 2, e.y + e.h - 12, '#ffd93b', 10, 3);
-        floater(e.x + e.w / 2, e.y - 16, '+2 🪙', '#ffd93b');
+        floater(e.x + e.w / 2, e.y - 16, '+2 🥭', '#ffd93b');
         sfx('coin'); updateHUD();
       }
       return;
@@ -4809,8 +4820,10 @@ function drawSky(c) {
     ell(mx - 16, my + 6, 7, 4, '#8a7a4a'); ell(mx + 20, my + 2, 7, 4, '#8a7a4a');
     ctx.beginPath(); ctx.arc(mx + 2, my + 14, 18, 0.25, Math.PI - 0.25);
     ctx.strokeStyle = '#8a7a4a'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.stroke();
-  } else if (!c.rain) {
-    /* O SOLZÃO do sertão: enorme, com raios girando devagar */
+  } else if (!c.rain && !(c.solFinal && bossStarted)) {
+    /* O SOLZÃO do sertão: enorme, com raios girando devagar.
+       Fase 12: quando a batalha contra o Solzão começa, o sol decorativo
+       do fundo some — sem dois sóis na tela. */
     const sx = VIEW_W - 215 - (camX * 0.012 % 60), sy = c.sunset || c.dusk ? 205 : 128;
     const R = c.solFinal ? 118 : 96;
     ctx.drawImage(glowSprite('sol', [[0, 'rgba(255,214,64,.75)'], [0.13, 'rgba(255,214,64,.75)'],
@@ -5137,6 +5150,21 @@ function drawBagreArenaWater() {
    e do Bagre, deixando só as costas de fora quando ele nada. */
 function drawBagreWaterFront() {
   if (levelIdx !== 3 || mode === 'menu') return;
+  /* aviso do salto do Bagrão: ondulação branca expandindo na água ao
+     redor da barbatana/costas antes do pulo (estado warn + puloAgua) */
+  if (boss && bossStarted && boss.kind === 'bagre' && boss.state === 'warn' && boss.next === 'puloAgua') {
+    const fx = boss.x + boss.w / 2 - camX;
+    for (let i = 0; i < 3; i++) {
+      const ph = ((time * 1.6 + i / 3) % 1);
+      ctx.beginPath();
+      ctx.ellipse(fx, BAGRE_WATER_Y + 7, 34 + ph * 96, 7 + ph * 15, 0, 0, 6.283);
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.95 * (1 - ph)) + ')';
+      ctx.lineWidth = 4.5 - ph * 2; ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(fx, BAGRE_WATER_Y + 6, 40, 8.5, 0, 0, 6.283);
+    ctx.strokeStyle = 'rgba(255,255,255,.98)'; ctx.lineWidth = 4; ctx.stroke();
+  }
   const x0 = ARENA_X + 54 - camX;
   ctx.fillStyle = linGrad('bagreFront', 0, BAGRE_WATER_Y, 0, VIEW_H,
     [[0, 'rgba(99,205,234,.42)'], [0.4, 'rgba(33,150,196,.5)'], [1, 'rgba(10,79,120,.62)']]);
@@ -5306,30 +5334,75 @@ function drawBlocks() {
     }
   });
 }
+function drawCaju(x, y, s, ph) {
+  /* Caju Dourado: corpo amarelo/alaranjado brilhante, castanha curvada no topo */
+  const sq = 0.86 + Math.abs(Math.cos(time * 3.2 + (ph || 0))) * 0.14;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * sq, s);
+  ctx.shadowColor = 'rgba(255,170,20,.9)'; ctx.shadowBlur = glowBlur(13);
+  ctx.beginPath();
+  ctx.moveTo(0, -13);
+  ctx.bezierCurveTo(11, -12, 15, -2, 12.5, 7);
+  ctx.bezierCurveTo(10, 15, 4, 18.5, 0, 18.5);
+  ctx.bezierCurveTo(-4, 18.5, -10, 15, -12.5, 7);
+  ctx.bezierCurveTo(-15, -2, -11, -12, 0, -13);
+  const g = ctx.createLinearGradient(0, -14, 0, 19);
+  g.addColorStop(0, '#ffe066'); g.addColorStop(.55, '#ffb703'); g.addColorStop(1, '#f77f00');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * sq, s);
+  ctx.beginPath();
+  ctx.moveTo(0, -13);
+  ctx.bezierCurveTo(11, -12, 15, -2, 12.5, 7);
+  ctx.bezierCurveTo(10, 15, 4, 18.5, 0, 18.5);
+  ctx.bezierCurveTo(-4, 18.5, -10, 15, -12.5, 7);
+  ctx.bezierCurveTo(-15, -2, -11, -12, 0, -13);
+  ctx.lineWidth = 2.4; ctx.strokeStyle = '#9a5200'; ctx.stroke();
+  ell(-4.6, -3, 3.4, 7.5, 'rgba(255,255,255,.75)');
+  /* castanha curvada no topo */
+  ctx.beginPath(); ctx.moveTo(-1, -12);
+  ctx.quadraticCurveTo(3, -21, 9.5, -19.5);
+  ctx.quadraticCurveTo(13, -18.5, 11.5, -14.5);
+  ctx.quadraticCurveTo(6, -12.5, 2, -10.5);
+  ctx.closePath();
+  ctx.fillStyle = '#8a5a30'; ctx.fill();
+  ctx.lineWidth = 2.2; ctx.strokeStyle = '#5b3a16'; ctx.stroke();
+  ell(7.5, -17.5, 2.6, 1.7, 'rgba(255,230,190,.85)');
+  ctx.restore();
+}
+function drawFlorMandacaru(x, y, s, ph) {
+  /* Flor de Mandacaru: pétalas brancas/rosa vibrantes, miolo dourado */
+  const rot = Math.sin(time * 2 + (ph || 0)) * 0.16;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  ctx.shadowColor = 'rgba(255,105,180,.95)'; ctx.shadowBlur = glowBlur(15);
+  for (let i = 0; i < 8; i++) {
+    ctx.save(); ctx.rotate(i * Math.PI / 4);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(6.5, -8, 0, -18);
+    ctx.quadraticCurveTo(-6.5, -8, 0, 0);
+    ctx.fillStyle = i % 2 ? '#ff8fab' : '#fff0f6'; ctx.fill();
+    ctx.lineWidth = 1.8; ctx.strokeStyle = '#d6336c'; ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(s, s);
+  circ(0, 0, 6.4, '#ffd93b', 2);
+  for (let i = 0; i < 7; i++) circ(Math.cos(i * 2.4) * 3.4, Math.sin(i * 2.4) * 3.4, 1.5, '#f77f00');
+  circ(0, 0, 1.9, '#b25e09');
+  ctx.restore();
+}
 function drawItems() {
   coins.forEach(cn => {
     if (cn.taken) return;
     const x = cn.x - camX; if (x < -40 || x > VIEW_W + 40) return;
     const y = cn.y + Math.sin(time * 2.8 + cn.ph) * 3.6;
-    const sq = 0.32 + Math.abs(Math.cos(time * 3.6 + cn.ph)) * 0.68;
-    ctx.save(); ctx.shadowColor = 'rgba(255,190,20,.85)'; ctx.shadowBlur = glowBlur(13);
-    ell(x, y, 17.5 * sq, 17.5, '#ffc61a', 2.4);
-    ctx.restore();
-    ell(x, y, 13.6 * sq, 13.6, '#ffe066');
-    ctx.fillStyle = '#b45309'; ctx.font = '800 16px "Baloo 2", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    if (sq > 0.45) ctx.fillText('$', x, y + 1);
+    drawCaju(x, y, 1, cn.ph);
   });
   stars.forEach(s => {
     if (s.taken) return;
     const x = s.x - camX; if (x < -50 || x > VIEW_W + 50) return;
     const y = s.y + Math.sin(time * 2.8 + s.ph) * 6;
-    ctx.save(); ctx.shadowColor = 'rgba(255,217,59,.95)'; ctx.shadowBlur = glowBlur(18);
-    starShape(x, y, 17, '#ffd93b', Math.sin(time * 2 + s.ph) * 0.24);
-    ctx.restore();
-    circ(x - 4, y - 3, 2.6, '#7a4a00'); circ(x + 5, y - 3, 2.6, '#7a4a00');
-    ctx.beginPath(); ctx.arc(x, y + 2, 6, 0.25, Math.PI - 0.25);
-    ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.stroke();
+    drawFlorMandacaru(x, y, 1, s.ph);
   });
   pickups.forEach(p => {
     if (p.taken) return;
@@ -5387,7 +5460,7 @@ function drawCheckpointAndGate(c) {
     ctx.fillText(c.boss, gx - 118, GROUND_Y - 114);
   }
   /* placa de largada */
-  const sx = 335 - camX;
+  const sx = 290 - camX;   /* placa inicial 45px à esquerda: herói sem ficar na frente do texto */
   if (sx > -180 && sx < VIEW_W + 60) {
     line(sx, GROUND_Y, sx, GROUND_Y - 84, '#6e4520', 8);
     const signTxt = 'Fase ' + (levelIdx + 1) + ' · ' + c.name;
@@ -5416,6 +5489,7 @@ function drawHero(px, py, opts) {
   const punchT = opts.punch || 0, sandalT = opts.sandal || 0, throwT = opts.throwA || 0;
   const hurt = !!opts.hurt;
   const special = !!opts.special;   // roupa especial: moletom branco, MAG, capa vermelha
+  const p2 = !!opts.p2;             // Jogador 2: boné verde p/ frente, roupa amarela/verde
   const phase = opts.phase || 0;
   const punching = punchT > 0, throwing = throwT > 0;
   /* combo: 0 direto, 1 cruzado, 2 gancho — pose própria de cada um,
@@ -5544,7 +5618,7 @@ function drawHero(px, py, opts) {
   function sleeve(x0, y0, x1, y1, w0, dark) {
     if (special) {   /* manga do moletom branco com faixa vermelha */
       const mx = x0 + (x1 - x0) * 0.62, my = y0 + (y1 - y0) * 0.62;
-      seg(x0, y0, mx, my, w0 + 5, w0 + 2, dark ? '#dfe5ee' : '#ffffff');
+      seg(x0, y0, mx, my, w0 + 5, w0 + 2, p2 ? (dark ? '#f2c94c' : '#ffe45e') : (dark ? '#dfe5ee' : '#ffffff'));
       ctx.strokeStyle = '#e63946'; ctx.lineWidth = 3.4;
       ctx.beginPath(); ctx.moveTo(x0 + 3, y0 + 5); ctx.lineTo(mx + 3, my + 4); ctx.stroke();
       const dx = x1 - x0, dy = y1 - y0, len = Math.max(1, Math.hypot(dx, dy));
@@ -5557,7 +5631,7 @@ function drawHero(px, py, opts) {
       return;
     }
     const mx = x0 + (x1 - x0) * 0.58, my = y0 + (y1 - y0) * 0.58;
-    seg(x0, y0, mx, my, w0 + 4, w0 + 1, dark ? '#b3232f' : '#d62839');
+    seg(x0, y0, mx, my, w0 + 4, w0 + 1, p2 ? (dark ? '#e0a800' : '#ffd93b') : (dark ? '#b3232f' : '#d62839'));
     ctx.save();
     ctx.beginPath(); ctx.ellipse((x0 + mx) / 2, (y0 + my) / 2, 17, 17, 0, 0, 6.283); ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3;
@@ -5608,7 +5682,7 @@ function drawHero(px, py, opts) {
   }
   function drawLeg(front) {
     const L = legPose(front);
-    const denim = special ? (front ? '#23262f' : '#171a21') : (front ? '#2563c9' : '#1d4e9e');
+    const denim = special ? (p2 ? (front ? '#14532d' : '#0f3d21') : (front ? '#23262f' : '#171a21')) : (p2 ? (front ? '#1e9e4a' : '#157347') : (front ? '#2563c9' : '#1d4e9e'));
     const ankleX = L.footX - 1, ankleY = L.footY - 8;
     /* calça jeans até o tornozelo */
     seg(L.hipX, L.hipY + 2, L.kneeX, L.kneeY, 21, 16.5, denim);
@@ -5715,7 +5789,8 @@ function drawHero(px, py, opts) {
                  (walking ? Math.abs(swing) * 6 : 0);
     const lift = (opts.flying ? 30 : (opts.gliding ? 24 : (airborne ? 17 : (walking ? 9 : 0))));
     const cg = ctx.createLinearGradient(-14, -102, -72, -30);
-    cg.addColorStop(0, '#e63946'); cg.addColorStop(0.55, '#c1121f'); cg.addColorStop(1, '#780000');
+    if (p2) { cg.addColorStop(0, '#2ecc71'); cg.addColorStop(0.55, '#1e9e4a'); cg.addColorStop(1, '#0f5132'); }
+    else { cg.addColorStop(0, '#e63946'); cg.addColorStop(0.55, '#c1121f'); cg.addColorStop(1, '#780000'); }
     ctx.beginPath();
     ctx.moveTo(-10, -104);
     ctx.quadraticCurveTo(-38 * capeOpen, -108 - lift * 0.4, -58 * capeOpen - wave, -88 - lift);
@@ -5780,7 +5855,7 @@ function drawHero(px, py, opts) {
     /* camiseta preta com MAG no peito */
     ctx.save();
     torsoPath(); ctx.clip();
-    ctx.fillStyle = '#101216'; ctx.fillRect(-28, -102, 56, 52);
+    ctx.fillStyle = p2 ? '#14532d' : '#101216'; ctx.fillRect(-28, -102, 56, 52);
     ctx.fillStyle = 'rgba(76,201,240,.15)'; ctx.fillRect(-28, -102, 10, 52);
     ctx.restore();
     torsoPath();
@@ -5808,9 +5883,9 @@ function drawHero(px, py, opts) {
     /* MAG: M branco, AG dourado, igual à logo */
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '800 17px "Baloo 2", sans-serif';
-    ctx.fillStyle = '#ffffff'; ctx.fillText('M', 0, -86);
+    ctx.fillStyle = p2 ? '#ffd93b' : '#ffffff'; ctx.fillText('M', 0, -86);
     ctx.font = '800 14.5px "Baloo 2", sans-serif';
-    ctx.fillStyle = '#ffb703'; ctx.fillText('AG', 0, -71);
+    ctx.fillStyle = p2 ? '#ffffff' : '#ffb703'; ctx.fillText('AG', 0, -71);
     /* capuz caído atrás da cabeça e do pescoço */
     ctx.fillStyle = '#eef2f8';
     ell2(-21, -112, 11.5, 17); ctx.fill();
@@ -5826,10 +5901,10 @@ function drawHero(px, py, opts) {
   /* camisa xadrez vermelha/azul */
   ctx.save();
   torsoPath(); ctx.clip();
-  ctx.fillStyle = '#f6f0e4'; ctx.fillRect(-28, -102, 56, 52);
+  ctx.fillStyle = p2 ? '#ffe45e' : '#f6f0e4'; ctx.fillRect(-28, -102, 56, 52);
   for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = 'rgba(214,40,57,.78)'; ctx.fillRect(-28 + i * 11, -102, 5.6, 52);
-    ctx.fillStyle = 'rgba(29,78,158,.72)'; ctx.fillRect(-28, -102 + i * 11, 56, 5.2);
+    ctx.fillStyle = p2 ? 'rgba(30,158,74,.72)' : 'rgba(214,40,57,.78)'; ctx.fillRect(-28 + i * 11, -102, 5.6, 52);
+    ctx.fillStyle = p2 ? 'rgba(255,255,255,.55)' : 'rgba(29,78,158,.72)'; ctx.fillRect(-28, -102 + i * 11, 56, 5.2);
   }
   ctx.fillStyle = 'rgba(120,70,30,.16)'; ctx.fillRect(-28, -102, 9, 52);
   ctx.fillStyle = 'rgba(120,70,30,.12)'; ctx.fillRect(19, -102, 9, 52);
@@ -5848,7 +5923,7 @@ function drawHero(px, py, opts) {
     ctx.quadraticCurveTo(side * 15, -76, side * 14, -97);
     ctx.quadraticCurveTo(side * 21, -99, side * 26.5, -94);
     ctx.closePath();
-    ctx.fillStyle = side > 0 ? '#a8642e' : '#8f5524'; ctx.fill();
+    ctx.fillStyle = p2 ? (side > 0 ? '#1e9e4a' : '#157347') : (side > 0 ? '#a8642e' : '#8f5524'); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.6; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,220,170,.5)'; ctx.lineWidth = 2;
     ctx.beginPath();
@@ -6107,8 +6182,38 @@ function drawHero(px, py, opts) {
   ctx.fillStyle = 'rgba(255,255,255,.5)';
   ell2(-13, -143.5, 5.5, 2.2); ctx.fill();
 
+  /* Jogador 2: boné verde virado para FRENTE (aba na direção do rosto),
+     também com a roupa especial MAG de cores próprias */
+  if (p2) {
+  ctx.save();
+  ctx.translate(2, -146); ctx.rotate(-0.03);
+  ctx.beginPath();   /* copa do boné */
+  ctx.moveTo(-26, 3);
+  ctx.quadraticCurveTo(-27, -20, -8, -26);
+  ctx.quadraticCurveTo(8, -29, 20, -22);
+  ctx.quadraticCurveTo(28, -16, 27, 3);
+  ctx.quadraticCurveTo(0, 8, -26, 3);
+  ctx.closePath();
+  ctx.fillStyle = '#1e9e4a'; ctx.fill();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.4)';
+  ell2(-11, -18, 9, 5); ctx.fill();
+  ctx.strokeStyle = 'rgba(15,81,50,.8)'; ctx.lineWidth = 2.2;   /* costuras */
+  ctx.beginPath(); ctx.moveTo(-2, -27); ctx.quadraticCurveTo(-4, -12, -3, 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(12, -25); ctx.quadraticCurveTo(14, -12, 13, 4); ctx.stroke();
+  circ(1, -27, 4.4, '#ffd93b', 2.4);   /* botão amarelo */
+  ctx.beginPath();   /* aba para frente, sobre a testa */
+  ctx.moveTo(8, -1);
+  ctx.quadraticCurveTo(34, -7, 52, -2);
+  ctx.quadraticCurveTo(56, 3, 46, 6);
+  ctx.quadraticCurveTo(28, 9, 10, 6);
+  ctx.closePath();
+  ctx.fillStyle = '#ffd93b'; ctx.fill();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 3; ctx.stroke();
+  ctx.restore();
+  }
   /* chapéu de couro marrom de vaqueiro, aba levantada dos lados */
-  if (!special) {
+  if (!special && !p2) {
   ctx.save();
   ctx.translate(2, -146); ctx.rotate(-0.04);
   /* copa */
@@ -6195,10 +6300,29 @@ function drawHero(px, py, opts) {
 function drawPlayer() {
   const p = player;
   if (p.invuln > 0 && mode === 'playing' && Math.floor(time * 14) % 2 === 0 && p.hurtT <= 0) {
-    ctx.globalAlpha = 0.35;   // piscadinha de invencibilidade
+    ctx.globalAlpha = window.__cap3DrawingP2 ? 0.5 : 0.35;   // piscadinha translúcida, nunca invisível
   }
   const cx = p.x + p.w / 2 - camX, feetY = p.y + p.h;
   ell(cx, Math.min(feetY + 6, GROUND_Y + 8), 30, 7.5, 'rgba(70,38,14,.35)');
+  if (p.invuln > 0 && mode === 'playing' && !p.dead) {
+    /* brilho dourado suave ao redor do Guardião com invulnerabilidade ativa */
+    const pulse = 0.75 + Math.sin(time * 9) * 0.25;
+    const gg = ctx.createRadialGradient(cx, feetY - 52, 8, cx, feetY - 52, 78);
+    gg.addColorStop(0, 'rgba(255,217,59,' + (0.34 * pulse) + ')');
+    gg.addColorStop(0.65, 'rgba(255,183,3,' + (0.16 * pulse) + ')');
+    gg.addColorStop(1, 'rgba(255,183,3,0)');
+    ctx.fillStyle = gg;
+    ctx.beginPath(); ctx.ellipse(cx, feetY - 52, 62, 78, 0, 0, 6.283); ctx.fill();
+    if ((p.shopShieldT || 0) > 0) {   /* Chapéu Reforçado: bolha do escudo de 5s */
+      ctx.beginPath(); ctx.ellipse(cx, feetY - 52, 46, 62, 0, 0, 6.283);
+      ctx.fillStyle = 'rgba(125,211,252,.16)'; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(125,211,252,.9)'; ctx.stroke();
+      ctx.font = '900 15px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+      const st = '🛡️ ' + Math.ceil(p.shopShieldT) + 's';
+      ctx.strokeText(st, cx, feetY - 126); ctx.fillStyle = '#bae6fd'; ctx.fillText(st, cx, feetY - 126);
+    }
+  }
   const c = cfg();
   if (c.night) {  // lanterninha do herói na noite
     const lx = cx + p.dir * 38, ly = feetY - 62;
@@ -6210,7 +6334,7 @@ function drawPlayer() {
     dir: p.dir, running: p.onGround && Math.abs(p.vx) > 0.7, airborne: !p.onGround,
     punch: p.punchT, punchStep: p.punchStep, punchDur: p.punchDur,
     sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
-    hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, special: specialOutfit,
+    hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, special: specialOutfit, p2: !!window.__cap3DrawingP2,
     flying: p.flying, gliding: p.gliding,
   });
   ctx.globalAlpha = 1;
@@ -6239,7 +6363,7 @@ function drawPlayer() {
   }
   if (mode === 'playing' && p.sandalCd > 0) {
     /* barrinha de carregamento da sandalhada sobre a cabeça: enche em 6,5s */
-    const charge = clamp(1 - p.sandalCd / SANDAL_COOLDOWN, 0, 1);
+    const charge = clamp(1 - p.sandalCd / (shopSandalFast ? 4.0 : SANDAL_COOLDOWN), 0, 1);
     const bw = 56, bx = cx - bw / 2, by = feetY - 130;
     rr(bx - 2, by - 2, bw + 4, 11, 6);
     ctx.fillStyle = 'rgba(62,32,8,.72)'; ctx.fill();
@@ -6426,12 +6550,17 @@ function drawCreature(kind, cx, feetY, w, h, dir, o) {
     ell(28, -92, 12, 6, patch, 2.8);
     if (kind === 'bode') {
       if (angry) {
-        /* chefão: chifres dourados maiores e mais enrolados */
-        [[32, -104, 20, '#d99a16'], [52, -106, 18, '#ffc61a']].forEach(H => {
-          ctx.beginPath(); ctx.arc(H[0], H[1], H[2], 2.4, 8.2);
-          ctx.strokeStyle = H[3]; ctx.lineWidth = 9.5; ctx.stroke();
-          ctx.beginPath(); ctx.arc(H[0], H[1], H[2] - 8, 2.8, 8.6);
-          ctx.strokeStyle = '#fff3b0'; ctx.lineWidth = 3.4; ctx.stroke();
+        /* chefão: chifres enrolados normais + brilho dourado PEQUENO só nas
+           pontas dos chifres, sem círculos grandes cobrindo olhos/rosto */
+        ctx.beginPath(); ctx.arc(34, -104, 17, 2.6, 6.4);
+        ctx.strokeStyle = '#c9b08a'; ctx.lineWidth = 9; ctx.stroke();
+        ctx.beginPath(); ctx.arc(52, -106, 15, 2.9, 6.6);
+        ctx.strokeStyle = '#d9c09a'; ctx.lineWidth = 8; ctx.stroke();
+        [[21, -116], [63, -117]].forEach(H => {   /* pontas dos chifres */
+          ctx.save(); ctx.shadowColor = 'rgba(255,198,26,.95)'; ctx.shadowBlur = glowBlur(9);
+          circ(H[0], H[1], 4.6, '#ffc61a', 1.8);
+          ctx.restore();
+          circ(H[0] - 1.4, H[1] - 1.4, 1.7, '#fffbe8');
         });
         /* chocalho dourado no pescoço */
         line(28, -66, 44, -52, '#c1440e', 7);
@@ -8112,7 +8241,7 @@ function drawParticles() {
   floaters.forEach(f => {
     ctx.globalAlpha = 1 - f.t / 1.15;
     ctx.font = '900 23px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(70,38,14,.85)';
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
     ctx.strokeText(f.text, f.x - camX, f.y);
     ctx.fillStyle = f.color; ctx.fillText(f.text, f.x - camX, f.y);
   });
@@ -8332,13 +8461,17 @@ function drawOutfitShow() {
     ctx.fillStyle = tg;
     ctx.fillText('⚡ ROUPA ESPECIAL! ⚡', 0, 0);
     ctx.restore();
+    /* texto inferior em caixa escura semitransparente arredondada: leitura perfeita */
+    rr(cx - 330, VIEW_H - 104, 660, 88, 22);
+    ctx.fillStyle = 'rgba(15,23,42,.78)'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(245,197,66,.85)'; ctx.stroke();
     ctx.font = '800 30px "Baloo 2", sans-serif';
     ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(8,40,90,.92)';
     const sub = 'Poder ilimitado ⚡ +1 coração ♥';
     ctx.strokeText(sub, cx, VIEW_H - 74);
     ctx.fillStyle = '#ffffff'; ctx.fillText(sub, cx, VIEW_H - 74);
-    ctx.font = '800 25px "Baloo 2", sans-serif';
-    const sub2 = '🪽 Segura o pular no ar: voo curto de 3s — pousa para recarregar';
+    ctx.font = '800 22px "Baloo 2", sans-serif';
+    const sub2 = '🪽 Segura o pular no ar: voo de 3s — pousa p/ recarregar';
     ctx.strokeText(sub2, cx, VIEW_H - 36);
     ctx.fillStyle = '#bae6fd'; ctx.fillText(sub2, cx, VIEW_H - 36);
   }
@@ -8347,12 +8480,9 @@ function drawOutfitShow() {
 function coinLineDraw() {
   for (let i = 0; i < 4; i++) {
     const x = VIEW_W * 0.3 + i * 64, y = GROUND_Y - 44 + Math.sin(time * 3.4 + i) * 4;
-    const sq = 0.32 + Math.abs(Math.cos(time * 3.6 + i)) * 0.68;
-    ctx.save(); ctx.shadowColor = 'rgba(255,190,20,.85)'; ctx.shadowBlur = glowBlur(13);
-    ell(x, y, 17.5 * sq, 17.5, '#ffc61a', 2.4);
-    ctx.restore();
-    ell(x, y, 13.6 * sq, 13.6, '#ffe066');
+    drawCaju(x, y, 1, i);
   }
+  drawFlorMandacaru(VIEW_W * 0.3 + 4 * 64, GROUND_Y - 48 + Math.sin(time * 3.4 + 4) * 4, 1, 4);
 }
 
 /* ---------------- Laço principal ----------------
@@ -8487,7 +8617,7 @@ requestAnimationFrame(frame);
 window.GS = { startLevel, showMenu, dismissStory, dismissBossIntro, spawnBoss, STORIES, BOSS_TALK, player, LEVELS, keys, pressPunch, pressSandal, pressPower, SANDAL_COOLDOWN, pressJump, hitEnemy,
               get perf() { return { renderScale, lowQ, frameEMA, particleCap, cw: cv.width, ch: cv.height }; },
               get mode() { return mode; }, get boss() { return boss; }, get completed() { return completed; },
-              get blocks() { return blocks; }, get enemies() { return enemies; },
+              get blocks() { return blocks; }, get enemies() { return enemies; }, get coins() { return coins; }, get stars() { return stars; },
               get pits() { return pits; }, get solids() { return solids; }, get camX() { return camX; },
               get enemyShots() { return enemyShots; }, get levelIdx() { return levelIdx; },
               get sandalShots() { return sandalShots; },
@@ -8921,9 +9051,9 @@ function drawVictory(now){
   emoji(BOSS_FACE[lv-1],cx+150*u,gy-90*u+Math.sin(t*3)*6*u,120*u);
   emoji('💫',cx+150*u,gy-175*u,44*u);
   emoji('🦸',cx-150*u,gy-80*u-bounce,110*u);
-  emoji('⭐',cx-215*u,gy-165*u-bounce,40*u);
+  emoji('🌺',cx-215*u,gy-165*u-bounce,40*u);
   emoji('🎁',cx,gy-42*u,84*u);
-  emoji('🪙',cx-52*u,gy-105*u-Math.abs(Math.sin(t*4))*22*u,38*u);
+  emoji('🥭',cx-52*u,gy-105*u-Math.abs(Math.sin(t*4))*22*u,38*u);
   emoji('♥️',cx+52*u,gy-105*u-Math.abs(Math.cos(t*4))*22*u,38*u);
   balloon(BOSS_BYE[lv-1],cx,H*.2,Math.min(W*.8,560));
  }else if(scene===0){
@@ -8970,7 +9100,7 @@ function drawVictory(now){
 }
 function startVictory(level,done){
  victory.active=true;victory.level=level;victory.finale=(level===12);
- victory.dur=victory.finale?20:5;victory.t0=performance.now();
+ victory.dur=(victory.finale&&!(typeof completed!=='undefined'&&completed.has(11)))?20:5; /* desfecho longo so na 1a zerada, sem repetir ao rejogar */ victory.t0=performance.now();
  victory.done=done;victory.confetti=[];
  victoryScreen.hidden=false;
  var skip=document.getElementById('victorySkip');
@@ -9002,7 +9132,7 @@ var origWinLevel=winLevel;
 winLevel=function(){
  if(victory.active)return;
  var level=levelIdx+1,self=this,args=arguments;
- startVictory(level,function(){origWinLevel.apply(self,args);});
+ startVictory(level,function(){if(window.__cap3ShopBeforeWin)window.__cap3ShopBeforeWin(function(){origWinLevel.apply(self,args);});else origWinLevel.apply(self,args);});
 };
 
 /* ---------- controles remapeaveis ---------- */
@@ -9417,6 +9547,7 @@ function readActions(g){
 function edge(act,name){return act[name]&&!prev[name];}
 function poll(now){
   requestAnimationFrame(poll);
+  if(window.__cap3Etapa1Pad)return; /* Cap.3 etapa 1: um controle por jogador (modulo novo) */
   var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
   var g=null;for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){g=pads[i];break;}
   if(!g){if(connected){connected=false;releaseAll();prev={};}return;}
@@ -9460,6 +9591,7 @@ function poll(now){
   wasNav=nav;prev=act;
 }
 window.addEventListener('gamepadconnected',function(){
+  if(window.__cap3Etapa1Pad)return;
   ensureHint();
   showToast('🎮 Controle conectado! A/✕ pula • X/□ soco • Y/△ sandalhada • B/○ poder');
 });
@@ -9506,5 +9638,2735 @@ requestAnimationFrame(poll);
  setTimeout(ready,300);
 })();
 </script>
+
+<!-- CAP3_ETAPA1_V1: Loja do Sertao (Cajus/Flores), abertura animada com musica,
+     perfis+save em Documentos, controles J1/J2, avisos do chefao e tela sem rolagem.
+     Etapa 2 (2 jogadores/galeria/conquistas) entra depois, sem refazer isto. -->
+<style>
+#bossHintPill{position:absolute;top:calc(max(10px,env(safe-area-inset-top)) + 104px);right:max(12px,env(safe-area-inset-right));width:min(300px,62vw);z-index:13;background:rgba(15,23,42,.85);border:2px solid #f5c542;border-radius:14px;color:#fff;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:15px;line-height:1.2;padding:7px 12px;text-align:center;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#bossHintPill[hidden]{display:none}
+.cap3-overlay{position:absolute;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(43,20,4,.62);padding:10px;box-sizing:border-box}
+.cap3-overlay.show{display:flex}
+.cap3-card{background:linear-gradient(180deg,#fff7e6,#ffe3b3);border:4px solid #9a4a12;border-radius:26px;padding:16px 18px;text-align:center;color:#5b2d08;box-shadow:0 18px 50px rgba(40,18,0,.55);width:min(680px,100%);max-height:calc(100dvh - 20px);overflow:hidden;box-sizing:border-box}
+.cap3-card h2{margin:0 0 4px;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(25px,5vw,38px);line-height:1.05;color:#8a3d07}
+.cap3-sub{margin:2px 0 10px;font-weight:800;font-size:14.5px;line-height:1.3}
+.cap3-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.cap3-btns button,.cap3-big{border:3px solid #fff;border-radius:999px;padding:9px 18px;font:900 16px "Baloo 2",sans-serif;cursor:pointer;color:#fff;background:linear-gradient(180deg,#b06a35,#7a3a0a);box-shadow:0 4px 0 rgba(80,40,5,.55)}
+.cap3-btns button:active,.cap3-big:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(80,40,5,.55)}
+.cap3-overlay button:focus-visible{outline:4px solid #facc15;outline-offset:2px}
+/* Loja do Sertao */
+#shopOverlay{z-index:95}
+#shopBalance{margin:0 0 10px;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(16px,3.4vw,23px);color:#92400e}
+.shop-items{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.shop-item{cursor:pointer;border:3px solid #d97706;border-radius:18px;min-height:60px;padding:8px 10px;background:linear-gradient(180deg,#fffbeb,#fef3c7);color:#713f00;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:clamp(14px,2.7vw,18px);line-height:1.18;box-shadow:0 4px 0 #b45309}
+.shop-item small{display:block;margin-top:2px;font-size:.72em;font-weight:700;color:#166534}
+.shop-item:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #b45309}
+.shop-item:disabled{opacity:.58;cursor:default;box-shadow:none}
+.shop-item.shop-wide{grid-column:1/-1}
+#shopMsg{min-height:23px;margin:7px 0 3px;font-weight:800;color:#be123c;font-size:15.5px}
+#shopContinueBtn{min-height:56px;padding:10px 46px;font-size:23px;background:linear-gradient(180deg,#57cc5e,#1e9e4a)}
+/* Perfis */
+#cap3ProfileGrid{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;max-height:44dvh;overflow:hidden}
+.cap3-profile{position:relative;border:3px solid #d97706;border-radius:18px;background:linear-gradient(180deg,#fffbeb,#fef3c7);color:#5b2d08;cursor:pointer;padding:10px 12px;min-width:128px;max-width:170px;font-family:"Baloo 2",sans-serif;font-weight:800}
+.cap3-profile.ativo{outline:4px solid #22c55e;outline-offset:1px}
+.cap3-profile .avatar{font-size:34px;line-height:1.1}
+.cap3-profile .pnome{font-size:18px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap3-profile .presumo{font-size:12.5px;font-weight:700;color:#92400e;line-height:1.25}
+.cap3-rename{position:absolute;top:4px;right:7px;font-size:16px}
+.cap3-card input[type="text"]{font-family:"Baloo 2",sans-serif;font-weight:800;font-size:20px;text-align:center;padding:10px 14px;border-radius:16px;border:3px solid #e8a34c;width:min(320px,88%);color:#5b2d08;background:#fff;outline:none;min-height:52px}
+#cap3SaveSummary{font-weight:800;font-size:15.5px;line-height:1.45;background:rgba(255,255,255,.65);border:2px solid #eec27f;border-radius:16px;padding:10px 12px}
+.cap3-resets{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:9px}
+.cap3-resets button{border:2px solid #b91c1c;border-radius:999px;background:#fff1f2;color:#991b1b;font:900 13.5px "Baloo 2",sans-serif;padding:7px 13px;cursor:pointer}
+/* Controles J1/J2 lado a lado */
+#cap3ControlsGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cap3-ctrl-col{background:rgba(255,255,255,.55);border:2px solid #e8a34c;border-radius:18px;padding:8px 9px}
+.cap3-ctrl-col h3{margin:0 0 6px;font-family:"Baloo 2",sans-serif;font-size:19px;color:#8a3d07}
+.cap3-ctrl-row{display:flex;align-items:center;gap:5px;margin:4px 0;font:800 13.5px "Baloo 2",sans-serif;text-align:left}
+.cap3-ctrl-row span{flex:1 1 74px;min-width:0;line-height:1.1}
+.cap3-ctrl-row button{border:2px solid #fff;border-radius:999px;background:#9a4a12;color:#fff;font:900 12.5px "Baloo 2",sans-serif;padding:6px 7px;cursor:pointer;min-width:70px;flex:0 1 auto}
+.cap3-ctrl-row button.cap3-pad-btn{background:#166534}
+.cap3-ctrl-row button.capturing{background:#ffd93b;color:#5b2d08}
+/* Menu sem rolagem: compacto em paisagem baixa / zoom */
+#menu{overflow:hidden}
+@media (max-height:560px){
+ #menu{padding:6px 10px;justify-content:center}
+ #menu h1{font-size:31px;line-height:1}
+ #menu h1 br{display:none}
+ #menu h1 .chapter{margin-left:10px}
+ #langBar{margin:1px auto 2px}#langBar button{font-size:11px;padding:1px 6px}
+ #cfgRow{margin:0 auto 4px;gap:5px}
+ #cfgRow button{min-height:38px!important;font-size:14.5px!important;padding:5px 13px!important}
+ #menu .choose{margin:1px 0 4px;font-size:16px}
+ .combo-hint{font-size:11px;padding:2px 9px;margin:0 0 5px}
+ #levelGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:min(98%,980px)}
+ .lvl-btn{min-height:42px;font-size:16px;padding:4px 5px;max-width:none}
+ .lvl-btn small{font-size:.62em}
+ .menu-rank-btn{margin-top:6px;min-height:38px;padding:5px 22px;font-size:17px}
+ .cap3-card{padding:10px 14px}
+ .cap3-card h2{font-size:24px}
+ .cap3-sub{font-size:12.5px;margin-bottom:6px}
+ .shop-items{gap:6px}.shop-item{min-height:44px;font-size:14px;padding:5px 7px}
+ .shop-item small{display:none}
+ #shopBalance{margin-bottom:5px;font-size:17px}
+ #shopMsg{min-height:18px;font-size:13.5px;margin:4px 0 1px}
+ #shopContinueBtn{min-height:44px;padding:6px 34px;font-size:20px}
+ .cap3-ctrl-row{margin:2px 0;font-size:12px}
+ .cap3-ctrl-row button{padding:4px 6px;font-size:11.5px;min-width:62px}
+ .cap3-ctrl-col h3{font-size:16px;margin-bottom:3px}
+ .cap3-btns{margin-top:6px}.cap3-btns button{padding:6px 14px;font-size:14.5px}
+ #cap3ProfileGrid{max-height:38dvh}
+ .cap3-profile{padding:6px 9px;min-width:112px}.cap3-profile .avatar{font-size:25px}
+}
+@media (max-width:560px){
+ .cap3-card{padding:12px 11px;border-radius:22px}
+ .shop-items{gap:7px}.shop-item{min-height:54px;padding:6px 6px}
+ #shopContinueBtn{min-height:50px;padding:8px 32px}
+ .cap3-ctrl-row{flex-wrap:wrap;margin:2px 0;font-size:12px}
+ .cap3-ctrl-row span{flex:1 1 100%;line-height:1.05}
+ .cap3-ctrl-row button{flex:1 1 44%;min-width:0;padding:4px 5px;font-size:11.5px}
+ .cap3-ctrl-col{padding:6px 7px}
+ .cap3-ctrl-col h3{font-size:16px;margin-bottom:3px}
+ #cap3CtrlSub{font-size:12px;line-height:1.22;margin-bottom:6px}
+ .cap3-card h2{font-size:25px}
+ #menu{justify-content:center;padding-top:8px}
+ #menu h1{font-size:36px}
+ #cfgRow button{min-height:42px!important;font-size:14px!important;padding:6px 11px!important}
+ .lvl-btn{min-height:48px}
+}
+body.cap3-zoom #menu h1{font-size:28px}
+body.cap3-zoom #menu h1 br{display:none}
+body.cap3-zoom #levelGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:min(98%,980px)}
+body.cap3-zoom .gamepad-hint{font-size:11px!important;max-width:96%}
+body.cap3-zoom #langBar{max-width:96%}
+body.cap3-zoom #menu .choose{margin:2px 0 4px;font-size:16px}
+body.cap3-zoom .lvl-btn{min-height:40px;font-size:15px;padding:4px 5px;max-width:none}
+body.cap3-zoom .combo-hint{display:none}
+body.cap3-zoom #cfgRow button{min-height:36px!important;font-size:13.5px!important;padding:4px 11px!important}
+body.cap3-zoom .menu-rank-btn{min-height:36px;margin-top:5px;font-size:16px}
+body.cap3-zoom #menu h1 .chapter{margin-left:10px}
+
+</style>
+<script>
+(function(){
+'use strict';
+if(window.__cap3Etapa1)return;window.__cap3Etapa1=true;
+var LANGS=['pt','en','es','it','de','ru','zh','ja'];
+function lang(){try{var v=localStorage.getItem('o-guardiao-idioma-v1')||'pt';return LANGS.indexOf(v)>=0?v:'pt';}catch(e){return 'pt';}}
+function li(){return LANGS.indexOf(lang());}
+function L(a){return a[li()]||a[0];}
+function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+function esc(s){return String(s==null?'':s).replace(/[<>&"]/g,'');}
+function loadJSON(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}}
+function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var TX={
+ shopTitle:['🌵 Loja do Sertão','🌵 Backlands Shop','🌵 Tienda del Sertón','🌵 Negozio del Sertão','🌵 Sertão-Laden','🌵 Магазин сертана','🌵 内陆商店','🌵 セルタン店'],
+ balance:['🥭 Cajus Dourados: {c} • 🌺 Flores de Mandacaru: {f}','🥭 Golden Cashews: {c} • 🌺 Mandacaru Flowers: {f}','🥭 Anacardos Dorados: {c} • 🌺 Flores de Mandacaru: {f}','🥭 Anacardi Dorati: {c} • 🌺 Fiori di Mandacaru: {f}','🥭 Goldene Cashews: {c} • 🌺 Mandacaru-Blüten: {f}','🥭 Золотые кешью: {c} • 🌺 Цветы мандакару: {f}','🥭 金腰果：{c} • 🌺 仙人掌花：{f}','🥭 黄金カシュー：{c} • 🌺 マンダカルーの花：{f}'],
+ heart:['❤️ Coração Extra Base (Nível {n}/2) — 80 cajus','❤️ Extra Base Heart (Level {n}/2) — 80 cashews','❤️ Corazón Extra Base (Nivel {n}/2) — 80 anacardos','❤️ Cuore Extra Base (Livello {n}/2) — 80 anacardi','❤️ Extra-Basisherz (Stufe {n}/2) — 80 Cashews','❤️ Дополнительное сердце (уровень {n}/2) — 80 кешью','❤️ 额外基础红心（等级 {n}/2）— 80 金腰果','❤️ 基本ハート追加（レベル {n}/2）— 80 カシュー'],
+ heartSub:['+1 coração base permanente (teto 6)','+1 permanent base heart (cap 6)','+1 corazón base permanente (tope 6)','+1 cuore base permanente (max 6)','+1 dauerhaftes Basisherz (max. 6)','+1 постоянное сердце (макс. 6)','永久 +1 基础红心（上限 6）','基本ハート永久+1（上限6）'],
+ ammo:['⚡ Bornal de Poder (Nível {n}/3) — 100 cajus','⚡ Power Satchel (Level {n}/3) — 100 cashews','⚡ Morral de Poder (Nivel {n}/3) — 100 anacardos','⚡ Bisaccia del Potere (Livello {n}/3) — 100 anacardi','⚡ Krafttasche (Stufe {n}/3) — 100 Cashews','⚡ Сумка силы (уровень {n}/3) — 100 кешью','⚡ 力量袋（等级 {n}/3）— 100 金腰果','⚡ パワー袋（レベル {n}/3）— 100 カシュー'],
+ ammoSub:['+2 cargas iniciais do poder','+2 starting power charges','+2 cargas iniciales de poder','+2 cariche iniziali di potere','+2 Kraftladungen zum Start','+2 заряда силы на старте','初始力量 +2','開始時のパワー+2'],
+ magnet:['🧲 Ímã de Cajus — 120 cajus','🧲 Cashew Magnet — 120 cashews','🧲 Imán de Anacardos — 120 anacardos','🧲 Magnete degli Anacardi — 120 anacardi','🧲 Cashew-Magnet — 120 Cashews','🧲 Магнит кешью — 120 кешью','🧲 腰果磁铁 — 120 金腰果','🧲 カシューマグネット — 120 カシュー'],
+ magnetSub:['Puxa cajus próximos (raio de 160px)','Pulls nearby cashews (160px radius)','Atrae anacardos cercanos (radio 160px)','Attira gli anacardi vicini (raggio 160px)','Zieht Cashews an (160px Radius)','Притягивает кешью (радиус 160px)','吸附近的金腰果（半径160px）','近くのカシューを吸う（半径160px）'],
+ shield:['🛡️ Chapéu Reforçado (Próxima Fase) — 50 cajus','🛡️ Reinforced Hat (Next Level) — 50 cashews','🛡️ Sombrero Reforzado (Siguiente Fase) — 50 anacardos','🛡️ Cappello Rinforzato (Prossimo Livello) — 50 anacardi','🛡️ Verstärkter Hut (Nächstes Level) — 50 Cashews','🛡️ Усиленная шляпа (след. уровень) — 50 кешью','🛡️ 强化帽子（下一关）— 50 金腰果','🛡️ 強化帽子（次のステージ）— 50 カシュー'],
+ shieldSub:['Escudo de 5s no começo da próxima fase (uso único)','5s shield at the start of the next level (one use)','Escudo de 5s al empezar la siguiente fase (un uso)','Scudo di 5s a inizio prossimo livello (un uso)','5s Schild am Start des nächsten Levels (einmalig)','Щит 5с в начале след. уровня (один раз)','下一关开始5秒护盾（一次性）','次のステージ開始時5秒シールド（1回）'],
+ sandal:['🩴 Sandalhada Turbo — 15 flores','🩴 Turbo Sandal — 15 flowers','🩴 Sandalia Turbo — 15 flores','🩴 Sandalo Turbo — 15 fiori','🩴 Turbo-Sandale — 15 Blüten','🩴 Турбо-сандалия — 15 цветов','🩴 疾风拖鞋 — 15 花','🩴 ターボサンダル — 15 花'],
+ sandalSub:['Recarga da sandalhada em 4,0s (roupa normal)','Sandal recharge in 4.0s (normal outfit)','Recarga de la sandalia en 4,0s (ropa normal)','Ricarica sandalo in 4,0s (vestito normale)','Sandalen-Aufladung 4,0s (normales Outfit)','Перезарядка сандалии 4,0с (обычная одежда)','拖鞋充能4.0秒（普通服装）','サンダル回復4.0秒（通常服）'],
+ max:['MÁXIMO','MAX','MÁXIMO','MASSIMO','MAX','МАКС','最高','最大'],
+ active:['ATIVO','ACTIVE','ACTIVO','ATTIVO','AKTIV','АКТИВНО','已启用','有効'],
+ activeF:['ATIVA','ACTIVE','ACTIVA','ATTIVA','AKTIV','АКТИВНА','已启用','有効'],
+ ready:['PRONTO','READY','LISTO','PRONTO','BEREIT','ГОТОВО','已准备','準備完了'],
+ noFunds:['Saldo insuficiente! Junte mais cajus ou flores 🌵','Not enough! Collect more cashews or flowers 🌵','¡Saldo insuficiente! Junta más anacardos o flores 🌵','Saldo insufficiente! Raccogli più anacardi o fiori 🌵','Nicht genug! Sammle mehr Cashews oder Blüten 🌵','Не хватает! Собери больше кешью или цветов 🌵','余额不足！多收集金腰果或花 🌵','足りない！カシューや花を集めよう 🌵'],
+ bought:['Compra feita! Bom jogo, herói! 🌵','Purchased! Have fun, hero! 🌵','¡Compra hecha! ¡Buen juego, héroe! 🌵','Acquisto fatto! Buon gioco, eroe! 🌵','Gekauft! Viel Spaß, Held! 🌵','Куплено! Хорошей игры, герой! 🌵','购买成功！祝游戏愉快，英雄！🌵','購入完了！楽しんで、ヒーロー！🌵'],
+ cont:['▶ CONTINUAR','▶ CONTINUE','▶ CONTINUAR','▶ CONTINUA','▶ WEITER','▶ ПРОДОЛЖИТЬ','▶ 继续','▶ つづける'],
+ profiles:['👥 Perfis','👥 Profiles','👥 Perfiles','👥 Profili','👥 Profile','👥 Профили','👥 档案','👥 プロフィール'],
+ who:['Quem vai jogar?','Who is playing?','¿Quién va a jugar?','Chi gioca?','Wer spielt?','Кто играет?','谁来玩？','だれがあそぶ？'],
+ whoSub:['Toca no teu perfil para entrar. Cada perfil tem seu progresso, loja, ranking e controles.','Tap your profile to enter. Each profile has its own progress, shop, ranking and controls.','Toca tu perfil para entrar. Cada perfil tiene su progreso, tienda, ranking y controles.','Tocca il tuo profilo per entrare. Ogni profilo ha progressi, negozio, classifica e controlli.','Tippe auf dein Profil. Jedes Profil hat Fortschritt, Shop, Rangliste und Steuerung.','Нажми свой профиль. У каждого свой прогресс, магазин, рейтинг и управление.','点你的档案进入。每个档案有自己的进度、商店、排名和操作。','プロフィールをタップ。各プロフィールに進行・店・ランキング・操作があります。'],
+ newPlayer:['➕ Novo jogador','➕ New player','➕ Nuevo jugador','➕ Nuovo giocatore','➕ Neuer Spieler','➕ Новый игрок','➕ 新玩家','➕ 新しいプレイヤー'],
+ saveFile:['💾 Salvar no arquivo','💾 Save to file','💾 Guardar en archivo','💾 Salva su file','💾 In Datei speichern','💾 Сохранить в файл','💾 保存到文件','💾 ファイルに保存'],
+ loadFile:['📂 Carregar arquivo','📂 Load file','📂 Cargar archivo','📂 Carica file','📂 Datei laden','📂 Загрузить файл','📂 读取文件','📂 ファイルを読む'],
+ close:['↩ Voltar','↩ Back','↩ Volver','↩ Indietro','↩ Zurück','↩ Назад','↩ 返回','↩ もどる'],
+ docHint:['No Windows, guarda o arquivo em Documentos/O Guardião/ para levar teu save a qualquer lugar.','On Windows, keep the file in Documents/O Guardião/ to take your save anywhere.','En Windows, guarda el archivo en Documentos/O Guardião/ para llevar tu partida.','Su Windows, tieni il file in Documenti/O Guardião/ per portare il salvataggio.','Unter Windows die Datei in Dokumente/O Guardião/ aufbewahren.','В Windows храни файл в Документы/O Guardião/.','在 Windows 上把文件放在“文档/O Guardião/”里。','Windowsではドキュメント/O Guardião/に保存してね。'],
+ nameTitle:['✏️ Teu nome, herói?','✏️ Your name, hero?','✏️ ¿Tu nombre, héroe?','✏️ Il tuo nome, eroe?','✏️ Dein Name, Held?','✏️ Твоё имя, герой?','✏️ 英雄，你的名字？','✏️ ヒーロー、名前は？'],
+ nameSub:['Escreve teu nome para começar. Ele fica no teu perfil, no save e como sugestão no ranking!','Write your name to start. It stays in your profile, save and ranking suggestion!','Escribe tu nombre para empezar. ¡Queda en tu perfil, partida y ranking!','Scrivi il tuo nome per iniziare. Resta nel profilo, salvataggio e classifica!','Schreib deinen Namen. Er bleibt in Profil, Spielstand und Rangliste!','Напиши имя. Оно останется в профиле, сохранении и рейтинге!','写下名字开始。它会留在档案、存档和排名里！','名前を書いてスタート。プロフィールとセーブに残るよ！'],
+ nameSave:['✅ Salvar nome','✅ Save name','✅ Guardar nombre','✅ Salva nome','✅ Namen speichern','✅ Сохранить имя','✅ 保存名字','✅ 名前を保存'],
+ nameEmpty:['✏️ Escreve um nome para começar!','✏️ Write a name to start!','✏️ ¡Escribe un nombre para empezar!','✏️ Scrivi un nome per iniziare!','✏️ Schreibe einen Namen zum Starten!','✏️ Напиши имя, чтобы начать!','✏️ 写个名字开始吧！','✏️ 名前を書いてスタート！'],
+ welcome:['Bem-vindo, ','Welcome, ','Bienvenido, ','Benvenuto, ','Willkommen, ','Добро пожаловать, ','欢迎，','ようこそ、'],
+ phases:['fases vencidas','levels beaten','fases vencidas','livelli vinti','Level geschafft','уровней пройдено','关已通过','ステージクリア'],
+ loadTitle:['📂 Carregar save?','📂 Load save?','📂 ¿Cargar partida?','📂 Caricare il salvataggio?','📂 Spielstand laden?','📂 Загрузить сохранение?','📂 读取存档？','📂 セーブを読む？'],
+ loadWarn:['Ele entra como perfil deste jogador, sem apagar os outros perfis.','It becomes this player profile, without deleting the other profiles.','Entra como perfil de este jugador, sin borrar los demás.','Diventa il profilo di questo giocatore, senza cancellare gli altri.','Wird das Profil dieses Spielers, ohne andere zu löschen.','Станет профилем этого игрока, не удаляя других.','它会成为该玩家的档案，不会删除其他档案。','このプレイヤーのプロフィールになり、他は消えません。'],
+ loadYes:['✅ Carregar','✅ Load','✅ Cargar','✅ Carica','✅ Laden','✅ Загрузить','✅ 读取','✅ 読む'],
+ loadedOk:['📂 Save carregado! Bom jogo, herói!','📂 Save loaded! Have fun, hero!','📂 ¡Partida cargada! ¡A jugar, héroe!','📂 Salvataggio caricato! Buon gioco, eroe!','📂 Spielstand geladen! Viel Spaß, Held!','📂 Сохранение загружено! Хорошей игры!','📂 存档已读取！祝游戏愉快！','📂 セーブ読み込み完了！楽しんで！'],
+ invalid:['⚠️ Arquivo de save inválido. Nada foi alterado.','⚠️ Invalid save file. Nothing was changed.','⚠️ Archivo de partida inválido. Nada cambió.','⚠️ File di salvataggio non valido. Nulla è cambiato.','⚠️ Ungültige Speicherdatei. Nichts geändert.','⚠️ Неверный файл сохранения. Ничего не изменено.','⚠️ 存档文件无效。未做任何更改。','⚠️ セーブファイルが無効です。変更なし。'],
+ resetProg:['↺ Resetar progresso','↺ Reset progress','↺ Reiniciar progreso','↺ Azzera progressi','↺ Fortschritt zurücksetzen','↺ Сбросить прогресс','↺ 重置进度','↺ 進行リセット'],
+ resetShop:['↺ Resetar loja','↺ Reset shop','↺ Reiniciar tienda','↺ Azzera negozio','↺ Shop zurücksetzen','↺ Сбросить магазин','↺ 重置商店','↺ 店リセット'],
+ resetRank:['↺ Resetar ranking','↺ Reset ranking','↺ Reiniciar ranking','↺ Azzera classifica','↺ Rangliste zurücksetzen','↺ Сбросить рейтинг','↺ 重置排名','↺ ランキングリセット'],
+ resetAsk:['Resetar {x} deste perfil? Os outros perfis ficam como estão.','Reset {x} of this profile? Other profiles stay as they are.','¿Reiniciar {x} de este perfil? Los demás quedan igual.','Azzerare {x} di questo profilo? Gli altri restano uguali.','{x} dieses Profils zurücksetzen? Andere bleiben.','Сбросить {x} этого профиля? Другие останутся.','重置此档案的{x}？其他档案不变。','このプロフィールの{x}をリセット？他はそのままです。'],
+ resetYes:['✅ Resetar','✅ Reset','✅ Reiniciar','✅ Azzera','✅ Zurücksetzen','✅ Сбросить','✅ 重置','✅ リセット'],
+ resetDone:['Pronto! Reset feito neste perfil.','Done! Reset done on this profile.','¡Listo! Reinicio hecho en este perfil.','Fatto! Reset eseguito in questo profilo.','Fertig! Zurückgesetzt in diesem Profil.','Готово! Сброс выполнен в этом профиле.','完成！此档案已重置。','完了！このプロフィールでリセットしました。'],
+ controlsTitle:['⚙️ Controles','⚙️ Controls','⚙️ Controles','⚙️ Controlli','⚙️ Steuerung','⚙️ Управление','⚙️ 操作','⚙️ そうさ'],
+ controlsSub:['⌨ é o teclado e 🎮 é o controle USB: clica no lado que quer trocar e aperta a tecla ou o botão novo. A mesma tecla não fica nos dois jogadores. Esc cancela. Um controle controla só um jogador; com dois controles, um para cada um.','⌨ is keyboard and 🎮 is USB gamepad: click the side you want to change and press the new key or button. The same key cannot be on both players. Esc cancels. One gamepad controls only one player; with two, one each.','⌨ es el teclado y 🎮 el mando USB: toca el lado a cambiar y pulsa la tecla o botón nuevo. La misma tecla no queda en los dos. Esc cancela. Un mando controla un solo jugador; con dos, uno para cada uno.','⌨ è la tastiera e 🎮 il controller USB: clicca il lato da cambiare e premi il nuovo tasto. Lo stesso tasto non resta a entrambi. Esc annulla. Un controller per un solo giocatore; con due, uno ciascuno.','⌨ Tastatur, 🎮 USB-Controller: Seite anklicken und neue Taste drücken. Dieselbe Taste nicht für beide. Esc bricht ab. Ein Controller nur ein Spieler; mit zwei je einer.','⌨ клавиатура, 🎮 USB-геймпад: нажми сторону и новую клавишу. Одна клавиша не у обоих. Esc отмена. Один геймпад — один игрок; два — по одному.','⌨ 是键盘，🎮 是 USB 手柄：点要改的一边，再按新按键。同一按键不能给两个玩家。Esc 取消。一个手柄只控制一个玩家；两个手柄一人一个。','⌨ キーボード、🎮 USBコントローラー：変えたい側を押して新しいキーを。同じキーは両方に置けません。Escで取消。コントローラー1つは1人だけ、2つなら1人ずつ。'],
+ pressKey:['Aperte uma tecla…','Press a key…','Pulsa una tecla…','Premi un tasto…','Taste drücken…','Нажми клавишу…','按一个键…','キーを押して…'],
+ pressPad:['Aperte um botão 🎮…','Press a 🎮 button…','Pulsa un botón 🎮…','Premi un pulsante 🎮…','🎮-Knopf drücken…','Нажми кнопку 🎮…','按手柄按钮…','🎮ボタンを押して…'],
+ ctrlSaved:['Controles salvos neste aparelho! 🎮','Controls saved on this device! 🎮','¡Controles guardados en este aparato! 🎮','Controlli salvati su questo dispositivo! 🎮','Steuerung auf diesem Gerät gespeichert! 🎮','Управление сохранено на этом устройстве! 🎮','操作已保存在此设备！🎮','操作をこの端末に保存！🎮'],
+ ctrlSwapped:['Tecla trocada de ação para não duplicar.','Key moved so it does not duplicate.','Tecla cambiada para no duplicar.','Tasto spostato per non duplicare.','Taste verschoben, keine Doppelung.','Клавиша перенесена, без дублей.','按键已移动，避免重复。','重複しないようキーを移動しました。'],
+ resetControls:['↺ Voltar ao padrão','↺ Back to default','↺ Volver al estándar','↺ Torna al predefinito','↺ Standard wiederherstellen','↺ По умолчанию','↺ 恢复默认','↺ 初期設定にもどす'],
+ comboHint:['🥊 Combo de soco: H (✊ Soco no celular / X ou □ no controle) 3x seguidas no mesmo inimigo — direto, cruzado e gancho que empurra!','🥊 Punch combo: H (✊ Punch on phone / X or □ on gamepad) 3x in a row on the same enemy — jab, cross and pushing hook!','🥊 Combo de puño: H (✊ Puño en el celular / X o □ en el mando) 3x seguidas en el mismo enemigo: directo, cruzado y gancho que empuja.','🥊 Combo pugno: H (✊ Pugno sul telefono / X o □ sul controller) 3x sullo stesso nemico: diretto, incrociato e gancio che spinge!','🥊 Schlag-Combo: H (✊ Schlag am Handy / X oder □ am Controller) 3x auf denselben Gegner: Gerade, Cross und schiebender Haken!','🥊 Комбо удара: H (✊ Удар на телефоне / X или □ на геймпаде) 3 раза по одному врагу: прямой, кросс и толкающий хук!','🥊 拳击连招：H（手机✊拳 / 手柄 X 或 □）对同一敌人连按3次：直拳、交叉拳、推人勾拳！','🥊 パンチコンボ：H（スマホ✊ / コントローラー X・□）同じ敵に3回：ジャブ、クロス、押すフック！'],
+ duoHint:['👥 J1: WASD anda, Espaço pula, H soco, J sandalhada, K poder • J2: setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder.','👥 P1: WASD move, Space jump, H punch, J sandal, K power • P2: arrows move, Num0 jump, Num4 punch, Num5 sandal, Num6 power.','👥 J1: WASD anda, Espacio salta, H puño, J sandalia, K poder • J2: flechas, Num0 salta, Num4 puño, Num5 sandalia, Num6 poder.','👥 G1: WASD, Spazio salta, H pugno, J sandalo, K potere • G2: frecce, Num0 salta, Num4 pugno, Num5 sandalo, Num6 potere.','👥 S1: WASD, Leertaste springt, H Schlag, J Sandale, K Kraft • S2: Pfeile, Num0 springt, Num4 Schlag, Num5 Sandale, Num6 Kraft.','👥 И1: WASD, Пробел прыжок, H удар, J сандалия, K сила • И2: стрелки, Num0 прыжок, Num4 удар, Num5 сандалия, Num6 сила.','👥 玩家1：WASD移动，空格跳，H拳，J拖鞋，K力量 • 玩家2：方向键，Num0跳，Num4拳，Num5拖鞋，Num6力量。','👥 P1：WASD、スペース跳ぶ、Hパンチ、Jサンダル、Kパワー • P2：矢印、Num0跳ぶ、Num4パンチ、Num5サンダル、Num6パワー。'],
+ shieldOn:['🛡️ Chapéu Reforçado! Escudo de 5s ativo!','🛡️ Reinforced Hat! 5s shield active!','🛡️ ¡Sombrero Reforzado! ¡Escudo de 5s activo!','🛡️ Cappello Rinforzato! Scudo di 5s attivo!','🛡️ Verstärkter Hut! 5s Schild aktiv!','🛡️ Усиленная шляпа! Щит 5с активен!','🛡️ 强化帽子！5秒护盾已激活！','🛡️ 強化帽子！5秒シールド有効！'],
+ opening:['🎬 Abertura','🎬 Opening','🎬 Apertura','🎬 Apertura','🎬 Intro','🎬 Вступление','🎬 开场','🎬 オープニング'],
+ skip:['⏭️ Pular','⏭️ Skip','⏭️ Saltar','⏭️ Salta','⏭️ Überspringen','⏭️ Пропустить','⏭️ 跳过','⏭️ スキップ'],
+ play:['▶ Jogar','▶ Play','▶ Jugar','▶ Gioca','▶ Spielen','▶ Играть','▶ 开始','▶ あそぶ'],
+ sound:['♪ Som','♪ Sound','♪ Sonido','♪ Suono','♪ Ton','♪ Звук','♪ 声音','♪ おと']
+};
+function t(k){return TX[k]?L(TX[k]):k;}
+var stageEl=document.getElementById('stage')||document.body;
+function mkEl(tag,id,cls,html){var e=document.createElement(tag);if(id)e.id=id;if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+var cap3ToastTimer=0;
+function showCap3Toast(msg){
+ try{toast(msg,3200);}catch(e){}
+}
+
+/* ---------- progresso persistente (antes so vivia na memoria) ---------- */
+var PROG_KEY='guardiao-cap3-progresso-v1';
+function saveProg(){
+ try{
+  var vencidas={};completed.forEach(function(i){vencidas[i+1]=true;});
+  saveJSON(PROG_KEY,{vencidas:vencidas,zerado:completed.size>=12,
+   bestScore:bestScore,outfit:Array.from(specialOutfitUnlocked)});
+ }catch(e){}
+}
+function loadProg(){
+ try{
+  var pr=loadJSON(PROG_KEY,{});
+  completed.clear();
+  if(isObj(pr.vencidas))for(var i=1;i<=12;i++)if(pr.vencidas[i])completed.add(i-1);
+  if(pr.zerado)for(var j=0;j<12;j++)completed.add(j);
+  bestScore=isObj(pr.bestScore)?pr.bestScore:{};
+  specialOutfitUnlocked.clear();
+  if(Array.isArray(pr.outfit))pr.outfit.forEach(function(x){specialOutfitUnlocked.add(+x);});
+ }catch(e){}
+}
+
+/* ---------- Loja do Sertao ---------- */
+var SHOP_KEY='guardiaoSertaoLojaV1';
+function defaultShop(){return {totalCajus:0,totalFlores:0,heartLevel:0,ammoLevel:0,
+ sandalFast:false,magnetUnlocked:false,nextStageShield:false};}
+function loadShop(){
+ var d=defaultShop(),v=loadJSON(SHOP_KEY,null);
+ if(isObj(v)){
+  d.totalCajus=Math.max(0,Math.floor(+v.totalCajus)||0);
+  d.totalFlores=Math.max(0,Math.floor(+v.totalFlores)||0);
+  d.heartLevel=Math.min(2,Math.max(0,Math.floor(+v.heartLevel)||0));
+  d.ammoLevel=Math.min(3,Math.max(0,Math.floor(+v.ammoLevel)||0));
+  d.sandalFast=!!v.sandalFast;d.magnetUnlocked=!!v.magnetUnlocked;
+  d.nextStageShield=!!v.nextStageShield;
+ }
+ return d;
+}
+var shop=loadShop(),shopCredited=false,shopContinue=null,pendingShield=false;
+function syncShopGlobals(){
+ shopHeartLevel=shop.heartLevel;shopAmmoLevel=shop.ammoLevel;
+ shopSandalFast=shop.sandalFast;shopMagnet=shop.magnetUnlocked;
+ var b=document.getElementById('btnSandal');
+ if(b)b.setAttribute('aria-label','Jogar a sandália voadora nos inimigos de longe (recarrega em '+(shop.sandalFast?'4,0':'6,5')+' segundos)');
+}
+function saveShop(){saveJSON(SHOP_KEY,shop);syncShopGlobals();}
+var shopOverlay=mkEl('section','shopOverlay','cap3-overlay');
+shopOverlay.setAttribute('aria-label','Loja do Sertão');
+shopOverlay.innerHTML='<div class="cap3-card"><h2 id="shopTitle"></h2>'
+ +'<p id="shopBalance"></p><div class="shop-items">'
+ +'<button class="shop-item" id="shopHeartBtn" type="button"><span id="shopHeartLabel"></span><small id="shopHeartSub"></small></button>'
+ +'<button class="shop-item" id="shopAmmoBtn" type="button"><span id="shopAmmoLabel"></span><small id="shopAmmoSub"></small></button>'
+ +'<button class="shop-item" id="shopMagnetBtn" type="button"><span id="shopMagnetLabel"></span><small id="shopMagnetSub"></small></button>'
+ +'<button class="shop-item" id="shopShieldBtn" type="button"><span id="shopShieldLabel"></span><small id="shopShieldSub"></small></button>'
+ +'<button class="shop-item shop-wide" id="shopSandalBtn" type="button"><span id="shopSandalLabel"></span><small id="shopSandalSub"></small></button>'
+ +'</div><p id="shopMsg" aria-live="polite"></p>'
+ +'<button class="cap3-big" id="shopContinueBtn" type="button"></button></div>';
+stageEl.appendChild(shopOverlay);
+function renderShop(){
+ document.getElementById('shopTitle').textContent=t('shopTitle');
+ document.getElementById('shopBalance').textContent=t('balance')
+  .replace('{c}',shop.totalCajus).replace('{f}',shop.totalFlores);
+ var heartBtn=document.getElementById('shopHeartBtn');
+ document.getElementById('shopHeartLabel').textContent=shop.heartLevel>=2
+  ?'❤️ '+t('heart').replace('{n}',2).split(' — ')[0]+' ('+t('max')+')'
+  :t('heart').replace('{n}',shop.heartLevel);
+ document.getElementById('shopHeartSub').textContent=t('heartSub');
+ heartBtn.disabled=shop.heartLevel>=2;
+ var ammoBtn=document.getElementById('shopAmmoBtn');
+ document.getElementById('shopAmmoLabel').textContent=shop.ammoLevel>=3
+  ?'⚡ '+t('ammo').replace('{n}',3).split(' — ')[0]+' ('+t('max')+')'
+  :t('ammo').replace('{n}',shop.ammoLevel);
+ document.getElementById('shopAmmoSub').textContent=t('ammoSub');
+ ammoBtn.disabled=shop.ammoLevel>=3;
+ var magnetBtn=document.getElementById('shopMagnetBtn');
+ document.getElementById('shopMagnetLabel').textContent=shop.magnetUnlocked
+  ?'🧲 '+t('magnet').split(' — ')[0].replace('🧲 ','')+' ('+t('active')+')':t('magnet');
+ document.getElementById('shopMagnetSub').textContent=t('magnetSub');
+ magnetBtn.disabled=shop.magnetUnlocked;
+ var shieldBtn=document.getElementById('shopShieldBtn');
+ document.getElementById('shopShieldLabel').textContent=shop.nextStageShield
+  ?'🛡️ '+t('shield').split(' — ')[0].replace('🛡️ ','')+' ('+t('ready')+')':t('shield');
+ document.getElementById('shopShieldSub').textContent=t('shieldSub');
+ shieldBtn.disabled=shop.nextStageShield;
+ var sandalBtn=document.getElementById('shopSandalBtn');
+ document.getElementById('shopSandalLabel').textContent=shop.sandalFast
+  ?'🩴 '+t('sandal').split(' — ')[0].replace('🩴 ','')+' ('+t('activeF')+')':t('sandal');
+ document.getElementById('shopSandalSub').textContent=t('sandalSub');
+ sandalBtn.disabled=shop.sandalFast;
+ document.getElementById('shopContinueBtn').textContent=t('cont');
+}
+function buyShop(item){
+ var msg=document.getElementById('shopMsg');
+ function insufficient(){msg.textContent=t('noFunds');try{sfx('hurt');}catch(e){}renderShop();}
+ if(item==='heart'){
+  if(shop.heartLevel>=2)return;
+  if(shop.totalCajus<80)return insufficient();
+  shop.totalCajus-=80;shop.heartLevel++;
+ }else if(item==='ammo'){
+  if(shop.ammoLevel>=3)return;
+  if(shop.totalCajus<100)return insufficient();
+  shop.totalCajus-=100;shop.ammoLevel++;
+ }else if(item==='magnet'){
+  if(shop.magnetUnlocked)return;
+  if(shop.totalCajus<120)return insufficient();
+  shop.totalCajus-=120;shop.magnetUnlocked=true;
+ }else if(item==='shield'){
+  if(shop.nextStageShield)return;
+  if(shop.totalCajus<50)return insufficient();
+  shop.totalCajus-=50;shop.nextStageShield=true;
+ }else if(item==='sandal'){
+  if(shop.sandalFast)return;
+  if(shop.totalFlores<15)return insufficient();
+  shop.totalFlores-=15;shop.sandalFast=true;
+ }else return;
+ msg.textContent=t('bought');
+ saveShop();
+ try{sfx('checkpoint');sfx('coin');}catch(e){}
+ renderShop();guardarPerfilAtual();
+}
+[['shopHeartBtn','heart'],['shopAmmoBtn','ammo'],['shopMagnetBtn','magnet'],
+ ['shopShieldBtn','shield'],['shopSandalBtn','sandal']].forEach(function(pair){
+ document.getElementById(pair[0]).addEventListener('click',function(){
+  try{ensureAudio();}catch(e){}buyShop(pair[1]);});
+});
+function openShop(done){
+ if(!shopCredited){   /* credita cajus/flores da fase UMA vez so, antes de abrir */
+  shop.totalCajus+=Math.max(0,player.coins||0);
+  shop.totalFlores+=Math.max(0,player.stars||0);
+  shopCredited=true;saveShop();
+ }
+ syncShopGlobals();
+ shopContinue=done||null;
+ mode='win';   /* congela a celebracao: loja antes da tela final/ranking */
+ var bar=document.getElementById('bossBar');if(bar)bar.classList.add('hidden');
+ var ctl=document.getElementById('controls');if(ctl)ctl.classList.add('hidden');
+ hideBossHint();
+ document.getElementById('shopMsg').textContent='';
+ renderShop();
+ shopOverlay.classList.add('show');
+ setTimeout(function(){var b=document.getElementById('shopContinueBtn');
+  if(b)try{b.focus({preventScroll:true});}catch(e){b.focus();}},40);
+}
+function closeShop(){
+ shopOverlay.classList.remove('show');
+ var done=shopContinue;shopContinue=null;
+ if(done)done();
+}
+document.getElementById('shopContinueBtn').addEventListener('click',function(){
+ try{ensureAudio();}catch(e){}closeShop();});
+window.__cap3ShopBeforeWin=function(done){openShop(done);};
+
+/* ---------- avisos/falas do chefao: caixa escura abaixo da barra de vida ---------- */
+var bossHint=mkEl('div','bossHintPill');bossHint.hidden=true;stageEl.appendChild(bossHint);
+var bossHintTimer=null;
+function showBossHint(text){
+ if(!text)return;
+ bossHint.textContent=text;bossHint.hidden=false;
+ if(bossHintTimer)clearTimeout(bossHintTimer);
+ bossHintTimer=setTimeout(function(){bossHint.hidden=true;},3000);
+}
+function hideBossHint(){bossHint.hidden=true;if(bossHintTimer){clearTimeout(bossHintTimer);bossHintTimer=null;}}
+var origToast=toast;
+toast=function(msg,ms){
+ try{
+  if(bossStarted&&(mode==='playing'||mode==='bossIntro')){showBossHint(msg);return;}
+ }catch(e){}
+ return origToast(msg,ms);
+};
+var origFloater=floater;
+floater=function(x,y,text,color){
+ try{
+  if(bossStarted&&typeof text==='string'&&text.length>4&&/[A-Za-zÀ-ÿ]/.test(text))
+   showBossHint(text);
+ }catch(e){}
+ return origFloater(x,y,text,color);
+};
+
+/* ---------- ganchos de fase: credito, escudo, progresso ---------- */
+var origStartLevel2=startLevel;
+startLevel=function(i){
+ shopCredited=false;hideBossHint();
+ var r=origStartLevel2.apply(this,arguments);
+ pendingShield=!!shop.nextStageShield;
+ return r;
+};
+function applyPendingShield(){
+ if(pendingShield&&mode==='playing'){
+  pendingShield=false;
+  shop.nextStageShield=false;saveShop();
+  player.invuln=Math.max(player.invuln,5);
+  player.shopShieldT=5;
+  toast(t('shieldOn'),3200);
+  try{sfx('power');}catch(e){}
+  guardarPerfilAtual();
+ }
+}
+var origDismissStory=dismissStory;
+dismissStory=function(){
+ var r=origDismissStory.apply(this,arguments);
+ applyPendingShield();
+ return r;
+};
+/* o clique no cartao de historinha chama a funcao original direto */
+document.getElementById('storyCard').addEventListener('click',function(){
+ setTimeout(applyPendingShield,0);});
+var origWinLevelBase=winLevel;
+winLevel=function(){
+ /* progresso grava ao vencer (antes do videozinho/loja) */
+ setTimeout(function(){try{saveProg();guardarPerfilAtual();}catch(e){}},0);
+ return origWinLevelBase.apply(this,arguments);
+};
+
+/* ---------- perfis + save em arquivo/Documentos ---------- */
+var STRING_KEYS=['o-guardiao-idioma-v1','o-guardiao-tela-v1','guardiao-cap3-nome','guardiaoCap3RankingNomeV1'];
+var JSON_KEYS=[SHOP_KEY,PROG_KEY,'guardiao-cap3-galeria-conquistas-v1','o-guardiao-controles-v1',
+ 'guardiao-cap3-controles-j1-v1','guardiao-cap3-controles-j2-v1',
+ 'guardiao-cap3-controles-pad-v1','guardiaoSertaoRankingV1'];
+for(var rfi=1;rfi<=12;rfi++)JSON_KEYS.push('guardiaoCap3Fase'+rfi+'RankingTop10V1');
+var SAVE_KEYS=STRING_KEYS.concat(JSON_KEYS);
+var REG_KEY='guardiao-cap3-perfis-v1';
+function slotKey(id){return 'guardiao-cap3-perfil-dados-'+id;}
+function snapshotDados(){
+ try{saveProg();}catch(e){}
+ var dados={};
+ SAVE_KEYS.forEach(function(k){
+  var raw=null;try{raw=localStorage.getItem(k);}catch(e){}
+  if(raw===null)return;
+  if(JSON_KEYS.indexOf(k)>=0){try{dados[k]=JSON.parse(raw);return;}catch(e){}}
+  dados[k]=raw;
+ });
+ return dados;
+}
+function resumoDe(dados){
+ dados=dados||{};
+ var pr=isObj(dados[PROG_KEY])?dados[PROG_KEY]:{};
+ var fases=0;if(isObj(pr.vencidas))for(var i=1;i<=12;i++)if(pr.vencidas[i])fases++;
+ if(pr.zerado)fases=12;
+ var loja=isObj(dados[SHOP_KEY])?dados[SHOP_KEY]:{};
+ return {jogador:(typeof dados['guardiao-cap3-nome']==='string'?dados['guardiao-cap3-nome']:''),
+  fasesVencidas:fases,cajus:Math.max(0,+loja.totalCajus||0),flores:Math.max(0,+loja.totalFlores||0)};
+}
+function hashDados(dados){
+ var s=JSON.stringify(dados),h=5381;
+ for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;
+ return h.toString(36)+':'+s.length;
+}
+function validarSave(obj){
+ if(!isObj(obj)||obj.formato!=='o-guardiao-capitulo3-save'||!isObj(obj.dados))return null;
+ var dados={},ks=Object.keys(obj.dados);
+ for(var i=0;i<ks.length;i++){
+  var k=ks[i],v=obj.dados[k];
+  if(SAVE_KEYS.indexOf(k)<0)return null;
+  if(STRING_KEYS.indexOf(k)>=0){
+   if(typeof v!=='string'||v.length>200)return null;
+   if(k==='o-guardiao-idioma-v1'&&LANGS.indexOf(v)<0)return null;
+   if(k==='o-guardiao-tela-v1'&&['1','1.25','1.5'].indexOf(v)<0)return null;
+   dados[k]=v;
+  }else{
+   if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){return null;}}
+   if(/RankingTop10V1$/.test(k)||k==='guardiaoSertaoRankingV1'){
+    if(!Array.isArray(v)||v.length>10)return null;
+   }else if(!isObj(v))return null;
+   dados[k]=v;
+  }
+ }
+ var loja=dados[SHOP_KEY];
+ if(loja){
+  ['totalCajus','totalFlores'].forEach(function(f){
+   if(loja[f]!==undefined&&(typeof loja[f]!=='number'||loja[f]<0))loja[f]=0;});
+  if(loja.heartLevel!==undefined&&(typeof loja.heartLevel!=='number'||loja.heartLevel<0||loja.heartLevel>2))return null;
+  if(loja.ammoLevel!==undefined&&(typeof loja.ammoLevel!=='number'||loja.ammoLevel<0||loja.ammoLevel>3))return null;
+ }
+ var perfil=null;
+ if(isObj(obj.perfil)&&typeof obj.perfil.id==='string'&&/^[A-Za-z0-9_-]{1,40}$/.test(obj.perfil.id))
+  perfil={id:obj.perfil.id,nome:String(obj.perfil.nome||'').slice(0,14)};
+ return {dados:dados,perfil:perfil,salvoEm:obj.salvoEm||null};
+}
+function aplicarDados(dados){
+ SAVE_KEYS.forEach(function(k){
+  try{
+   if(k in dados)localStorage.setItem(k,STRING_KEYS.indexOf(k)>=0?dados[k]:JSON.stringify(dados[k]));
+   else localStorage.removeItem(k);
+  }catch(e){}
+ });
+ recarregarEstado();
+}
+function recarregarEstado(){
+ shop=loadShop();syncShopGlobals();loadProg();loadCfgs();
+ try{
+  if(window.__guardiaoRevisao){
+   window.__guardiaoRevisao.setLang(lang());
+   var sc=parseFloat(localStorage.getItem('o-guardiao-tela-v1')||'1');
+   if([1,1.25,1.5].indexOf(sc)>=0)window.__guardiaoRevisao.setScale(sc);
+  }
+ }catch(e){}
+ try{buildLevel(levelIdx);buildMenuButtons();updateHUD();}catch(e){}
+ refreshAllLabels();
+}
+function lerRegistro(){
+ try{var r=JSON.parse(localStorage.getItem(REG_KEY)||'null');
+  if(r&&Array.isArray(r.perfis))return r;}catch(e){}
+ return {ativo:null,perfis:[]};
+}
+function gravarRegistro(r){try{localStorage.setItem(REG_KEY,JSON.stringify(r));}catch(e){}}
+function perfilPorId(r,id){for(var i=0;i<r.perfis.length;i++)if(r.perfis[i].id===id)return r.perfis[i];return null;}
+function lerSlot(id){
+ try{var v=JSON.parse(localStorage.getItem(slotKey(id))||'null');if(isObj(v))return v;}catch(e){}
+ return null;
+}
+function gravarSlot(id,dados){try{localStorage.setItem(slotKey(id),JSON.stringify(dados));}catch(e){}}
+function slugNome(nome){
+ var s=String(nome||'jogador').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+ return s||'jogador';
+}
+function arquivoDoPerfil(p,r){
+ var base='perfil-cap3-'+slugNome(p.nome)+'.json',dono=null;
+ r.perfis.forEach(function(q){if(q.id!==p.id&&q.arquivo===base)dono=q;});
+ return dono?('perfil-cap3-'+slugNome(p.nome)+'-'+p.id.slice(-6)+'.json'):base;
+}
+function nomeAtual(){try{return (localStorage.getItem('guardiao-cap3-nome')||'').trim();}catch(e){return '';}}
+function temSaveAtual(){
+ var r=resumoDe(snapshotDados());
+ var rankNome='';try{rankNome=localStorage.getItem('guardiaoCap3RankingNomeV1')||'';}catch(e){}
+ return !!(nomeAtual()||rankNome||r.fasesVencidas>0||r.cajus>0||r.flores>0||
+  shop.heartLevel>0||shop.ammoLevel>0||shop.magnetUnlocked||shop.sandalFast);
+}
+function migrarSePreciso(){
+ var r=lerRegistro();
+ if(!r.perfis.length&&temSaveAtual()){
+  var nome=nomeAtual()||(function(){try{return (localStorage.getItem('guardiaoCap3RankingNomeV1')||'').trim();}catch(e){return '';}})()||'Jogador 1';
+  var p={id:'principal',nome:nome,criadoEm:new Date().toISOString(),atualizadoEm:Date.now()};
+  p.arquivo=arquivoDoPerfil(p,r);
+  r.perfis.push(p);r.ativo=p.id;gravarRegistro(r);
+  try{localStorage.setItem('guardiao-cap3-nome',nome);}catch(e){}
+  gravarSlot(p.id,snapshotDados());
+ }
+ return r;
+}
+function montarSave(perfil,dados){
+ return {formato:'o-guardiao-capitulo3-save',versao:1,
+  jogo:'O Guardião — Capítulo 3: Sertão',salvoEm:new Date().toISOString(),
+  perfil:{id:perfil.id,nome:perfil.nome},resumo:resumoDe(dados),dados:dados};
+}
+function textoSaveAtivo(){
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(!p)p={id:'principal',nome:nomeAtual()||'Jogador 1'};
+ return JSON.stringify(montarSave(p,snapshotDados()),null,2)+'\n';
+}
+function guardarPerfilAtual(){
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(p){gravarSlot(p.id,snapshotDados());p.atualizadoEm=Date.now();gravarRegistro(r);}
+ return r;
+}
+/* app Windows: um arquivo por perfil em Documentos/O Guardião/ */
+var desktop=window.guardiaoDesktop||null;
+var ultimoHash=hashDados(snapshotDados()),gravando=false,avisouFallback=false;
+function gravarPerfilEmDocumentos(p,arquivoVelho){
+ if(!desktop||!p||!desktop.gravarSaveArquivo)return Promise.resolve(false);
+ var r=lerRegistro();
+ var dados=(p.id===r.ativo)?snapshotDados():(lerSlot(p.id)||{});
+ var texto=JSON.stringify(montarSave(p,dados),null,2)+'\n';
+ return desktop.gravarSaveArquivo(p.arquivo,texto).then(function(res){
+  if(res&&res.ok){
+   if(arquivoVelho&&arquivoVelho!==p.arquivo&&desktop.apagarSaveArquivo)
+    desktop.apagarSaveArquivo(arquivoVelho).catch(function(){});
+   var r2=lerRegistro(),q=perfilPorId(r2,p.id);
+   if(q){q.pendente=false;q.hash=hashDados(dados);q.atualizadoEm=Date.now();gravarRegistro(r2);}
+   if(p.id===r2.ativo)ultimoHash=hashDados(dados);
+   return true;
+  }
+  if(!avisouFallback){avisouFallback=true;showCap3Toast(t('docHint'));}
+  return false;
+ }).catch(function(){return false;});
+}
+function gravarAtivoEmDocumentos(){
+ if(!desktop||gravando)return;
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(!p)return;
+ gravando=true;
+ gravarPerfilEmDocumentos(p).then(function(){gravando=false;});
+}
+var profileOverlay=mkEl('div','cap3ProfileOverlay','cap3-overlay');
+profileOverlay.innerHTML='<div class="cap3-card"><h2 id="cap3ProfileTitle"></h2>'
+ +'<p class="cap3-sub" id="cap3ProfileSub"></p><div id="cap3ProfileGrid"></div>'
+ +'<div class="cap3-btns"><button type="button" id="cap3NewPlayerBtn"></button>'
+ +'<button type="button" id="cap3SaveFileBtn"></button>'
+ +'<button type="button" id="cap3LoadFileBtn"></button>'
+ +'<button type="button" id="cap3ProfileCloseBtn"></button></div>'
+ +'<p class="cap3-sub" id="cap3DocHint" style="margin-top:8px"></p>'
+ +'<div class="cap3-resets"><button type="button" id="cap3ResetProgBtn"></button>'
+ +'<button type="button" id="cap3ResetShopBtn"></button>'
+ +'<button type="button" id="cap3ResetRankBtn"></button></div></div>';
+stageEl.appendChild(profileOverlay);
+function dadosDoPerfil(p,r){return p.id===r.ativo?snapshotDados():(lerSlot(p.id)||{});}
+function renderPerfis(){
+ document.getElementById('cap3ProfileTitle').textContent='👥 '+t('who');
+ document.getElementById('cap3ProfileSub').textContent=t('whoSub');
+ document.getElementById('cap3NewPlayerBtn').textContent=t('newPlayer');
+ document.getElementById('cap3SaveFileBtn').textContent=t('saveFile');
+ document.getElementById('cap3LoadFileBtn').textContent=t('loadFile');
+ document.getElementById('cap3ProfileCloseBtn').textContent=t('close');
+ document.getElementById('cap3DocHint').textContent=t('docHint');
+ document.getElementById('cap3ResetProgBtn').textContent=t('resetProg');
+ document.getElementById('cap3ResetShopBtn').textContent=t('resetShop');
+ document.getElementById('cap3ResetRankBtn').textContent=t('resetRank');
+ var r=lerRegistro();
+ var grid=document.getElementById('cap3ProfileGrid');grid.innerHTML='';
+ r.perfis.forEach(function(p){
+  var res=resumoDe(dadosDoPerfil(p,r));
+  var card=mkEl('button',null,'cap3-profile'+(p.id===r.ativo?' ativo':''));
+  card.type='button';
+  card.innerHTML='<div class="avatar">🌵</div><div class="pnome">'+esc(p.nome)+'</div>'
+   +'<div class="presumo">'+res.fasesVencidas+'/12 '+esc(t('phases'))
+   +'<br>🥭 '+res.cajus+' • 🌺 '+res.flores+'</div>';
+  var ren=mkEl('span',null,'cap3-rename','✏️');
+  ren.addEventListener('click',function(e){e.stopPropagation();abrirNome('rename',p);});
+  card.appendChild(ren);
+  card.addEventListener('click',function(){entrarPerfil(p.id);});
+  grid.appendChild(card);
+ });
+}
+function abrirPerfis(){
+ renderPerfis();profileOverlay.classList.add('show');
+ var alvo=profileOverlay.querySelector('.cap3-profile.ativo')||
+  profileOverlay.querySelector('.cap3-profile')||
+  document.getElementById('cap3NewPlayerBtn');
+ setTimeout(function(){if(alvo)try{alvo.focus({preventScroll:true});}catch(e){}},40);
+}
+function fecharPerfis(){profileOverlay.classList.remove('show');}
+document.getElementById('cap3ProfileCloseBtn').addEventListener('click',fecharPerfis);
+function entrarPerfil(id){
+ var r=guardarPerfilAtual();
+ var p=perfilPorId(r,id);if(!p)return;
+ if(id!==r.ativo){
+  var dados=lerSlot(id)||{};
+  r.ativo=id;gravarRegistro(r);
+  aplicarDados(dados);
+  try{showMenu();}catch(e){}
+ }
+ fecharPerfis();
+ showCap3Toast(t('welcome')+p.nome+'! 🌵');
+ gravarPerfilEmDocumentos(p);
+}
+var nameOverlay=mkEl('div','cap3NameOverlay','cap3-overlay');
+nameOverlay.innerHTML='<div class="cap3-card" style="width:min(560px,96vw)"><h2 id="cap3NameTitle"></h2>'
+ +'<p class="cap3-sub" id="cap3NameSub"></p>'
+ +'<input type="text" id="cap3NameInput" maxlength="14" autocomplete="off">'
+ +'<p class="cap3-sub" id="cap3NameMsg" style="color:#be123c;min-height:20px"></p>'
+ +'<div class="cap3-btns"><button type="button" id="cap3NameStartBtn"></button>'
+ +'<button type="button" id="cap3NameCancelBtn"></button></div></div>';
+stageEl.appendChild(nameOverlay);
+var nameInput=document.getElementById('cap3NameInput');
+var nameMode='new',renameTarget=null;
+function abrirNome(modo,perfil){
+ nameMode=modo;renameTarget=perfil||null;
+ document.getElementById('cap3NameTitle').textContent=t('nameTitle');
+ document.getElementById('cap3NameSub').textContent=t('nameSub');
+ document.getElementById('cap3NameStartBtn').textContent=t('nameSave');
+ document.getElementById('cap3NameCancelBtn').textContent=t('close');
+ document.getElementById('cap3NameMsg').textContent='';
+ nameInput.value=perfil?perfil.nome:'';
+ nameOverlay.classList.add('show');
+ setTimeout(function(){try{nameInput.focus();}catch(e){}},60);
+}
+function fecharNome(){
+ nameOverlay.classList.remove('show');
+ if(profileOverlay.classList.contains('show'))renderPerfis();
+}
+document.getElementById('cap3NameCancelBtn').addEventListener('click',fecharNome);
+document.getElementById('cap3NewPlayerBtn').addEventListener('click',function(){abrirNome('new');});
+function confirmarNome(){
+ var nome=(nameInput.value||'').trim().slice(0,14);
+ if(!nome){document.getElementById('cap3NameMsg').textContent=t('nameEmpty');return;}
+ if(nameMode==='rename'&&renameTarget){
+  var r=lerRegistro(),p=perfilPorId(r,renameTarget.id);
+  if(p){
+   var arquivoVelho=p.arquivo;
+   p.nome=nome;p.arquivo=arquivoDoPerfil(p,r);p.atualizadoEm=Date.now();gravarRegistro(r);
+   if(p.id===r.ativo){
+    try{localStorage.setItem('guardiao-cap3-nome',nome);
+        localStorage.setItem('guardiaoCap3RankingNomeV1',nome.slice(0,12));}catch(e){}
+    guardarPerfilAtual();
+   }else{
+    var dados=lerSlot(p.id)||{};dados['guardiao-cap3-nome']=nome;gravarSlot(p.id,dados);
+   }
+   gravarPerfilEmDocumentos(p,arquivoVelho);
+  }
+  fecharNome();renderPerfis();return;
+ }
+ var r2=guardarPerfilAtual();
+ var id='p'+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
+ var novo={id:id,nome:nome,criadoEm:new Date().toISOString(),atualizadoEm:Date.now(),pendente:true};
+ novo.arquivo=arquivoDoPerfil(novo,r2);
+ var dadosNovos={};
+ /* perfil novo comeca zerado: so idioma/tela/controles do aparelho ficam */
+ ['o-guardiao-idioma-v1','o-guardiao-tela-v1','o-guardiao-controles-v1',
+  'guardiao-cap3-controles-j1-v1','guardiao-cap3-controles-j2-v1',
+  'guardiao-cap3-controles-pad-v1'].forEach(function(k){
+  try{var v=localStorage.getItem(k);
+   if(v!==null)dadosNovos[k]=JSON_KEYS.indexOf(k)>=0?JSON.parse(v):v;}catch(e){}
+ });
+ dadosNovos['guardiao-cap3-nome']=nome;
+ dadosNovos['guardiaoCap3RankingNomeV1']=nome.slice(0,12);
+ r2.perfis.push(novo);r2.ativo=id;gravarRegistro(r2);
+ gravarSlot(id,dadosNovos);
+ aplicarDados(dadosNovos);
+ fecharNome();fecharPerfis();
+ try{showMenu();}catch(e){}
+ showCap3Toast(t('welcome')+nome+'! 🌵');
+ gravarPerfilEmDocumentos(novo);
+}
+document.getElementById('cap3NameStartBtn').addEventListener('click',confirmarNome);
+nameInput.addEventListener('keydown',function(e){
+ if(e.key==='Enter'){e.preventDefault();confirmarNome();}
+ e.stopPropagation();
+});
+var saveOverlay=mkEl('div','cap3SaveOverlay','cap3-overlay');
+saveOverlay.innerHTML='<div class="cap3-card" style="width:min(560px,96vw)"><h2 id="cap3SaveTitle"></h2>'
+ +'<div id="cap3SaveSummary"></div><p class="cap3-sub" id="cap3SaveWarn" style="margin-top:9px"></p>'
+ +'<div class="cap3-btns"><button type="button" id="cap3SaveApplyBtn"></button>'
+ +'<button type="button" id="cap3SaveCancelBtn"></button></div></div>';
+stageEl.appendChild(saveOverlay);
+var pendingSave=null;
+function fecharSaveOverlay(){saveOverlay.classList.remove('show');pendingSave=null;}
+document.getElementById('cap3SaveCancelBtn').addEventListener('click',fecharSaveOverlay);
+document.getElementById('cap3SaveApplyBtn').addEventListener('click',function(){
+ if(!pendingSave)return;
+ var r=guardarPerfilAtual();
+ var nome=(pendingSave.perfil&&pendingSave.perfil.nome)||resumoDe(pendingSave.dados).jogador||'Jogador';
+ var id=(pendingSave.perfil&&pendingSave.perfil.id)||('p'+Date.now().toString(36));
+ var p=perfilPorId(r,id);
+ if(!p){
+  p={id:id,nome:nome,criadoEm:new Date().toISOString(),atualizadoEm:Date.now(),pendente:true};
+  p.arquivo=arquivoDoPerfil(p,r);r.perfis.push(p);
+ }else{p.nome=nome;p.atualizadoEm=Date.now();}
+ r.ativo=id;gravarRegistro(r);
+ gravarSlot(id,pendingSave.dados);
+ aplicarDados(pendingSave.dados);
+ fecharSaveOverlay();fecharPerfis();
+ try{showMenu();}catch(e){}
+ showCap3Toast(t('loadedOk'));
+ gravarPerfilEmDocumentos(p);
+});
+var fileInput=mkEl('input');fileInput.type='file';
+fileInput.accept='.json,application/json';fileInput.style.display='none';
+stageEl.appendChild(fileInput);
+document.getElementById('cap3SaveFileBtn').addEventListener('click',function(){
+ guardarPerfilAtual();
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ var nomeArq=p?p.arquivo:'o-guardiao-capitulo3-save.json';
+ var blob=new Blob([textoSaveAtivo()],{type:'application/json'});
+ var url=URL.createObjectURL(blob);
+ var a=document.createElement('a');a.href=url;a.download=nomeArq;
+ document.body.appendChild(a);a.click();a.remove();
+ setTimeout(function(){URL.revokeObjectURL(url);},800);
+ showCap3Toast(t('docHint'));
+});
+document.getElementById('cap3LoadFileBtn').addEventListener('click',function(){
+ fileInput.value='';fileInput.click();});
+fileInput.addEventListener('change',function(){
+ var f=fileInput.files&&fileInput.files[0];if(!f)return;
+ var reader=new FileReader();
+ reader.onload=function(){
+  var parsed=null;
+  try{parsed=validarSave(JSON.parse(String(reader.result||'')));}catch(e){}
+  if(!parsed){showCap3Toast(t('invalid'));return;}
+  pendingSave=parsed;
+  var res=resumoDe(parsed.dados);
+  var nome=(parsed.perfil&&parsed.perfil.nome)||res.jogador||'Jogador';
+  document.getElementById('cap3SaveTitle').textContent=t('loadTitle');
+  document.getElementById('cap3SaveSummary').innerHTML=
+   '🌵 <b>'+esc(nome)+'</b><br>'+res.fasesVencidas+'/12 '+esc(t('phases'))
+   +'<br>🥭 '+res.cajus+' • 🌺 '+res.flores
+   +(parsed.salvoEm?'<br>'+esc(String(parsed.salvoEm).slice(0,10).split('-').reverse().join('/')):'');
+  document.getElementById('cap3SaveWarn').textContent=t('loadWarn');
+  document.getElementById('cap3SaveApplyBtn').textContent=t('loadYes');
+  document.getElementById('cap3SaveCancelBtn').textContent=t('close');
+  saveOverlay.classList.add('show');
+ };
+ reader.readAsText(f);
+});
+/* resets separados com confirmacao */
+var resetOverlay=mkEl('div','cap3ResetOverlay','cap3-overlay');
+resetOverlay.innerHTML='<div class="cap3-card" style="width:min(560px,96vw)"><h2>⚠️</h2>'
+ +'<p class="cap3-sub" id="cap3ResetText"></p>'
+ +'<div class="cap3-btns"><button type="button" id="cap3ResetYesBtn"></button>'
+ +'<button type="button" id="cap3ResetNoBtn"></button></div></div>';
+stageEl.appendChild(resetOverlay);
+var resetKind=null;
+function askReset(kind,label){
+ resetKind=kind;
+ document.getElementById('cap3ResetText').textContent=t('resetAsk').replace('{x}',label);
+ document.getElementById('cap3ResetYesBtn').textContent=t('resetYes');
+ document.getElementById('cap3ResetNoBtn').textContent=t('close');
+ resetOverlay.classList.add('show');
+}
+document.getElementById('cap3ResetProgBtn').addEventListener('click',function(){askReset('prog',t('resetProg'));});
+document.getElementById('cap3ResetShopBtn').addEventListener('click',function(){askReset('shop',t('resetShop'));});
+document.getElementById('cap3ResetRankBtn').addEventListener('click',function(){askReset('rank',t('resetRank'));});
+document.getElementById('cap3ResetNoBtn').addEventListener('click',function(){
+ resetOverlay.classList.remove('show');resetKind=null;});
+document.getElementById('cap3ResetYesBtn').addEventListener('click',function(){
+ if(resetKind==='prog'){
+  completed.clear();bestScore={};specialOutfitUnlocked.clear();
+  try{localStorage.removeItem(PROG_KEY);}catch(e){}
+  saveProg();
+ }else if(resetKind==='shop'){
+  shop=defaultShop();saveShop();
+ }else if(resetKind==='rank'){
+  try{
+   for(var i=1;i<=12;i++)localStorage.removeItem('guardiaoCap3Fase'+i+'RankingTop10V1');
+   localStorage.removeItem('guardiaoSertaoRankingV1');
+  }catch(e){}
+ }
+ resetOverlay.classList.remove('show');resetKind=null;
+ guardarPerfilAtual();
+ try{buildLevel(levelIdx);buildMenuButtons();updateHUD();}catch(e){}
+ renderPerfis();
+ showCap3Toast(t('resetDone'));
+ var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+ if(p)gravarPerfilEmDocumentos(p);
+});
+
+/* ---------- controles J1/J2 lado a lado (teclado + controle USB) ---------- */
+var CTRL_ACTIONS=[
+ ['left',['Andar para a esquerda','Left','Izquierda','Sinistra','Links','Влево','左','ひだり']],
+ ['right',['Andar para a direita','Right','Derecha','Destra','Rechts','Вправо','右','みぎ']],
+ ['up',['Andar para cima','Up','Arriba','Su','Oben','Вверх','上','うえ']],
+ ['down',['Andar para baixo','Down','Abajo','Giù','Unten','Вниз','下','した']],
+ ['jump',['Pular','Jump','Saltar','Salta','Springen','Прыжок','跳','ジャンプ']],
+ ['punch',['Soco','Punch','Puño','Pugno','Schlag','Удар','拳','パンチ']],
+ ['sandal',['Sandalhada','Sandal','Sandalia','Sandalo','Sandale','Сандалия','拖鞋','サンダル']],
+ ['power',['Poder','Power','Poder','Potere','Kraft','Сила','力量','パワー']],
+ ['join',['Entrar (J2)','Join (P2)','Entrar (J2)','Entra (G2)','Beitreten (S2)','Войти (И2)','加入（玩家2）','参加（P2）']],
+ ['pause',['Pausa','Pause','Pausa','Pausa','Pause','Пауза','暂停','ポーズ']]
+];
+var DEFAULT_J1={left:'KeyA',right:'KeyD',up:'KeyW',down:'KeyS',jump:'Space',
+ punch:'KeyH',sandal:'KeyJ',power:'KeyK',join:'Enter',pause:'KeyP'};
+var DEFAULT_J2={left:'ArrowLeft',right:'ArrowRight',up:'ArrowUp',down:'ArrowDown',
+ jump:'Numpad0',punch:'Numpad4',sandal:'Numpad5',power:'Numpad6',join:'Enter',pause:'NumpadEnter'};
+var PAD_NAMES=['🎮 A','🎮 B','🎮 X','🎮 Y','🎮 LB','🎮 RB','🎮 LT','🎮 RT',
+ '🎮 Select','🎮 Start','🎮 L3','🎮 R3','🎮 ↑','🎮 ↓','🎮 ←','🎮 →','🎮 Home'];
+var DEFAULT_PAD={jump:0,punch:2,sandal:3,power:1,join:9,pause:9,up:12,down:13,left:14,right:15};
+var cfgJ1,cfgJ2,cfgPad1,cfgPad2;
+function loadCfgObj(key,def){
+ var c=loadJSON(key,{}),out={};
+ Object.keys(def).forEach(function(k){out[k]=(isObj(c)&&c[k]!==undefined?c[k]:def[k]);});
+ return out;
+}
+function loadCfgs(){
+ cfgJ1=loadCfgObj('guardiao-cap3-controles-j1-v1',DEFAULT_J1);
+ cfgJ2=loadCfgObj('guardiao-cap3-controles-j2-v1',DEFAULT_J2);
+ var padCfg=loadJSON('guardiao-cap3-controles-pad-v1',{});
+ cfgPad1=loadCfgObj('__none1',DEFAULT_PAD);cfgPad2=loadCfgObj('__none2',DEFAULT_PAD);
+ if(isObj(padCfg.j1))Object.keys(DEFAULT_PAD).forEach(function(k){
+  if(typeof padCfg.j1[k]==='number')cfgPad1[k]=padCfg.j1[k];});
+ if(isObj(padCfg.j2))Object.keys(DEFAULT_PAD).forEach(function(k){
+  if(typeof padCfg.j2[k]==='number')cfgPad2[k]=padCfg.j2[k];});
+ syncRevisaoKeys();
+}
+function saveCfgs(){
+ saveJSON('guardiao-cap3-controles-j1-v1',cfgJ1);
+ saveJSON('guardiao-cap3-controles-j2-v1',cfgJ2);
+ saveJSON('guardiao-cap3-controles-pad-v1',{j1:cfgPad1,j2:cfgPad2});
+ syncRevisaoKeys();
+}
+/* J1 sozinho funciona com WASD+Espaco+H/J/K: a config do J1 alimenta o
+   remapeamento da revisao (que despacha as teclas canonicas do motor) */
+function syncRevisaoKeys(){
+ try{
+  if(!window.__guardiaoRevisao||!window.__guardiaoRevisao.assignKey)return;
+  ['left','right','up','down','jump','punch','sandal','power','pause'].forEach(function(a){
+   if(cfgJ1[a])window.__guardiaoRevisao.assignKey(a,cfgJ1[a]);
+  });
+ }catch(e){}
+}
+function keyLabel2(code){
+ var map={ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Space:'Espaço',
+  Escape:'Esc',Enter:'Enter',NumpadEnter:'Enter (Num)',ShiftLeft:'Shift',
+  ShiftRight:'Shift',ControlLeft:'Ctrl',ControlRight:'Ctrl',AltLeft:'Alt',AltRight:'Alt'};
+ if(map[code])return map[code];
+ if(/^Key[A-Z]$/.test(code))return code.slice(3);
+ if(/^Digit\d$/.test(code))return code.slice(5);
+ if(/^Numpad\d$/.test(code))return 'Num'+code.slice(6);
+ return code||'—';
+}
+var controlsOverlay=mkEl('div','cap3ControlsOverlay','cap3-overlay');
+controlsOverlay.innerHTML='<div class="cap3-card" style="width:min(760px,100%)"><h2 id="cap3CtrlTitle"></h2>'
+ +'<p class="cap3-sub" id="cap3CtrlSub"></p>'
+ +'<div id="cap3ControlsGrid"></div>'
+ +'<p class="cap3-sub" id="cap3CtrlMsg" style="margin:7px 0 0;min-height:20px"></p>'
+ +'<div class="cap3-btns"><button type="button" id="cap3CtrlReset"></button>'
+ +'<button type="button" id="cap3CtrlClose"></button></div></div>';
+stageEl.appendChild(controlsOverlay);
+var capturing=null,capTimer=0;
+function renderControls2(){
+ document.getElementById('cap3CtrlTitle').textContent=t('controlsTitle');
+ document.getElementById('cap3CtrlSub').textContent=t('controlsSub');
+ document.getElementById('cap3CtrlReset').textContent=t('resetControls');
+ document.getElementById('cap3CtrlClose').textContent=t('close');
+ var grid=document.getElementById('cap3ControlsGrid');grid.innerHTML='';
+ [['j1','💙 Jogador 1',cfgJ1,cfgPad1],['j2','💚 Jogador 2 🧢',cfgJ2,cfgPad2]].forEach(function(col){
+  var box=mkEl('div',null,'cap3-ctrl-col');
+  box.appendChild(mkEl('h3',null,null,esc(col[1])));
+  CTRL_ACTIONS.forEach(function(a){
+   if(col[0]==='j1'&&a[0]==='join')return;
+   var row=mkEl('div',null,'cap3-ctrl-row');
+   row.appendChild(mkEl('span',null,null,esc(L(a[1]))));
+   var padName=(col[3][a[0]]!==undefined)?PAD_NAMES[col[3][a[0]]]||('🎮 '+col[3][a[0]]):'🎮 —';
+   [['key','⌨ '+keyLabel2(col[2][a[0]])],['pad',padName]].forEach(function(side){
+    var isCap=capturing&&capturing.who===col[0]&&capturing.action===a[0]&&capturing.kind===side[0];
+    var btn=mkEl('button',null,(isCap?'capturing ':'')+(side[0]==='pad'?'cap3-pad-btn':'cap3-key-btn'),
+     esc(isCap?(side[0]==='pad'?t('pressPad'):t('pressKey')):side[1]));
+    btn.type='button';
+    btn.setAttribute('data-ctrl',col[0]+':'+a[0]+':'+side[0]);
+    btn.addEventListener('click',function(){
+     capturing={who:col[0],action:a[0],kind:side[0]};
+     document.getElementById('cap3CtrlMsg').textContent='';
+     renderControls2();
+     clearTimeout(capTimer);
+     capTimer=setTimeout(function(){if(capturing){capturing=null;renderControls2();}},15000);
+    });
+    row.appendChild(btn);
+   });
+   box.appendChild(row);
+  });
+  grid.appendChild(box);
+ });
+}
+function assignKey2(who,action,code){
+ var conflict=false;
+ [['j1',cfgJ1],['j2',cfgJ2]].forEach(function(pair){
+  Object.keys(pair[1]).forEach(function(k){
+   if(pair[1][k]===code&&!(pair[0]===who&&k===action)){
+    if(k==='join'&&code==='Enter')return;
+    pair[1][k]='';conflict=true;
+   }
+  });
+ });
+ (who==='j1'?cfgJ1:cfgJ2)[action]=code;
+ capturing=null;saveCfgs();renderControls2();
+ document.getElementById('cap3CtrlMsg').textContent=conflict?t('ctrlSwapped'):t('ctrlSaved');
+ guardarPerfilAtual();
+}
+function assignPad2(who,action,btnIdx){
+ var conflict=false;
+ var cfg=(who==='j1'?cfgPad1:cfgPad2);
+ Object.keys(cfg).forEach(function(k){
+  if(cfg[k]===btnIdx&&k!==action&&!(k==='join'||k==='pause')&&!(action==='join'||action==='pause')){
+   delete cfg[k];conflict=true;
+  }
+ });
+ cfg[action]=btnIdx;
+ capturing=null;saveCfgs();renderControls2();
+ document.getElementById('cap3CtrlMsg').textContent=conflict?t('ctrlSwapped'):t('ctrlSaved');
+ guardarPerfilAtual();
+}
+document.getElementById('cap3CtrlReset').addEventListener('click',function(){
+ cfgJ1=JSON.parse(JSON.stringify(DEFAULT_J1));
+ cfgJ2=JSON.parse(JSON.stringify(DEFAULT_J2));
+ cfgPad1=JSON.parse(JSON.stringify(DEFAULT_PAD));
+ cfgPad2=JSON.parse(JSON.stringify(DEFAULT_PAD));
+ capturing=null;saveCfgs();renderControls2();
+ document.getElementById('cap3CtrlMsg').textContent=t('ctrlSaved');
+ guardarPerfilAtual();
+});
+document.getElementById('cap3CtrlClose').addEventListener('click',function(){
+ capturing=null;controlsOverlay.classList.remove('show');});
+document.addEventListener('click',function(e){
+ var b=e.target&&e.target.closest?e.target.closest('#controlsBtn,#pauseControlsBtn'):null;
+ if(!b)return;
+ e.preventDefault();e.stopPropagation();
+ var old=document.getElementById('controlsScreen');
+ if(old)old.hidden=true;
+ capturing=null;renderControls2();controlsOverlay.classList.add('show');
+},true);
+var oldCtrlScreen=document.getElementById('controlsScreen');
+if(oldCtrlScreen){oldCtrlScreen.hidden=true;oldCtrlScreen.style.display='none';}
+/* a tela antiga fica escondida no DOM: o remapeamento da revisao ainda
+   renderiza nela ao sincronizar as teclas do J1 */
+
+/* entrada do J2 guardada para a etapa 2 (2 jogadores): nao move o J1 */
+var p2Input={left:false,right:false,up:false,down:false,jump:false};
+var p2Queue={jump:false,punch:false,sandal:false,power:false,join:false};
+window.__cap3P2Input=p2Input;window.__cap3P2Queue=p2Queue;
+function actionOf(cfg,code){
+ var ks=Object.keys(cfg);
+ for(var i=0;i<ks.length;i++)if(cfg[ks[i]]===code)return ks[i];
+ return null;
+}
+window.addEventListener('keydown',function(e){
+ if(capturing&&capturing.kind==='key'){
+  if(!e.isTrusted)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.code==='Escape'){capturing=null;renderControls2();return;}
+  assignKey2(capturing.who,capturing.action,e.code);
+  return;
+ }
+ if(controlsOverlay.classList.contains('show')){
+  if(e.code==='Escape'){e.preventDefault();e.stopPropagation();
+   controlsOverlay.classList.remove('show');}
+  return;
+ }
+ var target=e.target;
+ if(target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'))return;
+ var a2=actionOf(cfgJ2,e.code);
+ if(a2&&!actionOf(cfgJ1,e.code)){
+  /* tecla do J2: registra e nao deixa o motor mover o J1 com ela */
+  if(mode==='playing'||mode==='story'||mode==='bossIntro'){
+   e.preventDefault();e.stopPropagation();
+  }
+  if(!e.repeat){
+   if(a2==='left'||a2==='right'||a2==='up'||a2==='down')p2Input[a2]=true;
+   if(a2==='jump'){p2Input.jump=true;p2Queue.jump=true;}
+   if(a2==='punch')p2Queue.punch=true;
+   if(a2==='sandal')p2Queue.sandal=true;
+   if(a2==='power')p2Queue.power=true;
+   if(a2==='join')p2Queue.join=true;
+  }
+ }
+},true);
+window.addEventListener('keyup',function(e){
+ var a2=actionOf(cfgJ2,e.code);
+ if(a2&&!actionOf(cfgJ1,e.code)){
+  if(a2==='left'||a2==='right'||a2==='up'||a2==='down')p2Input[a2]=false;
+  if(a2==='jump')p2Input.jump=false;
+  if(mode==='playing')e.stopPropagation();
+ }
+},true);
+
+/* ---------- controle USB: UM controle = UM jogador ---------- */
+window.__cap3Etapa1Pad=true;   /* desliga o modulo antigo de controle */
+var padAssign={};   /* indice do controle -> 'j1'|'j2' */
+var padPrev={},padNavPrev={},padLastNav=0,padDirSince=0;
+function padBtn(g,i){return !!(g&&g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>0.45));}
+function connectedPads(){
+ var out=[];try{var ps=navigator.getGamepads?navigator.getGamepads():[];
+  for(var i=0;i<ps.length;i++)if(ps[i]&&ps[i].connected)out.push(ps[i]);}catch(e){}
+ return out;
+}
+function assignPads(pads){
+ var seen={};
+ pads.forEach(function(g){seen[g.index]=1;});
+ Object.keys(padAssign).forEach(function(idx){if(!seen[idx])delete padAssign[idx];});
+ pads.forEach(function(g){
+  if(padAssign[g.index])return;
+  var taken=Object.keys(padAssign).map(function(k){return padAssign[k];});
+  padAssign[g.index]=taken.indexOf('j1')<0?'j1':'j2';
+ });
+}
+function readPad(g,cfg){
+ var ax=g.axes&&g.axes.length>0?g.axes[0]:0,ay=g.axes&&g.axes.length>1?g.axes[1]:0;
+ return {
+  left:padBtn(g,cfg.left)||ax<-0.35,
+  right:padBtn(g,cfg.right)||ax>0.35,
+  up:padBtn(g,cfg.up)||ay<-0.55,
+  down:padBtn(g,cfg.down)||ay>0.55,
+  jump:padBtn(g,cfg.jump)||padBtn(g,cfg.up),   /* direcional para cima pula */
+  punch:padBtn(g,cfg.punch),sandal:padBtn(g,cfg.sandal),
+  power:padBtn(g,cfg.power)||padBtn(g,4)||padBtn(g,5)||padBtn(g,6)||padBtn(g,7),
+  join:padBtn(g,cfg.join),pause:padBtn(g,cfg.pause),
+  back:padBtn(g,8),start:padBtn(g,9)
+ };
+}
+function navVisible(el){
+ if(!el||el.disabled)return false;
+ var r=el.getBoundingClientRect();
+ if(r.width<4||r.height<4)return false;
+ var s=getComputedStyle(el);
+ if(s.display==='none'||s.visibility==='hidden'||s.opacity==='0')return false;
+ return r.left+r.width/2>-20&&r.top+r.height/2>-20&&
+  r.left+r.width/2<innerWidth+20&&r.top+r.height/2<innerHeight+20;
+}
+var NAV_EXCLUDE={btnLeft:1,btnRight:1,btnJump:1,btnPunch:1,btnSandal:1,btnPower:1,
+ soundBtn:1,restartBtn:1,menuBtn:1,pauseBtn:1};
+function navItems(){
+ var out=[],els=document.querySelectorAll('button,a[href]');
+ for(var i=0;i<els.length;i++){
+  var el=els[i];
+  if(NAV_EXCLUDE[el.id])continue;
+  if(el.closest&&el.closest('#controls,#padMove,#padAct,#hud'))continue;
+  if(navVisible(el))out.push(el);
+ }
+ return out;
+}
+function padMoveFocus(dir,items){
+ var cur=items.indexOf(document.activeElement)>=0?document.activeElement:null;
+ if(!cur){
+  var ids=['storyPlay','bossFight','shopContinueBtn','cap3IntroPlay','ovNext'];
+  for(var d=0;d<ids.length;d++)for(var i=0;i<items.length;i++)
+   if(items[i].id===ids[d]){items[i].focus();return;}
+  if(items[0])items[0].focus();
+  return;
+ }
+ var r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ var best=null,bestScore=1e18;
+ items.forEach(function(el){
+  if(el===cur)return;
+  var q=el.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2;
+  var dx=x-cx,dy=y-cy,main,side;
+  if(dir==='left'){if(dx>-8)return;main=-dx;side=Math.abs(dy);}
+  else if(dir==='right'){if(dx<8)return;main=dx;side=Math.abs(dy);}
+  else if(dir==='up'){if(dy>-8)return;main=-dy;side=Math.abs(dx);}
+  else{if(dy<8)return;main=dy;side=Math.abs(dx);}
+  var score=main+side*2.2;
+  if(score<bestScore){bestScore=score;best=el;}
+ });
+ if(best)best.focus();
+}
+function pollPads(now){
+ requestAnimationFrame(pollPads);
+ var pads=connectedPads();
+ assignPads(pads);
+ /* captura de botao na tela de controles */
+ if(capturing&&capturing.kind==='pad'){
+  for(var ci=0;ci<pads.length;ci++){
+   var g=pads[ci];
+   if(padAssign[g.index]!==capturing.who&&pads.length>1)continue;
+   for(var bi=0;bi<g.buttons.length;bi++){
+    if(padBtn(g,bi)&&!padPrev['cap'+g.index+':'+bi]){
+     padPrev['cap'+g.index+':'+bi]=true;
+     assignPad2(capturing.who,capturing.action,bi);
+     return;
+    }
+    padPrev['cap'+g.index+':'+bi]=padBtn(g,bi);
+   }
+  }
+  return;
+ }
+ if(introActive){padIntro(pads);return;}
+ pads.forEach(function(g){
+  var who=padAssign[g.index];
+  var act=readPad(g,who==='j1'?cfgPad1:cfgPad2);
+  var prev=padPrev[g.index]||{};
+  function edge(name){return act[name]&&!prev[name];}
+  if(who==='j2'){
+   /* 2o controle e SO do J2 (etapa 2): registra, nao move o J1 */
+   p2Input.left=act.left;p2Input.right=act.right;
+   p2Input.up=act.up;p2Input.down=act.down;p2Input.jump=act.jump;
+   if(edge('jump'))p2Queue.jump=true;
+   if(edge('punch'))p2Queue.punch=true;
+   if(edge('sandal'))p2Queue.sandal=true;
+   if(edge('power'))p2Queue.power=true;
+   if(edge('join')||edge('start'))p2Queue.join=true;
+   padPrev[g.index]=act;return;
+  }
+  /* J1 */
+  var items=(mode==='playing'&&!shopOverlay.classList.contains('show')&&
+   !controlsOverlay.classList.contains('show')&&
+   !profileOverlay.classList.contains('show'))?[]:navItems();
+  var pausedNow=window.__guardiaoRevisao&&window.__guardiaoRevisao.paused;
+  if(pausedNow)items=navItems();
+  if(items.length){
+   keys.left=keys.right=keys.jump=false;
+   var dir=act.left?'left':act.right?'right':act.up?'up':act.down?'down':null;
+   var prevDir=padNavPrev.dir||null;
+   if(dir&&dir!==prevDir){padMoveFocus(dir,items);padDirSince=now;padLastNav=now;}
+   else if(dir&&now-padDirSince>380&&now-padLastNav>160){padMoveFocus(dir,items);padLastNav=now;}
+   padNavPrev.dir=dir;
+   if(edge('jump')||edge('start')){
+    var f=items.indexOf(document.activeElement)>=0?document.activeElement:null;
+    if(f)f.click();else padMoveFocus('down',items);
+   }
+   if(edge('back')){
+    var backBtn=null;
+    items.forEach(function(el){
+     var tx=(el.textContent||'').toLowerCase();
+     if(!backBtn&&(tx.indexOf('voltar')>=0||tx.indexOf('menu')>=0||tx.indexOf('fases')>=0))backBtn=el;
+    });
+    if(backBtn)backBtn.click();
+    else if(pausedNow)window.__guardiaoRevisao.setPaused(false);
+   }
+   if(edge('pause')&&pausedNow)window.__guardiaoRevisao.setPaused(false);
+  }else{
+   keys.left=act.left;keys.right=act.right;
+   if(act.jump&&!keys.jump){keys.jump=true;try{ensureAudio();pressJump();}catch(e){}}
+   if(!act.jump)keys.jump=false;
+   if(edge('punch')){try{ensureAudio();pressPunch();}catch(e){}}
+   if(edge('sandal')){try{ensureAudio();pressSandal();}catch(e){}}
+   if(edge('power')){try{ensureAudio();pressPower();}catch(e){}}
+   if((edge('pause')||edge('start'))&&mode==='playing'&&window.__guardiaoRevisao)
+    window.__guardiaoRevisao.setPaused(true);
+  }
+  padPrev[g.index]=act;
+ });
+}
+requestAnimationFrame(pollPads);
+window.addEventListener('gamepadconnected',function(e){
+ showCap3Toast('🎮 Controle conectado! A/✕ pula • X/□ soco • Y/△ sandalhada • B/○ poder');
+});
+
+/* ---------- abertura animada do Capitulo 3 (~15s, com musiquinha) ---------- */
+var INTRO_CAP=[
+ ['🌿 Depois das Colinas Verdes, o Guardião pegou a trilha…','🌿 After the Green Hills, the Guardian took the trail…','🌿 Después de las Colinas Verdes, el Guardián tomó el sendero…','🌿 Dopo le Colline Verdi, il Guardiano prese il sentiero…','🌿 Nach den Grünen Hügeln nahm der Wächter den Pfad…','🌿 После Зелёных холмов Страж пошёл по тропе…','🌿 离开绿丘后，守护者踏上了小路…','🌿 緑の丘のあと、ガーディアンは道を進んだ…'],
+ ['☀️ …e chegou ao Sertão: solzão, caatinga e mandacaru!','☀️ …and reached the Backlands: huge sun, caatinga and mandacaru!','☀️ …y llegó al Sertón: ¡solazo, caatinga y mandacaru!','☀️ …e arrivò nel Sertão: sole enorme, caatinga e mandacaru!','☀️ …und kam in den Sertão: Riesensonne, Caatinga und Mandacaru!','☀️ …и пришёл в сертан: огромное солнце, каатинга и мандакару!','☀️ …来到内陆：大太阳、卡廷加和仙人掌！','☀️ …セルタンに到着：大きな太陽とカアチンガとマンダカルー！'],
+ ['😟 Mas os animais estavam agitados, estranhos…','😟 But the animals were restless, acting strange…','😟 Pero los animales estaban agitados, extraños…','😟 Ma gli animali erano agitati, strani…','😟 Aber die Tiere waren unruhig, seltsam…','😟 Но животные были встревожены, странные…','😟 但动物们躁动不安，很奇怪…','😟 でも動物たちが落ち着かず、様子が変…'],
+ ['🦸 “O sertão precisa de um guardião!”','🦸 “The backlands need a guardian!”','🦸 “¡El sertón necesita un guardián!”','🦸 “Il sertão ha bisogno di un guardiano!”','🦸 „Der Sertão braucht einen Wächter!“','🦸 «Сертану нужен страж!»','🦸 “内陆需要一位守护者！”','🦸 「セルタンにはガーディアンが必要だ！」'],
+ ['🌵 O Guardião — Capítulo 3: Sertão','🌵 The Guardian — Chapter 3: Backlands','🌵 El Guardián — Capítulo 3: Sertón','🌵 Il Guardiano — Capitolo 3: Sertão','🌵 Der Wächter — Kapitel 3: Sertão','🌵 Страж — Глава 3: Сертан','🌵 守护者 — 第3章：内陆','🌵 ガーディアン — 第3章：セルタン']
+];
+var INTRO_TITLE=['O GUARDIÃO','THE GUARDIAN','EL GUARDIÁN','IL GUARDIANO','DER WÄCHTER','СТРАЖ','守护者','ガーディアン'];
+var INTRO_SUB=['Capítulo 3: Sertão','Chapter 3: Backlands','Capítulo 3: Sertón','Capitolo 3: Sertão','Kapitel 3: Sertão','Глава 3: Сертан','第3章：内陆','第3章：セルタン'];
+var introOverlay=mkEl('div','cap3IntroOverlay');
+introOverlay.style.cssText='position:absolute;inset:0;z-index:120;display:none;background:#7a3a0a;overflow:hidden;font-family:"Baloo 2",sans-serif';
+introOverlay.innerHTML='<canvas id="cap3IntroCanvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas>'
+ +'<div id="cap3IntroCap" style="position:absolute;left:50%;bottom:8%;transform:translateX(-50%);max-width:92%;background:rgba(15,23,42,.85);border:3px solid #f5c542;border-radius:999px;color:#fff;font-weight:800;font-size:clamp(16px,3.2vw,26px);line-height:1.15;padding:9px 24px;text-align:center"></div>'
+ +'<button type="button" id="cap3IntroSound" style="position:absolute;left:14px;top:14px;border:3px solid #fff;border-radius:999px;background:rgba(62,32,8,.88);color:#fff;font:900 16px \'Baloo 2\',sans-serif;min-height:46px;padding:7px 18px;cursor:pointer"></button>'
+ +'<button type="button" id="cap3IntroSkip" style="position:absolute;right:14px;top:14px;border:3px solid #fff;border-radius:999px;background:rgba(62,32,8,.88);color:#fff;font:900 16px \'Baloo 2\',sans-serif;min-height:46px;padding:7px 18px;cursor:pointer"></button>'
+ +'<button type="button" id="cap3IntroPlay" style="position:absolute;left:50%;bottom:21%;transform:translateX(-50%);display:none;border:4px solid #fff;border-radius:999px;background:linear-gradient(180deg,#57cc5e,#1e9e4a);color:#fff;font:900 clamp(22px,4vw,32px) \'Baloo 2\',sans-serif;min-height:58px;padding:9px 44px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.4)"></button>';
+stageEl.appendChild(introOverlay);
+var introCv=introOverlay.querySelector('#cap3IntroCanvas'),ig=introCv.getContext('2d');
+var introCapEl=introOverlay.querySelector('#cap3IntroCap');
+var introSkipBtn=introOverlay.querySelector('#cap3IntroSkip');
+var introPlayBtn=introOverlay.querySelector('#cap3IntroPlay');
+var introSoundBtn=introOverlay.querySelector('#cap3IntroSound');
+var introActive=false,introT0=0,introRaf=0,introScene=-1,introAudioOn=false,introFinished=true;
+var introHidden=[];
+var INTRO_DUR=[3,3,3,3,3];
+function introSceneAt(t){var acc=0;for(var i=0;i<INTRO_DUR.length;i++){acc+=INTRO_DUR[i];if(t<acc)return i;}return INTRO_DUR.length-1;}
+function introSceneStart(i){var acc=0;for(var j=0;j<i;j++)acc+=INTRO_DUR[j];return acc;}
+/* sprite do heroi real do jogo (recorte com chroma do canvas principal) */
+var heroSprite=null;
+function makeHeroSprite(){
+ if(heroSprite)return heroSprite;
+ try{
+  var main=document.getElementById('game');
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#ff00ff';ctx.fillRect(0,0,main.width,main.height);
+  ctx.translate(170,330);ctx.scale(1.7,1.7);
+  drawHero(0,0,{dir:1,running:true,phase:2.2});
+  ctx.restore();
+  var w=Math.min(main.width,360),h=Math.min(main.height,360);
+  var img=ctx.getImageData(0,0,w,h),d=img.data;
+  for(var i=0;i<d.length;i+=4){
+   if(d[i]>140&&d[i+2]>140&&d[i+1]<d[i]-70&&d[i+1]<d[i+2]-70)d[i+3]=0;
+  }
+  var off=document.createElement('canvas');off.width=w;off.height=h;
+  off.getContext('2d').putImageData(img,0,0);
+  heroSprite=off;
+  try{resize();draw();}catch(e){}
+ }catch(e){heroSprite=null;}
+ return heroSprite;
+}
+function drawIntroHero(x,y,scale2){
+ var spr=makeHeroSprite();
+ if(spr){
+  var w=360*scale2,h=360*scale2;
+  ig.drawImage(spr,x-170*scale2,y-330*scale2,w,h);
+ }else{
+  ig.font=Math.round(90*scale2)+'px sans-serif';ig.textAlign='center';ig.textBaseline='middle';
+  ig.fillText('🦸',x,y-60*scale2);
+ }
+}
+/* musiquinha continua em TODO o video (padrao Cap.1/Cap.2) */
+var introGain=null,introSources=[],introMusicScene=-1;
+function stopIntroMusic(){
+ introMusicScene=-1;
+ if(!AC||!introGain){introSources=[];return;}
+ var gn=introGain,srcs=introSources,t=AC.currentTime;
+ introGain=null;introSources=[];
+ try{gn.gain.cancelScheduledValues(t);gn.gain.setValueAtTime(gn.gain.value,t);
+  gn.gain.exponentialRampToValueAtTime(.0001,t+.09);}catch(e){}
+ srcs.forEach(function(src){try{src.stop(t+.12);}catch(e){}});
+ setTimeout(function(){try{gn.disconnect();}catch(e){}},220);
+}
+function introTone(freq,at,dur,type,vol,slideTo,offset){
+ if(at+dur<=offset)return;
+ var start=Math.max(at,offset),trim=start-at;
+ var t=AC.currentTime+(start-offset),o=AC.createOscillator(),gn=AC.createGain();
+ o.type=type||'triangle';
+ if(slideTo&&trim>0)o.frequency.setValueAtTime(freq*Math.pow(slideTo/freq,trim/dur),t);
+ else o.frequency.setValueAtTime(freq,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(30,slideTo),t+(dur-trim));
+ gn.gain.setValueAtTime(.0001,t);
+ gn.gain.exponentialRampToValueAtTime(vol,t+Math.min(.03,(dur-trim)/3));
+ gn.gain.exponentialRampToValueAtTime(.0001,t+(dur-trim));
+ o.connect(gn);gn.connect(introGain);
+ o.start(t);o.stop(t+(dur-trim)+.03);introSources.push(o);
+}
+function introNoise(at,dur,vol,fType,f0,f1,offset){
+ if(at+dur<=offset)return;
+ var start=Math.max(at,offset),trim=start-at,len=Math.max(.05,dur-trim);
+ var t=AC.currentTime+(start-offset);
+ var buf=AC.createBuffer(1,Math.max(1,Math.floor(AC.sampleRate*len)),AC.sampleRate);
+ var d=buf.getChannelData(0);
+ for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ var src=AC.createBufferSource();src.buffer=buf;
+ var flt=AC.createBiquadFilter();flt.type=fType||'lowpass';flt.Q.value=.8;
+ flt.frequency.setValueAtTime(f0||500,t);
+ if(f1)flt.frequency.exponentialRampToValueAtTime(f1,t+len);
+ var gn=AC.createGain();
+ gn.gain.setValueAtTime(.0001,t);
+ gn.gain.exponentialRampToValueAtTime(vol,t+Math.min(.35,len/3));
+ gn.gain.exponentialRampToValueAtTime(.0001,t+len);
+ src.connect(flt);flt.connect(gn);gn.connect(introGain);
+ src.start(t);src.stop(t+len+.03);introSources.push(src);
+}
+var introTrackOffset=0,introTrackStartCtx=0;
+function scheduleIntroMusic(absOffset){
+ if(!introAudioOn||introFinished)return;
+ if(!soundOn){stopIntroMusic();return;}
+ try{ensureAudio();}catch(e){}
+ if(!AC)return;
+ if(AC.state==='suspended'){try{AC.resume();}catch(e){}}
+ stopIntroMusic();
+ introGain=AC.createGain();introGain.gain.value=.9;
+ introGain.connect(AC.destination);
+ var off=absOffset||0;
+ if(off>=15)off=12+((off-12)%12);
+ introTrackOffset=off;introTrackStartCtx=AC.currentTime;
+ introMusicScene=introSceneAt(off);
+ function T(f,at,dur,type,vol,slide){introTone(f,at,dur,type,vol,slide,off);}
+ function N(at,dur,vol,type,f0,f1){introNoise(at,dur,vol,type,f0,f1,off);}
+ function pad(base,freqs,vol){freqs.forEach(function(f){T(f,base,3.6,'sine',vol);});}
+ function zabumba(base,vol){
+  for(var k=0;k<6;k++){T(98,base+k*.5,.16,'sine',vol,60);
+   N(base+k*.5+.25,.05,.035,'highpass',6000,8000);}
+ }
+ /* Cena 1 (0-3s): trilha saindo das Colinas, calma */
+ pad(0,[196,293.66,392],.016);
+ [392,493.88,587.33,493.88,440,493.88,587.33,783.99].forEach(function(f,k){
+  T(f,.1+k*.36,.52,'triangle',.04);});
+ T(196,.1,1.5,'sine',.035);T(293.66,1.55,1.55,'sine',.032);
+ N(0,3.4,.012,'bandpass',900,1400);
+ /* Cena 2 (3-6s): chegada ao Sertao, forrozinho alegre + zabumba */
+ pad(3,[261.63,392,523.25],.015);zabumba(3,.1);
+ [523.25,659.25,783.99,659.25,587.33,659.25,783.99,1046.5].forEach(function(f,k){
+  T(f,3.08+k*.34,.5,'triangle',.042);});
+ T(130.81,3.08,1.5,'sine',.034);T(196,4.5,1.55,'sine',.032);
+ /* Cena 3 (6-9s): animais agitados, tensao rapida */
+ pad(6,[110,164.81,261.63],.015);
+ var bass=[110,110,130.81,110,110,110,146.83,98,110,110,130.81,164.81];
+ bass.forEach(function(f,k){T(f,6+k*.25,.26,'sawtooth',.03);});
+ [440,523.25,440,659.25,587.33,523.25,440,392,440,523.25,659.25,587.33].forEach(function(f,k){
+  T(f,6.06+k*.25,.22,'square',.013);});
+ N(6.9,.1,.032,'highpass',1800,2600);N(7.12,.1,.028,'highpass',1800,2600);
+ N(8.3,.1,.032,'highpass',1800,2600);N(8.52,.1,.028,'highpass',1800,2600);
+ /* Cena 4 (9-12s): frase do heroi, fanfarra curta */
+ pad(9,[261.63,392,523.25],.016);zabumba(9,.09);
+ [523.25,659.25,783.99,1046.5].forEach(function(f,k){
+  T(f,9.06+k*.18,.55,'triangle',.055);T(f/2,9.06+k*.18,.55,'sine',.035);});
+ [523.25,659.25,783.99,1046.5].forEach(function(f){T(f,10.4,1.5,'triangle',.05);});
+ T(261.63,10.4,1.55,'sine',.045);
+ /* Cena 5 (12-15s): titulo + loop suave ate apertar Jogar */
+ for(var loopAt=12;loopAt<72;loopAt+=6){
+  pad(loopAt,[261.63,392,523.25],.013);
+  pad(loopAt+3,[220,329.63,440],.013);
+  zabumba(loopAt,.07);
+  [523.25,659.25,783.99,659.25,587.33,659.25,783.99,1046.5,783.99,659.25,587.33,523.25]
+   .forEach(function(f,k){T(f,loopAt+.1+k*.5,.55,'triangle',.032);});
+  T(130.81,loopAt+.1,2.8,'sine',.028);T(110,loopAt+3.1,2.8,'sine',.026);
+ }
+}
+function introSceneSound(i,offset){
+ if(!introAudioOn||introFinished)return;
+ if(introGain&&introMusicScene>=0){introMusicScene=i;return;}
+ scheduleIntroMusic(introSceneStart(i)+(offset||0));
+}
+function introSoundLabel(){
+ introSoundBtn.textContent=t('sound')+(soundOn?' ✓':' ✕');
+ var sb=document.getElementById('soundBtn');
+ if(sb)sb.textContent=soundOn?'♪ Som ✓':'♪ Som ✕';
+}
+function unlockIntroAudio(){
+ if(introAudioOn)return true;
+ introAudioOn=true;
+ try{ensureAudio();}catch(e){}
+ if(AC&&AC.state==='suspended'){try{AC.resume();}catch(e){}}
+ var t=(performance.now()-introT0)/1000,i=introSceneAt(t);
+ introSceneSound(i,t-introSceneStart(i));
+ return true;
+}
+window.__cap3IntroMusic=function(){
+ return {audioOn:introAudioOn,scene:introScene,musicScene:introMusicScene,
+  sources:introSources.length,
+  trackAt:(introGain&&AC)?(introTrackOffset+(AC.currentTime-introTrackStartCtx)):-1,
+  soundOn:soundOn,ctxState:AC?AC.state:'none',active:introActive};
+};
+function drawIntro(t){
+ var W=introCv.width=introCv.clientWidth||960,H=introCv.height=introCv.clientHeight||540;
+ var i=introSceneAt(t),lt=t-introSceneStart(i);
+ if(i!==introScene){
+  introScene=i;introCapEl.textContent=INTRO_CAP[i][li()];
+  introSceneSound(i);
+  introPlayBtn.style.display=i===4?'block':'none';
+ }
+ var sky=ig.createLinearGradient(0,0,0,H);
+ if(i===0){sky.addColorStop(0,'#38bdf8');sky.addColorStop(.6,'#bae6fd');sky.addColorStop(1,'#d9f99d');}
+ else if(i===2){sky.addColorStop(0,'#d97a2a');sky.addColorStop(.6,'#f2b879');sky.addColorStop(1,'#ffe6bd');}
+ else{sky.addColorStop(0,'#1d7fd1');sky.addColorStop(.55,'#8fd4f2');sky.addColorStop(1,'#fbe3ae');}
+ ig.fillStyle=sky;ig.fillRect(0,0,W,H);
+ /* solzao */
+ var sunR=Math.min(W,H)*(i===0?.07:.13),sunX=W*.84,sunY=H*.17;
+ ig.save();ig.translate(sunX,sunY);ig.rotate(t*.05);
+ ig.fillStyle='rgba(255,183,3,.85)';
+ for(var r=0;r<12;r++){ig.rotate(Math.PI/6);
+  ig.beginPath();ig.moveTo(sunR*.92,-sunR*.12);ig.lineTo(sunR*1.42,0);ig.lineTo(sunR*.92,sunR*.12);
+  ig.closePath();ig.fill();}
+ ig.restore();
+ ig.fillStyle='#ffd93b';ig.beginPath();ig.arc(sunX,sunY,sunR,0,6.283);ig.fill();
+ ig.lineWidth=4;ig.strokeStyle='#e07b00';ig.stroke();
+ if(i>=1){
+  ig.fillStyle='#7a3a0a';
+  ig.beginPath();ig.ellipse(sunX-sunR*.32,sunY-sunR*.1,sunR*.09,sunR*.13,0,0,6.283);ig.fill();
+  ig.beginPath();ig.ellipse(sunX+sunR*.32,sunY-sunR*.1,sunR*.09,sunR*.13,0,0,6.283);ig.fill();
+  ig.beginPath();ig.arc(sunX,sunY+sunR*.12,sunR*.34,.3,Math.PI-.3);
+  ig.strokeStyle='#7a3a0a';ig.lineWidth=Math.max(3,sunR*.06);ig.lineCap='round';ig.stroke();
+ }
+ ig.fillStyle='rgba(255,255,255,.92)';
+ [[.18,.15],[.52,.1],[.7,.24]].forEach(function(c){
+  ig.beginPath();ig.ellipse(W*c[0],H*c[1],W*.09,H*.045,0,0,6.283);ig.fill();});
+ var groundY=H*.82;
+ if(i===0){
+  ig.fillStyle='#4ade80';ig.beginPath();ig.ellipse(W*.12,groundY,W*.42,H*.3,0,Math.PI,0);ig.fill();
+  ig.fillStyle='#22c55e';ig.beginPath();ig.ellipse(W*.62,groundY,W*.46,H*.26,0,Math.PI,0);ig.fill();
+  ig.fillStyle='#16a34a';ig.fillRect(0,groundY,W,H-groundY);
+  ig.font=Math.round(H*.06)+'px sans-serif';ig.textAlign='center';
+  ig.fillText('🌳',W*.1,groundY-H*.04);ig.fillText('🌳',W*.9,groundY-H*.03);
+  drawIntroHero(W*(.16+lt*.14),groundY,Math.min(W,H)/540*.72);
+ }else{
+  ig.fillStyle='#d99a68';ig.beginPath();ig.ellipse(W*.1,groundY,W*.4,H*.24,0,Math.PI,0);ig.fill();
+  ig.fillStyle='#e2a468';ig.beginPath();ig.ellipse(W*.92,groundY,W*.36,H*.2,0,Math.PI,0);ig.fill();
+  ig.fillStyle='#d98a4a';ig.fillRect(0,groundY,W,H-groundY);
+  ig.fillStyle='#a85a28';ig.fillRect(0,groundY+H*.1,W,H-groundY);
+  ig.font=Math.round(H*.11)+'px sans-serif';ig.textAlign='center';ig.textBaseline='middle';
+  ig.fillText('🌵',W*.08,groundY-H*.05);
+  ig.fillText('🌵',W*.93,groundY-H*.04);
+  ig.font=Math.round(H*.07)+'px sans-serif';
+  ig.fillText('🌺',W*.2,groundY+H*.05);ig.fillText('🥭',W*.8,groundY+H*.05);
+  var hs=Math.min(W,H)/540*.78;
+  if(i===1){
+   drawIntroHero(W*(.2+lt*.13),groundY,hs);
+  }else if(i===2){
+   drawIntroHero(W*.32,groundY,hs);
+   var bounce=Math.abs(Math.sin(t*7))*H*.03;
+   ig.font=Math.round(H*.1)+'px sans-serif';
+   ig.fillText('🐐',W*.62,groundY-H*.05-bounce);
+   ig.fillText('🐓',W*.76,groundY-H*.05-bounce);
+   ig.fillText('🦅',W*.87,groundY-H*.26+Math.sin(t*9)*8);
+   ig.fillStyle='#dc2626';ig.font='900 '+Math.round(H*.07)+'px "Baloo 2",sans-serif';
+   ig.fillText('!',W*.62,groundY-H*.16-bounce);
+   ig.fillText('!',W*.76,groundY-H*.16-bounce);
+  }else if(i===3){
+   drawIntroHero(W*.5,groundY,hs*1.12);
+   ig.font=Math.round(H*.09)+'px sans-serif';
+   ig.fillText('🩴',W*.66,groundY-H*.3+Math.sin(t*5)*7);
+  }else{
+   drawIntroHero(W*.5,groundY+H*.02,hs*1.18);
+   ig.textAlign='center';
+   ig.font='900 '+Math.round(Math.min(W*.075,H*.13))+'px "Baloo 2",sans-serif';
+   ig.lineWidth=8;ig.strokeStyle='#7a3a0a';ig.lineJoin='round';
+   ig.strokeText(INTRO_TITLE[li()],W/2,H*.19);
+   ig.fillStyle='#fff';ig.fillText(INTRO_TITLE[li()],W/2,H*.19);
+   ig.font='900 '+Math.round(Math.min(W*.04,H*.07))+'px "Baloo 2",sans-serif';
+   ig.strokeText(INTRO_SUB[li()],W/2,H*.3);
+   ig.fillStyle='#ffd93b';ig.fillText(INTRO_SUB[li()],W/2,H*.3);
+  }
+ }
+}
+function introLoop(now){
+ if(introFinished)return;
+ var t=(now-introT0)/1000;
+ if(t>=72){introGotoScene(4);t=12.01;introT0=now-12010;
+  if(introAudioOn)scheduleIntroMusic(12);}
+ drawIntro(t);
+ introRaf=requestAnimationFrame(introLoop);
+}
+function introGotoScene(i){introScene=-1;introT0=performance.now()-introSceneStart(i)*1000;}
+function finishIntro(){
+ if(introFinished)return;
+ introFinished=true;introActive=false;
+ stopIntroMusic();
+ cancelAnimationFrame(introRaf);
+ introOverlay.style.display='none';
+ try{sessionStorage.setItem('cap3-intro-seen','1');}catch(e){}
+ introHidden.forEach(function(o){o.classList.add('show');});
+ introHidden=[];
+ document.removeEventListener('keydown',introOnKey,true);
+}
+function advanceIntro(){
+ if(introFinished)return;
+ var t=(performance.now()-introT0)/1000,i=introSceneAt(t);
+ if(i>=4){finishIntro();return;}
+ introGotoScene(i+1);
+ if(introAudioOn)scheduleIntroMusic(introSceneStart(i+1));
+}
+function introOnKey(e){
+ if(introFinished||e.type!=='keydown')return;
+ e.preventDefault();e.stopPropagation();
+ if(!introAudioOn){unlockIntroAudio();return;}
+ if(e.code==='Escape'){finishIntro();return;}
+ advanceIntro();
+}
+introSkipBtn.addEventListener('click',function(e){e.stopPropagation();finishIntro();});
+introPlayBtn.addEventListener('click',function(e){e.stopPropagation();finishIntro();});
+introSoundBtn.addEventListener('click',function(e){
+ e.stopPropagation();
+ soundOn=!soundOn;introSoundLabel();
+ if(!soundOn){stopIntroMusic();return;}
+ if(!introAudioOn){unlockIntroAudio();return;}
+ var t=(performance.now()-introT0)/1000,i=introSceneAt(t);
+ introSceneSound(i,t-introSceneStart(i));
+});
+introOverlay.addEventListener('pointerdown',function(e){
+ if(e.target===introSkipBtn||e.target===introPlayBtn||e.target===introSoundBtn)return;
+ if(!introAudioOn){unlockIntroAudio();return;}
+ advanceIntro();
+});
+var padIntroPrev={};
+function padIntro(pads){
+ pads.forEach(function(g){
+  var prev=padIntroPrev[g.index]||{};
+  var any=false,start=false,back=false;
+  for(var i=0;i<g.buttons.length;i++)if(padBtn(g,i))any=true;
+  start=padBtn(g,0)||padBtn(g,9);back=padBtn(g,1)||padBtn(g,8);
+  if(any&&!prev.any){
+   if(!introAudioOn)unlockIntroAudio();
+   else if(back)finishIntro();
+   else advanceIntro();
+  }
+  padIntroPrev[g.index]={any:any};
+ });
+}
+function startIntro(fromGesture){
+ introFinished=false;introActive=true;introScene=-1;introAudioOn=false;
+ stopIntroMusic();introSoundLabel();
+ introSkipBtn.textContent=t('skip');introPlayBtn.textContent=t('play');
+ introPlayBtn.style.display='none';
+ introHidden=[];
+ [profileOverlay,nameOverlay].forEach(function(o){
+  if(o.classList.contains('show')){o.classList.remove('show');introHidden.push(o);}
+ });
+ introOverlay.style.display='block';
+ document.addEventListener('keydown',introOnKey,true);
+ introT0=performance.now();
+ cancelAnimationFrame(introRaf);introRaf=requestAnimationFrame(introLoop);
+ if(window.guardiaoDesktop||fromGesture||(AC&&AC.state==='running'))unlockIntroAudio();
+}
+window.__cap3IntroStart=startIntro;
+window.__cap3IntroFinish=finishIntro;
+
+/* ---------- botoes do menu + rotulos ---------- */
+var cfgRowEl=document.getElementById('cfgRow');
+var profileBtn=mkEl('button','cap3ProfileBtn');profileBtn.type='button';
+var introBtn=mkEl('button','cap3IntroBtn');introBtn.type='button';
+if(cfgRowEl){cfgRowEl.appendChild(profileBtn);cfgRowEl.appendChild(introBtn);}
+profileBtn.addEventListener('click',function(){try{ensureAudio();}catch(e){}abrirPerfis();});
+introBtn.addEventListener('click',function(){startIntro(true);});
+function refreshAllLabels(){
+ profileBtn.textContent=t('profiles');
+ introBtn.textContent=t('opening');
+ var hint=document.querySelector('.combo-hint');
+ if(hint)hint.textContent=t('comboHint');
+ var gh=document.querySelector('.gamepad-hint');
+ if(gh)gh.textContent='🎮 '+t('duoHint');
+ if(shopOverlay.classList.contains('show'))renderShop();
+ if(profileOverlay.classList.contains('show'))renderPerfis();
+ if(controlsOverlay.classList.contains('show'))renderControls2();
+ introSkipBtn.textContent=t('skip');introPlayBtn.textContent=t('play');
+ introSoundLabel();
+}
+var lastLang=lang();
+setInterval(function(){
+ if(lang()!==lastLang){lastLang=lang();refreshAllLabels();}
+ try{document.body.classList.toggle('cap3-zoom',
+  parseFloat(stageEl.style.zoom||'1')>1);}catch(e){}
+},600);
+
+/* ---------- inicio: migracao, perfis, abertura ---------- */
+loadProg();syncShopGlobals();loadCfgs();
+try{buildLevel(levelIdx);buildMenuButtons();updateHUD();}catch(e){}
+refreshAllLabels();
+var registroInicial=migrarSePreciso();
+function decidirAbertura(){
+ refreshAllLabels();
+ var r=lerRegistro();
+ if(!r.perfis.length){abrirNome('new');return;}
+ abrirPerfis();
+}
+function sincronizarComDocumentos(){
+ if(!desktop||!desktop.listarSaves){decidirAbertura();return;}
+ var decidiu=false;
+ function decidirUmaVez(){if(decidiu)return;decidiu=true;decidirAbertura();}
+ desktop.listarSaves().then(function(res){
+  var r=migrarSePreciso();
+  var arquivos=(res&&res.ok&&Array.isArray(res.arquivos))?res.arquivos:[];
+  arquivos.forEach(function(a){
+   var parsed=null;
+   try{parsed=validarSave(JSON.parse(a.texto||''));}catch(e){}
+   if(!parsed)return;
+   var nome=(parsed.perfil&&parsed.perfil.nome)||resumoDe(parsed.dados).jogador||'Jogador';
+   var id=(parsed.perfil&&parsed.perfil.id)||'principal';
+   var p=perfilPorId(r,id);
+   var salvoEm=parsed.salvoEm?Date.parse(parsed.salvoEm):0;
+   if(!p){
+    p={id:id,nome:nome,criadoEm:new Date().toISOString(),arquivo:a.arquivo,atualizadoEm:salvoEm||Date.now()};
+    r.perfis.push(p);gravarSlot(id,parsed.dados);
+   }else{
+    p.arquivo=a.arquivo;
+    if(id!==r.ativo&&salvoEm>=(p.atualizadoEm||0)){
+     p.nome=nome;p.atualizadoEm=salvoEm;gravarSlot(id,parsed.dados);
+    }else if(id===r.ativo&&salvoEm>(p.atualizadoEm||0)&&hashDados(parsed.dados)!==hashDados(snapshotDados())){
+     p.nome=nome;p.atualizadoEm=salvoEm;gravarSlot(id,parsed.dados);
+     aplicarDados(parsed.dados);
+    }
+   }
+  });
+  if(!r.ativo&&r.perfis.length){
+   var recente=r.perfis.slice().sort(function(a,b){return (b.atualizadoEm||0)-(a.atualizadoEm||0);})[0];
+   r.ativo=recente.id;aplicarDados(lerSlot(recente.id)||{});
+  }
+  gravarRegistro(r);
+  var ativo=perfilPorId(r,r.ativo);
+  if(ativo)gravarPerfilEmDocumentos(ativo);
+  decidirUmaVez();
+ }).catch(function(){decidirUmaVez();});
+ setTimeout(decidirUmaVez,1800);
+}
+sincronizarComDocumentos();
+setInterval(function(){
+ try{saveProg();}catch(e){}
+ var h=hashDados(snapshotDados());
+ if(h!==ultimoHash){
+  ultimoHash=h;
+  var r=lerRegistro(),p=perfilPorId(r,r.ativo);
+  if(p){gravarSlot(p.id,snapshotDados());p.atualizadoEm=Date.now();gravarRegistro(r);}
+  gravarAtivoEmDocumentos();
+ }
+},2500);
+document.addEventListener('visibilitychange',function(){
+ if(document.hidden){guardarPerfilAtual();gravarAtivoEmDocumentos();}
+});
+var introSeen=false;
+try{introSeen=!!sessionStorage.getItem('cap3-intro-seen');}catch(e){}
+if(!introSeen)setTimeout(function(){startIntro(false);},650);
+/* ganchos GS apontam para as versoes novas */
+try{
+ if(window.GS){window.GS.winLevel=winLevel;window.GS.startLevel=startLevel;
+  window.GS.dismissStory=dismissStory;}
+}catch(e){}
+window.__cap3Etapa1Test={
+ get shop(){return shop;},get introActive(){return introActive;},
+ openShop:openShop,closeShop:closeShop,buyShop:buyShop,renderShop:renderShop,syncShop:syncShopGlobals,loadShop:loadShop,
+ abrirPerfis:abrirPerfis,renderPerfis:renderPerfis,entrarPerfil:entrarPerfil,
+ confirmarNome:confirmarNome,abrirNome:abrirNome,
+ renderControls:renderControls2,assignKey:assignKey2,assignPad:assignPad2,
+ get cfgJ1(){return cfgJ1;},get cfgJ2(){return cfgJ2;},
+ get cfgPad1(){return cfgPad1;},get cfgPad2(){return cfgPad2;},
+ get padAssign(){return padAssign;},
+ snapshotDados:snapshotDados,validarSave:validarSave,resumoDe:resumoDe,
+ lerRegistro:lerRegistro,guardarPerfilAtual:guardarPerfilAtual,
+ startIntro:startIntro,finishIntro:finishIntro,advanceIntro:advanceIntro,
+ get shopCredited(){return shopCredited;},
+ setShopCredited:function(v){shopCredited=!!v;}
+};
+})();
+</script>
+
+<!-- CAP3_ETAPA2_V1: modo 2 jogadores jogavel nas 12 fases (J2 de bone verde,
+     entra com Enter/Start), galeria chefões/inimigos/heroi com arte real do
+     jogo e 21 conquistas estilo Steam, salvos no perfil/save. -->
+<style>
+#cap3J2Hud{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 52px);z-index:14;display:none;background:rgba(5,46,22,.85);border:2px solid #4ade80;border-radius:999px;color:#fff;font:900 15px "Baloo 2",sans-serif;padding:4px 12px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#cap3J2Hud.show{display:block}
+#cap3JoinHint{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);z-index:14;display:none;background:rgba(15,23,42,.85);border:2px solid #4ade80;border-radius:999px;color:#fff;font:900 clamp(13px,2.6vw,17px) "Baloo 2",sans-serif;padding:6px 18px;pointer-events:none;text-align:center;max-width:94vw;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#cap3JoinHint.show{display:block}
+@media (orientation:landscape) and (max-height:500px){#cap3JoinHint{bottom:86px}}
+.cap3e2-card{width:min(880px,100%);height:calc(100dvh - 20px);display:flex;flex-direction:column}
+.cap3-tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:4px 0 8px;flex:0 0 auto}
+.cap3-tabs button{border:3px solid #fff;border-radius:999px;padding:6px 14px;font:900 15px "Baloo 2",sans-serif;cursor:pointer;color:#fff;background:linear-gradient(180deg,#b06a35,#7a3a0a)}
+.cap3-tabs button.on{background:linear-gradient(180deg,#57cc5e,#1e9e4a)}
+#cap3GaGrid{display:grid;gap:8px;overflow:hidden;flex:1;min-height:0;align-content:stretch;grid-auto-rows:1fr}
+.cap3-ga-item{border:3px solid #d97706;border-radius:16px;background:linear-gradient(180deg,#fffbeb,#fef3c7);color:#5b2d08;cursor:pointer;padding:4px;font:800 12.5px "Baloo 2",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;overflow:hidden;line-height:1.15}
+.cap3-ga-item canvas{max-width:100%;max-height:calc(100% - 20px);width:auto;height:auto;border-radius:10px}
+.cap3-ga-item span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cap3-ga-item.locked{background:linear-gradient(180deg,#e7e5e4,#d6d3d1);color:#78716c;border-color:#a8a29e}
+.cap3-ga-item .lock{font-size:clamp(22px,5vh,40px);line-height:1.1}
+#cap3GaDetail{display:none;flex-direction:column;align-items:center;gap:8px;flex:1;min-height:0;justify-content:center}
+#cap3GaDetail.show{display:flex}
+#cap3GaDetail canvas{max-width:min(92vw,820px);max-height:60dvh;width:auto;height:auto;border:4px solid #fff;border-radius:16px;background:#7dd3fc}
+#cap3GaDetailTitle{font:900 clamp(20px,4vh,30px) "Baloo 2",sans-serif;color:#8a3d07}
+.cap3-bar{height:16px;border:3px solid #9a4a12;border-radius:999px;background:#fff7e6;overflow:hidden;margin:2px 0 8px;flex:0 0 auto}
+.cap3-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#57cc5e,#ffd93b);transition:width .4s}
+#cap3AchList{display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1;min-height:0;padding-right:4px;text-align:left}
+.cap3-ach{display:flex;gap:12px;align-items:center;border:3px solid #d97706;border-radius:16px;background:linear-gradient(180deg,#fffbeb,#fef3c7);padding:7px 12px;color:#5b2d08}
+.cap3-ach .ic{font-size:30px;line-height:1;flex:0 0 auto}
+.cap3-ach b{font:900 16px "Baloo 2",sans-serif;display:block;line-height:1.15}
+.cap3-ach small{font:700 13px "Baloo 2",sans-serif;color:#92400e;display:block;line-height:1.2}
+.cap3-ach.locked{opacity:.62;border-color:#a8a29e;background:linear-gradient(180deg,#e7e5e4,#d6d3d1)}
+#cap3AchToast{position:absolute;left:50%;top:64px;transform:translateX(-50%) translateY(-16px);z-index:2147483500;background:rgba(5,46,22,.96);color:#fff;border:3px solid #facc15;border-radius:18px;padding:10px 18px;display:flex;gap:12px;align-items:center;font:800 15px "Baloo 2",sans-serif;opacity:0;pointer-events:none;transition:all .35s;max-width:94vw;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#cap3AchToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#cap3AchToast .cap3-ach-icon{font-size:38px;line-height:1}
+@media (max-height:500px){.cap3e2-card{padding:9px 12px}.cap3e2-card h2{font-size:21px}.cap3-ga-item{font-size:11px;border-radius:12px}.cap3-tabs button{font-size:13px;padding:4px 10px}}
+</style>
+<script>
+(function(){
+'use strict';
+if(window.__cap3Etapa2)return;window.__cap3Etapa2=true;
+var LANGS=['pt','en','es','it','de','ru','zh','ja'];
+function lang(){try{var v=localStorage.getItem('o-guardiao-idioma-v1')||'pt';return LANGS.indexOf(v)>=0?v:'pt';}catch(e){return 'pt';}}
+function li(){return LANGS.indexOf(lang());}
+function L(a){return a[li()]||a[0];}
+function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+function esc(s){return String(s==null?'':s).replace(/[<>&"]/g,'');}
+function loadJSON(k,d){try{var v=JSON.parse(localStorage.getItem(k)||'null');return v==null?d:v;}catch(e){return d;}}
+function saveJSON(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var stageEl=document.getElementById('stage')||document.body;
+function mkEl(tag,id,cls,html){var e=document.createElement(tag);if(id)e.id=id;if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+
+var TX={
+ duo:['👥 2 jogadores','👥 2 players','👥 2 jugadores','👥 2 giocatori','👥 2 Spieler','👥 2 игрока','👥 双人','👥 2人プレイ'],
+ duoHint:['👥 J2 entra na fase apertando Enter ou Start no 2º controle: setas anda, Num0 pula, Num4 soco, Num5 sandalhada, Num6 poder. Quem gastar todas as vidas some e volta no checkpoint, no chefão ou na fase seguinte.','👥 P2 joins in the level by pressing Enter or Start on the 2nd gamepad: arrows move, Num0 jump, Num4 punch, Num5 sandal, Num6 power. Whoever loses all hearts waits and returns at the checkpoint, the boss or the next level.','👥 J2 entra en la fase con Enter o Start en el 2º mando: flechas, Num0 salta, Num4 puño, Num5 sandalia, Num6 poder. Quien pierda todos los corazones vuelve en el checkpoint, el jefe o la siguiente fase.','👥 G2 entra nel livello con Invio o Start sul 2° controller: frecce, Num0 salta, Num4 pugno, Num5 sandalo, Num6 potere. Chi perde tutti i cuori torna al checkpoint, al boss o al livello dopo.','👥 S2 steigt im Level mit Enter oder Start am 2. Controller ein: Pfeile, Num0 springt, Num4 Schlag, Num5 Sandale, Num6 Kraft. Wer alle Herzen verliert, kommt am Checkpoint, Boss oder nächsten Level zurück.','👥 И2 входит в уровень по Enter или Start на 2-м геймпаде: стрелки, Num0 прыжок, Num4 удар, Num5 сандалия, Num6 сила. Кто потеряет все сердца, вернётся у чекпоинта, босса или на след. уровне.','👥 玩家2在关卡中按 Enter 或2号手柄 Start 加入：方向键移动，Num0跳，Num4拳，Num5拖鞋，Num6力量。谁失去全部红心，就在检查点、首领或下一关回来。','👥 P2はステージでEnterか2つ目のコントローラーのStartで参加：矢印、Num0ジャンプ、Num4パンチ、Num5サンダル、Num6パワー。ハートを全部失うとチェックポイント、ボス、次ステージで復帰。'],
+ joinHint:['💚 J2: aperta Enter ou Start no 2º controle para entrar! 🧢','💚 P2: press Enter or Start on the 2nd gamepad to join! 🧢','💚 J2: ¡pulsa Enter o Start en el 2º mando para entrar! 🧢','💚 G2: premi Invio o Start sul 2° controller per entrare! 🧢','💚 S2: Enter oder Start am 2. Controller drücken! 🧢','💚 И2: нажми Enter или Start на 2-м геймпаде! 🧢','💚 玩家2：按 Enter 或2号手柄 Start 加入！🧢','💚 P2：Enterか2つ目のStartで参加！🧢'],
+ j2Joined:['💚 Jogador 2 entrou! Bom jogo, dupla! 🎮','💚 Player 2 joined! Have fun, duo! 🎮','💚 ¡Jugador 2 entró! ¡A jugar, dupla! 🎮','💚 Giocatore 2 è entrato! Buon gioco, coppia! 🎮','💚 Spieler 2 ist da! Viel Spaß, Duo! 🎮','💚 Игрок 2 вошёл! Вперёд, команда! 🎮','💚 玩家2加入！加油，搭档！🎮','💚 P2参加！チームでいこう！🎮'],
+ backAgain:['💚 Voltou para a luta!','💚 Back in the fight!','💚 ¡Volvió a la lucha!','💚 Tornato in lotta!','💚 Zurück im Kampf!','💚 Снова в бою!','💚 回到战斗！','💚 戦闘に復帰！'],
+ returnCheckpoint:['⏳ Quem caiu volta quando o parceiro chegar no checkpoint 🚩','⏳ Whoever fell returns when the partner reaches the checkpoint 🚩','⏳ Quien cayó vuelve cuando el compañero llegue al checkpoint 🚩','⏳ Chi è caduto torna quando il compagno arriva al checkpoint 🚩','⏳ Wer gefallen ist, kommt am Checkpoint zurück 🚩','⏳ Упавший вернётся у чекпоинта 🚩','⏳ 倒下的伙伴会在检查点回来 🚩','⏳ 倒れた相方はチェックポイントで復帰 🚩'],
+ returnBoss:['⏳ Quem caiu volta quando o parceiro chegar no chefão ⚔️','⏳ Whoever fell returns when the partner reaches the boss ⚔️','⏳ Quien cayó vuelve cuando el compañero llegue al jefe ⚔️','⏳ Chi è caduto torna quando il compagno arriva al boss ⚔️','⏳ Wer gefallen ist, kommt beim Boss zurück ⚔️','⏳ Упавший вернётся у босса ⚔️','⏳ 倒下的伙伴会在首领处回来 ⚔️','⏳ 倒れた相方はボスで復帰 ⚔️'],
+ returnNext:['💚 Quem sumiu volta nesta fase com Enter ou Start! 🧢','💚 Whoever vanished returns this level with Enter or Start! 🧢','💚 ¡Quien desapareció vuelve en esta fase con Enter o Start! 🧢','💚 Chi è sparito torna in questo livello con Invio o Start! 🧢','💚 Wer verschwunden ist, kommt mit Enter oder Start zurück! 🧢','💚 Исчезнувший вернётся по Enter или Start! 🧢','💚 消失的伙伴按 Enter 或 Start 在本关回来！🧢','💚 消えた相方はEnterかStartで復帰！🧢'],
+ suitBoth:['⚡ Os dois viraram herói! Roupa especial MAG para a dupla! 👥','⚡ Both became heroes! Special MAG suit for the duo! 👥','⚡ ¡Los dos se volvieron héroes! ¡Traje especial MAG para la dupla! 👥','⚡ Entrambi eroi! Costume speciale MAG per la coppia! 👥','⚡ Beide wurden Helden! Spezial-MAG-Anzug für das Duo! 👥','⚡ Оба стали героями! Особый костюм MAG для команды! 👥','⚡ 两人都变身英雄！双人MAG特殊服装！👥','⚡ 二人ともヒーロー！MAGスペシャル衣装！👥'],
+ bossBoost:['⚔️ Chefão com +3 de vida na dupla!','⚔️ Boss has +3 health in duo!','⚔️ ¡Jefe con +3 de vida en dupla!','⚔️ Boss con +3 vita in coppia!','⚔️ Boss hat +3 Leben im Duo!','⚔️ У босса +3 здоровья в команде!','⚔️ 双人模式首领生命+3！','⚔️ 二人プレイでボスの体力+3！'],
+ p2Waiting:['⏳ esperando voltar…','⏳ waiting to return…','⏳ esperando volver…','⏳ in attesa di tornare…','⏳ wartet auf Rückkehr…','⏳ ждёт возвращения…','⏳ 等待回来…','⏳ 復帰待ち…'],
+ gallery:['🖼️ Galeria','🖼️ Gallery','🖼️ Galería','🖼️ Galleria','🖼️ Galerie','🖼️ Галерея','🖼️ 画廊','🖼️ ギャラリー'],
+ ach:['🏆 Conquistas','🏆 Achievements','🏆 Logros','🏆 Traguardi','🏆 Erfolge','🏆 Достижения','🏆 成就','🏆 実績'],
+ bossesTab:['👑 Chefões','👑 Bosses','👑 Jefes','👑 Boss','👑 Bosse','👑 Боссы','👑 首领','👑 ボス'],
+ enemiesTab:['👹 Inimigos','👹 Enemies','👹 Enemigos','👹 Nemici','👹 Gegner','👹 Враги','👹 敌人','👹 てき'],
+ heroTab:['🦸 Herói','🦸 Hero','🦸 Héroe','🦸 Eroe','🦸 Held','🦸 Герой','🦸 英雄','🦸 ヒーロー'],
+ locked:['Bloqueado','Locked','Bloqueado','Bloccato','Gesperrt','Закрыто','已锁定','ロック中'],
+ bossHint:['🔒 Derrota o chefão para desbloquear a foto do duelo!','🔒 Beat the boss to unlock the duel photo!','🔒 ¡Derrota al jefe para desbloquear la foto del duelo!','🔒 Batti il boss per sbloccare la foto del duello!','🔒 Besiege den Boss für das Duellfoto!','🔒 Победи босса, чтобы открыть фото дуэли!','🔒 打败首领解锁对决照片！','🔒 ボスをたおして対決写真を解放！'],
+ enemyHint:['🔒 Derrota esse inimigo para desbloquear a foto!','🔒 Beat this enemy to unlock the photo!','🔒 ¡Derrota a este enemigo para desbloquear la foto!','🔒 Batti questo nemico per sbloccare la foto!','🔒 Besiege diesen Gegner für das Foto!','🔒 Победи этого врага, чтобы открыть фото!','🔒 打败这个敌人解锁照片！','🔒 この敵をたおして写真を解放！'],
+ outfitHint:['🔒 Usa essa roupa jogando para desbloquear!','🔒 Use this outfit while playing to unlock!','🔒 ¡Usa este traje jugando para desbloquear!','🔒 Usa questo costume giocando per sbloccarlo!','🔒 Trage dieses Outfit im Spiel zum Freischalten!','🔒 Используй этот костюм в игре, чтобы открыть!','🔒 在游戏中穿这套服装来解锁！','🔒 プレイでこの衣装を使って解放！'],
+ back:['↩ Voltar','↩ Back','↩ Volver','↩ Indietro','↩ Zurück','↩ Назад','↩ 返回','↩ もどる'],
+ close:['↩ Voltar','↩ Back','↩ Volver','↩ Indietro','↩ Zurück','↩ Назад','↩ 返回','↩ もどる'],
+ phase:['Fase ','Level ','Fase ','Livello ','Level ','Уровень ','第','ステージ'],
+ achUnlocked:['🏆 Conquista desbloqueada!','🏆 Achievement unlocked!','🏆 ¡Logro desbloqueado!','🏆 Traguardo sbloccato!','🏆 Erfolg freigeschaltet!','🏆 Достижение получено!','🏆 成就解锁！','🏆 実績解放！'],
+ resetAch:['↺ Resetar conquistas','↺ Reset achievements','↺ Reiniciar logros','↺ Azzera traguardi','↺ Erfolge zurücksetzen','↺ Сбросить достижения','↺ 重置成就','↺ 実績をリセット'],
+ resetGal:['↺ Resetar galeria','↺ Reset gallery','↺ Reiniciar galería','↺ Azzera galleria','↺ Galerie zurücksetzen','↺ Сбросить галерею','↺ 重置画廊','↺ ギャラリーをリセット'],
+ resetAsk:['Resetar {x} deste perfil? O resto do save fica como está.','Reset {x} of this profile? The rest of the save stays.','¿Reiniciar {x} de este perfil? El resto queda igual.','Azzerare {x} di questo profilo? Il resto resta uguale.','{x} dieses Profils zurücksetzen? Der Rest bleibt.','Сбросить {x} этого профиля? Остальное останется.','重置此档案的{x}？存档其他部分不变。','このプロフィールの{x}をリセット？他はそのままです。'],
+ resetYes:['✅ Resetar','✅ Reset','✅ Reiniciar','✅ Azzera','✅ Zurücksetzen','✅ Сбросить','✅ 重置','✅ リセット'],
+ resetNo:['↩ Voltar','↩ Back','↩ Volver','↩ Indietro','↩ Zurück','↩ Назад','↩ 返回','↩ もどる'],
+ resetDone:['Pronto! Reset feito neste perfil.','Done! Reset done on this profile.','¡Listo! Reinicio hecho en este perfil.','Fatto! Reset eseguito in questo profilo.','Fertig! Zurückgesetzt in diesem Profil.','Готово! Сброс выполнен в этом профиле.','完成！此档案已重置。','完了！このプロフィールでリセットしました。']
+};
+function t(k){return TX[k]?L(TX[k]):k;}
+function showToast2(msg){try{toast(msg,3400);}catch(e){}}
+
+/* ---------- elenco real do Capítulo 3 ---------- */
+var BOSS_EMOJI=['🐐','🦎','🐓','🐟','🥤','🛡️','🐂','🤠','🦉','🐸','🪗','☀️'];
+var ENEMIES=[
+ ['bode','🐐',['Bode','Goat','Chivo','Capra','Ziege','Козёл','山羊','ヤギ']],
+ ['calango','🦎',['Calango','Lizard','Lagarto','Lucertola','Eidechse','Ящерица','蜥蜴','トカゲ']],
+ ['urubu','🦅',['Urubu','Vulture','Buitre','Avvoltoio','Geier','Гриф','秃鹫','ハゲワシ']],
+ ['cacto','🌵',['Cacto Atirador','Shooter Cactus','Cactus Tirador','Cactus Sparatutto','Schieß-Kaktus','Стреляющий кактус','射击仙人掌','サボテン']],
+ ['tatu','🛡️',['Tatu-Bola Blindado','Armored Armadillo','Armadillo Blindado','Armadillo Corazzato','Gepanzertes Gürteltier','Бронированный броненосец','装甲犰狳','よろいアルマジロ']],
+ ['cobra','🐍',['Cobra','Snake','Serpiente','Serpente','Schlange','Змея','蛇','ヘビ']],
+ ['queroquero','🐦',['Quero-Quero','Southern Lapwing','Tero','Pavoncella','Kiebitz','Чибис','凤头麦鸡','タゲリ']],
+ ['galinha','🐔',['Galinha Branca','White Hen','Gallina Blanca','Gallina Bianca','Weiße Henne','Белая курица','白母鸡','しろいニワトリ']],
+ ['pombo','🕊️',['Pombo','Pigeon','Paloma','Piccione','Taube','Голубь','鸽子','ハト']],
+ ['galo','🐓',['Galo Colorido','Colorful Rooster','Gallo Colorido','Gallo Colorato','Bunter Hahn','Цветной петух','彩色公鸡','カラフルおんどり']],
+ ['galinhaMilho','🌽',['Galinha do Milho','Corn Hen','Gallina del Maíz','Gallina del Mais','Maishenne','Кукурузная курица','玉米母鸡','とうもろこしニワトリ']],
+ ['garca','🪶',['Garça','Heron','Garza','Airone','Reiher','Цапля','苍鹭','サギ']],
+ ['sapo','🐸',['Sapo','Frog','Sapo','Rana','Frosch','Лягушка','青蛙','カエル']],
+ ['bagre','🐟',['Bagre do Açude','Pond Catfish','Bagre del Estanque','Pesce Gatto','Teichwels','Сом из пруда','池塘鲶鱼','いけのナマズ']],
+ ['caranguejo','🦀',['Caranguejinho','Little Crab','Cangrejito','Granchietto','Krabbchen','Крабик','小螃蟹','かに']],
+ ['espantalho','🎃',['Espantalho','Scarecrow','Espantapájaros','Spaventapasseri','Vogelscheuche','Пугало','稻草人','かかし']],
+ ['balao','🎈',['Balão Junino','June Balloon','Globo Junino','Pallone di Giugno','Juniballon','Июньский шар','六月气球','バルーン']],
+ ['andorinha','🐦',['Andorinha','Swallow','Golondrina','Rondine','Schwalbe','Ласточка','燕子','ツバメ']],
+ ['espiga','🌽',['Espiga de Milho','Corn Cob','Mazorca','Pannocchia','Maiskolben','Кукурузный початок','玉米棒','とうもろこし']],
+ ['lagarto','🦎',['Lagarto da Serra','Hill Lizard','Lagarto de la Sierra','Lucertola','Bergeidechse','Горная ящерица','山地蜥蜴','やまトカゲ']],
+ ['gaviao','🦅',['Gavião','Hawk','Gavilán','Falco','Falke','Ястреб','鹰','タカ']],
+ ['pedraViva','🪨',['Pedra Viva','Living Stone','Piedra Viva','Pietra Viva','Lebender Stein','Живой камень','活石头','いきいし']],
+ ['vacaBranca','🐄',['Vaca Branca','White Cow','Vaca Blanca','Mucca Bianca','Weiße Kuh','Белая корова','白牛','しろうし']],
+ ['vacaMarrom','🐄',['Vaca Marrom','Brown Cow','Vaca Marrón','Mucca Marrone','Braune Kuh','Коричневая корова','棕牛','ちゃうし']],
+ ['bezerro','🐂',['Bezerro','Calf','Ternero','Vitello','Kalb','Телёнок','小牛','こうし']],
+ ['pintinho','🐤',['Pintinho','Chick','Pollito','Pulcino','Küken','Цыплёнок','小鸡','ひよこ']],
+ ['cangaceiro','🤠',['Cangaceiro','Bandit','Bandolero','Bandito','Bandit','Бандит','土匪','バンディット']],
+ ['morcego','🦇',['Morcego','Bat','Murciélago','Pipistrello','Fledermaus','Летучая мышь','蝙蝠','コウモリ']],
+ ['corujaMini','🦉',['Coruja da Noite','Night Owl','Búho Nocturno','Gufo Notturno','Nachteule','Ночная сова','夜猫头鹰','よるフクロウ']],
+ ['corujinha','🦉',['Corujinha','Little Owl','Buhito','Civetta','Käuzchen','Совёнок','小猫头鹰','こフクロウ']],
+ ['caracol','🐌',['Caracol da Chuva','Rain Snail','Caracol de Lluvia','Lumaca','Regenschnecke','Дождевая улитка','雨蜗牛','かたつむり']],
+ ['asabranca','🕊️',['Asa-Branca','White-Winged Dove','Paloma Ala Blanca','Colomba','Weißflügeltaube','Белокрылый голубь','白翅鸽','あさブランカ']],
+ ['dancarino','💃',['Dançarino do Forró','Forró Dancer','Bailarín del Forró','Ballerino','Forró-Tänzer','Танцор форро','福罗舞者','ダンサー']],
+ ['nota','🎵',['Nota Musical','Music Note','Nota Musical','Nota Musicale','Musiknote','Музыкальная нота','音符','おんぷ']],
+ ['sanfoninha','🪗',['Sanfoninha','Little Accordion','Acordeoncito','Fisarmonicella','Kleines Akkordeon','Гармошка','小手风琴','アコーディオン']],
+ ['urubuFogo','🔥',['Urubu de Fogo','Fire Vulture','Buitre de Fuego','Avvoltoio di Fuoco','Feuergeier','Огненный гриф','火秃鹫','ひハゲワシ']],
+ ['chama','🔥',['Chama Viva','Living Flame','Llama Viva','Fiamma Viva','Lebende Flamme','Живое пламя','活火焰','ほのお']],
+ ['solzinho','☀️',['Solzinho','Little Sun','Solcito','Solettino','Sönnchen','Солнышко','小太阳','たいよう']],
+ ['corvo','🐦‍⬛',['Corvo do Espantalho','Scarecrow Crow','Cuervo del Espantapájaros','Corvo','Vogelscheuchen-Krähe','Ворон пугала','稻草人的乌鸦','カラス']]
+];
+var OUTFITS=[
+ ['sertaneja','🤠',['Roupa Sertaneja','Backlands Outfit','Traje Sertanejo','Costume Sertanejo','Sertão-Outfit','Костюм сертана','内陆服装','セルタン衣装']],
+ ['lanterninha','🏮',['Lanterninha da Noite','Night Lantern','Linterna de la Noche','Lanternina','Nachtlaterne','Ночной фонарик','夜晚小灯笼','よるランタン']],
+ ['mag','⚡',['Roupa Especial MAG','Special MAG Suit','Traje Especial MAG','Costume Speciale MAG','Spezial-MAG-Anzug','Особый костюм MAG','MAG特殊服装','MAGスペシャル衣装']],
+ ['p2cap','🧢',['Jogador 2 de Boné','Player 2 with Cap','Jugador 2 con Gorra','Giocatore 2 con Cappellino','Spieler 2 mit Kappe','Игрок 2 в Кепке','戴帽子的玩家2','ぼうしのプレイヤー2']]
+];
+
+/* ---------- galeria + conquistas: estado salvo no perfil ---------- */
+var GAL_KEY='guardiao-cap3-galeria-conquistas-v1';
+function defaultGal(){return {bosses:{},enemies:{},outfits:{},ach:{},flores:{},cajus:{}};}
+var gal=loadJSON(GAL_KEY,defaultGal());
+if(!isObj(gal))gal=defaultGal();
+['bosses','enemies','outfits','ach','flores','cajus'].forEach(function(k){if(!isObj(gal[k]))gal[k]={};});
+var galRawSaved='';
+function saveGal(){saveJSON(GAL_KEY,gal);try{galRawSaved=localStorage.getItem(GAL_KEY)||'';}catch(e){}}
+function galCounts(){
+ var b=0,i;for(i=0;i<12;i++)if(gal.bosses[i])b++;
+ var e=0;ENEMIES.forEach(function(x){if(gal.enemies[x[0]])e++;});
+ var o=0;OUTFITS.forEach(function(x){if(gal.outfits[x[0]])o++;});
+ return {bosses:b,enemies:e,outfits:o,total:b+e+o,totalMax:12+ENEMIES.length+OUTFITS.length};
+}
+function achCount(){var n=0;ACH.forEach(function(a){if(gal.ach[a.id])n++;});return n;}
+
+/* ---------- conquistas (21, padrão Cap.1/2 adaptado) ---------- */
+var ACH=[];
+LEVELS.forEach(function(c,i){
+ ACH.push({id:'boss'+(i+1),icon:BOSS_EMOJI[i],
+  name:['Venceu o chefão da Fase '+(i+1),'Beat the Level '+(i+1)+' boss','Venció al jefe de la Fase '+(i+1),'Ha battuto il boss del Livello '+(i+1),'Boss von Level '+(i+1)+' besiegt','Победил босса уровня '+(i+1),'打败第'+(i+1)+'关首领','ステージ'+(i+1)+'のボスをたおした'],
+  desc:['👑 '+c.boss,'👑 '+c.boss,'👑 '+c.boss,'👑 '+c.boss,'👑 '+c.boss,'👑 '+c.boss,'👑 '+c.boss,'👑 '+c.boss]});
+});
+ACH.push({id:'cajusPhase',icon:'🥭',
+ name:['Coletor de cajus','Cashew collector','Coleccionista de anacardos','Collezionista di anacardi','Cashew-Sammler','Собиратель кешью','腰果收集者','カシューコレクター'],
+ desc:['Pegou todos os Cajus Dourados de uma fase','Got all Golden Cashews in one level','Juntó todos los Anacardos Dorados de una fase','Ha preso tutti gli Anacardi Dorati di un livello','Alle Goldenen Cashews eines Levels gesammelt','Собрал все золотые кешью одного уровня','收集了一关的全部金腰果','1ステージの金カシューを全部あつめた']});
+ACH.push({id:'heroSuit',icon:'⚡',
+ name:['Virou herói','Became a hero','Se volvió héroe','È diventato eroe','Held geworden','Стал героем','变身英雄','ヒーローになった'],
+ desc:['Vestiu a roupa especial MAG derrotando todos os inimigos da fase','Wore the special MAG suit by defeating every enemy in the level','Vistió el traje especial MAG derrotando a todos los enemigos','Ha indossato il costume speciale MAG battendo tutti i nemici','Spezial-MAG-Anzug durch Besiegen aller Gegner getragen','Надел особый костюм MAG, победив всех врагов','打败关卡全部敌人穿上MAG特殊服装','敵を全部たおしてMAG衣装を着た']});
+ACH.push({id:'floresAll',icon:'🌺',
+ name:['Todas as flores do Sertão','All the Backlands flowers','Todas las flores del Sertón','Tutti i fiori del Sertão','Alle Sertão-Blüten','Все цветы сертана','全部内陆之花','セルタンの花全部'],
+ desc:['Pegou as 5 Flores de Mandacaru de cada uma das 12 fases (60 no total)','Got the 5 Mandacaru Flowers in each of the 12 levels (60 total)','Juntó las 5 Flores de Mandacaru de cada fase (60 en total)','Ha preso i 5 Fiori di Mandacaru di ogni livello (60 in tutto)','Die 5 Mandacaru-Blüten in jedem der 12 Level gesammelt (60)','Собрал по 5 цветов мандакару на всех 12 уровнях (60)','收集12关每关5朵仙人掌花（共60朵）','12ステージ各5つの花を全部あつめた（合計60）']});
+ACH.push({id:'punchSandal',icon:'🥊',
+ name:['Só soco e sandalhada','Punch and sandal only','Solo puño y sandalia','Solo pugno e sandalo','Nur Schlag und Sandale','Только удар и сандалия','只用拳和拖鞋','パンチとサンダルだけ'],
+ desc:['Chegou no chefão usando só soco e sandalhada, sem poder da fase','Reached the boss using only punch and sandal, no level power','Llegó al jefe usando solo puño y sandalia, sin poder de la fase','È arrivato al boss usando solo pugno e sandalo, senza potere','Boss nur mit Schlag und Sandale erreicht, ohne Levelkraft','Дошёл до босса только ударом и сандалией, без силы уровня','只用拳和拖鞋到达首领处，不用关卡力量','パワーを使わずパンチとサンダルだけでボスに到達']});
+ACH.push({id:'bossNoHit',icon:'💖',
+ name:['Chefão sem perder coração','Boss without losing a heart','Jefe sin perder corazón','Boss senza perdere cuori','Boss ohne Herzverlust','Босс без потери сердца','打首领不掉心','ハートを減らさずボス撃破'],
+ desc:['Derrotou um chefão sem perder nenhum coração na luta','Defeated a boss without losing any heart in the fight','Derrotó a un jefe sin perder ningún corazón en la lucha','Ha battuto un boss senza perdere cuori nella lotta','Einen Boss besiegt, ohne in der Schlacht ein Herz zu verlieren','Победил босса, не потеряв ни одного сердца','打败首领且不损失任何红心','ハートを1つも減らさずボスをたおした']});
+ACH.push({id:'finish',icon:'🏆',
+ name:['Zerou o Sertão','Finished the Backlands','Terminó el Sertón','Ha finito il Sertão','Sertão durchgespielt','Прошёл сертан','通关内陆','セルタンクリア'],
+ desc:['Venceu as 12 fases e o Solzão do Sertão','Beat all 12 levels and the Backlands Sun','Venció las 12 fases y el Solzão del Sertón','Ha battuto i 12 livelli e il Solzão del Sertão','Alle 12 Level und die Sertão-Sonne besiegt','Победил все 12 уровней и Солнце сертана','打败12关和内陆大太阳','12ステージとセルタンの太陽をたおした']});
+ACH.push({id:'duels',icon:'👑',
+ name:['Colecionador de duelos','Duel collector','Coleccionista de duelos','Collezionista di duelli','Duellsammler','Коллекционер дуэлей','对决收集者','対決コレクター'],
+ desc:['Desbloqueou as 12 fotos de duelo dos chefões','Unlocked all 12 boss duel photos','Desbloqueó las 12 fotos de duelo de los jefes','Ha sbloccato le 12 foto di duello dei boss','Alle 12 Boss-Duellfotos freigeschaltet','Открыл все 12 фото дуэлей с боссами','解锁12张首领对决照片','ボス対決写真12枚を全部解放']});
+ACH.push({id:'outfitsAll',icon:'🦸',
+ name:['Guarda-roupa do herói','Hero wardrobe','Guardarropa del héroe','Guardaroba dell eroe','Helden-Garderobe','Гардероб героя','英雄衣柜','ヒーローの衣装全部'],
+ desc:['Desbloqueou todas as roupas do herói na galeria','Unlocked every hero outfit in the gallery','Desbloqueó todos los trajes del héroe en la galería','Ha sbloccato tutti i costumi dell eroe in galleria','Alle Helden-Outfits in der Galerie freigeschaltet','Открыл все наряды героя в галерее','解锁画廊全部英雄服装','ギャラリーの衣装を全部解放']});
+ACH.push({id:'enemiesAll',icon:'📸',
+ name:['Fotógrafo de inimigos','Enemy photographer','Fotógrafo de enemigos','Fotografo di nemici','Gegner-Fotograf','Фотограф врагов','敌人摄影师','てきカメラマン'],
+ desc:['Desbloqueou todas as fotos dos inimigos na galeria','Unlocked every enemy photo in the gallery','Desbloqueó todas las fotos de enemigos en la galería','Ha sbloccato tutte le foto dei nemici in galleria','Alle Gegnerfotos in der Galerie freigeschaltet','Открыл все фото врагов в галерее','解锁画廊全部敌人照片','ギャラリーの敵写真を全部解放']});
+
+var achQueue=[],achShowing=false;
+function unlockAch(id,silent){
+ if(gal.ach[id])return false;
+ gal.ach[id]=new Date().toISOString();saveGal();
+ var a=null;ACH.forEach(function(x){if(x.id===id)a=x;});
+ if(a&&!silent){achQueue.push(a);showNextAch();}
+ refreshLabels2();
+ return true;
+}
+function showNextAch(){
+ if(achShowing||!achQueue.length)return;
+ achShowing=true;
+ var a=achQueue.shift();
+ var el=document.getElementById('cap3AchToast');
+ if(el){
+  el.innerHTML='<div class="cap3-ach-icon">'+a.icon+'</div><div><b>'+esc(t('achUnlocked'))+'</b><br>'+esc(L(a.name))+'<br><small>'+esc(L(a.desc))+'</small></div>';
+  el.classList.add('show');
+  try{sfx('power');}catch(e){}
+  setTimeout(function(){el.classList.remove('show');achShowing=false;showNextAch();},3600);
+ }else achShowing=false;
+}
+function unlockEnemy(id){
+ if(!id||gal.enemies[id])return;
+ gal.enemies[id]=new Date().toISOString();saveGal();
+ if(galCounts().enemies>=ENEMIES.length)unlockAch('enemiesAll');
+ refreshLabels2();
+}
+function unlockOutfit(id){
+ if(!id||gal.outfits[id])return;
+ gal.outfits[id]=new Date().toISOString();saveGal();
+ if(galCounts().outfits>=OUTFITS.length)unlockAch('outfitsAll');
+ refreshLabels2();
+}
+function unlockBoss(idx,silent){
+ if(gal.bosses[idx])return;
+ gal.bosses[idx]=new Date().toISOString();saveGal();
+ unlockAch('boss'+(idx+1),silent);
+ if(galCounts().bosses>=12)unlockAch('duels',silent);
+ refreshLabels2();
+}
+/* migração: progresso que já existe vira carta/conquista, sem apagar nada */
+function migrateGal(){
+ var changed=false;
+ try{
+  completed.forEach(function(i){if(!gal.bosses[i]){gal.bosses[i]=new Date().toISOString();changed=true;}
+   if(!gal.ach['boss'+(i+1)]){gal.ach['boss'+(i+1)]=new Date().toISOString();changed=true;}});
+  if(completed.size>=12&&!gal.ach.finish){gal.ach.finish=new Date().toISOString();changed=true;}
+  if(specialOutfitUnlocked.size>0){
+   if(!gal.outfits.mag){gal.outfits.mag=new Date().toISOString();changed=true;}
+   if(!gal.ach.heroSuit){gal.ach.heroSuit=new Date().toISOString();changed=true;}
+  }
+ }catch(e){}
+ if(!gal.outfits.sertaneja){gal.outfits.sertaneja=new Date().toISOString();changed=true;}
+ if(changed)saveGal();
+}
+
+/* ---------- interface: botões no menu, galeria, conquistas ---------- */
+var cfgRowEl=document.getElementById('cfgRow');
+var duoBtn=mkEl('button','cap3DuoBtn');duoBtn.type='button';
+var galleryBtn=mkEl('button','cap3GalleryBtn');galleryBtn.type='button';
+var achBtn=mkEl('button','cap3AchBtn');achBtn.type='button';
+if(cfgRowEl){cfgRowEl.appendChild(duoBtn);cfgRowEl.appendChild(galleryBtn);cfgRowEl.appendChild(achBtn);}
+duoBtn.addEventListener('click',function(){try{ensureAudio();}catch(e){}showToast2(t('duoHint'));});
+var j2Hud=mkEl('div','cap3J2Hud');stageEl.appendChild(j2Hud);
+var joinHintEl=mkEl('div','cap3JoinHint');stageEl.appendChild(joinHintEl);
+var achToast=mkEl('div','cap3AchToast');stageEl.appendChild(achToast);
+function refreshLabels2(){
+ var gc=galCounts();
+ duoBtn.textContent=t('duo');
+ galleryBtn.textContent=t('gallery')+' '+gc.total+'/'+gc.totalMax;
+ achBtn.textContent=t('ach')+' '+achCount()+'/'+ACH.length;
+ joinHintEl.textContent=t('joinHint');
+ if(galleryOverlay.classList.contains('show'))renderGallery();
+ if(achOverlay.classList.contains('show'))renderAch();
+}
+
+/* arte REAL do jogo nas cartas: desenha com as funções do próprio jogo
+   no canvas principal e copia o recorte para a carta (sem ilustração nova) */
+function captureSprite(cardCv,drawFn){
+ var W=cardCv.width,H=cardCv.height;
+ try{
+  ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.globalAlpha=1;
+  drawFn(W,H);
+  ctx.restore();
+  var g=cardCv.getContext('2d');
+  g.drawImage(cv,0,0,W,H,0,0,W,H);
+ }catch(e){
+  try{var g2=cardCv.getContext('2d');g2.fillStyle='#7dd3fc';g2.fillRect(0,0,W,H);}catch(e2){}
+ }
+ try{resize();}catch(e){}
+}
+function spriteBg(W,H,level){
+ var c=LEVELS[level!=null?level:levelIdx]||LEVELS[0];
+ var grad=ctx.createLinearGradient(0,0,0,H);
+ grad.addColorStop(0,c.sky[0]);grad.addColorStop(0.62,c.sky[1]);grad.addColorStop(1,c.sky[2]);
+ ctx.fillStyle=grad;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='rgba(255,255,255,.9)';
+ [[0.22,0.2,0.16],[0.72,0.16,0.13],[0.5,0.3,0.11]].forEach(function(cl){
+  ctx.beginPath();ctx.ellipse(W*cl[0],H*cl[1],W*cl[2],H*0.07,0,0,Math.PI*2);ctx.fill();});
+ ctx.fillStyle=c.ground;ctx.fillRect(0,H*0.82,W,H*0.18);
+ ctx.fillStyle=c.dirt;ctx.fillRect(0,H*0.82,W,5);
+}
+function drawGallerySprite(cardCv,it){
+ captureSprite(cardCv,function(W,H){
+  var feetY=H*0.84;
+  if(it.bossIdx!=null){
+   spriteBg(W,H,it.bossIdx);
+   var c=LEVELS[it.bossIdx];
+   var sc=Math.min(W/215,H/165);
+   ell(W*0.6,feetY+6,62*sc,8,'rgba(70,38,14,.35)');
+   drawCreature(c.kind,W*0.6,feetY,104*sc,112*sc,-1,{boss:true,state:'idle',ph:1.3});
+   /* herói pequeno de frente para o chefão, foto de duelo */
+   drawHero(W*0.15,feetY,{dir:1,phase:0,special:false});
+  }else if(it.enemy){
+   var kind=it.enemy[0];
+   var lvl={cacto:0,cobra:1,galinhaMilho:2,caranguejo:3,espiga:4,pedraViva:5,pintinho:6,corujinha:8,caracol:9,sanfoninha:10,solzinho:11,corvo:4,bagre:3}[kind];
+   spriteBg(W,H,lvl!=null?lvl:0);
+   var sc=Math.min(W/200,H/160);
+   ell(W/2,feetY+5,52*sc,7,'rgba(70,38,14,.35)');
+   drawCreature(kind,W/2,feetY,104*sc,112*sc,-1,{state:'patrol',ph:1.3});
+  }else if(it.outfit){
+   spriteBg(W,H,it.outfit==='lanterninha'?8:0);
+   ctx.save();
+   ctx.translate(W/2,feetY);var hs=H/300;ctx.scale(hs,hs);ctx.translate(-W/2,-feetY);
+   if(it.outfit==='mag')drawHero(W/2,feetY,{dir:1,phase:0,special:true});
+   else if(it.outfit==='p2cap')drawHero(W/2,feetY,{dir:1,phase:0,special:false,p2:true});
+   else drawHero(W/2,feetY,{dir:1,phase:0,special:false});
+   ctx.restore();
+   if(it.outfit==='lanterninha'){
+    var g=ctx.createRadialGradient(W/2+40,feetY-70,6,W/2+40,feetY-70,120);
+    g.addColorStop(0,'rgba(255,226,150,.75)');g.addColorStop(1,'rgba(255,226,150,0)');
+    ctx.fillStyle=g;ctx.fillRect(W/2-90,feetY-200,260,260);
+    ctx.font='34px sans-serif';ctx.textAlign='center';ctx.fillText('🏮',W/2+52,feetY-52);
+   }
+  }
+ });
+}
+
+var galleryOverlay=mkEl('div','cap3GalleryOverlay','cap3-overlay');
+galleryOverlay.innerHTML='<div class="cap3-card cap3e2-card"><h2 id="cap3GaTitle"></h2>'
+ +'<div class="cap3-tabs" id="cap3GaTabs"></div>'
+ +'<div id="cap3GaGrid"></div>'
+ +'<div id="cap3GaDetail"><div id="cap3GaDetailTitle"></div><div id="cap3GaDetailMedia"></div>'
+ +'<div class="cap3-btns"><button type="button" id="cap3GaDetailBack"></button></div></div>'
+ +'<div class="cap3-btns" id="cap3GaBtns"><button type="button" id="cap3GaClose"></button></div></div>';
+stageEl.appendChild(galleryOverlay);
+var gaTab='bosses';
+function gaItems(){
+ if(gaTab==='bosses')return LEVELS.map(function(c,i){
+  return {id:'boss'+i,bossIdx:i,emoji:BOSS_EMOJI[i],name:c.boss+' · '+t('phase')+(i+1),
+   unlocked:!!gal.bosses[i],hint:t('bossHint')};});
+ if(gaTab==='enemies')return ENEMIES.map(function(e){
+  return {id:e[0],emoji:e[1],name:L(e[2]),unlocked:!!gal.enemies[e[0]],
+   hint:t('enemyHint'),enemy:e};});
+ return OUTFITS.map(function(o){
+  return {id:o[0],emoji:o[1],name:L(o[2]),unlocked:!!gal.outfits[o[0]],
+   hint:t('outfitHint'),outfit:o[0]};});
+}
+function renderGallery(){
+ var gc=galCounts();
+ document.getElementById('cap3GaTitle').textContent=t('gallery')+' '+gc.total+'/'+gc.totalMax;
+ var tabs=document.getElementById('cap3GaTabs');tabs.innerHTML='';
+ [['bosses',t('bossesTab')+' '+gc.bosses+'/12'],
+  ['enemies',t('enemiesTab')+' '+gc.enemies+'/'+ENEMIES.length],
+  ['hero',t('heroTab')+' '+gc.outfits+'/'+OUTFITS.length]].forEach(function(tb){
+  var b=mkEl('button',null,gaTab===tb[0]?'on':'',esc(tb[1]));b.type='button';
+  b.addEventListener('click',function(){gaTab=tb[0];closeGaDetail();renderGallery();});
+  tabs.appendChild(b);
+ });
+ document.getElementById('cap3GaClose').textContent=t('close');
+ document.getElementById('cap3GaDetailBack').textContent=t('back');
+ var grid=document.getElementById('cap3GaGrid');grid.innerHTML='';
+ var items=gaItems();
+ var cols=gaTab==='bosses'?4:(gaTab==='hero'?4:7);
+ if(window.innerWidth<560)cols=gaTab==='enemies'?5:3;
+ if(window.innerHeight<500)cols=gaTab==='enemies'?10:(gaTab==='bosses'?6:4);
+ grid.style.gridTemplateColumns='repeat('+cols+',1fr)';
+ items.forEach(function(it){
+  var card=mkEl('button',null,'cap3-ga-item'+(it.unlocked?'':' locked'));
+  card.type='button';card.setAttribute('data-ga-id',it.id);
+  if(it.unlocked){
+   var cv2=mkEl('canvas');cv2.width=300;cv2.height=210;card.appendChild(cv2);
+   drawGallerySprite(cv2,it);
+   card.appendChild(mkEl('span',null,null,esc(it.emoji+' '+it.name)));
+   card.addEventListener('click',function(){openGaDetail(it);});
+  }else{
+   card.innerHTML='<div class="lock">🔒</div><span>'+esc(t('locked'))+'</span>';
+   card.addEventListener('click',function(){showToast2(it.hint);});
+  }
+  grid.appendChild(card);
+ });
+}
+function openGaDetail(it){
+ document.getElementById('cap3GaGrid').style.display='none';
+ document.getElementById('cap3GaBtns').style.display='none';
+ var det=document.getElementById('cap3GaDetail');det.classList.add('show');
+ document.getElementById('cap3GaDetailTitle').textContent=it.emoji+' '+it.name;
+ var media=document.getElementById('cap3GaDetailMedia');media.innerHTML='';
+ var cv2=mkEl('canvas');cv2.width=720;cv2.height=500;media.appendChild(cv2);
+ drawGallerySprite(cv2,it);
+}
+function closeGaDetail(){
+ document.getElementById('cap3GaDetail').classList.remove('show');
+ document.getElementById('cap3GaGrid').style.display='';
+ document.getElementById('cap3GaBtns').style.display='';
+}
+document.getElementById('cap3GaDetailBack').addEventListener('click',closeGaDetail);
+document.getElementById('cap3GaClose').addEventListener('click',function(){
+ galleryOverlay.classList.remove('show');});
+galleryBtn.addEventListener('click',function(){
+ try{ensureAudio();}catch(e){}
+ closeGaDetail();renderGallery();galleryOverlay.classList.add('show');
+});
+
+var achOverlay=mkEl('div','cap3AchOverlay','cap3-overlay');
+achOverlay.innerHTML='<div class="cap3-card cap3e2-card"><h2 id="cap3AchTitle"></h2>'
+ +'<div class="cap3-bar"><i id="cap3AchBarFill"></i></div>'
+ +'<div id="cap3AchList"></div>'
+ +'<div class="cap3-btns"><button type="button" id="cap3ResetAchBtn"></button>'
+ +'<button type="button" id="cap3ResetGalBtn"></button>'
+ +'<button type="button" id="cap3AchClose"></button></div></div>';
+stageEl.appendChild(achOverlay);
+function renderAch(){
+ var n=achCount();
+ document.getElementById('cap3AchTitle').textContent=t('ach')+' '+n+'/'+ACH.length;
+ document.getElementById('cap3AchBarFill').style.width=(n/ACH.length*100)+'%';
+ document.getElementById('cap3ResetAchBtn').textContent=t('resetAch');
+ document.getElementById('cap3ResetGalBtn').textContent=t('resetGal');
+ document.getElementById('cap3AchClose').textContent=t('close');
+ var list=document.getElementById('cap3AchList');list.innerHTML='';
+ ACH.forEach(function(a){
+  var got=gal.ach[a.id];
+  var row=mkEl('div',null,'cap3-ach'+(got?'':' locked'));
+  var date=got?(' · '+String(got).slice(0,10).split('-').reverse().join('/')):'';
+  row.innerHTML='<div class="ic">'+(got?a.icon:'🔒')+'</div><div><b>'
+   +esc(got?L(a.name):t('locked'))+'</b><small>'+esc(L(a.desc))+esc(date)+'</small></div>';
+  list.appendChild(row);
+ });
+}
+achBtn.addEventListener('click',function(){
+ try{ensureAudio();}catch(e){}
+ renderAch();achOverlay.classList.add('show');});
+document.getElementById('cap3AchClose').addEventListener('click',function(){
+ achOverlay.classList.remove('show');});
+var resetOverlay=mkEl('div','cap3Reset2Overlay','cap3-overlay');
+resetOverlay.innerHTML='<div class="cap3-card" style="width:min(560px,96vw)"><h2 id="cap3Reset2Title"></h2>'
+ +'<p class="cap3-sub" id="cap3Reset2Text"></p>'
+ +'<div class="cap3-btns"><button type="button" id="cap3Reset2Yes"></button>'
+ +'<button type="button" id="cap3Reset2No"></button></div></div>';
+stageEl.appendChild(resetOverlay);
+var resetKind=null;
+function askReset2(kind){
+ resetKind=kind;
+ document.getElementById('cap3Reset2Title').textContent=
+  kind==='ach'?t('resetAch'):t('resetGal');
+ document.getElementById('cap3Reset2Text').textContent=
+  t('resetAsk').replace('{x}',kind==='ach'?t('ach'):t('gallery'));
+ document.getElementById('cap3Reset2Yes').textContent=t('resetYes');
+ document.getElementById('cap3Reset2No').textContent=t('resetNo');
+ resetOverlay.classList.add('show');
+}
+document.getElementById('cap3ResetAchBtn').addEventListener('click',function(){askReset2('ach');});
+document.getElementById('cap3ResetGalBtn').addEventListener('click',function(){askReset2('gal');});
+document.getElementById('cap3Reset2No').addEventListener('click',function(){
+ resetOverlay.classList.remove('show');});
+document.getElementById('cap3Reset2Yes').addEventListener('click',function(){
+ if(resetKind==='ach')gal.ach={};
+ else{gal.bosses={};gal.enemies={};gal.outfits={};gal.flores={};gal.cajus={};}
+ saveGal();
+ resetOverlay.classList.remove('show');
+ refreshLabels2();showToast2(t('resetDone'));
+});
+
+/* ---------- modo 2 jogadores ---------- */
+var duoJoined=false,duoOut=0; /* 0 ninguém fora, 1 = J1 fora, 2 = J2 fora */
+var p2=null,p2Suit=false;
+var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoBothPending=false;
+var actingP2=false,swallowLoseUntil=0,pendingJoin=false;
+var duoCheckpointWas=false,duoBossWas=false,shieldSharedLevel=-1,levelStartAt=0;
+var seenShots=new WeakSet(),seenEnemyShots=new WeakSet();
+var hookPowerUsed=false,heartsAtBoss=0,minHeartsAtBoss=99,bossTrackOn=false;
+var prevUp=false;
+function p2Alive(){return duoJoined&&duoOut!==2&&!!p2;}
+function j1Alive(){return duoOut!==1;}
+function freshP2(x,y){
+ return {x:x,y:y,w:32,h:64,vx:0,vy:0,dir:1,onGround:false,
+  hearts:heartCapacity(),maxHearts:heartCapacity(),
+  coins:player.coins,stars:player.stars,ammo:shopStartAmmo(),
+  invuln:1.6,punchT:0,punchStep:0,punchNext:0,punchDur:0.22,punchBuf:0,
+  punchComboUntil:-1,sandalT:0,sandalCd:0,throwT:0,powerCd:0,hurtT:0,stompT:0,
+  coyote:0,jumpBuf:0,runPhase:0,dead:false,lastSafeX:x,
+  flyT:FLY_MAX,flying:false,gliding:false,flewAir:false,shopShieldT:0};
+}
+function updateJ2Hud(){
+ if(!duoJoined){j2Hud.className='';return;}
+ var txt;
+ if(duoOut===2)txt=t('p2Waiting');
+ else{
+  txt='♥'.repeat(Math.max(0,p2?p2.hearts:0));
+  if(p2Suit)txt+=' ⚡∞';
+  else if(p2)txt+=' '+cfg().pIcon+p2.ammo;
+  if(p2&&p2.sandalCd>0&&!p2Suit)txt+=' 🩴'+p2.sandalCd.toFixed(1);
+ }
+ j2Hud.textContent='💚 J2 🧢 '+txt;
+ j2Hud.className='show';
+}
+/* troca o estado do herói pelo do J2: ele usa a MESMA física, combo,
+   sandalhada, poder, coleta e caixas do J1, só mudando cor/boné */
+var j1Save=null,j1Keys=null,j1Suit=false;
+function swapIn(){
+ j1Save={};Object.keys(player).forEach(function(k){j1Save[k]=player[k];});
+ j1Keys={left:keys.left,right:keys.right,jump:keys.jump};
+ j1Suit=specialOutfit;
+ p2.coins=player.coins;p2.stars=player.stars;
+ p2.maxHearts=Math.max(p2.maxHearts,player.maxHearts);
+ Object.keys(p2).forEach(function(k){player[k]=p2[k];});
+ var inp=window.__cap3P2Input||{left:false,right:false,jump:false,up:false};
+ keys.left=!!inp.left;keys.right=!!inp.right;keys.jump=!!(inp.jump||inp.up);
+ specialOutfit=p2Suit;
+ actingP2=true;
+}
+function swapOut(){
+ Object.keys(player).forEach(function(k){p2[k]=player[k];});
+ p2Suit=specialOutfit;
+ var coinsNow=player.coins,starsNow=player.stars,maxNow=player.maxHearts;
+ Object.keys(j1Save).forEach(function(k){player[k]=j1Save[k];});
+ player.coins=coinsNow;player.stars=starsNow;
+ player.maxHearts=Math.max(player.maxHearts,maxNow);
+ keys.left=j1Keys.left;keys.right=j1Keys.right;keys.jump=j1Keys.jump;
+ specialOutfit=j1Suit;
+ actingP2=false;
+ updateHUD();updateJ2Hud();
+}
+function withP2(fn){
+ if(!p2Alive()&&!(duoJoined&&p2))return;
+ swapIn();
+ try{return fn();}finally{swapOut();}
+}
+function spawnP2(x,y){
+ p2=freshP2(x,y);
+ p2Suit=specialOutfit;
+ if(p2Suit){p2.maxHearts=heartCapacity();p2.hearts=Math.min(p2.maxHearts,p2.hearts+1);}
+ duoJoined=true;duoOut=duoOut===2?0:duoOut;duoCanReturnNext=false;duoBothPending=false;
+ updateJ2Hud();
+}
+function tryJoinP2(){
+ if(mode!=='playing'&&mode!=='outfit'&&mode!=='bossIntro'&&mode!=='story')return false;
+ if(duoJoined&&duoOut!==2)return false; /* J2 já está na fase */
+ if(mode==='story'){pendingJoin=true;return true;}
+ var base=j1Alive()?player:(p2||player);
+ spawnP2(clamp(base.x+54,10,WORLD_W-70),base.y);
+ unlockOutfit('p2cap');
+ showToast2(t('j2Joined'));
+ try{sfx('power');}catch(e){}
+ burst(p2.x+16,p2.y+30,'#57cc5e',18,3.6);
+ burst(p2.x+16,p2.y+30,'#ffd93b',12,3);
+ bossBoostCheck(true);
+ return true;
+}
+function reviveP2(x,y){
+ if(!p2)p2=freshP2(x,y);
+ p2.x=clamp(x,10,WORLD_W-70);p2.y=y;p2.vx=0;p2.vy=0;p2.dead=false;
+ p2Suit=specialOutfit;
+ p2.maxHearts=heartCapacity();p2.hearts=respawnHeartCount();
+ p2.ammo=Math.max(p2.ammo,shopStartAmmo());
+ p2.invuln=2;p2.sandalCd=0;p2.flyT=FLY_MAX;p2.flying=false;p2.gliding=false;
+ duoJoined=true;duoOut=0;duoBothPending=false;duoCanReturnNext=false;
+ floater(p2.x+16,p2.y-40,t('backAgain'),'#bbf7d0');
+ burst(p2.x+16,p2.y+30,'#57cc5e',16,3.4);
+ updateJ2Hud();
+}
+function reviveJ1(x,y){
+ player.x=clamp(x,10,WORLD_W-70);player.y=y;player.vx=0;player.vy=0;player.dead=false;
+ player.maxHearts=heartCapacity();player.hearts=respawnHeartCount();
+ player.ammo=Math.max(player.ammo,shopStartAmmo());
+ player.invuln=2;player.sandalCd=0;player.flyT=FLY_MAX;player.flying=false;player.gliding=false;
+ duoOut=0;duoBothPending=false;duoCanReturnNext=false;
+ floater(player.x+16,player.y-40,t('backAgain'),'#bbf7d0');
+ burst(player.x+16,player.y+30,'#4cc9f0',16,3.4);
+ updateHUD();updateJ2Hud();
+}
+function handleDeath(who){
+ swallowLoseUntil=performance.now()+1600;
+ if(duoOut&&duoOut!==who){duoBothPending=true;duoOut=who;return;}
+ duoOut=who;
+ duoDeathBeforeCheckpoint=!checkpointOn&&!bossStarted;
+ player.dead=true;player.invuln=999;player.flying=false;player.gliding=false;
+ showToast2(duoDeathBeforeCheckpoint?t('returnCheckpoint'):
+  (bossStarted?t('returnNext'):t('returnBoss')));
+ updateJ2Hud();
+}
+function bothRespawn(){
+ duoBothPending=false;duoOut=0;
+ swallowLoseUntil=performance.now()+1600;
+ if(bossStarted){
+  restartBoss();           /* luta recomeça na arena, chefão com vida cheia */
+  bossBoostCheck(true);
+  reviveP2(player.x+54,player.y);
+ }else{
+  respawnRetry();          /* voltam juntos do checkpoint (ou do início) */
+  reviveP2(player.x+54,player.y);
+ }
+ duoOut=0;updateHUD();updateJ2Hud();
+}
+function duoCheckReturns(){
+ if(!duoJoined||!duoOut||duoBothPending)return;
+ var cpNow=checkpointOn,bossNow=bossStarted;
+ if(duoDeathBeforeCheckpoint&&cpNow&&!duoCheckpointWas){
+  if(duoOut===1)reviveJ1(p2.x-54,p2.y);else reviveP2(player.x+54,player.y);
+  return;
+ }
+ if(!duoDeathBeforeCheckpoint&&bossNow&&!duoBossWas){
+  if(duoOut===1)reviveJ1(p2.x-54,p2.y);else reviveP2(player.x+54,player.y);
+  return;
+ }
+ if(duoDeathBeforeCheckpoint&&bossNow&&!duoBossWas){
+  if(duoOut===1)reviveJ1(p2.x-54,p2.y);else reviveP2(player.x+54,player.y);
+ }
+}
+function bossBoostCheck(announce){
+ if(!duoJoined||!boss||boss.dead||boss.__duoBoost)return;
+ boss.__duoBoost=true;
+ boss.hp+=3;boss.maxHp+=3;
+ updateHUD();
+ if(announce)showToast2(t('bossBoost'));
+}
+function hurtP2(fromX){
+ if(!p2Alive()||p2.invuln>0||mode!=='playing')return;
+ withP2(function(){hurtPlayer(fromX);});
+}
+function duoOnNewLevel(){
+ duoCheckpointWas=false;duoBossWas=false;hookPowerUsed=false;bossTrackOn=false;
+ levelStartAt=performance.now();shieldSharedLevel=-1;
+ pendingJoin=false;
+ if(!duoJoined)return;
+ if(duoOut===2||duoCanReturnNext){
+  /* quem sumiu volta nesta fase com Start/Enter */
+  duoCanReturnNext=true;
+  setTimeout(function(){if(duoCanReturnNext&&mode==='playing')showToast2(t('returnNext'));},900);
+  updateJ2Hud();return;
+ }
+ /* parceiro vivo continua na fase seguinte, do lado do J1 */
+ duoOut=0;
+ spawnP2(clamp(player.x+54,10,WORLD_W-70),player.y);
+}
+
+/* ---------- ganchos no motor (sem reescrever as fases) ---------- */
+var origStartLevel=startLevel;
+startLevel=function(i){
+ var r=origStartLevel.apply(this,arguments);
+ unlockOutfit('sertaneja');
+ if(i===8)unlockOutfit('lanterninha');
+ duoOnNewLevel();
+ return r;
+};
+var origShowMenu=showMenu;
+showMenu=function(){
+ duoJoined=false;duoOut=0;duoCanReturnNext=false;pendingJoin=false;duoBothPending=false;
+ updateJ2Hud();
+ return origShowMenu.apply(this,arguments);
+};
+var origDismissStory=dismissStory;
+dismissStory=function(){
+ var r=origDismissStory.apply(this,arguments);
+ if(pendingJoin){pendingJoin=false;tryJoinP2();}
+ return r;
+};
+var origResetSuit=resetSpecialOutfit;
+resetSpecialOutfit=function(){
+ var r=origResetSuit.apply(this,arguments);
+ p2Suit=false;
+ return r;
+};
+var origSpawnBoss=spawnBoss;
+spawnBoss=function(isRematch){
+ var r=origSpawnBoss.apply(this,arguments);
+ if(!hookPowerUsed)unlockAch('punchSandal');
+ heartsAtBoss=(j1Alive()?Math.max(0,player.hearts):0)+(p2Alive()?Math.max(0,p2.hearts):0);
+ minHeartsAtBoss=heartsAtBoss;bossTrackOn=true;
+ /* parceiro que ficou para trás entra na arena junto: ninguém fica
+    trancado do lado de fora do portão */
+ if(duoJoined){
+  var arenaY=levelIdx===3?408-64:GROUND_Y-64;
+  if(p2Alive()&&p2.x<ARENA_X){p2.x=ARENA_X+170;p2.y=arenaY;p2.vx=0;p2.vy=0;p2.invuln=Math.max(p2.invuln,1.5);}
+  if(j1Alive()&&player.x<ARENA_X){player.x=ARENA_X+90;player.y=arenaY;player.vx=0;player.vy=0;player.invuln=Math.max(player.invuln,1.5);}
+  bossBoostCheck(false);
+  setTimeout(function(){if(duoJoined&&boss&&boss.__duoBoost&&mode==='playing')showToast2(t('bossBoost'));},2750);
+ }
+ return r;
+};
+var origHitBoss=hitBoss;
+hitBoss=function(){
+ var wasDead=boss&&boss.dead;
+ var r=origHitBoss.apply(this,arguments);
+ if(boss&&boss.dead&&!wasDead&&!boss.__galCounted){
+  boss.__galCounted=true;
+  unlockBoss(levelIdx);
+  if(bossTrackOn&&minHeartsAtBoss>=heartsAtBoss)unlockAch('bossNoHit');
+  if(levelIdx===11)unlockAch('finish');
+ }
+ return r;
+};
+var origAwardSuit=awardSpecialOutfit;
+awardSpecialOutfit=function(force){
+ var was=specialOutfit;
+ var r=origAwardSuit.apply(this,arguments);
+ if(!specialOutfit&&duoJoined&&p2Alive()&&levelEnemyTotal>0&&
+    levelEnemiesDefeated>=levelEnemyTotal&&mode==='playing'){
+  /* J1 fora: quem derrotou todos foi o J2, a dupla veste do mesmo jeito */
+  specialOutfit=true;specialOutfitUnlocked.add(levelIdx);
+  p2Suit=true;p2.maxHearts=heartCapacity();
+  p2.hearts=Math.min(p2.maxHearts,p2.hearts+1);
+  mode='outfit';outfitShowT=2.9;
+  try{sfx('outfit');}catch(e){}
+  burst(p2.x+16,p2.y+30,'#4cc9f0',26,4.6);
+  burst(p2.x+16,p2.y+30,'#ffd93b',16,3.6);
+  updateHUD();updateJ2Hud();
+ }
+ if(specialOutfit&&!was){
+  unlockOutfit('mag');unlockAch('heroSuit');
+  if(duoJoined){
+   p2Suit=true;
+   if(actingP2&&j1Save&&duoOut!==1)
+    j1Save.hearts=Math.min(heartCapacity(),j1Save.hearts+1);
+   else if(p2Alive()){
+    p2.maxHearts=heartCapacity();
+    p2.hearts=Math.min(p2.maxHearts,p2.hearts+1);
+   }
+   floater((p2?p2.x:player.x)+16,(p2?p2.y:player.y)-56,t('suitBoth'),'#fde047');
+   updateJ2Hud();
+  }
+ }
+ return r;
+};
+var origAwardCoins=awardAllCoinsBonus;
+awardAllCoinsBonus=function(x,y){
+ var was=allCoinsBonus;
+ var r=origAwardCoins.apply(this,arguments);
+ if(allCoinsBonus&&!was){
+  unlockAch('cajusPhase');
+  gal.cajus[levelIdx]=levelCoinTotal;saveGal();
+  if(duoJoined){
+   if(actingP2&&j1Save&&duoOut!==1)
+    j1Save.hearts=Math.min(heartCapacity(),j1Save.hearts+1);
+   else if(p2Alive())p2.hearts=Math.min(heartCapacity(),p2.hearts+1);
+   updateJ2Hud();
+  }
+ }
+ return r;
+};
+var origGainHeart=gainHeart;
+gainHeart=function(){
+ var r=origGainHeart.apply(this,arguments);
+ if(duoJoined&&p2)p2.maxHearts=Math.max(p2.maxHearts,heartCapacity());
+ return r;
+};
+var origPressPower=pressPower;
+pressPower=function(){
+ var before=shots.length;
+ var r=origPressPower.apply(this,arguments);
+ if(shots.length>before&&!bossStarted)hookPowerUsed=true;
+ return r;
+};
+var origPressSandal=pressSandal;
+pressSandal=function(){
+ var before=sandalShots.length;
+ var r=origPressSandal.apply(this,arguments);
+ for(var i=before;i<sandalShots.length;i++)sandalShots[i].owner=actingP2?2:1;
+ return r;
+};
+var origHurt=hurtPlayer;
+hurtPlayer=function(fromX){
+ if(duoJoined&&duoOut===1&&!actingP2)return; /* J1 fora: estacionado no parceiro */
+ var who=actingP2?2:1,before=player.hearts;
+ var r=origHurt.apply(this,arguments);
+ if(duoJoined&&before>0&&player.hearts<=0&&duoOut!==who)handleDeath(who);
+ return r;
+};
+var origLose=loseLevel;
+loseLevel=function(){
+ if(duoJoined){
+  if(performance.now()<swallowLoseUntil)return;
+  var who=actingP2?2:1;
+  if(duoOut===who)return;
+  if(player.hearts<=0){handleDeath(who);return;}
+  if(duoOut)return;
+ }
+ return origLose.apply(this,arguments);
+};
+var origWin=winLevel;
+winLevel=function(){
+ var r=origWin.apply(this,arguments);
+ if(completed.size>=12)unlockAch('finish');
+ if(duoOut===2)duoCanReturnNext=true;
+ return r;
+};
+function nearestDist(x,y){
+ var best=1e18;
+ enemies.forEach(function(e){
+  if(e.dead)return;
+  var d=Math.abs(e.x+e.w/2-x)+Math.abs(e.y+e.h/2-y);
+  if(d<best)best=d;
+ });
+ return best;
+}
+var origUpdateEnemies=updateEnemies;
+updateEnemies=function(dt){
+ if(duoJoined&&p2Alive()&&j1Alive()){
+  var d1=nearestDist(player.x+16,player.y+32);
+  var d2=nearestDist(p2.x+16,p2.y+32);
+  if(d2<d1-60){withP2(function(){origUpdateEnemies(dt);});return;}
+ }
+ return origUpdateEnemies.apply(this,arguments);
+};
+var origUpdateBoss=updateBoss;
+updateBoss=function(dt){
+ if(duoJoined&&p2Alive()&&!bossStarted&&mode==='playing'&&p2.x>BOSS_TRIGGER_X)
+  spawnBoss(false);
+ if(duoJoined&&p2Alive()&&j1Alive()&&boss&&bossStarted){
+  var bcx=boss.x+boss.w/2;
+  if(Math.abs(p2.x+16-bcx)<Math.abs(player.x+16-bcx)-40){
+   withP2(function(){origUpdateBoss(dt);});return;
+  }
+ }
+ return origUpdateBoss.apply(this,arguments);
+};
+var origDraw=draw;
+draw=function(){
+ var hideJ1=duoJoined&&duoOut===1;
+ var sx=player.x,sy=player.y;
+ if(hideJ1){player.x=-9999;player.y=-9999;}
+ var r;
+ try{r=origDraw.apply(this,arguments);}
+ finally{if(hideJ1){player.x=sx;player.y=sy;}}
+ try{drawP2();}catch(e){}
+ return r;
+};
+function drawP2(){
+ if(!duoJoined||duoOut===2||!p2)return;
+ if(mode==='menu')return;
+ if(mode==='bossIntro'){
+  var short=stageEl.clientHeight<500;
+  var feetY=short?316:356;
+  ctx.save();
+  ctx.translate(178,feetY);var sc=short?1.15:1.35;ctx.scale(sc,sc);
+  drawHero(0,0,{dir:1,special:p2Suit,p2:true,phase:0});
+  ctx.restore();
+  drawJ2Tag(178,feetY-178);
+  return;
+ }
+ if(mode==='outfit'){
+  ctx.save();
+  ctx.translate(VIEW_W/2-270,VIEW_H/2+6);ctx.scale(1.62,1.62);
+  drawHero(0,104,{dir:1,special:p2Suit,p2:true,phase:time*9,running:p2Suit});
+  ctx.restore();
+  drawJ2Tag(VIEW_W/2-270,VIEW_H/2-190);
+  return;
+ }
+ withP2(function(){
+  window.__cap3DrawingP2=true;
+  try{drawPlayer();}finally{window.__cap3DrawingP2=false;}
+ });
+ drawJ2Tag(p2.x+p2.w/2-camX,p2.y-66);
+}
+function drawJ2Tag(cx,ty){
+ ctx.save();
+ ctx.font='900 15px "Baloo 2", sans-serif';
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ var label='💚 J2';
+ var w=ctx.measureText(label).width+22;
+ rr(cx-w/2,ty-13,w,26,13);
+ ctx.fillStyle='rgba(5,46,22,.88)';ctx.fill();
+ ctx.lineWidth=2.5;ctx.strokeStyle='#4ade80';ctx.stroke();
+ ctx.fillStyle='#fff';ctx.fillText(label,cx,ty+1);
+ ctx.restore();
+}
+try{
+ if(window.GS){window.GS.startLevel=startLevel;window.GS.showMenu=showMenu;
+  window.GS.dismissStory=dismissStory;window.GS.winLevel=winLevel;}
+}catch(e){}
+
+/* ---------- laço da dupla + observação (galeria/conquistas) ---------- */
+function overlayOpen(){
+ if(document.querySelector('.cap3-overlay.show'))return true;
+ var intro=document.getElementById('cap3IntroOverlay');
+ if(intro&&intro.style.display&&intro.style.display!=='none')return true;
+ if(window.__guardiaoRevisao&&window.__guardiaoRevisao.paused)return true;
+ return false;
+}
+function duoStep(dt){
+ if(duoBothPending){bothRespawn();return;}
+ var q=window.__cap3P2Queue||{};
+ if(!p2Alive()){
+  q.jump=q.punch=q.sandal=q.power=false;
+  return;
+ }
+ var inp=window.__cap3P2Input||{};
+ if(q.jump||(inp.up&&!prevUp))p2.jumpBuf=0.14;
+ prevUp=!!inp.up;
+ var doPunch=q.punch,doSandal=q.sandal,doPower=q.power;
+ q.jump=q.punch=q.sandal=q.power=false;
+ swapIn();
+ try{
+  if(doPunch)pressPunch();
+  if(doSandal)pressSandal();
+  if(doPower)pressPower();
+  if(!player.dead)updatePlayer(dt);
+ }finally{swapOut();}
+}
+function duoContacts(){
+ if(!p2Alive()||mode!=='playing')return;
+ enemies.forEach(function(e){
+  if(e.dead||e.state==='squash'||e.state==='knockDead')return;
+  if(e.comboHoldT>0&&!(e.knockT>0))return;
+  if(!overlap(p2,e))return;
+  var stomp=p2.vy>2.5&&(p2.y+p2.h)-e.y<30;
+  if(stomp){
+   withP2(function(){stompEnemy(e);});
+   p2.vy=(window.__cap3P2Input&&(window.__cap3P2Input.jump||window.__cap3P2Input.up))?-12:-10;
+   p2.stompT=0.45;
+  }else hurtP2(e.x+e.w/2);
+ });
+ for(var i=enemyShots.length-1;i>=0;i--){
+  var s=enemyShots[i],rr2=s.r||26;
+  if(Math.abs(s.x-(p2.x+16))<rr2*0.82+12&&Math.abs(s.y-(p2.y+32))<rr2+24){
+   enemyShots.splice(i,1);hurtP2(s.x);
+  }
+ }
+ beams.forEach(function(b){
+  if(b.state==='fire'&&Math.abs(p2.x+16-b.x)<32&&p2.y+p2.h>GROUND_Y-190)hurtP2(b.x);
+ });
+ if(boss&&bossStarted)withP2(function(){bossContact();});
+ /* plaquinha da Coruja e copinho do Espantalho: os dois podem escolher */
+ if(boss&&bossStarted&&boss.kind==='coruja'&&boss.state==='ask'&&!bossGuarded()){
+  var ans=boss.quizAnswers.find(function(a){return overlap(p2,corujaPlaqueBox(a,false));});
+  if(ans)corujaChoose(ans);
+ }
+ if(boss&&bossStarted&&boss.kind==='espantalho'&&boss.state==='choose'&&!bossGuarded()){
+  var cup=boss.cups.find(function(c){return overlap(p2,espCupBox(c));});
+  if(cup)espChooseCup(cup);
+ }
+ /* sandália do J2 volta para a mão do J2 */
+ for(var j=sandalShots.length-1;j>=0;j--){
+  var sh=sandalShots[j];
+  if(sh.owner!==2||!sh.returning)continue;
+  var cx=p2.x+p2.w/2+(p2.dir<0?-12:12),cy=p2.y+30;
+  var dx=cx-sh.x,dy=cy-sh.y,d=Math.hypot(dx,dy)||1;
+  if(d<48){sandalShots.splice(j,1);try{sfx('sandalCatch');}catch(e){}continue;}
+  sh.vx=dx/d*11.5;sh.vy=dy/d*11.5;
+ }
+}
+function retargetShots(){
+ if(!duoJoined||!p2Alive()||!j1Alive())return;
+ enemyShots.forEach(function(s){
+  if(seenEnemyShots.has(s))return;
+  seenEnemyShots.add(s);
+  if(s.boom)return; /* peixeira volta para o cangaceiro */
+  var d1=Math.hypot(player.x+16-s.x,player.y+30-s.y);
+  var d2=Math.hypot(p2.x+16-s.x,p2.y+30-s.y);
+  if(d2>=d1)return; /* mira em quem está mais perto */
+  if(s.targetX!=null){
+   s.targetX=p2.x+16;
+   s.vx=(s.targetX-s.x)/55;
+   return;
+  }
+  var sp=Math.hypot(s.vx,s.vy)||5.6;
+  var dx=p2.x+16-s.x,dy=p2.y+30-s.y,d=Math.max(60,Math.hypot(dx,dy));
+  s.vx=dx/d*sp;s.vy=dy/d*sp-0.6;
+ });
+}
+function hooksTick(){
+ enemies.forEach(function(e){
+  if(e.dead&&!e.__galSeen){e.__galSeen=true;unlockEnemy(e.kind);}
+ });
+ var floresTaken=0;
+ stars.forEach(function(s){if(s.taken)floresTaken++;});
+ if(floresTaken>(gal.flores[levelIdx]||0)){
+  gal.flores[levelIdx]=floresTaken;saveGal();
+  var all=true;
+  for(var i=0;i<12;i++)if((gal.flores[i]||0)<5)all=false;
+  if(all)unlockAch('floresAll');
+ }
+ if(specialOutfit){unlockOutfit('mag');unlockAch('heroSuit');if(duoJoined)p2Suit=true;}
+ if(bossTrackOn&&boss&&bossStarted&&!boss.dead){
+  var total=(j1Alive()?Math.max(0,player.hearts):0)+(p2Alive()?Math.max(0,p2.hearts):0);
+  if(total<minHeartsAtBoss)minHeartsAtBoss=total;
+ }
+ if(boss&&boss.kind==='coruja'&&duoJoined&&p2&&p2.ammo<6)p2.ammo=6;
+ if(duoJoined&&p2Alive()&&shieldSharedLevel!==levelIdx&&
+    (player.shopShieldT||0)>4&&performance.now()-levelStartAt<9000){
+  /* Chapéu Reforçado da loja vale para a dupla */
+  p2.shopShieldT=player.shopShieldT;
+  p2.invuln=Math.max(p2.invuln,player.shopShieldT);
+  shieldSharedLevel=levelIdx;
+ }
+}
+var lastTick=performance.now(),acc2=0,lastPoll=0,lastLang2=lang(),lastHudTxt='';
+try{galRawSaved=localStorage.getItem(GAL_KEY)||'';}catch(e){}
+function tick(now){
+ requestAnimationFrame(tick);
+ var dt=Math.min(0.1,Math.max(0,(now-lastTick)/1000));
+ lastTick=now;
+ if(now-lastPoll>550){
+  lastPoll=now;
+  if(lang()!==lastLang2){lastLang2=lang();refreshLabels2();}
+  /* troca de perfil/save: relê galeria/conquistas do perfil ativo */
+  var raw='';
+  try{raw=localStorage.getItem(GAL_KEY)||'';}catch(e){}
+  if(raw!==galRawSaved){
+   galRawSaved=raw;
+   var parsed=raw?loadJSON(GAL_KEY,null):null;
+   gal=isObj(parsed)?parsed:defaultGal();
+   ['bosses','enemies','outfits','ach','flores','cajus'].forEach(function(k){
+    if(!isObj(gal[k]))gal[k]={};});
+   migrateGal();refreshLabels2();
+  }
+ }
+ var q=window.__cap3P2Queue||{};
+ if(q.join){
+  q.join=false;
+  if(!overlayOpen())tryJoinP2();
+ }
+ var showHint=mode==='playing'&&!duoJoined&&!overlayOpen();
+ joinHintEl.classList.toggle('show',showHint);
+ if(showHint&&joinHintEl.textContent!==t('joinHint'))joinHintEl.textContent=t('joinHint');
+ if(mode!=='playing'||overlayOpen()){
+  q.jump=q.punch=q.sandal=q.power=false;
+  acc2=0;
+  return;
+ }
+ if(pendingJoin){pendingJoin=false;tryJoinP2();}
+ acc2+=dt;
+ var steps=0;
+ while(acc2>=STEP&&steps<4){duoStep(STEP);acc2-=STEP;steps++;}
+ if(steps===4)acc2=0;
+ if(duoOut===1&&p2){
+  /* J1 fora estaciona invisível junto do J2: câmera e inimigos seguem o J2 */
+  player.x=p2.x;player.y=p2.y;player.vx=0;player.vy=0;player.invuln=999;
+ }
+ duoContacts();
+ retargetShots();
+ hooksTick();
+ duoCheckReturns();
+ duoCheckpointWas=checkpointOn;duoBossWas=bossStarted;
+ bossBoostCheck(false);
+ /* câmera acompanha os dois; ninguém sai da tela */
+ if(duoJoined&&p2Alive()&&j1Alive()&&!bossStarted){
+  var mid=(player.x+p2.x)/2+16;
+  var target=clamp(mid-VIEW_W/2,0,WORLD_W-VIEW_W);
+  /* renascimento/teleporte longe: camera pula junto, sem arrastar a dupla */
+  if(mid<camX||mid>camX+VIEW_W)camX=target;
+  else camX=lerp(camX,target,0.12);
+  var lo=camX+8,hi=camX+VIEW_W-40;
+  player.x=clamp(player.x,lo,hi);
+  p2.x=clamp(p2.x,lo,hi);
+ }else if(duoJoined&&p2Alive()&&duoOut===1&&!bossStarted){
+  var target2=clamp(p2.x+16-VIEW_W*0.42,0,WORLD_W-VIEW_W);
+  camX=lerp(camX,target2,0.09);
+ }
+ var hudTxt=j2Hud.textContent;
+ updateJ2Hud();
+}
+/* Enter entra o J2 (o Enter tambem esta no cfgJ1, entao a fila da
+   etapa 1 nao o entrega ao J2; Start do 2o controle vem pela fila) */
+window.addEventListener('keydown',function(e){
+ if(e.repeat)return;
+ if(e.code!=='Enter'&&e.code!=='NumpadEnter')return;
+ var tg=e.target;
+ if(tg&&(tg.tagName==='INPUT'||tg.tagName==='TEXTAREA'))return;
+ if(mode==='playing'||mode==='outfit'){
+  /* a revisao pausa no Enter: se e entrada do J2, despausa e entra */
+  var joinable=!duoJoined||duoOut===2;
+  if(joinable&&window.__guardiaoRevisao&&window.__guardiaoRevisao.paused)
+   window.__guardiaoRevisao.setPaused(false);
+  if(joinable&&!overlayOpen())tryJoinP2();
+ }
+});
+migrateGal();
+refreshLabels2();
+updateJ2Hud();
+requestAnimationFrame(tick);
+window.__cap3Etapa2Test={
+ get duoJoined(){return duoJoined;},get duoOut(){return duoOut;},
+ get p2(){return p2;},get p2Suit(){return p2Suit;},
+ get gal(){return gal;},get ach(){return ACH;},
+ joinP2:tryJoinP2,hurtP2:hurtP2,unlockAch:unlockAch,unlockBoss:unlockBoss,
+ unlockEnemy:unlockEnemy,unlockOutfit:unlockOutfit,
+ renderGallery:renderGallery,renderAch:renderAch,
+ galCounts:galCounts,achCount:achCount,
+ setP2Hearts:function(n){if(p2){p2.hearts=n;updateJ2Hud();}},
+ setDuoOut:function(n){duoOut=n;updateJ2Hud();}
+};
+})();
+</script>
+
 </body>
 </html>
