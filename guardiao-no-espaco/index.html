@@ -1978,7 +1978,7 @@ function faceNearestEnemyForAttack(actor,range){
   try{
     if(!actor)return;
     var pcx=actor.x+(actor.w||38)/2,pcy=actor.y+(actor.h||54)/2;
-    var best=null,bd=1e9;
+    var best=null,bd=1e9,bestFront=null,bfd=1e9,curDir=(actor.dir||actor.face||1)<0?-1:1;
     var lists=[];
     try{if(typeof enemies!=='undefined'&&enemies)lists.push(enemies);}catch(e){}
     try{if(typeof level!=='undefined'&&level){['enemies','piranhas','toucans','lakeEnemies','birds','ants','worms'].forEach(function(k){if(level[k])lists.push(level[k]);});}}catch(e){}
@@ -1988,6 +1988,7 @@ function faceNearestEnemyForAttack(actor,range){
       if(Math.abs(dx)>range||Math.abs(dy)>230)return;
       var d=Math.abs(dx)+Math.abs(dy)*0.5;
       if(d<bd){bd=d;best=dx;}
+      if(dx*curDir>6&&d<bfd){bfd=d;bestFront=dx;}
     });});
     try{
       var bossOn=false;
@@ -1997,14 +1998,19 @@ function faceNearestEnemyForAttack(actor,range){
       if(bossOn&&typeof boss!=='undefined'&&boss&&!boss.dead){
         var bx=boss.x+(boss.w||80)/2-pcx;
         if(Math.abs(bx)<=Math.max(range,420)&&Math.abs(bx)<bd)best=bx;
+        if(Math.abs(bx)<=Math.max(range,420)&&bx*curDir>6&&Math.abs(bx)<bfd)bestFront=bx;
       }
     }catch(e){}
-    if(best!==null&&Math.abs(best)>6){
-      var nd=best<0?-1:1;
-      if('dir' in actor)actor.dir=nd;
-      if('face' in actor)actor.face=nd;
-      actor.__atkFaceUntil=Date.now()+500;
-    }
+    /* inimigo na frente manda: nao vira de costas para ele por causa de
+       outro inimigo atras (relato do Alair nos Caps. 4 e 5 com controle USB).
+       Sem inimigo no alcance, trava a frente atual durante o golpe para o
+       retorno do analogico nao virar o heroi de costas. */
+    if(bestFront!==null)best=bestFront;
+    var nd=(best!==null&&Math.abs(best)>6)?(best<0?-1:1):curDir;
+    if('dir' in actor)actor.dir=nd;
+    if('face' in actor)actor.face=nd;
+    actor.__atkFaceDir=nd;
+    actor.__atkFaceUntil=Date.now()+900;
   }catch(e){}
 }
 function pressPunch() {
@@ -2656,13 +2662,14 @@ function updatePlayer(dt) {
   p.coyote = Math.max(0, p.coyote - dt);
   p.jumpBuf = Math.max(0, p.jumpBuf - dt);
 
+  if(p.__atkFaceDir&&(p.__atkFaceUntil>Date.now()||p.punchT>0||p.sandalT>0||p.throwT>0))p.dir=p.__atkFaceDir;
   const speed = 4.7;
   /* cauda do cometa escorregadia: acelera e freia devagarzinho,
      deslizando no gelo do cometa */
   const slippery = cfg().slippery && p.onGround;
   const accel = slippery ? 0.09 : 0.35, brake = slippery ? 0.045 : 0.4;
-  if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, accel); if(!(p.__atkFaceUntil>Date.now()))p.dir = -1; }
-  else if (keys.right && !keys.left) { p.vx = lerp(p.vx, speed, accel); if(!(p.__atkFaceUntil>Date.now()))p.dir = 1; }
+  if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, accel); if(!(p.__atkFaceUntil>Date.now()||p.punchT>0||p.sandalT>0||p.throwT>0))p.dir = -1; }
+  else if (keys.right && !keys.left) { p.vx = lerp(p.vx, speed, accel); if(!(p.__atkFaceUntil>Date.now()||p.punchT>0||p.sandalT>0||p.throwT>0))p.dir = 1; }
   else p.vx = lerp(p.vx, 0, p.onGround ? brake : 0.08);
 
   if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)) {
@@ -6384,7 +6391,8 @@ function drawHero(px, py, opts) {
   const walking = !!opts.running, airborne = !!opts.airborne;
   const punchT = opts.punch || 0, sandalT = opts.sandal || 0, throwT = opts.throwA || 0;
   const hurt = !!opts.hurt;
-  const outfit = !!opts.outfit;   // roupa especial MAG (logo do canal)
+  const outfit = !!opts.outfit;
+  const P2 = !!opts.p2;   /* Jogador 2: mesma roupa do capitulo, outra cor (sem verde) */   // roupa especial MAG (logo do canal)
   const capeOpen = clamp(opts.capeOpen || 0, 0, 1);   // capa aberta no voo curto
   const phase = opts.phase || 0;
   const punching = punchT > 0, throwing = throwT > 0;
@@ -6548,15 +6556,15 @@ function drawHero(px, py, opts) {
   function sleeve(x0, y0, x1, y1, w0, dark) {
     const mx = x0 + (x1 - x0) * 0.94, my = y0 + (y1 - y0) * 0.94;
     seg(x0, y0, mx, my, w0 + 7, w0 + 4,
-      outfit ? (dark ? '#d8dee6' : '#f4f6f8') : (dark ? '#c9d4e6' : '#f2f5fa'));
+      outfit ? (dark ? (P2 ? '#343d52' : '#d8dee6') : (P2 ? '#232936' : '#f4f6f8')) : (dark ? (P2 ? '#4a4030' : '#c9d4e6') : (P2 ? '#26262e' : '#f2f5fa')));
     /* costuras do acolchoado / do moletom */
     ctx.save();
     ctx.beginPath(); ctx.ellipse((x0 + mx) / 2, (y0 + my) / 2, 19, 19, 0, 0, 6.283); ctx.clip();
-    ctx.strokeStyle = outfit ? 'rgba(120,135,155,.55)' : 'rgba(16,48,96,.55)'; ctx.lineWidth = 2.6;
+    ctx.strokeStyle = outfit ? 'rgba(120,135,155,.55)' : (P2 ? 'rgba(69,26,3,.6)' : 'rgba(16,48,96,.55)'); ctx.lineWidth = 2.6;
     for (let i = -2; i < 3; i++) {
       ctx.beginPath(); ctx.moveTo(x0 + i * 9 - 8, y0 - 18); ctx.lineTo(mx + i * 9 - 8, my + 16); ctx.stroke();
     }
-    ctx.strokeStyle = outfit ? 'rgba(200,212,226,.8)' : 'rgba(160,210,250,.65)'; ctx.lineWidth = 2.2;
+    ctx.strokeStyle = outfit ? (P2 ? 'rgba(251,191,36,.75)' : 'rgba(200,212,226,.8)') : 'rgba(160,210,250,.65)'; ctx.lineWidth = 2.2;
     for (let i = -2; i < 3; i++) {
       ctx.beginPath(); ctx.moveTo(x0 + i * 9 - 4, y0 - 18); ctx.lineTo(mx + i * 9 - 4, my + 16); ctx.stroke();
     }
@@ -6564,7 +6572,7 @@ function drawHero(px, py, opts) {
     /* punho de pele branca / punho preto da luva sem dedos */
     const dx = x1 - x0, dy = y1 - y0, len = Math.max(1, Math.hypot(dx, dy));
     const nx = -dy / len, ny = dx / len, hw = (w0 + 4) / 2;
-    ctx.strokeStyle = outfit ? '#14181f' : '#2563c9'; ctx.lineWidth = outfit ? 5 : 7; ctx.lineCap = 'round';
+    ctx.strokeStyle = outfit ? (P2 ? '#d97706' : '#14181f') : (P2 ? '#d97706' : '#2563c9'); ctx.lineWidth = outfit ? 5 : 7; ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(mx + nx * hw, my + ny * hw);
     ctx.lineTo(mx - nx * hw, my - ny * hw);
@@ -6609,7 +6617,7 @@ function drawHero(px, py, opts) {
   }
   function drawLeg(front) {
     const L = legPose(front);
-    const denim = outfit ? (front ? '#1b2431' : '#12181f') : (front ? '#eef2f8' : '#c9d4e6');
+    const denim = outfit ? (front ? '#1b2431' : '#12181f') : (front ? (P2 ? '#2e2e38' : '#eef2f8') : (P2 ? '#4a4030' : '#c9d4e6'));
     const ankleX = L.footX - 1, ankleY = L.footY - 8;
     /* calça jeans até o tornozelo */
     seg(L.hipX, L.hipY + 2, L.kneeX, L.kneeY, 21, 16.5, denim);
@@ -6621,7 +6629,7 @@ function drawHero(px, py, opts) {
     ctx.quadraticCurveTo(L.kneeX + (front ? 7 : -7), L.kneeY, ankleX + (front ? 5 : -5), ankleY - 3);
     ctx.stroke();
     const cuffX = L.kneeX + (ankleX - L.kneeX) * 0.82, cuffY = L.kneeY + (ankleY - L.kneeY) * 0.82;
-    seg(cuffX, cuffY, ankleX, ankleY, 15.5, 14.5, outfit ? '#232c38' : (front ? '#2563c9' : '#1d4e9e'));
+    seg(cuffX, cuffY, ankleX, ankleY, 15.5, 14.5, outfit ? '#232c38' : (front ? (P2 ? '#d97706' : '#2563c9') : (P2 ? '#92400e' : '#1d4e9e')));
     /* pé de três quartos com alpercata de couro, dedinhos na frente */
     ctx.save();
     ctx.translate(L.footX, L.footY);
@@ -6629,7 +6637,7 @@ function drawHero(px, py, opts) {
     ctx.rotate(kick > 0 ? -0.42 * kick : (airborne ? 0.34 : -L.lift * 0.3));
     if (kick > 0) ctx.scale(1 + kick * 0.36, 1 + kick * 0.36);
     /* sola de couro da alpercata */
-    ctx.fillStyle = outfit ? '#f4f6f8' : (front ? '#26303c' : '#1c242e');   // sola branca do tênis
+    ctx.fillStyle = outfit ? (P2 ? '#232936' : '#f4f6f8') : (front ? '#26303c' : '#1c242e');   // sola branca do tênis
     ctx.beginPath();
     ctx.moveTo(-11, -2);
     ctx.quadraticCurveTo(2, 1.6, 15, -1.4);
@@ -6639,7 +6647,7 @@ function drawHero(px, py, opts) {
     ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.4; ctx.stroke();
     /* pé por cima da sola */
-    ctx.fillStyle = outfit ? '#14181f' : (front ? '#2563c9' : '#1d4e9e');   // bota do astronauta
+    ctx.fillStyle = outfit ? (P2 ? '#d97706' : '#14181f') : (front ? (P2 ? '#d97706' : '#2563c9') : (P2 ? '#92400e' : '#1d4e9e'));   // bota do astronauta
     ctx.beginPath();
     ctx.moveTo(-9, -8.5);
     ctx.quadraticCurveTo(-2, -11, 5, -9);
@@ -6681,7 +6689,7 @@ function drawHero(px, py, opts) {
     ctx.quadraticCurveTo(-28 - capeOpen * 8, -34 - capeLift * 0.2, -20, -58);
     ctx.quadraticCurveTo(-16, -82, -6, -100);
     ctx.closePath();
-    ctx.fillStyle = '#d62839'; ctx.fill();
+    ctx.fillStyle = (P2 ? '#7c3aed' : '#d62839'); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.8; ctx.stroke();
     ctx.beginPath();
     ctx.moveTo(-14, -96);
@@ -6689,8 +6697,8 @@ function drawHero(px, py, opts) {
     ctx.quadraticCurveTo(-34, -58, -24, -72);
     ctx.quadraticCurveTo(-20, -86, -14, -96);
     ctx.closePath();
-    ctx.fillStyle = 'rgba(120,10,24,.45)'; ctx.fill();
-    ctx.strokeStyle = 'rgba(255,190,190,.75)'; ctx.lineWidth = 3;
+    ctx.fillStyle = (P2 ? 'rgba(46,16,101,.55)' : 'rgba(120,10,24,.45)'); ctx.fill();
+    ctx.strokeStyle = (P2 ? 'rgba(196,181,253,.8)' : 'rgba(255,190,190,.75)'); ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(-20 - capeWave * 0.5, -90 - capeLift * 0.35);
     ctx.quadraticCurveTo(-38 - capeWave, -74 - capeLift * 0.4, -44 - capeWave, -50 - capeLift * 0.3 + capeWave * 0.4);
@@ -6737,11 +6745,11 @@ function drawHero(px, py, opts) {
     bHandX = bShX - 6 + bSwing * 13; bHandY = bShY + 41 - Math.abs(swing) * 4;
   }
   const drawBackArm = () => {
-    limb(bShX, bShY, bElX, bElY, bHandX, bHandY, 17.5, 14, 11.5, outfit ? '#d8dee6' : '#1d4e9e');
+    limb(bShX, bShY, bElX, bElY, bHandX, bHandY, 17.5, 14, 11.5, outfit ? (P2 ? '#343d52' : '#d8dee6') : (P2 ? '#92400e' : '#1d4e9e'));
     sleeve(bShX, bShY, bElX, bElY, 16.5, true);
-    fist(bHandX, bHandY + 2, 9.2, outfit ? SKIN : '#1d4e9e');   // luva sem dedos: dedos de fora
+    fist(bHandX, bHandY + 2, 9.2, outfit ? SKIN : (P2 ? '#92400e' : '#1d4e9e'));   // luva sem dedos: dedos de fora
     if (outfit) {
-      ctx.fillStyle = '#14181f';
+      ctx.fillStyle = (P2 ? '#d97706' : '#14181f');
       ell2(bHandX - 2.8, bHandY + 2.9, 4.6, 6.1); ctx.fill();
       ctx.strokeStyle = OUT; ctx.lineWidth = 2.2;
       ell2(bHandX - 2.8, bHandY + 2.9, 4.6, 6.1); ctx.stroke();
@@ -6772,7 +6780,7 @@ function drawHero(px, py, opts) {
        MAG por baixo e faixa vermelha nas bordas, igual à logo */
     ctx.save();
     torsoPath(); ctx.clip();
-    ctx.fillStyle = '#f4f6f8'; ctx.fillRect(-28, -102, 56, 52);
+    ctx.fillStyle = (P2 ? '#232936' : '#f4f6f8'); ctx.fillRect(-28, -102, 56, 52);
     ctx.fillStyle = 'rgba(160,175,195,.45)'; ctx.fillRect(-28, -102, 10, 52);
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(16, -102, 9, 52);
     /* camiseta preta no centro do peito */
@@ -6782,7 +6790,7 @@ function drawHero(px, py, opts) {
     ctx.lineTo(16, -52);
     ctx.lineTo(-14, -52);
     ctx.closePath();
-    ctx.fillStyle = '#14181f'; ctx.fill();
+    ctx.fillStyle = (P2 ? '#d97706' : '#14181f'); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.14)';
     ctx.beginPath();
     ctx.moveTo(-12, -101); ctx.lineTo(-6, -98); ctx.lineTo(-8, -52); ctx.lineTo(-14, -52);
@@ -6792,7 +6800,7 @@ function drawHero(px, py, opts) {
     ctx.strokeStyle = 'rgba(74,42,22,.75)'; ctx.lineWidth = 2.8; ctx.stroke();
     /* bordas do moletom aberto, com a faixa vermelha da logo */
     [-1, 1].forEach(sd => {
-      ctx.strokeStyle = '#d62839'; ctx.lineWidth = 3.6;
+      ctx.strokeStyle = (P2 ? '#7c3aed' : '#d62839'); ctx.lineWidth = 3.6;
       ctx.beginPath();
       ctx.moveTo(sd * 13.5, -99);
       ctx.quadraticCurveTo(sd * 15.5, -78, sd * 16, -55);
@@ -6816,7 +6824,7 @@ function drawHero(px, py, opts) {
     ctx.fillText('AG', 0, 7);
     ctx.restore();
     /* barra do moletom na cintura */
-    ctx.fillStyle = '#e6ebf1';
+    ctx.fillStyle = (P2 ? '#171c28' : '#e6ebf1');
     rr(-23, -60, 47, 9, 4.5); ctx.fill();
     ctx.strokeStyle = 'rgba(140,155,175,.9)'; ctx.lineWidth = 2;
     rr(-23, -60, 47, 9, 4.5); ctx.stroke();
@@ -6824,20 +6832,20 @@ function drawHero(px, py, opts) {
   /* casaco azul acolchoado de neve */
   ctx.save();
   torsoPath(); ctx.clip();
-  ctx.fillStyle = '#f2f5fa'; ctx.fillRect(-28, -102, 56, 52);
+  ctx.fillStyle = (P2 ? '#26262e' : '#f2f5fa'); ctx.fillRect(-28, -102, 56, 52);
   for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i % 2 ? 'rgba(160,180,205,.35)' : 'rgba(255,255,255,.7)';
+    ctx.fillStyle = i % 2 ? (P2 ? 'rgba(217,119,6,.28)' : 'rgba(160,180,205,.35)') : (P2 ? 'rgba(255,220,150,.28)' : 'rgba(255,255,255,.7)');
     ctx.fillRect(-28, -102 + i * 11, 56, 5.6);
-    ctx.fillStyle = 'rgba(90,120,160,.45)';
+    ctx.fillStyle = (P2 ? 'rgba(120,53,15,.55)' : 'rgba(90,120,160,.45)');
     ctx.fillRect(-28, -102 + i * 11 + 5.6, 56, 1.8);
   }
-  ctx.fillStyle = 'rgba(90,120,160,.30)'; ctx.fillRect(-28, -102, 9, 52);
-  ctx.fillStyle = 'rgba(160,210,250,.3)'; ctx.fillRect(17, -102, 8, 52);
+  ctx.fillStyle = (P2 ? 'rgba(120,53,15,.35)' : 'rgba(90,120,160,.30)'); ctx.fillRect(-28, -102, 9, 52);
+  ctx.fillStyle = (P2 ? 'rgba(251,191,36,.25)' : 'rgba(160,210,250,.3)'); ctx.fillRect(17, -102, 8, 52);
   ctx.restore();
   torsoPath();
   ctx.strokeStyle = 'rgba(74,42,22,.75)'; ctx.lineWidth = 2.8; ctx.stroke();
   /* zíper do casaco */
-  ctx.strokeStyle = '#123a66'; ctx.lineWidth = 3.4;
+  ctx.strokeStyle = (P2 ? '#451a03' : '#123a66'); ctx.lineWidth = 3.4;
   ctx.beginPath(); ctx.moveTo(1, -99); ctx.lineTo(1, -56); ctx.stroke();
   ctx.strokeStyle = 'rgba(200,230,255,.85)'; ctx.lineWidth = 1.6;
   ctx.setLineDash([3, 3]);
@@ -6854,12 +6862,12 @@ function drawHero(px, py, opts) {
     ctx.quadraticCurveTo(side * 18, -76, side * 17, -97);
     ctx.quadraticCurveTo(side * 22, -99, side * 26.5, -94);
     ctx.closePath();
-    ctx.fillStyle = side > 0 ? '#2563c9' : '#1d4e9e'; ctx.fill();
+    ctx.fillStyle = side > 0 ? (P2 ? '#d97706' : '#2563c9') : (P2 ? '#92400e' : '#1d4e9e'); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.4; ctx.stroke();
   };
   vest(-1); vest(1);
   /* cinto azul do traje espacial */
-  ctx.fillStyle = '#2563c9';
+  ctx.fillStyle = (P2 ? '#d97706' : '#2563c9');
   rr(-23, -60, 47, 9, 4.5); ctx.fill();
   ctx.strokeStyle = 'rgba(160,190,220,.9)'; ctx.lineWidth = 2;
   rr(-23, -60, 47, 9, 4.5); ctx.stroke();
@@ -6871,9 +6879,9 @@ function drawHero(px, py, opts) {
   ctx.lineTo(-22 - scarfWave * 0.6, -70 + scarfWave * 0.5);
   ctx.quadraticCurveTo(-16, -84, -4, -90);
   ctx.closePath();
-  ctx.fillStyle = '#2563c9'; ctx.fill();
+  ctx.fillStyle = (P2 ? '#d97706' : '#2563c9'); ctx.fill();
   ctx.strokeStyle = OUT; ctx.lineWidth = 2.6; ctx.stroke();
-  ctx.strokeStyle = '#17457f'; ctx.lineWidth = 2.4;
+  ctx.strokeStyle = (P2 ? '#78350f' : '#17457f'); ctx.lineWidth = 2.4;
   for (let i = 0; i < 3; i++) {
     ctx.beginPath();
     ctx.moveTo(-31 - scarfWave + i * 4.4, -74 + scarfWave * 0.5);
@@ -6890,7 +6898,7 @@ function drawHero(px, py, opts) {
     /* painel de controle do astronauta no peito */
     rr(-13, -92, 27, 21, 6); ctx.fillStyle = '#12204d'; ctx.fill();
     ctx.lineWidth = 2.6; ctx.strokeStyle = OUT; ctx.stroke();
-    circ(-6, -85, 3.6, '#ff5964'); circ(3, -85, 3.6, '#57cc5e'); circ(11, -85, 3.2, '#ffd93b');
+    circ(-6, -85, 3.6, '#ff5964'); circ(3, -85, 3.6, P2 ? '#fbbf24' : '#57cc5e'); circ(11, -85, 3.2, '#ffd93b');
     ctx.fillStyle = '#4cc9f0'; rr(-9, -78, 19, 4.4, 2.2); ctx.fill();
     starShape(17, -80, 6.4, '#ffd93b');
   }
@@ -6958,9 +6966,9 @@ function drawHero(px, py, opts) {
     fElX = fShX + 5 + swing * 7; fElY = fShY + 22;
     fHandX = fShX + 6 + swing * 14; fHandY = fShY + 43 - Math.abs(swing) * 4;
   }
-  limb(fShX, fShY, fElX, fElY, fHandX, fHandY, 21, 16, 12.5, outfit ? '#f4f6f8' : '#2563c9');
+  limb(fShX, fShY, fElX, fElY, fHandX, fHandY, 21, 16, 12.5, outfit ? (P2 ? '#232936' : '#f4f6f8') : (P2 ? '#d97706' : '#2563c9'));
   /* ombro forte e arredondado, com a manga xadrez por cima */
-  ctx.fillStyle = outfit ? '#f4f6f8' : '#2563c9'; ell2(fShX, fShY, 14.5, 15.5); ctx.fill();
+  ctx.fillStyle = outfit ? (P2 ? '#232936' : '#f4f6f8') : (P2 ? '#d97706' : '#2563c9'); ell2(fShX, fShY, 14.5, 15.5); ctx.fill();
   ctx.strokeStyle = OUT; ctx.lineWidth = 2.6;
   ctx.beginPath(); ctx.ellipse(fShX, fShY, 13.7, 14.7, 0, Math.PI * -0.55, Math.PI * 0.75); ctx.stroke();
   if (!outfit) {
@@ -6978,9 +6986,9 @@ function drawHero(px, py, opts) {
     fg.addColorStop(1, 'rgba(255,198,26,0)');
     ctx.fillStyle = fg; ell2(fHandX, fHandY, glowR, glowR); ctx.fill();
   }
-  fist(fHandX, fHandY, fistR, outfit ? SKIN : '#2563c9');
+  fist(fHandX, fHandY, fistR, outfit ? SKIN : (P2 ? '#d97706' : '#2563c9'));
   if (outfit) {   /* faixa preta da luva sem dedos no dorso da mão */
-    ctx.fillStyle = '#14181f';
+    ctx.fillStyle = (P2 ? '#d97706' : '#14181f');
     ell2(fHandX - fistR * 0.3, fHandY + fistR * 0.1, fistR * 0.5, fistR * 0.66); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.2;
     ell2(fHandX - fistR * 0.3, fHandY + fistR * 0.1, fistR * 0.5, fistR * 0.66); ctx.stroke();
@@ -7021,21 +7029,21 @@ function drawHero(px, py, opts) {
      capuz branco do moletom da roupa especial, caído nas costas */
   if (outfit) {
     /* capuz branco caído atrás dos ombros, careca de fora igual à logo */
-    ctx.fillStyle = '#e6ebf1';
+    ctx.fillStyle = (P2 ? '#171c28' : '#e6ebf1');
     ell2(-2, -103, 31, 14); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.8;
     ell2(-2, -103, 31, 14); ctx.stroke();
     ctx.strokeStyle = 'rgba(140,155,175,.85)'; ctx.lineWidth = 3;
     ell2(-2, -103, 24, 9.5); ctx.stroke();
-    ctx.strokeStyle = '#d62839'; ctx.lineWidth = 3;
+    ctx.strokeStyle = (P2 ? '#7c3aed' : '#d62839'); ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(-2, -103, 28, Math.PI * 0.95, Math.PI * 1.45); ctx.stroke();
   } else {
     /* mochila de oxigênio branca e azul atrás dos ombros */
-    ctx.fillStyle = '#dfe7f2';
+    ctx.fillStyle = (P2 ? '#3a3325' : '#dfe7f2');
     rr(-38, -128, 17, 46, 8); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.8; rr(-38, -128, 17, 46, 8); ctx.stroke();
-    ctx.fillStyle = '#2563c9'; rr(-38, -112, 17, 8, 3); ctx.fill();
-    circ(-29.5, -121, 3.6, '#57cc5e');
+    ctx.fillStyle = (P2 ? '#d97706' : '#2563c9'); rr(-38, -112, 17, 8, 3); ctx.fill();
+    circ(-29.5, -121, 3.6, P2 ? '#fbbf24' : '#57cc5e');
     ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(time * 5));
     circ(-29.5, -96, 3.2, '#ff5964'); ctx.globalAlpha = 1;
   }
@@ -7154,7 +7162,7 @@ function drawHero(px, py, opts) {
     /* capacete transparente do astronauta: rosto e óculos bem visíveis */
     ctx.beginPath(); ctx.arc(2, -124, 37, 0, 6.283);
     ctx.fillStyle = 'rgba(160,225,255,.16)'; ctx.fill();
-    ctx.lineWidth = 4.2; ctx.strokeStyle = '#dfe7f2'; ctx.stroke();
+    ctx.lineWidth = 4.2; ctx.strokeStyle = (P2 ? '#3a3325' : '#dfe7f2'); ctx.stroke();
     ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(90,140,190,.8)';
     ctx.beginPath(); ctx.arc(2, -124, 33.5, 0, 6.283); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
@@ -7162,7 +7170,7 @@ function drawHero(px, py, opts) {
     ctx.lineWidth = 3.4;
     ctx.beginPath(); ctx.arc(2, -124, 31, Math.PI * 1.56, Math.PI * 1.72); ctx.stroke();
     /* aro azul do capacete no pescoço */
-    ctx.fillStyle = '#2563c9';
+    ctx.fillStyle = (P2 ? '#d97706' : '#2563c9');
     ell2(2, -92, 25, 9.5); ctx.fill();
     ctx.strokeStyle = OUT; ctx.lineWidth = 2.8; ell2(2, -92, 25, 9.5); ctx.stroke();
     circ(-14, -94, 3, '#ffd93b'); circ(18, -94, 3, '#ffd93b');
@@ -7209,7 +7217,7 @@ function drawPlayer() {
     dir: p.dir, running: p.onGround && Math.abs(p.vx) > 0.7, airborne: !p.onGround,
     punch: p.punchT, punchStep: p.punchStep, sandal: p.sandalT, throwA: p.throwT, phase: p.runPhase,
     hurt: p.hurtT > 0, stomp: p.stompT, vy: p.vy, ski: !!c.ski,
-    outfit: specialOutfit,
+    outfit: specialOutfit, p2: !!window.__drawingP2,
     capeOpen: specialOutfit && p.flying ? 0.8 : 0,   // capa aberta só voando; caindo, sem planagem
   });
   ctx.globalAlpha = 1;
@@ -10929,7 +10937,7 @@ requestAnimationFrame(poll);
 .cap5-ctrl-row button{border:2px solid #7fc4ee;background:#fff;color:#123a66;border-radius:999px;font:800 13px Nunito,sans-serif;padding:6px 10px;cursor:pointer;min-width:76px}
 .cap5-ctrl-row button.cap5-pad-btn{background:#dcfce7;border-color:#57cc5e}
 .cap5-ctrl-row button.capturing{background:#ffd93b}
-#cap5J2Hud{position:absolute;top:96px;left:12px;z-index:12;display:none;background:rgba(20,83,45,.78);color:#fff;border:2px solid rgba(255,255,255,.6);border-radius:999px;padding:5px 14px;font:800 16px "Baloo 2",sans-serif;pointer-events:none}
+#cap5J2Hud{position:absolute;top:96px;left:12px;z-index:12;display:none;background:rgba(25,20,8,.88);color:#fff;border:2px solid rgba(251,191,36,.85);border-radius:999px;padding:5px 14px;font:800 16px "Baloo 2",sans-serif;pointer-events:none}
 #cap5AchToast{position:absolute;right:14px;bottom:14px;z-index:60;display:none;background:rgba(10,25,47,.94);color:#fff;border:2px solid #ffd93b;border-radius:16px;padding:12px 16px;font:800 16px Nunito,sans-serif;max-width:min(360px,90vw)}
 #cap5Intro{position:absolute;inset:0;z-index:70;display:none;background:#081638;overflow:hidden}
 #cap5Intro canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -11019,7 +11027,7 @@ var ENEMIES=[
  ['sanfoninha','🖥️','Computadorzinho'],['corujinha','⭐','Estrelinha da plataforma'],
  ['pintinho','🤖','Robozinho amarelo'],['caranguejo','💎','Cristalzinho da plataforma'],
  ['solzinho','⭐','Estrelinha de fogo']];
-var OUTFITS=[['astronauta','🧑‍🚀','Astronauta branco/azul'],['mag','⚡','Traje especial MAG'],['p2','🧢','Jogador 2 de boné']];
+var OUTFITS=[['astronauta','🧑‍🚀','Astronauta branco/azul'],['mag','⚡','Traje especial MAG'],['p2','🧑‍🚀','Jogador 2 preto e dourado']];
 var gal=loadJSON(GAL_KEY,{});
 if(!isObj(gal.bosses))gal.bosses={};if(!isObj(gal.enemies))gal.enemies={};
 if(!isObj(gal.outfits))gal.outfits={};if(!isObj(gal.ach))gal.ach={};
@@ -11175,9 +11183,8 @@ function drawSprite(cv,it){
  try{
   ctx=g;camX=0;
   if(it.outfit){
-   drawHero(cv.width/2,cv.height*.92,{dir:1,phase:0,scale:cv.height/190,outfit:it.outfit==='mag',capeOpen:it.outfit==='mag'?.55:0});
-   if(it.outfit==='p2')drawCap(g,cv.width/2,cv.height*.92-cv.height*.66,cv.height/260,1);
-  }else{
+   drawHero(cv.width/2,cv.height*.92,{dir:1,phase:0,scale:cv.height/190,outfit:it.outfit==='mag',capeOpen:it.outfit==='mag'?.55:0,p2:it.outfit==='p2'});
+   }else{
    var k=KIND[it.kind]||{w:104,h:112},sc=Math.min(cv.width/(k.w*1.5),cv.height/(k.h*1.25));
    g.save();g.translate(cv.width/2,cv.height*.92);g.scale(sc,sc);g.translate(-cv.width/2,-cv.height*.92);
    drawCreature(it.kind,cv.width/2,cv.height*.92,k.w,k.h,-1,{ph:1,boss:!!it.boss});
@@ -11565,7 +11572,7 @@ function renderControls2(){
  document.getElementById('cap5CtrlReset').textContent=t('resetControls');
  document.getElementById('cap5CtrlClose').textContent=t('close');
  var grid=document.getElementById('cap5ControlsGrid');grid.innerHTML='';
- [['j1','💙 Jogador 1',cfgJ1,cfgPad1],['j2','💚 Jogador 2 🧢',cfgJ2,cfgPad2]].forEach(function(col){
+ [['j1','💙 Jogador 1',cfgJ1,cfgPad1],['j2','🖤 Jogador 2 🧑‍🚀',cfgJ2,cfgPad2]].forEach(function(col){
   var box=mkEl('div',null,'cap5-ctrl-col');box.appendChild(mkEl('h3',null,null,esc(col[1])));
   CTRL_ACTIONS.forEach(function(a){
    if(col[0]==='j1'&&a[0]==='join')return;
@@ -11634,10 +11641,10 @@ var p2Queue={jump:false,punch:false,sandal:false,power:false};
 var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoOutSince=0;
 function drawCap(g,cx,topY,scale,dir){
  g.save();g.translate(cx,topY);g.scale(dir*scale,scale);
- g.fillStyle='#16a34a';g.strokeStyle='rgba(20,60,30,.9)';g.lineWidth=3;
+ g.fillStyle='#171717';g.strokeStyle='rgba(20,60,30,.9)';g.lineWidth=3;
  g.beginPath();g.ellipse(0,0,34,20,0,Math.PI,0);g.closePath();g.fill();g.stroke();
  g.beginPath();g.ellipse(30,2,24,7,0,0,6.283);g.fill();g.stroke();
- g.fillStyle='#22c55e';g.beginPath();g.ellipse(-6,-16,10,6,-.4,0,6.283);g.fill();
+ g.fillStyle='#404040';g.beginPath();g.ellipse(-6,-16,10,6,-.4,0,6.283);g.fill();
  g.restore();
 }
 function fullHearts(){try{return heartsOnRetry();}catch(e){return 3;}}
@@ -11651,14 +11658,14 @@ function makeP2(x,y){
 function joinP2(x,y){
  p2=makeP2(x,y);duoJoined=true;duoOut=0;duoCanReturnNext=false;
  unlockOutfit('p2');updateJ2Hud();
- toast('🧢 Jogador 2 entrou! Setas andam, Num0 pula, Num4 soco, Num5 Disco Laser, Num6 poder',3200);
+ toast('🖤 Jogador 2 entrou! Setas andam, Num0 pula, Num4 soco, Num5 Disco Laser, Num6 poder',3200);
  try{sfx('power');}catch(e){}
 }
 function updateJ2Hud(){
  var hud=document.getElementById('cap5J2Hud');
  if(duoAtivo&&duoJoined&&p2){
   hud.style.display='block';
-  hud.textContent='🧢 J2 '+'♥'.repeat(Math.max(0,p2.hearts))+' ⚡'+(specialOutfit?'∞':p2.ammo)+(duoOut===2?' (fora)':'');
+  hud.textContent='🖤 J2 '+'♥'.repeat(Math.max(0,p2.hearts))+' ⚡'+(specialOutfit?'∞':p2.ammo)+(duoOut===2?' (fora)':'');
  }else if(duoAtivo&&mode==='playing'){
   hud.style.display='block';hud.textContent=t('joinHint');
  }else hud.style.display='none';
@@ -11692,7 +11699,7 @@ function duoPlayerOut(who){
  var prevOut=duoOut;duoOutSince=0;
  if(who===2){
   duoOut=2;duoDeathBeforeCheckpoint=!checkpointOn;
-  toast('🧢 Jogador 2 gastou os corações! Volta no checkpoint ou no chefão',3000);
+  toast('🖤 Jogador 2 gastou os corações! Volta no checkpoint ou no chefão',3000);
  }else{
   duoOut=1;duoDeathBeforeCheckpoint=!checkpointOn;player.dead=true;
   toast('💙 Jogador 1 gastou os corações! Volta no checkpoint ou no chefão',3000);
@@ -11708,7 +11715,7 @@ function duoRevive(who,x,y){
   p2.hearts=p2.maxHearts=fullHearts();p2.dead=false;p2.x=x;p2.y=y;p2.vx=0;p2.vy=0;p2.invuln=2;
  }
  duoOut=0;duoCanReturnNext=false;updateHUD();updateJ2Hud();
- toast(who===1?'💙 Jogador 1 voltou!':'🧢 Jogador 2 voltou!',2200);
+ toast(who===1?'💙 Jogador 1 voltou!':'🖤 Jogador 2 voltou!',2200);
 }
 function duoBothRespawn(){
  duoOut=0;duoCanReturnNext=false;
@@ -11814,7 +11821,7 @@ function hooksTick(){
    /* resgate de queda para fora do mundo: volta do lado do parceiro */
    if(duoJoined&&duoOut===0&&p2){
     if(player.y>860){player.x=p2.x-54;player.y=p2.y;player.vx=0;player.vy=0;player.invuln=Math.max(player.invuln||0,1.5);toast('💙 Jogador 1 voltou!',1800);}
-    else if(p2.y>860){p2.x=player.x+54;p2.y=player.y;p2.vx=0;p2.vy=0;p2.invuln=Math.max(p2.invuln||0,1.5);toast('🧢 Jogador 2 voltou!',1800);}
+    else if(p2.y>860){p2.x=player.x+54;p2.y=player.y;p2.vx=0;p2.vy=0;p2.invuln=Math.max(p2.invuln||0,1.5);toast('🖤 Jogador 2 voltou!',1800);}
    }
    if(boss&&boss.dead&&!hook.bossDefeated){
     hook.bossDefeated=true;unlockBoss(levelIdx);unlockAch('boss'+(levelIdx+1));
@@ -11863,12 +11870,11 @@ draw=function(){
  if(hideY!==null)player.y=hideY;
  try{
   if(duoAtivo&&duoJoined&&p2&&duoOut!==2&&mode!=='menu'){
-   withP2(function(){drawPlayer();});
+   window.__drawingP2=true;try{withP2(function(){drawPlayer();});}finally{window.__drawingP2=false;}
    var cx=p2.x+p2.w/2-camX,top=p2.y-34;
-   drawCap(ctx,cx,top,.55,p2.dir);
    ctx.save();ctx.font='900 15px "Baloo 2",sans-serif';ctx.textAlign='center';
-   ctx.lineWidth=4;ctx.strokeStyle='rgba(8,40,20,.9)';ctx.strokeText('J2',cx,top-24);
-   ctx.fillStyle='#4ade80';ctx.fillText('J2',cx,top-24);ctx.restore();
+   ctx.lineWidth=4;ctx.strokeStyle='rgba(20,16,40,.92)';ctx.strokeText('J2',cx,top-24);
+   ctx.fillStyle='#fbbf24';ctx.fillText('J2',cx,top-24);ctx.restore();
   }
  }catch(e){if(window.__cap5Debug)throw e;}
 };
