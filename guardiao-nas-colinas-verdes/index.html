@@ -26577,11 +26577,13 @@ var victoryScreen=el('section','victoryScreen',null,
  '<canvas id="victoryCanvas"></canvas><button type="button" id="victorySkip">⏭ Pular</button>');
 victoryScreen.hidden=true;stage.appendChild(victoryScreen);
 
+/* tela antiga de controles (so J1) aposentada: stub invisivel so
+   para os ids que o restante do codigo ainda consulta; quem abre
+   e a tela completa J1/J2 (cap2ControlsOverlay) */
 var controlsScreen=el('section','controlsScreen',null,
- '<div class="rev-card"><h2>⚙️ Controles</h2><p>Clica numa ação e aperta a tecla nova. Esc cancela.</p>'+
- '<div id="controlsList"></div><p id="controlsMsg"></p>'+
- '<div class="rev-btns"><button type="button" id="controlsResetBtn">↺ Voltar ao padrão</button>'+
- '<button type="button" id="controlsBackBtn">↩ Voltar</button></div></div>');
+ '<div hidden><div id="controlsList"></div><p id="controlsMsg"></p>'+
+ '<button type="button" id="controlsResetBtn"></button>'+
+ '<button type="button" id="controlsBackBtn"></button></div>');
 controlsScreen.hidden=true;stage.appendChild(controlsScreen);
 
 var screenSizeScreen=el('section','screenSizeScreen',null,
@@ -26994,8 +26996,8 @@ function assignKey(action,code){
 }
 controlsBtn.addEventListener('click',function(){
  try{ensureAudio();}catch(e){}
- capturing=null;renderControls();controlsScreen.hidden=false;applyLang();
- var b=controlsScreen.querySelector('button');if(b)b.focus();
+ capturing=null;
+ if(window.__cap2OpenControls){window.__cap2OpenControls();return;}
 });
 document.getElementById('controlsBackBtn').addEventListener('click',function(){capturing=null;controlsScreen.hidden=true;});
 document.getElementById('controlsResetBtn').addEventListener('click',function(){
@@ -28401,8 +28403,29 @@ function decidirAbertura(){
  if(!r.perfis.length){abrirNome('new');return;}
  abrirPerfis(true);
 }
-var aberturaDecidida=false;
-function decidirUmaVez(){if(aberturaDecidida)return;aberturaDecidida=true;decidirAbertura();}
+var aberturaDecidida=false,aguardandoAbertura=false;
+function decidirUmaVez(){
+ if(aberturaDecidida)return;
+ var retorno=false,vista=false;
+ try{
+  retorno=!!(sessionStorage.getItem('guardiao-cap2-comecar-fase1')||sessionStorage.getItem('guardiao-cap2-entrar-perfil')||sessionStorage.getItem('guardiao-cap2-save-carregado'));
+  vista=!!sessionStorage.getItem('cap2-intro-seen');
+ }catch(e){}
+ /* perfil/login só depois que o vídeo de abertura acabar */
+ if(!retorno&&!vista){
+  if(aguardandoAbertura)return;aguardandoAbertura=true;
+  var tentativas=0;
+  var espera=setInterval(function(){
+   tentativas++;
+   var v=false;try{v=!!sessionStorage.getItem('cap2-intro-seen');}catch(e){}
+   var ov=document.getElementById('cap2IntroOverlay');
+   var rodando=ov&&ov.style.display==='block';
+   if(v||(tentativas>25&&!rodando)){clearInterval(espera);aguardandoAbertura=false;aberturaDecidida=true;decidirAbertura();}
+  },200);
+  return;
+ }
+ aberturaDecidida=true;decidirAbertura();
+}
 function sincronizarComDocumentos(){
  if(!desktop||!desktop.listarSaves){decidirUmaVez();return;}
  desktop.listarSaves().then(function(res){
@@ -28661,14 +28684,17 @@ document.getElementById('cap2CtrlReset').addEventListener('click',function(){
 });
 document.getElementById('cap2CtrlClose').addEventListener('click',function(){
  capturing2=null;controlsOverlay.classList.remove('show');});
-/* o botão ⚙️ Controles existente abre a tela J1/J2 */
+/* o botão ⚙️ Controles existente abre a tela J1/J2 completa */
+window.__cap2OpenControls=function(){
+ var old=document.getElementById('controlsScreen');
+ if(old)old.hidden=true;
+ capturing2=null;renderControls2();controlsOverlay.classList.add('show');
+};
 document.addEventListener('click',function(e){
  var b=e.target&&e.target.closest?e.target.closest('#controlsBtn,#pauseControlsBtn'):null;
  if(!b)return;
  e.preventDefault();e.stopPropagation();
- var old=document.getElementById('controlsScreen');
- if(old)old.hidden=true;
- capturing2=null;renderControls2();controlsOverlay.classList.add('show');
+ window.__cap2OpenControls();
 },true);
 /* tela antiga de controles (so J1, Z/X/C) sai do DOM de vez */
 var oldCtrlScreen=document.getElementById('controlsScreen');
