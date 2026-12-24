@@ -11362,7 +11362,23 @@ loadProg();syncShopGlobals();loadCfgs();
 try{buildLevel(levelIdx);buildMenuButtons();updateHUD();}catch(e){}
 refreshAllLabels();
 var registroInicial=migrarSePreciso();
+var aberturaDecidida=false,aguardandoAbertura=false,forcarAbertura=false;
 function decidirAbertura(){
+ if(aberturaDecidida)return;
+ var vista=false;
+ try{vista=!!sessionStorage.getItem('cap3-intro-seen');}catch(e){}
+ /* perfil/login só depois que o vídeo de abertura acabar */
+ if(!vista&&!forcarAbertura){
+  if(aguardandoAbertura)return;aguardandoAbertura=true;
+  var tentativas=0;
+  var espera=setInterval(function(){
+   tentativas++;
+   var v=false;try{v=!!sessionStorage.getItem('cap3-intro-seen');}catch(e){}
+   if(v||(tentativas>25&&!introActive)){clearInterval(espera);aguardandoAbertura=false;forcarAbertura=true;decidirAbertura();}
+  },200);
+  return;
+ }
+ aberturaDecidida=true;
  refreshAllLabels();
  var r=lerRegistro();
  if(!r.perfis.length){abrirNome('new');return;}
