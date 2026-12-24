@@ -15013,8 +15013,21 @@ function decidirAbertura(){
  if(!r.perfis.length){abrirNome('new');return;}
  abrirPerfis(true);
 }
-var aberturaDecidida=false;
-function decidirUmaVez(){if(aberturaDecidida)return;aberturaDecidida=true;decidirAbertura();}
+var aberturaDecidida=false,aguardandoAbertura=false;
+function decidirUmaVez(){
+ if(aberturaDecidida)return;
+ var retorno=false;
+ try{retorno=!!(sessionStorage.getItem('guardiao-comecar-fase1')||sessionStorage.getItem('guardiao-entrar-perfil')||sessionStorage.getItem('guardiao-save-carregado'));}catch(e){}
+ /* perfil/login só depois que o vídeo de abertura acabar */
+ if(!retorno&&typeof state!=='undefined'&&state==='intro'){
+  if(aguardandoAbertura)return;aguardandoAbertura=true;
+  var espera=setInterval(function(){
+   if(typeof state==='undefined'||state!=='intro'){clearInterval(espera);aguardandoAbertura=false;decidirUmaVez();}
+  },200);
+  return;
+ }
+ aberturaDecidida=true;decidirAbertura();
+}
 function sincronizarComDocumentos(){
  if(!desktop||!desktop.listarSaves){decidirUmaVez();return;}
  desktop.listarSaves().then(function(res){
