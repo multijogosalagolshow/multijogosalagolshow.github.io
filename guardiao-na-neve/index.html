@@ -10889,7 +10889,7 @@ if(oldCtrlScreen&&oldCtrlScreen.parentNode)oldCtrlScreen.parentNode.removeChild(
 var duoJoined=false,duoOut=0,p2=null;
 var p2Input={left:false,right:false,jump:false};
 var p2Queue={jump:false,punch:false,sandal:false,power:false};
-var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false;
+var duoDeathBeforeCheckpoint=false,duoCanReturnNext=false,duoOutSince=0;
 function drawCap(g,cx,topY,scale,dir){
  g.save();g.translate(cx,topY);g.scale(dir*scale,scale);
  g.fillStyle='#16a34a';g.strokeStyle='rgba(20,60,30,.9)';g.lineWidth=3;
@@ -10947,6 +10947,7 @@ function hurtP2(fromX){
 }
 function duoPlayerOut(who){
  if(duoOut===who)return;
+ var prevOut=duoOut;duoOutSince=0;
  if(who===2){
   duoOut=2;duoDeathBeforeCheckpoint=!checkpointOn;
   toast('🧢 Jogador 2 gastou os corações! Volta no checkpoint ou no chefão',3000);
@@ -10955,7 +10956,7 @@ function duoPlayerOut(who){
   toast('💙 Jogador 1 gastou os corações! Volta no checkpoint ou no chefão',3000);
  }
  updateJ2Hud();
- if(duoJoined&&((who===1&&duoOut===2)||(who===2&&duoOut===1)))duoBothRespawn();
+ if(duoJoined&&prevOut&&prevOut!==who)duoBothRespawn();
 }
 function duoRevive(who,x,y){
  if(who===1){
@@ -11055,6 +11056,23 @@ function hooksTick(){
    if(checkpointOn&&!hook.checkpoint){
     hook.checkpoint=true;
     if(duoJoined&&duoOut!==0)duoRevive(duoOut,CHECKPOINT_X+30,GROUND_Y-64);
+   }
+   /* retorno sem travar (relato do Alair): checkpoint ja passado =
+      quem caiu na plataforma volta do lado do parceiro depois de
+      1s, sem esperar o chefao e sem a tela ficar so no parceiro.
+      Antes do checkpoint vale a regra dele (volta no checkpoint);
+      no chefao, os dois caindo voltam juntos. */
+   if(duoJoined&&duoOut!==0&&checkpointOn&&!bossStarted){
+    if(!duoOutSince)duoOutSince=performance.now();
+    else if(performance.now()-duoOutSince>1000){
+     duoOutSince=0;
+     if(duoOut===1)duoRevive(1,p2.x-54,p2.y);else duoRevive(2,player.x+54,player.y);
+    }
+   }else duoOutSince=0;
+   /* resgate de queda para fora do mundo: volta do lado do parceiro */
+   if(duoJoined&&duoOut===0&&p2){
+    if(player.y>860){player.x=p2.x-54;player.y=p2.y;player.vx=0;player.vy=0;player.invuln=Math.max(player.invuln||0,1.5);toast('💙 Jogador 1 voltou!',1800);}
+    else if(p2.y>860){p2.x=player.x+54;p2.y=player.y;p2.vx=0;p2.vy=0;p2.invuln=Math.max(p2.invuln||0,1.5);toast('🧢 Jogador 2 voltou!',1800);}
    }
    if(boss&&boss.dead&&!hook.bossDefeated){
     hook.bossDefeated=true;unlockBoss(levelIdx);unlockAch('boss'+(levelIdx+1));
