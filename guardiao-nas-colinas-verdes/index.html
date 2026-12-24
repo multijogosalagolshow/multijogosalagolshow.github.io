@@ -26799,6 +26799,43 @@ function drawVictory(now){
   c.save();c.translate(p.x,p.y);c.rotate(p.r);c.fillStyle=p.col;c.fillRect(-5*u,-3*u,10*u,6*u);c.restore();
  });
  function emoji(txt,x,y,size){c.font=size+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x,y);}
+ /* Heroi de verdade nos videozinhos (regra do Alair): nada de emoji
+    superman no lugar dele. Reusa o drawHero() do proprio jogo, com a
+    roupa normal das Colinas (regata branca tropical, bermuda azul e
+    pochete), sem roupa especial/capa. x,y,size sao o centro e o tamanho
+    que o emoji ocupava: os pes ficam na base dessa caixa e a altura do
+    desenho (~111px na escala 1) casa com o size, mantendo posicao,
+    escala e o bounce da animacao. Estado do jogo salvo e restaurado. */
+ function heroVideo(x,y,size){
+  var feet=y+size/2,sc=size/111;
+  var oldCtx=ctx,oldPlayer=player,oldPowers=powers,oldSuit=specialSuit,
+      oldCam=cameraX,oldLevel=currentLevel,oldTime=timeSec,
+      oldP2=window.__cap2DrawingP2,oldJ1Out=window.__cap2J1Out;
+  try{
+   ctx=c;cameraX=0;currentLevel=1;specialSuit=false;timeSec=t;
+   window.__cap2DrawingP2=false;window.__cap2J1Out=false;
+   powers={strong:0,double:0,shield:false,coconuts:0,wing:0,fire:0,lantern:0,
+    water:0,wave:0,net:0,fast:0,harpoon:0,dolphin:0,oxyExtra:0,firefly:0,
+    leaf:0,fruit:0,wind:0,golden:0,pickaxe:0,boot:0,perfume:0,garlic:0,light:0};
+   player={x:x-16,y:feet-64,w:32,h:64,vx:0,vy:0,dir:1,onGround:true,walkPhase:0,
+    punchTimer:0,punchCooldown:0,punchId:0,punchStep:0,punchDur:0.2,punchComboTimer:0,
+    punchBuffer:0,sandalTimer:0,sandalCooldown:0,sandalId:0,cocoCooldown:0,doubleUsed:false,
+    flapTimer:0,invincible:0,coyote:0,jumpBuffer:0,knockTimer:0,knockDir:0,mudTimer:0,
+    dizzyTimer:0,wetTimer:0,sonicTimer:0,stompTimer:0,safeX:x,safeY:feet,squash:0,
+    laneY:feet,jumpOff:0,jumpVy:0,canoeSpeed:0,canoeDir:1,rowPhase:0,shockTimer:0,
+    netCooldown:0,slideVx:0,sliding:false,slowTimer:0,onVine:false,vineRef:null,
+    vineCooldown:0,airVx:0,oxygen:100,oxyRescue:false,swimPhase:0,dolphinX:0,dolphinY:0,
+    dashCooldown:0,groundSolid:null,safeSolid:null,flyVx:0,inThermal:false,windPush:0,
+    cloudCd:0,wallCling:0,honeyTimer:0,suitFly:3,suitFlying:false,suitGliding:false,
+    suitFlew:false,suitFlyCeil:null};
+   c.save();c.translate(x,feet);c.scale(sc,sc);c.translate(-x,-feet);
+   drawHero();
+   c.restore();
+  }catch(e){}
+  ctx=oldCtx;player=oldPlayer;powers=oldPowers;specialSuit=oldSuit;
+  cameraX=oldCam;currentLevel=oldLevel;timeSec=oldTime;
+  window.__cap2DrawingP2=oldP2;window.__cap2J1Out=oldJ1Out;
+ }
  function balloon(text,x,y,maxW){
   c.font='900 '+Math.max(15,24*u)+'px "Baloo 2",sans-serif';
   var words=translate(text).split(' '),lines=[],line='';
@@ -26817,7 +26854,7 @@ function drawVictory(now){
   /* chefao tonto a direita, heroi vitoria a esquerda, bau e recompensas */
   emoji(BOSS_FACE[lv-1],cx+150*u,gy-90*u+Math.sin(t*3)*6*u,120*u);
   emoji('💫',cx+150*u,gy-175*u,44*u);
-  emoji('🦸',cx-150*u,gy-80*u-bounce,110*u);
+  heroVideo(cx-150*u,gy-80*u-bounce,110*u);
   emoji('⭐',cx-215*u,gy-165*u-bounce,40*u);
   emoji('🎁',cx,gy-42*u,84*u);
   emoji('🪙',cx-52*u,gy-105*u-Math.abs(Math.sin(t*4))*22*u,38*u);
@@ -26827,20 +26864,20 @@ function drawVictory(now){
  }else if(scene===0){
   emoji('👁️',cx+130*u,gy-120*u,150*u);
   emoji('💫',cx+130*u,gy-225*u,52*u);
-  emoji('🦸',cx-160*u,gy-80*u-bounce,110*u);
+  heroVideo(cx-160*u,gy-80*u-bounce,110*u);
   emoji('🎁',cx-10*u,gy-48*u,110*u);
   emoji('✨',cx-10*u,gy-150*u,54*u);
   balloon('O Ciclope Olhão sentou tonto... e o baú grande se abriu!',cx,H*.18,Math.min(W*.82,600));
  }else if(scene===1){
   emoji('🌿',cx-220*u,gy-70*u,90*u);emoji('🌳',cx+220*u,gy-90*u,110*u);
   emoji('🏰',cx,gy-170*u,110*u);
-  emoji('🦸',cx-90*u,gy-75*u-bounce,100*u);
+  heroVideo(cx-90*u,gy-75*u-bounce,100*u);
   emoji('🦀',cx+90*u,gy-55*u,64*u);emoji('🐸',cx+170*u,gy-45*u,56*u);emoji('🐝',cx-180*u,gy-130*u+Math.sin(t*6)*8*u,52*u);
   balloon('As Colinas Verdes comemoraram em paz! 🎉',cx,H*.18,Math.min(W*.82,600));
  }else if(scene===2){
   emoji('🌅',cx,gy-230*u,120*u);
   emoji('🌳',cx-190*u,gy-100*u,130*u);emoji('🌳',cx+200*u,gy-90*u,110*u);
-  emoji('🦸',cx,gy-70*u,105*u);
+  heroVideo(cx,gy-70*u,105*u);
   emoji('💤',cx+70*u,gy-150*u+Math.sin(t*2)*6*u,46*u);
   balloon('O Guardião descansou olhando as colinas...',cx,H*.18,Math.min(W*.82,600));
  }else{
@@ -26849,7 +26886,7 @@ function drawVictory(now){
   c.fillStyle='rgba(120,53,15,.9)';
   c.beginPath();c.ellipse(cx,gy+26*u,W*.55,58*u,0,0,Math.PI*2);c.fill();
   emoji('🌵',cx-210*u,gy-70*u,110*u);emoji('🌵',cx+225*u,gy-55*u,84*u);
-  emoji('🦸',cx-60*u,gy-70*u,95*u);
+  heroVideo(cx-60*u,gy-70*u,95*u);
   c.fillStyle='#1c0a00';
   c.beginPath();c.ellipse(cx+150*u,gy-92*u,58*u,34*u,0,0,Math.PI*2);c.fill();
   emoji('👀',cx+150*u,gy-96*u,54*u);
@@ -30008,7 +30045,7 @@ var CAP=[
  ['🌿 …e subiu para as Colinas Verdes.','🌿 …and climbed to the Green Hills.','🌿 …y subió a las Colinas Verdes.','🌿 …e salì sulle Colline Verdi.','🌿 …und stieg zu den Grünen Hügeln hinauf.','🌿 …и поднялся на Зелёные Холмы.','🌿 …登上了绿丘。','🌿 …緑の丘へ登った。'],
  ['😟 Mas o lugar estava estranho… os animais, agitados!','😟 But the place felt strange… the animals were restless!','😟 Pero el lugar estaba raro… ¡los animales, agitados!','😟 Ma il posto era strano… gli animali, agitati!','😟 Doch der Ort war seltsam… die Tiere unruhig!','😟 Но место было странным… животные волновались!','😟 但这里很奇怪…动物们躁动不安！','😟 でも様子がおかしい…動物たちが騒いでいる！'],
  ['👀 No mato, dois olhos brilharam… a Dona Onça!','👀 In the bushes, two eyes glowed… Dona Onça!','👀 En el monte, dos ojos brillaron… ¡Dona Onça!','👀 Nel bosco, due occhi brillavano… Dona Onça!','👀 Im Gebüsch leuchteten zwei Augen… Dona Onça!','👀 В кустах сверкнули глаза… Дона Онса!','👀 草丛里两只眼睛发亮…美洲豹夫人！','👀 茂みで目が光った…ドナ・オンサだ！'],
- ['🦸 “As Colinas precisam de um guardião!”','🦸 “The Hills need a guardian!”','🦸 “¡Las Colinas necesitan un guardián!”','🦸 “Le Colline hanno bisogno di un guardiano!”','🦸 „Die Hügel brauchen einen Wächter!“','🦸 «Холмам нужен страж!»','🦸 “绿丘需要守护者！”','🦸 「丘にはガーディアンが必要だ！」']
+ ['“As Colinas precisam de um guardião!”','“The Hills need a guardian!”','“¡Las Colinas necesitan un guardián!”','“Le Colline hanno bisogno di un guardiano!”','„Die Hügel brauchen einen Wächter!“','«Холмам нужен страж!»','“绿丘需要守护者！”','「丘にはガーディアンが必要だ！」']
 ];
 var SKIP=['⏭️ Pular','⏭️ Skip','⏭️ Saltar','⏭️ Salta','⏭️ Überspringen','⏭️ Пропустить','⏭️ 跳过','⏭️ スキップ'];
 var PLAY=['▶ Jogar','▶ Play','▶ Jugar','▶ Gioca','▶ Spielen','▶ Играть','▶ 开始','▶ あそぶ'];
