@@ -1866,7 +1866,7 @@ function spawnBoss(){
      painel (os dois sao o chefao da fase): acertar qualquer um
      exposto tira da mesma vida e a vitoria e uma so */
   boss2=null;
-  if(window.__p2Joined&&window.__duoOut!==2&&window.__p2)makeShark2();
+  if((window.__p2Joined||window.__duoReturning)&&window.__duoOut!==2&&window.__p2)makeShark2();
  }
  setFightHint((levelIdx===8&&lvl.bossKind==='peixeboi')||(levelIdx===10&&lvl.bossKind==='tubarao'),
   lvl.bossKind==='peixeboi'?'🐋 Desvie da água • acerte com arpão 🔱':'🦈 Desvie do bote de frente • acerte exposto ⭐🩴');
@@ -1874,7 +1874,7 @@ function spawnBoss(){
     todas as fases) para equilibrar os dois batendo; a luta nao
     muda, e como so entra 1 dano por janela vulneravel, +3 e o
     justo sem virar esponja. Sozinho continua a vida de sempre */
- if(window.__p2Joined&&window.__duoOut!==2){
+ if((window.__p2Joined||window.__duoReturning)&&window.__duoOut!==2){
   boss.hp+=3;boss.maxHp+=3;
   if(boss2){boss2.hp=boss.hp;boss2.maxHp=boss.maxHp;}
  }
@@ -11297,7 +11297,12 @@ if(boss2)drawBossOne(boss2);
        circ(wvx-190+wsp*24+Math.sin(time*7+wsp*2)*9,wvy-300+((wsp*37)%86),3.4+(wsp%3)*1.7,'rgba(255,255,255,.92)');
      ctx.restore();
    }
-   var blink=(window.__duoOut===1&&state!=='menu')||(player.invuln>0&&player.invuln<9000&&Math.floor(time*14)%2===0);
+   /* quem esta vivo fica SEMPRE visivel: o pisca de invencivel
+      e so translucido, nunca some; some so quem gastou todas
+      as vidas e desapareceu (duoOut===1) */
+   var blink=(window.__duoOut===1&&state!=='menu');
+   var blinkAlpha=(player.invuln>0&&player.invuln<9000&&Math.floor(time*14)%2===0)?.45:1;
+   ctx.globalAlpha=1;
    if(!blink){
      if(state==='menu'){
        var menuFeet=lvl.decor==='pedras'?428:GROUND_Y;
@@ -11308,9 +11313,12 @@ if(boss2)drawBossOne(boss2);
      }else{
        if(levelIdx===2&&player.onGround)slopeShadow(player.x+19,groundYAt(player.x+19)+6,30,7.5,.34);
        else softShadow(player.x+19,player.y+70,30,7.5,.34);
+   ctx.globalAlpha=blinkAlpha;
    if(levelIdx===10&&bossActive)drawFrontHero(player.x+19,player.y+70);
    else drawHero(player.x+19,player.y+4,player.face,Math.abs(player.vx)>24?player.walkT:0,player.punchT,lvl.accessory,lvl.vehicle);
+   ctx.globalAlpha=1;
    }
+   } /* fecha o some-do-J1: o J2 desenha fora dele, sempre */
    if(state!=='menu'&&window.__p2Draw)window.__p2Draw();
    if(!blink){
    /* barrinha do voo da roupa especial: esvazia voando (3s),
@@ -11333,7 +11341,6 @@ if(boss2)drawBossOne(boss2);
      emoji('🩴',scX-4,scY+5,15);
    }
    if(levelIdx===7)drawDiverHarpoon(); /* arma de arpão na mão do mergulhador */
-     }
    }
  }
  /* herói sujo de lama por um instante */
@@ -14956,6 +14963,7 @@ function voltarDoisJuntos(){
   duoReturnPending=false;
   if(state!=='lose'||levelIdx!==nivel)return; /* saiu da fase: nao volta por cima */
   window.__duoOut=0;window.__duoBothOut=false;window.__duoCanReturn=false;window.__duoDeathLevel=-1;
+  window.__duoReturning=true; /* os dois voltando: chefao nasce ja no modo dupla */
   if(noChefao&&typeof respawnAtBoss==='function'){
    /* revanche dos dois na arena: respawnAtBoss poe o Jogador 1
       na arena e chama spawnBoss, chefao novinho de vida cheia;
@@ -14972,15 +14980,15 @@ function voltarDoisJuntos(){
    var so=document.getElementById('storyOverlay');if(so)so.classList.remove('show');
   }
   /* os dois de volta, juntos e ja jogando (sem apertar Start) */
-  joined=true;window.__p2Joined=true;window.__duoOut=0;
+  joined=true;window.__p2Joined=true;window.__duoOut=0;window.__duoReturning=false;
   window.__duoBothOut=false;window.__duoCanReturn=false;window.__duoDeathLevel=-1;
   if(!p2)p2=novoP2();
   p2.x=player.x+70;p2.y=player.y;p2.vx=0;p2.vy=0;p2.face=1;p2.onGround=true;
-  p2.maxHp=maxHearts();p2.hp=p2.maxHp;p2.invuln=2;p2.suit=!!specialSuit;
+  p2.maxHp=maxHearts();p2.hp=p2.maxHp;p2.invuln=1.2;p2.suit=!!specialSuit;
   p2.ammo=Math.max(p2.ammo||0,4);
   p2.safeX=(player.safeX!==undefined?player.safeX:player.x);
   p2.safeY=(player.safeY!==undefined?player.safeY:player.y);
-  player.hp=maxHearts();player.invuln=Math.max(player.invuln,2);
+  player.hp=maxHearts();player.invuln=1.2;
   shots2=[];keys2={};pressed2={};respawnT=0;window.__p2=p2;
   state='play';
   var lo=document.getElementById('loseOverlay');if(lo)lo.classList.remove('show');
@@ -15000,7 +15008,9 @@ function voltarDoisJuntos(){
 window.__duoBothDownReturn=voltarDoisJuntos;
 window.__duoResetRetry=function(){
  window.__duoOut=0;window.__duoCanReturn=false;window.__duoBothOut=false;window.__duoDeathLevel=-1;
- joined=false;window.__p2Joined=false;respawnT=0;keys2={};pressed2={};
+ /* na volta dos dois juntos o J2 continua dentro: o chefao
+    nasce com vida de dupla e, na Fase 11, com os 2 tubaroes */
+ joined=!!window.__duoReturning;window.__p2Joined=joined;respawnT=0;keys2={};pressed2={};
  if(ativo){p2=novoP2();window.__p2=p2;}
  hud();
 };
@@ -15674,7 +15684,11 @@ window.__p2Update=function(dt){
  hud();
 };
 window.__p2Draw=function(){
- if(!emTeste()||!p2||window.__duoOut===2)return;
+ /* J2 vivo visivel sempre, inclusive na pausa da volta dos
+    dois (state lose) e nas telas de historinha/chefao; some
+    so quando ele gastou todas as vidas (duoOut===2) */
+ if(!ativo||!joined||!p2||window.__duoOut===2||state==='menu'||state==='intro')return;
+ ctx.globalAlpha=1;
  /* projéteis do Jogador 2: MESMAS funções de desenho do Jogador 1,
     mesmo tamanho, halo, rastro e brilho (nada de emoji menor) */
  shots2.forEach(function(sh){
