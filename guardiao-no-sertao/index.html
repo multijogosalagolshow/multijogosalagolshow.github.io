@@ -1842,8 +1842,47 @@ function punchBox() {   // mesmo alcance do soco das Colinas
 const PUNCH_DUR = [0.22, 0.22, 0.30];       // duração da animação de cada soco
 const PUNCH_CHAIN_AT = [0.08, 0.08, 0.10];  // tempo restante em que o próximo já sai
 const PUNCH_COMBO_WINDOW = 0.60;            // janela p/ emendar, contada do soco anterior
+
+/* Controle USB: ao atacar perto do inimigo, o heroi fica DE FRENTE
+   para ele (soco, sandalhada/botada/disco e poder), sem virar de
+   costas quando solta o analogico/direcional para apertar o golpe.
+   A frente fica travada por um instante durante o golpe. */
+function faceNearestEnemyForAttack(actor,range){
+  try{
+    if(!actor)return;
+    var pcx=actor.x+(actor.w||38)/2,pcy=actor.y+(actor.h||54)/2;
+    var best=null,bd=1e9;
+    var lists=[];
+    try{if(typeof enemies!=='undefined'&&enemies)lists.push(enemies);}catch(e){}
+    try{if(typeof level!=='undefined'&&level){['enemies','piranhas','toucans','lakeEnemies','birds','ants','worms'].forEach(function(k){if(level[k])lists.push(level[k]);});}}catch(e){}
+    lists.forEach(function(list){list.forEach(function(e){
+      if(!e||e.dead||e.alive===false||e.state==='squash'||e.state==='knockDead'||e.state==='gone')return;
+      var ex=e.x+(e.w||44)/2,ey=e.y+(e.h||44)/2,dx=ex-pcx,dy=ey-pcy;
+      if(Math.abs(dx)>range||Math.abs(dy)>230)return;
+      var d=Math.abs(dx)+Math.abs(dy)*0.5;
+      if(d<bd){bd=d;best=dx;}
+    });});
+    try{
+      var bossOn=false;
+      try{bossOn=!!(typeof bossStarted!=='undefined'&&bossStarted);}catch(e){}
+      try{bossOn=bossOn||!!(typeof bossActive!=='undefined'&&bossActive);}catch(e){}
+      try{bossOn=bossOn||!!(typeof boss!=='undefined'&&boss&&boss.active&&!boss.defeated);}catch(e){}
+      if(bossOn&&typeof boss!=='undefined'&&boss&&!boss.dead){
+        var bx=boss.x+(boss.w||80)/2-pcx;
+        if(Math.abs(bx)<=Math.max(range,420)&&Math.abs(bx)<bd)best=bx;
+      }
+    }catch(e){}
+    if(best!==null&&Math.abs(best)>6){
+      var nd=best<0?-1:1;
+      if('dir' in actor)actor.dir=nd;
+      if('face' in actor)actor.face=nd;
+      actor.__atkFaceUntil=Date.now()+500;
+    }
+  }catch(e){}
+}
 function pressPunch() {
   if (mode !== 'playing') return;
+  faceNearestEnemyForAttack(player,200);
   if (player.punchT > PUNCH_CHAIN_AT[player.punchStep]) { player.punchBuf = 0.20; return; }
   if (time > player.punchComboUntil) player.punchNext = 0;   // demorou: recomeça no direto
   const step = player.punchNext;
@@ -1952,6 +1991,7 @@ function updateSandalButton() {
 }
 function pressSandal() {
   if (mode !== 'playing') return;
+  faceNearestEnemyForAttack(player,340);
   if (player.sandalCd > 0) {
     /* ainda carregando: avisa quantos segundos faltam, sem arremessar */
     if (!player.sandalCdToast || time - player.sandalCdToast > 1.1) {
@@ -2178,6 +2218,7 @@ function drawSandalShots() {
 }
 function pressPower() {
   if (mode !== 'playing' || player.throwT > 0.1) return;
+  faceNearestEnemyForAttack(player,340);
   if (player.powerCd > 0) {
     /* recarga do poder: obriga a variar (soco, sandalhada, pisão), sem spam de longe */
     if (!player.cdToast || time - player.cdToast > 1.1) {
@@ -2521,8 +2562,8 @@ function updatePlayer(dt) {
   p.jumpBuf = Math.max(0, p.jumpBuf - dt);
 
   const speed = 4.7;
-  if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, 0.35); p.dir = -1; }
-  else if (keys.right && !keys.left) { p.vx = lerp(p.vx, speed, 0.35); p.dir = 1; }
+  if (keys.left && !keys.right) { p.vx = lerp(p.vx, -speed, 0.35); if(!(p.__atkFaceUntil>Date.now()))p.dir = -1; }
+  else if (keys.right && !keys.left) { p.vx = lerp(p.vx, speed, 0.35); if(!(p.__atkFaceUntil>Date.now()))p.dir = 1; }
   else p.vx = lerp(p.vx, 0, p.onGround ? 0.4 : 0.08);
 
   if (p.jumpBuf > 0 && (p.onGround || p.coyote > 0)) {
@@ -9483,6 +9524,12 @@ function onKey(e,down){
   if(down&&!e.repeat&&canPause()){e.preventDefault();e.stopPropagation();setPaused(true);}
   return;
  }
+ /* com o Jogador 2 dentro vale a escolha do Jogador 1: so no
+    controle, a tecla dele nao mexe nele (soltar ainda passa) */
+ if(down&&window.__guardiaoFonteCap3&&window.__cap3Etapa2Test&&
+    window.__cap3Etapa2Test.duoJoined&&!window.__guardiaoFonteCap3.usesKey('j1')){
+  e.preventDefault();e.stopPropagation();return;
+ }
  e.preventDefault();e.stopPropagation();
  dispatchCanonical(down?'keydown':'keyup',a,e.repeat);
 }
@@ -9839,6 +9886,9 @@ requestAnimationFrame(poll);
 /* Controles J1/J2 lado a lado */
 #cap3ControlsGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cap3-ctrl-col{background:rgba(255,255,255,.55);border:2px solid #e8a34c;border-radius:18px;padding:8px 9px}
+.cap3-src-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px;font:900 13px "Baloo 2",sans-serif;color:#8a3d07}
+.cap3-src-row button{border:2px solid #e8a34c;border-radius:999px;background:rgba(255,255,255,.75);color:#8a3d07;font:900 12px "Baloo 2",sans-serif;padding:6px 9px;cursor:pointer}
+.cap3-src-row button.on{background:#facc15;color:#713f00;border-color:#facc15}
 .cap3-ctrl-col h3{margin:0 0 6px;font-family:"Baloo 2",sans-serif;font-size:19px;color:#8a3d07}
 .cap3-ctrl-row{display:flex;align-items:center;gap:5px;margin:4px 0;font:800 13.5px "Baloo 2",sans-serif;text-align:left}
 .cap3-ctrl-row span{flex:1 1 74px;min-width:0;line-height:1.1}
@@ -10630,6 +10680,35 @@ var PAD_NAMES=['🎮 A','🎮 B','🎮 X','🎮 Y','🎮 LB','🎮 RB','🎮 LT'
  '🎮 Select','🎮 Start','🎮 L3','🎮 R3','🎮 ↑','🎮 ↓','🎮 ←','🎮 →','🎮 Home'];
 var DEFAULT_PAD={jump:0,punch:2,sandal:3,power:1,join:9,pause:9,up:12,down:13,left:14,right:15};
 var cfgJ1,cfgJ2,cfgPad1,cfgPad2;
+/* fonte de cada jogador (regra do Alair, igual ao Cap.2): Jogador 1
+   ja fica no teclado; sozinho, teclado E controle funcionam para ele;
+   com o Jogador 2 dentro, vale a escolha "Joga com" de cada um — o
+   controle pode ir para qualquer jogador e, com 2 controles USB,
+   cada um escolhe o seu (o mesmo controle nunca fica nos dois) */
+var DEFAULT_SRC={j1:{mode:'key',pad:1},j2:{mode:'key',pad:2}};
+var srcCfg=JSON.parse(JSON.stringify(DEFAULT_SRC));
+function srcUsesKey(who){return srcCfg[who].mode!=='pad';}
+function srcUsesPad(who){return srcCfg[who].mode!=='key';}
+function duoJoinedNow(){try{return !!(window.__cap3Etapa2Test&&window.__cap3Etapa2Test.duoJoined);}catch(e){return false;}}
+window.__guardiaoFonteCap3={usesKey:srcUsesKey,usesPad:srcUsesPad,
+ cfg:function(){return JSON.parse(JSON.stringify(srcCfg));}};
+window.__cap3SrcCfg=window.__guardiaoFonteCap3.cfg;
+function setSrc(who,mode,padNum){
+ capturing=null; /* lado escondido nao fica esperando tecla/botao */
+ srcCfg[who].mode=mode;
+ if(padNum)srcCfg[who].pad=padNum;
+ var other=who==='j1'?'j2':'j1';
+ if(srcUsesPad(who)&&srcUsesPad(other)&&srcCfg[who].pad===srcCfg[other].pad){
+  if(!padNum)srcCfg[who].pad=srcCfg[who].pad===1?2:1; /* pega o livre */
+  else srcCfg[other].mode='key'; /* escolheu aquele: outro volta ao teclado */
+ }
+ /* trocar de fonte solta o que estava segurado, nada fica andando */
+ p2Input.left=p2Input.right=p2Input.up=p2Input.down=p2Input.jump=false;
+ try{keys.left=keys.right=keys.jump=false;}catch(e){}
+ saveCfgs();renderControls2();
+ document.getElementById('cap3CtrlMsg').textContent=t('ctrlSaved');
+ guardarPerfilAtual();
+}
 function loadCfgObj(key,def){
  var c=loadJSON(key,{}),out={};
  Object.keys(def).forEach(function(k){out[k]=(isObj(c)&&c[k]!==undefined?c[k]:def[k]);});
@@ -10644,12 +10723,23 @@ function loadCfgs(){
   if(typeof padCfg.j1[k]==='number')cfgPad1[k]=padCfg.j1[k];});
  if(isObj(padCfg.j2))Object.keys(DEFAULT_PAD).forEach(function(k){
   if(typeof padCfg.j2[k]==='number')cfgPad2[k]=padCfg.j2[k];});
+ srcCfg=JSON.parse(JSON.stringify(DEFAULT_SRC));
+ var savedSrc=loadJSON('guardiao-cap3-fonte-v1',null);
+ if(isObj(savedSrc))['j1','j2'].forEach(function(w){
+  if(isObj(savedSrc[w])){
+   if(['key','pad','both'].indexOf(savedSrc[w].mode)>=0)srcCfg[w].mode=savedSrc[w].mode;
+   if(savedSrc[w].pad===1||savedSrc[w].pad===2)srcCfg[w].pad=savedSrc[w].pad;
+  }
+ });
+ if(srcCfg.j1.mode!=='key'&&srcCfg.j2.mode!=='key'&&srcCfg.j1.pad===srcCfg.j2.pad)
+  srcCfg.j2.mode='key';
  syncRevisaoKeys();
 }
 function saveCfgs(){
  saveJSON('guardiao-cap3-controles-j1-v1',cfgJ1);
  saveJSON('guardiao-cap3-controles-j2-v1',cfgJ2);
  saveJSON('guardiao-cap3-controles-pad-v1',{j1:cfgPad1,j2:cfgPad2});
+ saveJSON('guardiao-cap3-fonte-v1',srcCfg);
  syncRevisaoKeys();
 }
 /* J1 sozinho funciona com WASD+Espaco+H/J/K: a config do J1 alimenta o
@@ -10690,12 +10780,33 @@ function renderControls2(){
  [['j1','💙 Jogador 1',cfgJ1,cfgPad1],['j2','💚 Jogador 2 🧢',cfgJ2,cfgPad2]].forEach(function(col){
   var box=mkEl('div',null,'cap3-ctrl-col');
   box.appendChild(mkEl('h3',null,null,esc(col[1])));
+  var srcRow=mkEl('div',null,'cap3-src-row');
+  srcRow.appendChild(mkEl('span',null,null,'Joga com:'));
+  [['key','⌨ Teclado'],['pad','🎮 Controle'],['both','⌨+🎮 Os dois']].forEach(function(opt){
+   var b=mkEl('button',null,srcCfg[col[0]].mode===opt[0]?'on':'',opt[1]);
+   b.type='button';b.setAttribute('data-src',col[0]+':'+opt[0]);
+   b.addEventListener('click',function(){setSrc(col[0],opt[0]);});
+   srcRow.appendChild(b);
+  });
+  if(srcCfg[col[0]].mode!=='key'){
+   [1,2].forEach(function(pn){
+    var b=mkEl('button',null,srcCfg[col[0]].pad===pn?'on':'','🎮 Controle '+pn);
+    b.type='button';b.setAttribute('data-srcpad',col[0]+':'+pn);
+    b.addEventListener('click',function(){setSrc(col[0],srcCfg[col[0]].mode,pn);});
+    srcRow.appendChild(b);
+   });
+  }
+  box.appendChild(srcRow);
   CTRL_ACTIONS.forEach(function(a){
    if(col[0]==='j1'&&a[0]==='join')return;
    var row=mkEl('div',null,'cap3-ctrl-row');
    row.appendChild(mkEl('span',null,null,esc(L(a[1]))));
    var padName=(col[3][a[0]]!==undefined)?PAD_NAMES[col[3][a[0]]]||('🎮 '+col[3][a[0]]):'🎮 —';
-   [['key','⌨ '+keyLabel2(col[2][a[0]])],['pad',padName]].forEach(function(side){
+   /* Teclado esconde o controle; Controle mostra so o controle */
+   var sides=[];
+   if(srcUsesKey(col[0]))sides.push(['key','⌨ '+keyLabel2(col[2][a[0]])]);
+   if(srcUsesPad(col[0]))sides.push(['pad',padName]);
+   sides.forEach(function(side){
     var isCap=capturing&&capturing.who===col[0]&&capturing.action===a[0]&&capturing.kind===side[0];
     var btn=mkEl('button',null,(isCap?'capturing ':'')+(side[0]==='pad'?'cap3-pad-btn':'cap3-key-btn'),
      esc(isCap?(side[0]==='pad'?t('pressPad'):t('pressKey')):side[1]));
@@ -10748,6 +10859,7 @@ document.getElementById('cap3CtrlReset').addEventListener('click',function(){
  cfgJ2=JSON.parse(JSON.stringify(DEFAULT_J2));
  cfgPad1=JSON.parse(JSON.stringify(DEFAULT_PAD));
  cfgPad2=JSON.parse(JSON.stringify(DEFAULT_PAD));
+ srcCfg=JSON.parse(JSON.stringify(DEFAULT_SRC));
  capturing=null;saveCfgs();renderControls2();
  document.getElementById('cap3CtrlMsg').textContent=t('ctrlSaved');
  guardarPerfilAtual();
@@ -10793,6 +10905,14 @@ window.addEventListener('keydown',function(e){
  if(target&&(target.tagName==='INPUT'||target.tagName==='TEXTAREA'))return;
  var a2=actionOf(cfgJ2,e.code);
  if(a2&&!actionOf(cfgJ1,e.code)){
+  /* com o J2 dentro vale a escolha dele: so no controle, a tecla
+     dele nao mexe nele (Enter de entrar continua valendo) */
+  if(duoJoinedNow()&&!srcUsesKey('j2')&&a2!=='join'&&a2!=='pause'){
+   if(mode==='playing'||mode==='story'||mode==='bossIntro'){
+    e.preventDefault();e.stopPropagation();
+   }
+   return;
+  }
   /* tecla do J2: registra e nao deixa o motor mover o J1 com ela */
   if(mode==='playing'||mode==='story'||mode==='bossIntro'){
    e.preventDefault();e.stopPropagation();
@@ -10898,12 +11018,10 @@ function padMoveFocus(dir,items){
 function pollPads(now){
  requestAnimationFrame(pollPads);
  var pads=connectedPads();
- assignPads(pads);
- /* captura de botao na tela de controles */
+ /* captura de botao na tela de controles: qualquer controle USB */
  if(capturing&&capturing.kind==='pad'){
   for(var ci=0;ci<pads.length;ci++){
    var g=pads[ci];
-   if(padAssign[g.index]!==capturing.who&&pads.length>1)continue;
    for(var bi=0;bi<g.buttons.length;bi++){
     if(padBtn(g,bi)&&!padPrev['cap'+g.index+':'+bi]){
      padPrev['cap'+g.index+':'+bi]=true;
@@ -10916,35 +11034,42 @@ function pollPads(now){
   return;
  }
  if(introActive){padIntro(pads);return;}
- pads.forEach(function(g){
-  var who=padAssign[g.index];
-  var act=readPad(g,who==='j1'?cfgPad1:cfgPad2);
+ var joined=duoJoinedNow();
+ function padWho(pos){
+  /* sozinho: Controle 1 e do J1 (junto com o teclado) e o Start do
+     2o controle faz o J2 entrar. Com o J2 dentro vale a escolha
+     "Joga com" de cada um; o mesmo controle nunca fica nos dois */
+  if(!joined)return pos===0?'j1':(pos===1?'j2':null);
+  if(srcUsesPad('j1')&&pos===srcCfg.j1.pad-1)return 'j1';
+  if(srcUsesPad('j2')&&pos===srcCfg.j2.pad-1)return 'j2';
+  return null;
+ }
+ pads.forEach(function(g,pos){
+  var who=padWho(pos);
+  var act=readPad(g,who==='j2'?cfgPad2:cfgPad1);
   var prev=padPrev[g.index]||{};
   function edge(name){return act[name]&&!prev[name];}
-  if(who==='j2'){
-   /* 2o controle e SO do J2 (etapa 2): registra, nao move o J1 */
-   p2Input.left=act.left;p2Input.right=act.right;
-   p2Input.up=act.up;p2Input.down=act.down;p2Input.jump=act.jump;
-   if(edge('jump'))p2Queue.jump=true;
-   if(edge('punch'))p2Queue.punch=true;
-   if(edge('sandal'))p2Queue.sandal=true;
-   if(edge('power'))p2Queue.power=true;
-   if(edge('join')||edge('start'))p2Queue.join=true;
-   padPrev[g.index]=act;return;
-  }
-  /* J1 */
   var items=(mode==='playing'&&!shopOverlay.classList.contains('show')&&
    !controlsOverlay.classList.contains('show')&&
    !profileOverlay.classList.contains('show'))?[]:navItems();
   var pausedNow=window.__guardiaoRevisao&&window.__guardiaoRevisao.paused;
   if(pausedNow)items=navItems();
+  if(!who){
+   /* controle nao escolhido por ninguem: nao move boneco nenhum;
+      o Start dele ainda pausa, como botao do sistema */
+   if(edge('start')&&mode==='playing'&&!items.length&&window.__guardiaoRevisao)
+    window.__guardiaoRevisao.setPaused(true);
+   padPrev[g.index]=act;return;
+  }
   if(items.length){
+   /* menu/pausa: qualquer controle escolhido navega */
    keys.left=keys.right=keys.jump=false;
+   if(who==='j2'){p2Input.left=p2Input.right=p2Input.jump=false;}
    var dir=act.left?'left':act.right?'right':act.up?'up':act.down?'down':null;
-   var prevDir=padNavPrev.dir||null;
+   var prevDir=padNavPrev[g.index]||null;
    if(dir&&dir!==prevDir){padMoveFocus(dir,items);padDirSince=now;padLastNav=now;}
    else if(dir&&now-padDirSince>380&&now-padLastNav>160){padMoveFocus(dir,items);padLastNav=now;}
-   padNavPrev.dir=dir;
+   padNavPrev[g.index]=dir;
    if(edge('jump')||edge('start')){
     var f=items.indexOf(document.activeElement)>=0?document.activeElement:null;
     if(f)f.click();else padMoveFocus('down',items);
@@ -10959,15 +11084,32 @@ function pollPads(now){
     else if(pausedNow)window.__guardiaoRevisao.setPaused(false);
    }
    if(edge('pause')&&pausedNow)window.__guardiaoRevisao.setPaused(false);
-  }else{
-   keys.left=act.left;keys.right=act.right;
-   if(act.jump&&!keys.jump){keys.jump=true;try{ensureAudio();pressJump();}catch(e){}}
-   if(!act.jump)keys.jump=false;
-   if(edge('punch')){try{ensureAudio();pressPunch();}catch(e){}}
-   if(edge('sandal')){try{ensureAudio();pressSandal();}catch(e){}}
-   if(edge('power')){try{ensureAudio();pressPower();}catch(e){}}
-   if((edge('pause')||edge('start'))&&mode==='playing'&&window.__guardiaoRevisao)
-    window.__guardiaoRevisao.setPaused(true);
+   padPrev[g.index]=act;return;
+  }
+  if(who==='j2'){
+   p2Input.left=act.left;p2Input.right=act.right;
+   p2Input.up=act.up;p2Input.down=act.down;p2Input.jump=act.jump;
+   if(edge('jump'))p2Queue.jump=true;
+   if(edge('punch'))p2Queue.punch=true;
+   if(edge('sandal'))p2Queue.sandal=true;
+   if(edge('power'))p2Queue.power=true;
+   if(edge('join')||edge('start')){
+    if(joined){if(window.__guardiaoRevisao)window.__guardiaoRevisao.setPaused(true);}
+    else p2Queue.join=true;
+   }
+   padPrev[g.index]=act;return;
+  }
+  /* J1 jogando */
+  keys.left=act.left;keys.right=act.right;
+  if(act.jump&&!keys.jump){keys.jump=true;try{ensureAudio();pressJump();}catch(e){}}
+  if(!act.jump)keys.jump=false;
+  if(edge('punch')){try{ensureAudio();pressPunch();}catch(e){}}
+  if(edge('sandal')){try{ensureAudio();pressSandal();}catch(e){}}
+  if(edge('power')){try{ensureAudio();pressPower();}catch(e){}}
+  if((edge('pause')||edge('start'))&&mode==='playing'&&window.__guardiaoRevisao){
+   /* J2 escolheu este controle para ele: Start faz o J2 entrar */
+   if(!joined&&srcUsesPad('j2')&&srcCfg.j2.pad===pos+1)p2Queue.join=true;
+   else window.__guardiaoRevisao.setPaused(true);
   }
   padPrev[g.index]=act;
  });
