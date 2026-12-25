@@ -448,7 +448,7 @@
   var CAM_BACK = 64;                        // câmera atrás do kart
   var ROAD_HALF = 78;            // pista bem larga (156 de largura)                       // metade da largura da pista (mundo)
   var KART_W = 17;                          // largura do kart (mundo) — igual para os 3
-  var TOTAL_LAPS = 3;
+  var TOTAL_LAPS = 4;   // muda pela dificuldade: Fácil 3, Normal 4, Difícil 5
 
   var canvas = document.getElementById("game");
   var ctx = canvas.getContext("2d");
@@ -1007,6 +1007,7 @@
                x: bp.x + (-Math.sin(bp.ang)) * spot[1], y: bp.y + Math.cos(bp.ang) * spot[1] };
     });
     document.getElementById("finish").classList.remove("show");
+    TOTAL_LAPS = !profile ? 4 : profile.diff === "easy" ? 3 : profile.diff === "hard" ? 5 : 4;
     player.shield = !!(profile && profile.upgrades.shield > 0);
     p2Rival = null;
     if (profile && profile.twoP && rivals.length) {
@@ -1158,7 +1159,7 @@
     fx = Math.cos(player.ang); fy = Math.sin(player.ang); rx = -fy; ry = fx;
 
     /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
-    var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top + (profile ? profile.upgrades.motor * 3 : 0);
+    var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top + (profile ? profile.upgrades.motor * 3 : 0) + diffPlayerTop();
     if (player.boostT > 0) topSpeed = 180;
     if (player.starT > 0) {
       player.starT -= dt;
@@ -5066,7 +5067,7 @@
   function syncMenu() {
     document.getElementById("menuSub").textContent = menuTab === "cups"
       ? "3 copas · 4 pistas cada · pontos por posição · troféu no fim"
-      : "Escolha a pista e o corredor · " + totalRacers + " corredores na pista · 3 voltas";
+      : "Escolha a pista e o corredor · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
     document.getElementById("startBtn").textContent = menuTab === "cups"
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
       : "🏁 CORRER! (" + totalRacers + " corredores)";
@@ -5424,6 +5425,8 @@
     try { localStorage.setItem("corridaMalucaProfiles", JSON.stringify(profilesData)); } catch (e) {}
   }
   function diffTop() { return !profile ? 0 : profile.diff === "easy" ? -14 : profile.diff === "hard" ? 9 : 0; }
+  function diffPlayerTop() { return !profile ? 0 : profile.diff === "easy" ? -8 : profile.diff === "hard" ? 6 : 0; }
+  function diffLaps() { return !profile ? 4 : profile.diff === "easy" ? 3 : profile.diff === "hard" ? 5 : 4; }
   function diffRubber() { return !profile ? 1 : profile.diff === "easy" ? 0.35 : profile.diff === "hard" ? 1.5 : 1; }
   function diffItemMul() { return !profile ? 1 : profile.diff === "easy" ? 1.8 : profile.diff === "hard" ? 0.55 : 1; }
   function boostMul() { return 1 + (profile ? profile.upgrades.turbo * 0.15 : 0); }
@@ -5479,7 +5482,7 @@
     b.textContent = "👥 2 Jogadores: " + (profile.twoP ? "SIM (tela partida)" : "NÃO");
     b.classList.toggle("on", !!profile.twoP);
     var d = document.getElementById("diffBtn");
-    d.textContent = profile.diff === "easy" ? "🌱 Fácil" : profile.diff === "hard" ? "🔥 Difícil" : "🎚 Normal";
+    d.textContent = (profile.diff === "easy" ? "🌱 Fácil" : profile.diff === "hard" ? "🔥 Difícil" : "🎚 Normal") + " · " + diffLaps() + " voltas";
   }
   function openPanel(title, html) {
     panelOpen = true;
