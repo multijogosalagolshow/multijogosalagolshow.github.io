@@ -46,6 +46,10 @@
   .finish.show { display: flex; }
   .story { z-index: 6; background: linear-gradient(rgba(10,30,60,.88), rgba(8,10,24,.96)); cursor: pointer; }
   .storyEmoji { font-size: clamp(56px, 14vw, 104px); line-height: 1.15; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+  .storyImgs { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 92%; }
+  .storyImgs img { height: clamp(150px, 38vh, 300px); max-width: 92vw; object-fit: cover; border-radius: 16px; border: 3px solid #ffd93b; box-shadow: 0 10px 28px rgba(0,0,0,.55); animation: storyZoom 3.6s ease both; }
+  .storyImgs.multi img { height: clamp(110px, 30vh, 220px); max-width: 30vw; }
+  @keyframes storyZoom { from { transform: scale(.94); opacity: .4; } to { transform: scale(1.03); opacity: 1; } }
   .storyText { max-width: 560px; background: rgba(10,16,38,.92); border: 3px solid #ffd93b; border-radius: 16px;
     padding: 14px 18px; font-size: clamp(16px, 3vw, 22px) !important; line-height: 1.45; }
   .storyBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -406,7 +410,8 @@
       </div>
       <div class="finish story show" id="story">
         <h2 id="storyTitle">🏁 A Corrida Maluca</h2>
-        <div class="storyEmoji" id="storyEmoji">🏖️</div>
+        <div class="storyImgs" id="storyImgs"></div>
+        <div class="storyEmoji" id="storyEmoji" style="display:none">🏖️</div>
         <p class="storyText" id="storyText"></p>
         <div class="storyBtns">
           <button id="storyNext" type="button">Continuar ▶</button>
@@ -5681,15 +5686,15 @@
 
   /* ---------------- historinha: abertura e final ---------------- */
   var STORY_OPEN = [
-    ["🏖️", "Numa manhã de sol na Praia da Barra, o Guardião teve uma ideia maluca..."],
-    ["📣", "— Turma! Convoco todo mundo para a CORRIDA MALUCA da praia!"],
-    ["🏎️", "Kart, jet ski, trenó e até espaçonave: vale tudo, menos ficar para trás!"],
-    ["🏆", "Quem vencer as 3 copas ganha o Troféu Sandália de Ouro! Preparados?"]
+    ["🏖️", "Numa manhã de sol na Praia da Barra, o Guardião teve uma ideia maluca...", ["guardiao"]],
+    ["📣", "— Turma! Convoco todo mundo para a CORRIDA MALUCA da praia!", ["caranguejo", "tartaruga", "gaivota", "cachorrinho"]],
+    ["🏎️", "Kart, jet ski, trenó e até espaçonave: vale tudo, menos ficar para trás!", ["tubarao", "reigelo", "imperador"]],
+    ["🏆", "Quem vencer as 3 copas ganha o Troféu Sandália de Ouro! Preparados?", ["macaco", "ciclope", "reisol"]]
   ];
   var STORY_FINAL = [
-    ["🏆", "E o Troféu Sandália de Ouro vai para... você, campeão das 3 copas!"],
-    ["🎉", "O Guardião entrega o troféu no calçadão, com a turma toda comemorando!"],
-    ["🩴", "Campeão da Corrida Maluca! Agora é defender o título... ou correr de novo!"]
+    ["🏆", "E o Troféu Sandália de Ouro vai para... você, campeão das 3 copas!", ["guardiao"]],
+    ["🎉", "O Guardião entrega o troféu no calçadão, com a turma toda comemorando!", ["caranguejo", "tartaruga", "macaco", "cachorrinho"]],
+    ["🩴", "Campeão da Corrida Maluca! Agora é defender o título... ou correr de novo!", ["guardiao", "tubarao", "imperador"]]
   ];
   var storyOpen = false, storyScenes = [], storyIdx = 0, storyTimer = null;
   function showStory(scenes, title) {
@@ -5701,6 +5706,12 @@
   function storyRender() {
     var sc = storyScenes[storyIdx];
     document.getElementById("storyEmoji").textContent = sc[0];
+    var imgs = sc[2] || [], box = document.getElementById("storyImgs");
+    box.className = "storyImgs" + (imgs.length > 1 ? " multi" : "");
+    box.innerHTML = imgs.map(function (id) {
+      return "<img alt='' src='" + ILUSTRACOES[id] + "' />";
+    }).join("");
+    document.getElementById("storyEmoji").style.display = imgs.length ? "none" : "block";
     document.getElementById("storyText").textContent = sc[1];
     document.getElementById("storyNext").textContent =
       storyIdx >= storyScenes.length - 1 ? "🏁 Vamos correr!" : "Continuar ▶";
