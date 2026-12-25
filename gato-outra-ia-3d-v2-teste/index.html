@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mingau 3D — Orla, Telhados e Rua (Modelos Detalhados)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-user-select:none;user-select:none}
+body{overflow:hidden;background:#0f172a;font-family:system-ui,-apple-system,sans-serif}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;pointer-events:none;z-index:10}
+.pill{background:rgba(15,23,42,.74);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.22);border-radius:999px;padding:8px 16px;color:#fff;font-weight:800;font-size:14px;display:flex;gap:14px;align-items:center}
+.pad{position:fixed;bottom:16px;display:flex;gap:10px;z-index:15}
+.pad button{width:58px;height:58px;border-radius:50%;border:2px solid rgba(255,255,255,.7);background:rgba(15,23,42,.6);color:#fff;font-weight:900;font-size:12px;touch-action:none;cursor:pointer}
+.pad button:active{background:rgba(251,191,36,.5);transform:scale(.94)}
+#pl{left:14px}#pr{right:14px}
+#story{position:fixed;inset:0;background:rgba(10,12,28,.75);display:flex;align-items:flex-end;justify-content:center;padding:24px;z-index:25}
+.box{max-width:760px;width:100%;background:rgba(15,23,42,.94);border:3px solid #2dd4bf;border-radius:20px;padding:20px;color:#fff}
+.who{color:#5eead4;font-weight:900;font-size:16px;margin-bottom:8px}
+.txt{font-size:19px;line-height:1.4;margin-bottom:14px}
+.btns{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+.btn{background:#fbbf24;color:#0f172a;border:none;padding:10px 20px;border-radius:999px;font-weight:900;cursor:pointer}
+#bossBar{position:fixed;top:62px;left:50%;transform:translateX(-50%);width:min(360px,80vw);background:rgba(15,23,42,.82);padding:6px 10px;border-radius:999px;border:2px solid #ef4444;display:none;z-index:10;text-align:center;color:#fff;font-size:12px;font-weight:900}
+#bossFill{height:10px;background:#ef4444;border-radius:999px;width:100%;margin-top:4px;transition:width .15s}
+#toast{position:fixed;top:110px;left:50%;transform:translateX(-50%);background:#f59e0b;color:#fff;padding:8px 18px;border-radius:999px;font-weight:900;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+#end{position:fixed;inset:0;background:rgba(10,12,28,.84);display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;z-index:30;text-align:center;padding:20px}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div class="pill">
+    <span id="hpEl">❤️❤️❤️❤️❤️</span>
+    <span id="fishEl">🐟 0</span>
+    <span id="scoreEl">⭐ 0</span>
+  </div>
+  <div class="pill" id="zoneEl">🌅 Orla</div>
+</div>
+
+<div id="bossBar">🦅 URUBUZÃO DO TELHADO<div id="bossFill"></div></div>
+<div id="toast"></div>
+
+<div id="story">
+  <div class="box">
+    <div class="who" id="sWho">NARRADOR</div>
+    <div class="txt" id="sTxt">Fim de tarde na orla. O cheiro de peixe frito vem das barracas e das lixeiras... Mingau está com fome!</div>
+    <div class="btns">
+      <span style="font-size:13px;opacity:.8">WASD/Setas: Mover • Espaço: Pulo Duplo • H: Arranhar • J: Peixe • E: Fuçar Lixo</span>
+      <div>
+        <button class="btn" style="background:#334155;color:#fff;margin-right:8px" id="skipBtn">Pular</button>
+        <button class="btn" id="nextBtn">Avançar ➔</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="end">
+  <h1 id="endTitle" style="font-size:42px;color:#fde047;margin-bottom:12px">🐱 MINGAU VENCEU!</h1>
+  <p id="endStats" style="font-size:20px;margin-bottom:20px"></p>
+  <button class="btn" onclick="location.reload()">Jogar Novamente</button>
+</div>
+
+<div class="pad" id="pl">
+  <button data-k="left">←</button>
+  <button data-k="right">→</button>
+  <button data-k="up">↑</button>
+  <button data-k="down">↓</button>
+</div>
+<div class="pad" id="pr">
+  <button data-k="trash">LIXO</button>
+  <button data-k="bomb">PEIXE</button>
+  <button data-k="atk">ARRANHA</button>
+  <button data-k="jump">PULAR</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// Áudio Web Audio API
+let actx=null;
+function snd(type){
+  if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)();
+  const n=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.connect(g);g.connect(actx.destination);
+  if(type==='jump'){o.frequency.setValueAtTime(280,n);o.frequency.exponentialRampToValueAtTime(600,n+.15);g.gain.setValueAtTime(.12,n);g.gain.exponentialRampToValueAtTime(.001,n+.15);o.start(n);o.stop(n+.15);}
+  else if(type==='atk'){o.type='triangle';o.frequency.setValueAtTime(420,n);o.frequency.exponentialRampToValueAtTime(140,n+.12);g.gain.setValueAtTime(.14,n);g.gain.exponentialRampToValueAtTime(.001,n+.12);o.start(n);o.stop(n+.12);}
+  else if(type==='loot'){o.frequency.setValueAtTime(523,n);o.frequency.setValueAtTime(784,n+.08);g.gain.setValueAtTime(.14,n);g.gain.exponentialRampToValueAtTime(.001,n+.28);o.start(n);o.stop(n+.28);}
+  else if(type==='hit'){o.type='sawtooth';o.frequency.setValueAtTime(160,n);o.frequency.exponentialRampToValueAtTime(55,n+.22);g.gain.setValueAtTime(.14,n);g.gain.exponentialRampToValueAtTime(.001,n+.22);o.start(n);o.stop(n+.22);}
+}
+
+// História
+const lines=[
+  {w:'NARRADOR',t:'Fim de tarde na orla. O cheiro de peixe frito vem das barracas e das lixeiras... Mingau está com fome!'},
+  {w:'MINGAU',t:'Miau! Hoje atravesso a orla, os telhados, a rua e o mato. Vou fuçar cada lixeira e derrotar o Urubuzão!'}
+];
+let sIdx=0,playing=false;
+const storyEl=document.getElementById('story');
+document.getElementById('nextBtn').onclick=()=>{
+  sIdx++;
+  if(sIdx>=lines.length){storyEl.style.display='none';playing=true;}
+  else{document.getElementById('sWho').textContent=lines[sIdx].w;document.getElementById('sTxt').textContent=lines[sIdx].t;}
+};
+document.getElementById('skipBtn').onclick=()=>{storyEl.style.display='none';playing=true;};
+
+// Cena 3D
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0xf97316);
+scene.fog=new THREE.FogExp2(0xfdba74,0.011);
+
+const camera=new THREE.PerspectiveCamera(48,innerWidth/innerHeight,0.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+const hemi=new THREE.HemisphereLight(0xfff7ed,0x334155,0.95);
+scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfef08a,2.1);
+sun.position.set(25,45,25);
+sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;
+scene.add(sun);scene.add(sun.target);
+
+const M=(c,r=0.7)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const box=(w,h,d,c,x,y,z,sh=true)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=sh;m.receiveShadow=true;scene.add(m);return m;};
+
+// Chão: Orla + Calçada + Rua + Mato
+box(320,1,12,0xd97706,150,-0.5,-2,false);
+box(320,1,10,0x334155,150,-0.5,8,false);
+for(let x=0;x<300;x+=6) box(3,0.05,0.3,0xfacc15,x,0.02,8,false);
+
+// Mar da Orla
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(115,40),new THREE.MeshStandardMaterial({color:0x0284c7,roughness:0.2}));
+sea.rotation.x=-Math.PI/2;sea.position.set(45,-0.2,-24);scene.add(sea);
+
+// Coqueiros na Orla
+for(let i=0;i<7;i++){
+  const px=8+i*13;
+  box(0.45,5.5,0.45,0x78350f,px,2.75,-6.5);
+  for(let a=0;a<5;a++){
+    const leaf=box(2.6,0.18,0.6,0x16a34a,px,5.6,-6.5);
+    leaf.rotation.y=a*1.25;leaf.rotation.z=0.35;
+  }
+}
+
+// Prédios, Telhados, Toldos e Lixeiras
+const plats=[];
+const bins=[];
+let bx=96;
+for(let i=0;i<7;i++){
+  const bw=12,bh=5.5+(i%3)*2,bd=6.5,bz=-4.5;
+  box(bw,bh,bd,[0xfed7aa,0xe2e8f0,0xfecdd3][i%3],bx+bw/2,bh/2,bz);
+  box(bw+0.6,0.5,bd+0.6,[0xdc2626,0x2563eb,0xd97706][i%3],bx+bw/2,bh+0.25,bz);
+  plats.push({x1:bx-0.3,x2:bx+bw+0.3,z1:bz-bd/2-0.3,z2:bz+bd/2+0.3,y:bh+0.5});
+
+  const ay=bh*0.52;
+  box(3.2,0.3,2.0,0xef4444,bx+2.2,ay,bz+bd/2+0.8);
+  plats.push({x1:bx+0.6,x2:bx+3.8,z1:bz+bd/2-0.2,z2:bz+bd/2+1.8,y:ay+0.15});
+
+  const lx=bx+bw+2.2,lz=0.6;
+  const binG=new THREE.Group();binG.position.set(lx,0,lz);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.5,1.4,14),M(0x94a3b8,0.4));
+  body.position.y=0.7;body.castShadow=true;binG.add(body);
+  const lid=new THREE.Mesh(new THREE.CylinderGeometry(0.65,0.65,0.14,14),M(0xe2e8f0,0.3));
+  lid.position.y=1.45;binG.add(lid);
+  scene.add(binG);
+  bins.push({g:binG,lid,x:lx,z:lz,done:false});
+
+  bx+=bw+4.5;
+}
+
+// Árvores e Mato
+const grass=[];
+for(let i=0;i<140;i++){
+  const gx=4+i*2.1,gz=2.2+(i%3)*0.3;
+  const g=box(0.18,0.55+(i%3)*0.2,0.18,0x22c55e,gx,0.28,gz,false);
+  grass.push({m:g,p:i});
+}
+for(let i=0;i<8;i++){
+  const tx=214+i*10;
+  box(0.7,4.5,0.7,0x713f12,tx,2.25,-5.5);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(2.6,12,12),M(0x15803d));
+  crown.position.set(tx,5.5,-5.5);crown.castShadow=true;scene.add(crown);
+  plats.push({x1:tx-2.2,x2:tx+2.2,z1:-7.7,z2:-3.3,y:7.6});
+}
+
+// Carros na rua
+const cars=[];
+for(let i=0;i<8;i++){
+  const dir=i%2===0?1:-1;
+  const cg=new THREE.Group();
+  const cMesh=new THREE.Mesh(new THREE.BoxGeometry(3.4,0.8,1.7),M([0xef4444,0x3b82f6,0x10b981,0xf59e0b][i%4],0.3));
+  cMesh.position.y=0.6;cMesh.castShadow=true;cg.add(cMesh);
+  const cab=new THREE.Mesh(new THREE.BoxGeometry(1.8,0.65,1.5),M(0xe0f2fe,0.2));
+  cab.position.set(-0.2,1.25,0);cg.add(cab);
+  cg.position.set(20+i*35,0,dir===1?10.2:5.8);
+  if(dir===-1)cg.rotation.y=Math.PI;
+  scene.add(cg);
+  cars.push({g:cg,dir,spd:(0.15+(i%3)*0.04)*dir});
+}
+
+// ==========================================
+// GATO MINGAU 3D ARTICULADO
+// ==========================================
+const cat=new THREE.Group();
+const catBody=new THREE.Mesh(new THREE.CapsuleGeometry(0.35,0.75,8,12),M(0xf97316));
+catBody.rotation.z=Math.PI/2;catBody.position.y=0.65;catBody.castShadow=true;cat.add(catBody);
+const head=new THREE.Mesh(new THREE.SphereGeometry(0.36,14,14),M(0xf97316));
+head.position.set(0.6,1.0,0);head.castShadow=true;cat.add(head);
+[-0.18,0.18].forEach(ez=>{
+  const ear=new THREE.Mesh(new THREE.ConeGeometry(0.13,0.32,4),M(0xf97316));
+  ear.position.set(0.58,1.36,ez);cat.add(ear);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,8),M(0x22c55e,0.2));
+  eye.position.set(0.9,1.06,ez*0.85);cat.add(eye);
+});
+const catLegs=[];
+[[0.35,0.22],[0.35,-0.22],[-0.35,0.22],[-0.35,-0.22]].forEach(([lx,lz])=>{
+  const lp=new THREE.Group();lp.position.set(lx,0.48,lz);
+  const lm=new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.07,0.42,8),M(0xf97316));
+  lm.position.y=-0.2;lm.castShadow=true;lp.add(lm);
+  const pw=new THREE.Mesh(new THREE.SphereGeometry(0.09,8,8),M(0xfff7ed));
+  pw.position.y=-0.42;lp.add(pw);
+  cat.add(lp);catLegs.push(lp);
+});
+const tailPivot=new THREE.Group();tailPivot.position.set(-0.55,0.8,0);cat.add(tailPivot);
+const tail=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.08,0.7,8),M(0xf97316));
+tail.position.set(-0.22,0.24,0);tail.rotation.z=0.7;tailPivot.add(tail);
+const clawArc=new THREE.Mesh(new THREE.TorusGeometry(0.65,0.06,6,14,Math.PI),new THREE.MeshBasicMaterial({color:0xffffff}));
+clawArc.position.set(1.1,0.8,0);clawArc.rotation.y=Math.PI/2;clawArc.visible=false;cat.add(clawArc);
+cat.position.set(6,0.1,0);
+scene.add(cat);
+
+// ==========================================
+// CONSTRUTORES DE MODELOS 3D DETALHADOS PARA INIMIGOS
+// ==========================================
+const fishes=[],enemies=[],bombs=[],particles=[];
+for(let i=0;i<18;i++){
+  const fm=new THREE.Mesh(new THREE.OctahedronGeometry(0.32,0),M(0x38bdf8,0.2));
+  fm.scale.set(1.5,0.8,0.5);
+  fm.position.set(14+i*15,1.2+(i%3)*2.2,(i%3-1)*1.5);
+  scene.add(fm);
+  fishes.push({m:fm,got:false,p:i});
+}
+
+function createPigeonModel(){
+  const g=new THREE.Group();
+  const parts={};
+  // Corpo cinza azulado oval
+  const torso=new THREE.Mesh(new THREE.SphereGeometry(0.38,14,12),M(0x94a3b8));
+  torso.scale.set(1.3,0.9,0.88);torso.position.y=0.42;torso.castShadow=true;g.add(torso);
+  // Cauda escura
+  const tailM=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.07,0.34),M(0x475569));
+  tailM.position.set(-0.52,0.44,0);tailM.rotation.z=0.25;g.add(tailM);
+  // Cabeça e pescoço iridescente
+  const headP=new THREE.Group();headP.position.set(0.36,0.68,0);g.add(headP);parts.head=headP;
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.2,0.22,12),M(0x14b8a6,0.35));
+  neck.position.y=-0.05;headP.add(neck);
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(0.2,12,12),M(0x64748b));
+  hd.position.y=0.1;hd.castShadow=true;headP.add(hd);
+  // Bico laranja
+  const beak=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.2,8),M(0xf59e0b,0.4));
+  beak.rotation.z=-Math.PI/2;beak.position.set(0.25,0.08,0);headP.add(beak);
+  // Olhos
+  [-0.14,0.14].forEach(ez=>{
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.04,8,8),M(0xfef08a,0.2));
+    eye.position.set(0.12,0.14,ez);headP.add(eye);
+    const pup=new THREE.Mesh(new THREE.SphereGeometry(0.02,6,6),M(0x0f172a));
+    pup.position.set(0.15,0.14,ez*1.05);headP.add(pup);
+  });
+  // Asas dobradas laterais
+  parts.lw=new THREE.Group();parts.lw.position.set(0,0.48,0.32);g.add(parts.lw);
+  const lwM=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.24,0.08),M(0x64748b));
+  lwM.position.set(-0.1,0,0);parts.lw.add(lwM);
+  parts.rw=new THREE.Group();parts.rw.position.set(0,0.48,-0.32);g.add(parts.rw);
+  const rwM=new THREE.Mesh(new THREE.BoxGeometry(0.58,0.24,0.08),M(0x64748b));
+  rwM.position.set(-0.1,0,0);parts.rw.add(rwM);
+  // Perninhas rosas articuladas
+  parts.lLeg=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.28,6),M(0xf43f5e));
+  parts.lLeg.position.set(0.05,0.14,0.12);g.add(parts.lLeg);
+  parts.rLeg=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.28,6),M(0xf43f5e));
+  parts.rLeg.position.set(-0.05,0.14,-0.12);g.add(parts.rLeg);
+  return {g,parts};
+}
+
+function createRatModel(){
+  const g=new THREE.Group();
+  const parts={};
+  // Corpo alongado cinza
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.28,0.62,8,12),M(0x6b7280));
+  torso.rotation.z=Math.PI/2;torso.position.y=0.32;torso.castShadow=true;g.add(torso);
+  // Focinho cônico
+  const snout=new THREE.Mesh(new THREE.ConeGeometry(0.26,0.48,12),M(0x9ca3af));
+  snout.rotation.z=-Math.PI/2;snout.position.set(0.54,0.32,0);snout.castShadow=true;g.add(snout);
+  // Nariz rosa
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(0.065,8,8),M(0xfb7185,0.4));
+  nose.position.set(0.78,0.32,0);g.add(nose);
+  // Orelhas redondas rosas por dentro
+  [-0.2,0.2].forEach(ez=>{
+    const ear=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,0.05,12),M(0x9ca3af));
+    ear.rotation.z=Math.PI/2;ear.rotation.y=ez*0.5;ear.position.set(0.28,0.56,ez);g.add(ear);
+    const inEar=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.06,12),M(0xfda4af));
+    inEar.rotation.z=Math.PI/2;inEar.rotation.y=ez*0.5;inEar.position.set(0.29,0.56,ez);g.add(inEar);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.045,8,8),M(0x090d16,0.1));
+    eye.position.set(0.5,0.4,ez*0.85);g.add(eye);
+  });
+  // Bigodes finos
+  [-0.14,0.14].forEach(wz=>{
+    const w=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.015,0.36),M(0xf8fafc));
+    w.position.set(0.66,0.3,wz*1.5);w.rotation.y=wz*0.6;g.add(w);
+  });
+  // Rabo longo rosa articulado em segmentos
+  parts.tail1=new THREE.Group();parts.tail1.position.set(-0.45,0.3,0);g.add(parts.tail1);
+  const t1=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.05,0.5,8),M(0xf472b6));
+  t1.rotation.z=Math.PI/2.2;t1.position.set(-0.24,0.04,0);parts.tail1.add(t1);
+  parts.tail2=new THREE.Group();parts.tail2.position.set(-0.48,0.08,0);parts.tail1.add(parts.tail2);
+  const t2=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.035,0.52,8),M(0xf472b6));
+  t2.rotation.z=Math.PI/2.6;t2.position.set(-0.24,0.1,0);parts.tail2.add(t2);
+  // Patinhas
+  parts.legs=[];
+  [[0.25,0.18],[0.25,-0.18],[-0.25,0.18],[-0.25,-0.18]].forEach(([lx,lz])=>{
+    const lm=new THREE.Mesh(new THREE.SphereGeometry(0.075,8,8),M(0xfda4af));
+    lm.position.set(lx,0.08,lz);g.add(lm);parts.legs.push(lm);
+  });
+  return {g,parts};
+}
+
+function createVultureModel(isBoss){
+  const g=new THREE.Group();
+  const s=isBoss?1.65:1.0;
+  g.scale.setScalar(s);
+  const parts={};
+  const bodyCol=isBoss?0x3b0764:0x27272a;
+  const wingCol=isBoss?0x581c87:0x18181b;
+  const neckCol=isBoss?0xf43f5e:0xfb7185;
+
+  // Corpo robusto escuro
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(0.42,0.85,8,14),M(bodyCol));
+  torso.rotation.z=Math.PI/2.3;torso.castShadow=true;g.add(torso);
+
+  // Colar de penas brancas fofas no pescoço
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.13,8,14),M(0xf8fafc));
+  collar.rotation.y=Math.PI/2.3;collar.position.set(0.42,0.22,0);g.add(collar);
+
+  // Pescoço pelado e cabeça
+  const headG=new THREE.Group();headG.position.set(0.55,0.3,0);g.add(headG);parts.head=headG;
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,0.35,10),M(neckCol,0.5));
+  neck.rotation.z=-0.5;neck.position.set(0.1,0.1,0);headG.add(neck);
+  const skull=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12),M(neckCol,0.5));
+  skull.position.set(0.26,0.24,0);skull.castShadow=true;headG.add(skull);
+
+  // Coroa dourada exclusiva do Chefão Urubuzão
+  if(isBoss){
+    const crown=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.12,0.16,6),M(0xfacc15,0.2));
+    crown.position.set(0.24,0.48,0);headG.add(crown);
+  }
+
+  // Bico grande e curvado de rapina
+  const beakUpper=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.38,8),M(0xf59e0b,0.3));
+  beakUpper.rotation.z=-Math.PI/1.85;beakUpper.position.set(0.52,0.2,0);headG.add(beakUpper);
+  const beakHook=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.16,6),M(0xd97706,0.3));
+  beakHook.rotation.z=Math.PI;beakHook.position.set(0.68,0.13,0);headG.add(beakHook);
+
+  // Olhos bravos
+  [-0.14,0.14].forEach(ez=>{
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),M(0xfef08a,0.1));
+    eye.position.set(0.36,0.28,ez);headG.add(eye);
+    const pup=new THREE.Mesh(new THREE.SphereGeometry(0.028,6,6),M(0x000000));
+    pup.position.set(0.4,0.28,ez*1.05);headG.add(pup);
+  });
+
+  // Cauda em leque
+  const tailFan=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.08,0.65),M(wingCol));
+  tailFan.position.set(-0.75,-0.15,0);tailFan.rotation.z=-0.2;g.add(tailFan);
+
+  // Asas articuladas com pivô na raiz + ponta secundária
+  function makeWing(side){
+    const root=new THREE.Group();
+    root.position.set(0.1,0.15,side*0.35);
+    const inner=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.09,0.95),M(wingCol));
+    inner.position.set(-0.05,0,side*0.48);inner.castShadow=true;root.add(inner);
+    const tip=new THREE.Group();tip.position.set(-0.05,0,side*0.95);root.add(tip);
+    const outer=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.07,0.85),M(bodyCol));
+    outer.position.set(-0.06,0,side*0.42);outer.castShadow=true;tip.add(outer);
+    // Penas da ponta
+    for(let f=0;f<4;f++){
+      const feather=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.05,0.35),M(0x09090b));
+      feather.position.set(-0.22+f*0.12,0,side*0.92);tip.add(feather);
+    }
+    g.add(root);
+    return {root,tip};
+  }
+  parts.leftWing=makeWing(1);
+  parts.rightWing=makeWing(-1);
+
+  // Garras amarelas penduradas
+  [-0.18,0.18].forEach(lz=>{
+    const claw=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.24,5),M(0xfacc15));
+    claw.rotation.x=Math.PI;claw.position.set(-0.1,-0.45,lz);g.add(claw);
+  });
+
+  return {g,parts};
+}
+
+function addEnemy(type,x,y,z,hp){
+  let built;
+  if(type==='pombo') built=createPigeonModel();
+  else if(type==='rato') built=createRatModel();
+  else built=createVultureModel(type==='boss');
+
+  built.g.position.set(x,y,z);
+  scene.add(built.g);
+  enemies.push({
+    g:built.g,parts:built.parts,type,hp,maxHp:hp,
+    dir:-1,baseY:y,p:Math.random()*6,
+    state:'fly',tm:1.5,vx:0,vy:0,hitFlash:0
+  });
+}
+
+addEnemy('pombo',28,0.05,0,1);
+addEnemy('rato',55,0.05,0.5,1);
+addEnemy('pombo',82,0.05,-1,1);
+addEnemy('urubu',120,4.2,-3,2);
+addEnemy('rato',155,0.05,1,1);
+addEnemy('urubu',185,4.5,-3,2);
+addEnemy('pombo',230,0.05,0,1);
+addEnemy('urubu',260,4.2,-2,2);
+addEnemy('boss',288,4.0,-1,8);
+
+// Partículas 3D
+function spawnBoom(x,y,z,col,cnt=12){
+  const mat=new THREE.MeshBasicMaterial({color:col});
+  const geo=new THREE.SphereGeometry(0.12,6,6);
+  for(let i=0;i<cnt;i++){
+    const m=new THREE.Mesh(geo,mat);
+    m.position.set(x,y,z);scene.add(m);
+    particles.push({m,vx:(Math.random()-0.5)*0.3,vy:0.1+Math.random()*0.25,vz:(Math.random()-0.5)*0.3,life:28});
+  }
+}
+
+// Estado & Controles
+let hp=5,score=0,fishCnt=0,vy=0,grounded=true,jumps=2,face=1,atkT=0,invT=0,ended=false,runPh=0;
+const keys={};
+const toastEl=document.getElementById('toast');
+function toast(msg){toastEl.textContent=msg;toastEl.style.opacity='1';clearTimeout(toastEl._t);toastEl._t=setTimeout(()=>toastEl.style.opacity='0',1500);}
+function updHud(){
+  document.getElementById('hpEl').textContent='❤️'.repeat(Math.max(0,hp))||'💔';
+  document.getElementById('fishEl').textContent='🐟 '+fishCnt;
+  document.getElementById('scoreEl').textContent='⭐ '+score;
+}
+
+function jump(){
+  if(!playing||ended)return;
+  if(jumps>0){
+    vy=jumps===2?0.33:0.29;grounded=false;jumps--;snd('jump');
+    spawnBoom(cat.position.x,cat.position.y+0.1,cat.position.z,0xffffff,6);
+  }
+}
+function attack(){
+  if(!playing||ended||atkT>0)return;
+  atkT=14;clawArc.visible=true;snd('atk');
+  enemies.forEach(e=>{
+    if(e.hp>0 && Math.abs((cat.position.x+face*1.3)-e.g.position.x)<2.3 && Math.abs(cat.position.y-e.g.position.y)<2.2 && Math.abs(cat.position.z-e.g.position.z)<2.3){
+      hitEnemy(e,1);
+    }
+  });
+}
+function throwFish(){
+  if(!playing||ended)return;
+  const bm=new THREE.Mesh(new THREE.OctahedronGeometry(0.32,0),M(0x38bdf8,0.2));
+  bm.scale.set(1.5,0.8,0.5);
+  bm.position.set(cat.position.x+face*0.9,cat.position.y+0.8,cat.position.z);
+  scene.add(bm);
+  bombs.push({m:bm,vx:face*0.38,vy:0.22});
+  snd('atk');
+}
+function rummage(){
+  if(!playing||ended)return;
+  for(const b of bins){
+    if(!b.done && Math.hypot(cat.position.x-b.x,cat.position.z-b.z)<2.3 && cat.position.y<1.5){
+      b.done=true;b.lid.position.y=1.9;b.lid.rotation.z=-0.5;
+      score+=150;fishCnt++;updHud();snd('loot');
+      spawnBoom(b.x,1.6,b.z,0xfbbf24,14);
+      toast('🐟 Achou Peixe no Lixo! +150');
+      return;
+    }
+  }
+  toast('Miau! 🐾');
+}
+function hitEnemy(e,dmg){
+  e.hp-=dmg;e.hitFlash=10;snd('hit');
+  spawnBoom(e.g.position.x,e.g.position.y+0.5,e.g.position.z,0xfde047,12);
+  if(e.hp<=0){
+    e.g.visible=false;score+=e.type==='boss'?1000:150;updHud();
+    spawnBoom(e.g.position.x,e.g.position.y+0.5,e.g.position.z,0xffffff,20);
+    if(e.type==='boss'){
+      ended=true;
+      document.getElementById('endTitle').textContent='🐱 URUBUZÃO DERROTADO!';
+      document.getElementById('endStats').textContent=`Peixes: ${fishCnt} • Pontos: ${score}`;
+      document.getElementById('end').style.display='flex';
+    }else toast('+150!');
+  }else toast('AI!');
+}
+
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(!keys[k]){
+    if(k===' ')jump();
+    if(k==='h'||k==='z')attack();
+    if(k==='j'||k==='x')throwFish();
+    if(k==='e')rummage();
+  }
+  keys[k]=true;
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+document.querySelectorAll('.pad button').forEach(b=>{
+  const k=b.dataset.k;
+  b.addEventListener('pointerdown',e=>{
+    e.preventDefault();keys[k]=true;
+    if(k==='jump')jump();if(k==='atk')attack();if(k==='bomb')throwFish();if(k==='trash')rummage();
+  });
+  b.addEventListener('pointerup',()=>keys[k]=false);
+  b.addEventListener('pointerleave',()=>keys[k]=false);
+});
+
+// Loop Principal
+let t=0;
+function loop(){
+  requestAnimationFrame(loop);
+  t+=0.05;
+
+  if(playing && !ended){
+    let mx=0,mz=0;
+    if(keys['arrowright']||keys['d']||keys['right'])mx+=1;
+    if(keys['arrowleft']||keys['a']||keys['left'])mx-=1;
+    if(keys['arrowdown']||keys['s']||keys['down'])mz+=1;
+    if(keys['arrowup']||keys['w']||keys['up'])mz-=1;
+
+    if(mx!==0)face=mx;
+    cat.position.x=Math.max(1,Math.min(295,cat.position.x+mx*0.18));
+    cat.position.z=Math.max(-7.2,Math.min(11.5,cat.position.z+mz*0.15));
+    cat.rotation.y=face===1?0:Math.PI;
+
+    // Animação das patas e cauda do gato
+    if(mx!==0||mz!==0){
+      runPh+=0.38;
+      const sw=Math.sin(runPh)*0.65;
+      catLegs[0].rotation.z=sw;catLegs[1].rotation.z=-sw;
+      catLegs[2].rotation.z=-sw;catLegs[3].rotation.z=sw;
+    }else{
+      catLegs.forEach(l=>l.rotation.z=0);
+    }
+    tailPivot.rotation.y=Math.sin(t*2.2)*0.35;
+
+    const prevY=cat.position.y;
+    vy-=0.016;cat.position.y+=vy;grounded=false;
+    if(cat.position.y<=0.05){cat.position.y=0.05;vy=0;grounded=true;jumps=2;}
+    if(vy<=0){
+      for(const p of plats){
+        if(cat.position.x>=p.x1&&cat.position.x<=p.x2&&cat.position.z>=p.z1&&cat.position.z<=p.z2&&prevY>=p.y-0.2&&cat.position.y<=p.y){
+          cat.position.y=p.y;vy=0;grounded=true;jumps=2;break;
+        }
+      }
+    }
+
+    if(atkT>0){atkT--;if(atkT===0)clawArc.visible=false;}
+    if(invT>0){invT--;cat.visible=Math.floor(invT/3)%2===0;}else cat.visible=true;
+
+    // Zona e Iluminação dinâmica
+    const cx=cat.position.x;
+    const zEl=document.getElementById('zoneEl');
+    if(cx<95){zEl.textContent='🌅 Orla';scene.background.setHex(0xf97316);scene.fog.color.setHex(0xfdba74);}
+    else if(cx<210){zEl.textContent='🏠 Telhados & Rua';scene.background.setHex(0x38bdf8);scene.fog.color.setHex(0xbae6fd);}
+    else{zEl.textContent='🌳 Mato';scene.background.setHex(0x166534);scene.fog.color.setHex(0x4ade80);}
+
+    // Peixes
+    fishes.forEach(f=>{
+      if(f.got)return;
+      f.m.rotation.y=t+f.p;
+      if(Math.hypot(cat.position.x-f.m.position.x,cat.position.z-f.m.position.z)<1.3 && Math.abs(cat.position.y+0.6-f.m.position.y)<1.4){
+        f.got=true;f.m.visible=false;fishCnt++;score+=50;updHud();snd('loot');toast('🐟 +50');
+      }
+    });
+
+    // Bombas de Peixe
+    for(let i=bombs.length-1;i>=0;i--){
+      const b=bombs[i];
+      b.vy-=0.015;b.m.position.x+=b.vx;b.m.position.y+=b.vy;b.m.rotation.z+=0.2;
+      let hit=b.m.position.y<=0;
+      enemies.forEach(e=>{
+        if(e.hp>0 && Math.hypot(b.m.position.x-e.g.position.x,b.m.position.z-e.g.position.z)<1.7 && Math.abs(b.m.position.y-e.g.position.y)<1.7){
+          hitEnemy(e,1);hit=true;
+        }
+      });
+      if(hit){spawnBoom(b.m.position.x,b.m.position.y,b.m.position.z,0x38bdf8,10);scene.remove(b.m);bombs.splice(i,1);}
+    }
+
+    // Inimigos 3D Detalhados + Animações
+    enemies.forEach(e=>{
+      if(e.hp<=0)return;
+      e.p+=0.08;
+      if(e.hitFlash>0){e.hitFlash--;e.g.visible=Math.floor(e.hitFlash/2)%2===0;}else e.g.visible=true;
+
+      if(e.type==='pombo'){
+        e.g.position.x+=e.dir*0.045;
+        if(Math.random()<0.01)e.dir*=-1;
+        e.g.rotation.y=e.dir===1?0:Math.PI;
+        // Animação de ciscar com a cabeça e passos
+        const peck=Math.max(0,Math.sin(e.p*1.4))*0.55;
+        e.parts.head.rotation.z=-peck;
+        e.parts.lLeg.rotation.z=Math.sin(e.p*3)*0.4;
+        e.parts.rLeg.rotation.z=-Math.sin(e.p*3)*0.4;
+      }else if(e.type==='rato'){
+        const dx=cat.position.x-e.g.position.x;
+        const dist=Math.abs(dx);
+        if(dist<12) e.dir=Math.sign(dx)||1;
+        else if(Math.random()<0.01) e.dir*=-1;
+        e.g.position.x+=e.dir*(dist<12?0.095:0.05);
+        e.g.rotation.y=e.dir===1?0:Math.PI;
+        // Rabo balançando em onda e patinhas rápidas
+        e.parts.tail1.rotation.y=Math.sin(e.p*2.2)*0.4;
+        e.parts.tail2.rotation.y=Math.cos(e.p*2.2)*0.5;
+        e.parts.legs.forEach((l,idx)=>l.position.y=0.08+Math.abs(Math.sin(e.p*4+idx))*0.06);
+      }else{
+        // Urubu e Chefão Urubuzão com IA de voo, rasante e batida de asas articulada
+        const isBoss=e.type==='boss';
+        const dx=cat.position.x-e.g.position.x;
+        const dz=cat.position.z-e.g.position.z;
+        const dist=Math.hypot(dx,dz);
+        e.tm-=0.016;
+
+        let flapSpeed=2.2;
+        if(e.state==='fly'){
+          e.g.position.x+=e.dir*(isBoss?0.11:0.075);
+          e.g.position.y=e.baseY+Math.sin(e.p*0.8)*0.85;
+          e.g.rotation.z=0;
+          if(Math.abs(dx)>15)e.dir=Math.sign(dx)||1;
+          if(dist<13 && e.tm<=0){e.state='warn';e.tm=0.55;}
+        }else if(e.state==='warn'){
+          e.dir=Math.sign(dx)||1;
+          e.g.position.y+=0.03;
+          flapSpeed=5.0; // Bate asas rápido antes de mergulhar
+          if(e.tm<=0){
+            e.state='dive';
+            e.vx=e.dir*(isBoss?0.26:0.21);
+            e.vy=-0.18;
+          }
+        }else if(e.state==='dive'){
+          e.g.position.x+=e.vx;
+          e.g.position.y+=e.vy;
+          e.g.position.z+=(dz)*0.03;
+          e.g.rotation.z=-0.45; // Inclina o corpo no rasante
+          flapSpeed=0.5; // Asas abertas planando no mergulho
+          if(e.g.position.y<=0.8){
+            e.g.position.y=0.8;
+            e.state='stun';
+            e.tm=isBoss?1.3:1.6;
+            e.g.rotation.z=0;
+            spawnBoom(e.g.position.x,0.3,e.g.position.z,0xd6c7a8,10);
+          }
+        }else if(e.state==='stun'){
+          e.parts.head.rotation.y=Math.sin(e.p*4)*0.5;
+          flapSpeed=0.2;
+          if(e.tm<=0){e.state='fly';e.tm=isBoss?1.6:2.2;e.parts.head.rotation.y=0;}
+        }
+
+        e.g.rotation.y=e.dir===1?0:Math.PI;
+
+        // Articulação real das asas (raiz + ponta secundária)
+        const flap=Math.sin(e.p*flapSpeed)*0.65;
+        const tipFlap=Math.sin(e.p*flapSpeed-0.5)*0.45;
+        e.parts.leftWing.root.rotation.x=flap;
+        e.parts.leftWing.tip.rotation.x=tipFlap;
+        e.parts.rightWing.root.rotation.x=-flap;
+        e.parts.rightWing.tip.rotation.x=-tipFlap;
+
+        if(isBoss){
+          const bb=document.getElementById('bossBar');
+          bb.style.display=Math.abs(cat.position.x-e.g.position.x)<28?'block':'none';
+          document.getElementById('bossFill').style.width=(e.hp/e.maxHp*100)+'%';
+        }
+      }
+
+      if(invT===0 && Math.hypot(cat.position.x-e.g.position.x,cat.position.z-e.g.position.z)<1.35 && Math.abs(cat.position.y+0.5-e.g.position.y)<1.4){
+        hp--;invT=50;vy=0.25;updHud();snd('hit');
+        if(hp<=0){ended=true;document.getElementById('endTitle').textContent='😿 QUASE, MINGAU!';document.getElementById('endStats').textContent=`Peixes: ${fishCnt} • Pontos: ${score}`;document.getElementById('end').style.display='flex';}
+      }
+    });
+  }
+
+  // Carros e Mato
+  cars.forEach(c=>{
+    c.g.position.x+=c.spd;
+    if(c.dir===1&&c.g.position.x>305)c.g.position.x=0;
+    if(c.dir===-1&&c.g.position.x<0)c.g.position.x=305;
+    if(playing&&!ended&&invT===0&&cat.position.y<1.2&&Math.abs(cat.position.x-c.g.position.x)<2.0&&Math.abs(cat.position.z-c.g.position.z)<1.1){
+      hp--;invT=55;vy=0.3;updHud();snd('hit');toast('🚗 Cuidado com o carro!');
+      if(hp<=0){ended=true;document.getElementById('endTitle').textContent='😿 ATROPELADO NA RUA!';document.getElementById('endStats').textContent=`Peixes: ${fishCnt} • Pontos: ${score}`;document.getElementById('end').style.display='flex';}
+    }
+  });
+  grass.forEach(g=>g.m.rotation.z=Math.sin(t+g.p)*0.15);
+
+  // Partículas
+  for(let i=particles.length-1;i>=0;i--){
+    const p=particles[i];
+    p.m.position.x+=p.vx;p.m.position.y+=p.vy;p.m.position.z+=p.vz;
+    p.vy-=0.012;p.life--;
+    p.m.scale.setScalar(Math.max(0.01,p.life/28));
+    if(p.life<=0){scene.remove(p.m);particles.splice(i,1);}
+  }
+
+  // Câmera 3D suave
+  camera.position.x+=(cat.position.x+2-camera.position.x)*0.1;
+  camera.position.y+=(Math.max(6.5,cat.position.y+5.5)-camera.position.y)*0.1;
+  camera.position.z+=(Math.max(13,cat.position.z+15)-camera.position.z)*0.1;
+  camera.lookAt(cat.position.x+1.5,cat.position.y+1.2,cat.position.z-1.5);
+  sun.position.set(cat.position.x+25,45,25);
+  sun.target.position.set(cat.position.x,0,0);
+
+  renderer.render(scene,camera);
+}
+loop();
+</script>
+</body>
+</html>
