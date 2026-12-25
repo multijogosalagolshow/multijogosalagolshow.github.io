@@ -142,6 +142,9 @@
   .finishBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .finishBtns .alt { background: #3457c9; color: #fff; box-shadow: 0 4px 0 #1e357c; }
   .finishBtns button { padding: 9px 20px; min-height: 44px; font-size: clamp(14px, 2.6vw, 18px); }
+  .finishBtns button.focus, #rankSave.focus, #panelBody button.focus, #panelClose.focus,
+  #panelBody input.focus { outline: 4px solid #fff; outline-offset: 2px;
+    box-shadow: 0 0 0 3px #111827, 0 0 18px rgba(255,255,255,.95); }
   .select {
     position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     gap: 5px; padding: 8px 10px; text-align: center;
@@ -2193,6 +2196,7 @@
     }
     awardFinish(pos, cupFinal, cupPos);
     document.getElementById("finish").classList.add("show");
+    overlayFocusIdx = 0; syncOverlayFocus();
     startPodiumFx();
     finishSound(); fanfare();
     if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1)
@@ -5776,15 +5780,42 @@
   }
   window.addEventListener("keydown", function (e) {
     if (listeningKey) { e.preventDefault(); setControlKey(e.key); return; }
-    if (panelOpen && e.key === "Escape") {
-      if (listeningPadAction) { listeningPadAction = null; panelControls(); }
-      else closePanel();
+    if (panelOpen) {
+      if (e.key === "Escape") {
+        if (listeningPadAction) { listeningPadAction = null; panelControls(); }
+        else closePanel();
+        return;
+      }
+      if (document.activeElement && document.activeElement.tagName === "INPUT") {
+        if (e.key === "Enter") { e.preventDefault(); document.activeElement.blur(); movePanelFocus(1); }
+        return;
+      }
+      var pd = e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Tab" && !e.shiftKey ? 1
+             : e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "Tab" ? -1 : 0;
+      if (pd) { e.preventDefault(); movePanelFocus(pd); return; }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) activatePanelFocus(); return; }
       return;
     }
     var k2 = KEYMAP2[e.key];
     if (k2 && profile && profile.twoP && screen === "race") keys2[k2] = true;
     if (storyOpen) {
-      if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); storyAdvance(); }
+      if (e.key === "Escape") { e.preventDefault(); closeStory(); }
+      else if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) storyAdvance(); }
+      return;
+    }
+    if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
+      if (document.activeElement && document.activeElement.id === "rankName") {
+        if (e.key === "Enter") { e.preventDefault(); document.getElementById("rankSave").click(); }
+        return;
+      }
+      var pauseKey0 = (profile && profile.controls && profile.controls.pause) || "p";
+      if (paused && (e.key === "Escape" || e.key.toLowerCase() === String(pauseKey0).toLowerCase())) {
+        e.preventDefault(); if (!e.repeat) togglePause(); return;
+      }
+      var od = e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Tab" && !e.shiftKey ? 1
+             : e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "Tab" ? -1 : 0;
+      if (od) { e.preventDefault(); moveOverlayFocus(od); return; }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) activateOverlayFocus(); return; }
       return;
     }
     if (screen === "select") {
@@ -6287,10 +6318,37 @@
     syncMenu();
     resetRace();
   }
+  var overlayFocusIdx = 0;
+  function overlayButtons() {
+    var sel = paused ? "#pause .finishBtns button"
+      : document.getElementById("finish").classList.contains("show")
+        ? "#finish .finishBtns button, #rankSave" : null;
+    if (!sel) return [];
+    return Array.prototype.filter.call(document.querySelectorAll(sel), function (el) {
+      return !el.disabled && el.getClientRects().length > 0 &&
+        el.style.display !== "none" &&
+        (el.id !== "rankSave" || document.getElementById("rankEntry").classList.contains("show"));
+    });
+  }
+  function syncOverlayFocus() {
+    var els = overlayButtons(); if (!els.length) return;
+    overlayFocusIdx = ((overlayFocusIdx % els.length) + els.length) % els.length;
+    els.forEach(function (el, i) { el.classList.toggle("focus", i === overlayFocusIdx); });
+  }
+  function moveOverlayFocus(delta) {
+    var els = overlayButtons(); if (!els.length) return;
+    overlayFocusIdx = ((overlayFocusIdx + delta) % els.length + els.length) % els.length;
+    syncOverlayFocus(); initAudio(); beep(700, 0.06, 0, "square", 0.05);
+  }
+  function activateOverlayFocus() {
+    var el = overlayButtons()[overlayFocusIdx]; if (!el) return;
+    initAudio(); el.click();
+  }
   function togglePause() {
     if (screen !== "race" || finished) return;
     paused = !paused;
     document.getElementById("pause").classList.toggle("show", paused);
+    if (paused) { overlayFocusIdx = 0; syncOverlayFocus(); }
     document.getElementById("pauseBtn").textContent = paused ? "▶ Continuar" : "⏸ Pausa";
     initAudio(); beep(paused ? 440 : 880, 0.12, 0, "square", 0.08);
   }
@@ -6754,7 +6812,8 @@
       var a = b(0), bb = b(1), lb = b(4), rb = b(5), start = b(9);
       var navEdge = nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280);
       if (storyOpen) {
-        if ((a && !prev.a) || (start && !prev.start)) { initAudio(); storyAdvance(); }
+        if (bb && !prev.b) { initAudio(); closeStory(); }
+        else if ((a && !prev.a) || (start && !prev.start)) { initAudio(); storyAdvance(); }
       } else if (panelOpen) {
         if (!isP2) {   // painel navega só com o controle 1
           if (navEdge) {
@@ -6850,7 +6909,31 @@
                        nav: nav, navAt: prev.navAt || 0,
                        a: a, b: bb, lb: lb, rb: rb };
     }
-    if (screen === "race") {
+    function readOverlay(pad, idx) {
+      if (!pad) return;
+      var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+      var prev = padPrev[idx] || {}, now = performance.now();
+      var dx = (b(15) || (pad.axes[0] || 0) > 0.45) ? 1 : (b(14) || (pad.axes[0] || 0) < -0.45) ? -1 : 0;
+      var dy = (b(13) || (pad.axes[1] || 0) > 0.45) ? 1 : (b(12) || (pad.axes[1] || 0) < -0.45) ? -1 : 0;
+      var nav = dx ? (dx > 0 ? "right" : "left") : dy ? (dy > 0 ? "down" : "up") : "";
+      var a = b(0), bb = b(1), start = b(9);
+      var pauseBtn = profile && profile.padControls && typeof profile.padControls.pause === "number"
+        ? profile.padControls.pause : 9;
+      if (nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280)) {
+        moveOverlayFocus(dx || dy); prev.navAt = now;
+      }
+      if (a && !prev.a) activateOverlayFocus();
+      else if (paused && ((bb && !prev.b) || (start && !prev.start) ||
+               (b(pauseBtn) && !prev.pause))) { initAudio(); togglePause(); }
+      padPrev[idx] = { item: false, horn: false, pause: b(pauseBtn), start: start,
+                       nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
+    }
+    if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
+      keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
+      keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
+      if (pads[0]) readOverlay(pads[0], 0);
+      if (pads[1] && profile && profile.twoP) readOverlay(pads[1], 1);
+    } else if (screen === "race") {
       if (pads[0]) read(pads[0], keys, 0, false);
       if (pads[1] && profile && profile.twoP) read(pads[1], keys2, 1, true);
     } else if (screen === "select") {
