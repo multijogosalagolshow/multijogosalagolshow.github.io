@@ -6375,9 +6375,16 @@
     ["star", "⭐ Estrela", "Use a Estrela"],
     ["rich", "🪙 Bolso cheio", "Junte 200 moedas"],
     ["shop", "🛒 Tunado", "Compre um upgrade na loja"],
-    ["duo", "👥 Dupla", "Corra no modo 2 jogadores"],
     ["hard", "🔥 Corajoso", "Vença no Difícil"],
-    ["easy", "🌱 Começando", "Termine uma corrida no Fácil"]
+    ["easy", "🌱 Começando", "Termine uma corrida no Fácil"],
+    ["cup-praia", "🏖 Copa da Praia", "Vença a Copa da Praia"],
+    ["cup-colinas", "🌿 Copa das Colinas Verdes", "Vença a Copa das Colinas Verdes"],
+    ["cup-sertao", "🌵 Copa do Sertão", "Vença a Copa do Sertão"],
+    ["cup-neve", "❄️ Copa da Neve", "Vença a Copa da Neve"],
+    ["cup-espaco", "🚀 Copa do Espaço", "Vença a Copa do Espaço"],
+    ["zerar-easy", "🌱 Zerou no Fácil", "Vença as 5 copas no Fácil"],
+    ["zerar-normal", "⭐ Zerou no Normal", "Vença as 5 copas no Normal"],
+    ["zerar-hard", "👑 Zerou no Difícil", "Vença as 5 copas no Difícil"]
   ];
   var SHOP = [
     ["motor", "🏎 Motor Forte", "+ velocidade máxima por nível", [60, 120, 220]],
@@ -6387,7 +6394,7 @@
   ];
   function defaultProfile(name) {
     return { name: name || "Jogador", coins: 0, lang: "pt", res: 100, twoP: false, p2Racer: "caranguejo", diff: "normal",
-             upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {},
+             upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {}, cupWins: { easy: {}, normal: {}, hard: {} },
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
                          drift: " ", item: "c", horn: "b", pause: "p" },
              padControls: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 } };
@@ -6406,6 +6413,11 @@
     if (!profile.padControls) profile.padControls = {};
     for (var pk in d.padControls)
       if (typeof profile.padControls[pk] !== "number") profile.padControls[pk] = d.padControls[pk];
+    if (!profile.cupWins) profile.cupWins = {};
+    ["easy", "normal", "hard"].forEach(function (df) {
+      if (!profile.cupWins[df]) profile.cupWins[df] = {};
+    });
+    delete profile.ach.duo;
   }
   function saveProfile() {
     if (!profile) return;
@@ -6437,11 +6449,19 @@
     if (pos === 1) unlockAch("win");
     if (pos <= 3) unlockAch("podium");
     if (cupFinal && cupPos === 1) unlockAch("cup");
+    if (cupFinal && cupPos === 1 && cup) {
+      var cupAch = ["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][cup.idx];
+      if (cupAch) unlockAch(cupAch);
+      if (!profile.cupWins) profile.cupWins = { easy: {}, normal: {}, hard: {} };
+      if (!profile.cupWins[profile.diff]) profile.cupWins[profile.diff] = {};
+      profile.cupWins[profile.diff][CUPS[cup.idx].id] = true; saveProfile();
+      if (CUPS.every(function (c) { return profile.cupWins[profile.diff][c.id]; }))
+        unlockAch("zerar-" + profile.diff);
+    }
     if (cupFinal && cupPos === 1 && cup && cup.idx === CUPS.length - 1) unlockAch("sandalia");
     if (raceFlags.blueTurbo) unlockAch("blue");
     if (raceFlags.star) unlockAch("star");
     if (profile.coins >= 200) unlockAch("rich");
-    if (profile.twoP) unlockAch("duo");
     if (profile.diff === "hard" && pos === 1) unlockAch("hard");
     if (profile.diff === "easy") unlockAch("easy");
     /* ranking Top 10 da pista */
