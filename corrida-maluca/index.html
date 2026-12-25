@@ -59,6 +59,12 @@
     padding:6px 11px; min-height:34px; background:#ffd93b; color:#40260a; box-shadow:0 3px 0 #c79a12; }
   .pkgBar button.on { background:#2ed573; box-shadow:0 3px 0 #1a9e4b; }
   .pkgBar button.alt { background:#3457c9; color:#fff; box-shadow:0 3px 0 #1e357c; }
+  .pkgBar.focusBar { outline:3px solid rgba(255,217,59,.9); outline-offset:2px; border-radius:999px; }
+  .pkgBar button.focus { outline:4px solid #fff; outline-offset:1px;
+    box-shadow:0 0 0 3px #111827, 0 0 16px rgba(255,255,255,.95); transform:scale(1.07); z-index:2; }
+  .panelBody button.focus, .panelBody input.focus, #panelClose.focus {
+    outline:4px solid #ffd93b; outline-offset:1px;
+    box-shadow:0 0 0 3px #111827, 0 0 16px rgba(255,217,59,.9); }
   .panel { z-index:7; justify-content:flex-start; overflow-y:auto; background:rgba(8,10,24,.97); }
   .panelBody { width:min(600px,96%); text-align:left; font-size:14.5px; font-weight:650; line-height:1.5; }
   .panelBody .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0;
@@ -5510,7 +5516,11 @@
   }
   window.addEventListener("keydown", function (e) {
     if (listeningKey) { e.preventDefault(); setControlKey(e.key); return; }
-    if (panelOpen && e.key === "Escape") { closePanel(); return; }
+    if (panelOpen && e.key === "Escape") {
+      if (listeningPadAction) { listeningPadAction = null; panelControls(); }
+      else closePanel();
+      return;
+    }
     var k2 = KEYMAP2[e.key];
     if (k2 && profile && profile.twoP && screen === "race") keys2[k2] = true;
     if (storyOpen) {
@@ -5530,15 +5540,23 @@
       var cols = menuCols(focusSection === "tracks" ? "trackCards" : "cards");
       var delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 :
                   e.key === "ArrowDown" ? cols : e.key === "ArrowUp" ? -cols : 0;
-      if (e.key === "Tab") {   // Tab: P1 -> P2 (se ligado) -> pistas -> copas
+      if (e.key === "Tab") {   // Tab: P1 -> P2 (se ligado) -> pistas -> copas -> barra superior
         e.preventDefault();
-        if (menuTab === "cups") setMenuTab("racers");
+        if (focusSection === "bar") exitBar();
+        else if (menuTab === "cups") enterBar();
         else if (focusSection === "racers" && profile && profile.twoP) setMenuTab("racers2");
         else if (focusSection === "racers" || focusSection === "racers2") setMenuTab("tracks");
         else setMenuTab("cups");
+      } else if (focusSection === "bar" && delta !== 0) {
+        e.preventDefault();
+        if (e.key === "ArrowRight") moveBar(1);
+        else if (e.key === "ArrowLeft") moveBar(-1);
+        else if (e.key === "ArrowDown") exitBar();
       } else if (delta !== 0) {
         e.preventDefault();
-        if (menuTab === "cups")
+        if (e.key === "ArrowUp" && menuTab === "cups") enterBar();
+        else if (e.key === "ArrowUp" && focusSection === "racers" && selectedIdx < cols) enterBar();
+        else if (menuTab === "cups")
           selectCup(clamp(selectedCupIdx + (Math.abs(delta) > 1 ? (delta > 0 ? 1 : -1) : delta), 0, CUPS.length - 1));
         else if (focusSection === "tracks")
           selectTrack(((selectedTrackIdx + delta) % TRACKS.length + TRACKS.length) % TRACKS.length);
@@ -5548,7 +5566,8 @@
           selectRacer(((selectedIdx + delta) % RACERS.length + RACERS.length) % RACERS.length);
       } else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        if (menuTab === "cups") startCup(selectedCupIdx);
+        if (focusSection === "bar") activateBarButton();
+        else if (menuTab === "cups") startCup(selectedCupIdx);
         else if (focusSection === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
         else if (focusSection === "racers2" && !isUnlocked(RACERS[selected2Idx])) selectRacer2(selected2Idx);
         else if (focusSection === "racers") setMenuTab(profile && profile.twoP ? "racers2" : "tracks");
@@ -5557,14 +5576,18 @@
       }
       return;
     }
-    if ((e.key === "b" || e.key === "B") && !e.repeat && screen === "race") {
+    var hornKey = (profile && profile.controls && profile.controls.horn) || "b";
+    if ((e.key === hornKey || e.key.toLowerCase() === String(hornKey).toLowerCase()) &&
+        !e.repeat && screen === "race") {
       e.preventDefault(); honk(false); return;
     }
     if ((e.key === "h" || e.key === "H") && !e.repeat && screen === "race" &&
         profile && profile.twoP) {
       e.preventDefault(); honk(true); return;
     }
-    if ((e.key === "p" || e.key === "P" || e.key === "Escape") && !e.repeat) {
+    var pauseKey = (profile && profile.controls && profile.controls.pause) || "p";
+    if ((e.key === pauseKey || e.key.toLowerCase() === String(pauseKey).toLowerCase() ||
+         e.key === "Escape") && !e.repeat) {
       e.preventDefault(); togglePause(); return;
     }
     if (paused) return;
@@ -5590,7 +5613,8 @@
 
   /* ---------------- menu: pistas, corredores, pausa ---------------- */
   var menuTab = "race";          // "race" = pista + corredor juntos; "cups" = copas
-  var focusSection = "racers";   // ordem do menu: personagens primeiro, pistas depois
+  var focusSection = "racers";   // ordem do menu: personagens primeiro, pistas depois; "bar" = barra superior
+  var barFocusIdx = 0, barReturnSection = "racers";
   function syncMenu() {
     document.getElementById("menuSub").textContent = menuTab === "cups"
       ? "5 copas · 24 pistas · pontos por posição · troféu no fim"
@@ -5609,7 +5633,13 @@
     document.querySelector("#racerSection h3").textContent = twoP ? "1 · 🏎 Jogador 1: escolha o corredor (setas ou controle 1)" : "1 · " + t("racer");
     document.querySelector("#trackSection h3").textContent = (twoP ? "3 · " : "2 · ") + t("track");
     document.getElementById("cupCards").classList.toggle("hidden", menuTab !== "cups");
-    document.getElementById("racePick").dataset.focus = menuTab === "cups" ? "cups" : focusSection;
+    document.getElementById("racePick").dataset.focus = menuTab === "cups" ? "cups"
+      : focusSection === "bar" ? (barReturnSection === "racers2" && !(profile && profile.twoP) ? "racers" : barReturnSection || "racers")
+      : focusSection;
+    var barBtns = document.querySelectorAll("#pkgBar button");
+    document.getElementById("pkgBar").classList.toggle("focusBar", focusSection === "bar");
+    for (var bi = 0; bi < barBtns.length; bi++)
+      barBtns[bi].classList.toggle("focus", focusSection === "bar" && bi === barFocusIdx);
     document.getElementById("select").classList.toggle("showBack", menuTab === "cups" || focusSection !== "racers");
     document.getElementById("trackSection").classList.toggle("focusSection", focusSection === "tracks");
     document.getElementById("racerSection").classList.toggle("focusSection", focusSection === "racers");
@@ -5635,7 +5665,11 @@
     }
     var focused = RACERS[selectedIdx];
     var summary = document.getElementById("menuSummary");
-    if (menuTab === "cups") {
+    if (focusSection === "bar") {
+      var bb = document.querySelectorAll("#pkgBar button")[barFocusIdx];
+      summary.textContent = "🎮 Barra superior: ◀ ▶ escolhe · A/Enter abre · ▼ volta — " +
+        (bb ? bb.textContent : "");
+    } else if (menuTab === "cups") {
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · " + CUPS[selectedCupIdx].tracks.length + " pistas · chefão na última · pontos por posição";
     } else if ((focusSection === "racers" || focusSection === "racers2") &&
@@ -5873,10 +5907,44 @@
     selectRacer2(i);   // foco anda na grade; se estiver liberado, já escolhe
   }
   function setMenuTab(tab) {
-    if (tab === "cups") { menuTab = "cups"; previewCup(); }
+    if (tab === "bar") { enterBar(); return; }
+    if (tab === "cups") { menuTab = "cups"; focusSection = "racers"; previewCup(); }
     else { menuTab = "race"; focusSection = tab === "tracks" || tab === "racers2" ? tab : "racers"; }
     syncMenu();
     initAudio(); beep(660, 0.08, 0, "square", 0.06);
+  }
+  function enterBar() {   // barra superior: Idioma, Perfil, Controles, Tela, Galeria...
+    if (focusSection !== "bar")
+      barReturnSection = menuTab === "cups" ? "cups" : focusSection;
+    if (barReturnSection === "racers2" && !(profile && profile.twoP)) barReturnSection = "racers";
+    focusSection = "bar";
+    syncMenu();
+    initAudio(); beep(760, 0.08, 0, "square", 0.06);
+  }
+  function exitBar() {
+    if (barReturnSection === "cups") { menuTab = "cups"; focusSection = "racers"; }
+    else {
+      menuTab = "race";
+      focusSection = barReturnSection === "racers2" && !(profile && profile.twoP)
+        ? "racers" : barReturnSection || "racers";
+    }
+    syncMenu();
+    initAudio(); beep(560, 0.08, 0, "square", 0.06);
+  }
+  function moveBar(dx) {
+    var btns = document.querySelectorAll("#pkgBar button");
+    if (!btns.length) return;
+    barFocusIdx = ((barFocusIdx + dx) % btns.length + btns.length) % btns.length;
+    syncMenu();
+    if (btns[barFocusIdx].scrollIntoView)
+      btns[barFocusIdx].scrollIntoView({ block: "nearest", inline: "nearest" });
+    initAudio(); beep(700, 0.06, 0, "square", 0.05);
+  }
+  function activateBarButton() {
+    var btn = document.querySelectorAll("#pkgBar button")[barFocusIdx];
+    if (!btn) return;
+    initAudio(); btn.click();
+    if (!panelOpen) { focusSection = "bar"; syncMenu(); }   // 2 Jogadores/Dificuldade: continua na barra
   }
   function beginRace() {
     if (!isUnlocked(playerMeta)) playerMeta = RACERS[0];
@@ -5923,7 +5991,8 @@
   document.getElementById("tabRace").addEventListener("click", function () { setMenuTab("racers"); });
   document.getElementById("tabCups").addEventListener("click", function () { setMenuTab("cups"); });
   document.getElementById("menuBackBtn").addEventListener("click", function () {
-    if (menuTab === "cups") setMenuTab("racers");
+    if (focusSection === "bar") exitBar();
+    else if (menuTab === "cups") setMenuTab("racers");
     else if (focusSection === "tracks") setMenuTab(profile && profile.twoP ? "racers2" : "racers");
     else if (focusSection === "racers2") setMenuTab("racers");
   });
@@ -5960,6 +6029,7 @@
   /* ================= PACOTE: perfil, idiomas, loja, galeria,
      conquistas, ranking, controles, tela, 2P e dificuldade ================= */
   var profile = null, profilesData = null, panelOpen = false, listeningKey = null;
+  var listeningPadAction = null, listeningPadWaitRelease = false, panelFocusIdx = 0;
   var p2Rival = null, hideRival = null, viewOther = null, raceFlags = {};
   var LANGS = [
     ["pt", "🇧🇷", "Português"], ["en", "🇺🇸", "English"], ["es", "🇪🇸", "Español"],
@@ -6009,7 +6079,8 @@
     return { name: name || "Jogador", coins: 0, lang: "pt", res: 100, twoP: false, p2Racer: "caranguejo", diff: "normal",
              upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {},
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
-                         drift: " ", item: "c" } };
+                         drift: " ", item: "c", horn: "b", pause: "p" },
+             padControls: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 } };
   }
   function loadProfiles() {
     try { profilesData = JSON.parse(localStorage.getItem("corridaMalucaProfiles") || "null"); } catch (e) {}
@@ -6020,6 +6091,11 @@
     var d = defaultProfile(profile.name);
     for (var k in d) if (profile[k] === undefined) profile[k] = d[k];
     for (var u in d.upgrades) if (profile.upgrades[u] === undefined) profile.upgrades[u] = 0;
+    if (!profile.controls) profile.controls = {};
+    for (var ck in d.controls) if (profile.controls[ck] === undefined) profile.controls[ck] = d.controls[ck];
+    if (!profile.padControls) profile.padControls = {};
+    for (var pk in d.padControls)
+      if (typeof profile.padControls[pk] !== "number") profile.padControls[pk] = d.padControls[pk];
   }
   function saveProfile() {
     if (!profile) return;
@@ -6088,15 +6164,44 @@
     var d = document.getElementById("diffBtn");
     d.textContent = (profile.diff === "easy" ? "🌱 Fácil" : profile.diff === "hard" ? "🔥 Difícil" : "🎚 Normal") + " · " + diffLaps() + " voltas";
   }
+  function panelFocusable() {
+    var els = document.querySelectorAll("#panelBody button, #panelBody input, #panelClose");
+    return Array.prototype.filter.call(els, function (el) {
+      return !el.disabled && el.getClientRects().length > 0;
+    });
+  }
+  function syncPanelFocus() {
+    var els = panelFocusable();
+    if (!els.length) return;
+    panelFocusIdx = ((panelFocusIdx % els.length) + els.length) % els.length;
+    els.forEach(function (el, i) { el.classList.toggle("focus", i === panelFocusIdx); });
+    if (els[panelFocusIdx].scrollIntoView)
+      els[panelFocusIdx].scrollIntoView({ block: "nearest" });
+  }
+  function movePanelFocus(delta) {
+    var els = panelFocusable();
+    if (!els.length) return;
+    panelFocusIdx = ((panelFocusIdx + delta) % els.length + els.length) % els.length;
+    syncPanelFocus();
+    initAudio(); beep(700, 0.06, 0, "square", 0.05);
+  }
+  function activatePanelFocus() {
+    var el = panelFocusable()[panelFocusIdx];
+    if (!el) return;
+    initAudio();
+    if (el.tagName === "INPUT") el.focus(); else el.click();
+  }
   function openPanel(title, html) {
+    if (!panelOpen) panelFocusIdx = 0;   // abrindo do zero; ao redesenhar, mantém o foco
     panelOpen = true;
     document.getElementById("panelTitle").textContent = title;
     document.getElementById("panelBody").innerHTML = html;
     document.getElementById("panel").classList.add("show");
+    syncPanelFocus();
     initAudio(); beep(660, 0.08, 0, "square", 0.06);
   }
   function closePanel() {
-    panelOpen = false; listeningKey = null;
+    panelOpen = false; listeningKey = null; listeningPadAction = null;
     document.getElementById("panel").classList.remove("show");
     syncPkgBar(); syncMenu();
   }
@@ -6136,21 +6241,59 @@
     });
   }
   var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
-                      brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item" };
+                      brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item",
+                      horn: "📯 Buzina", pause: "⏸ Pausa" };
+  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
+  var PAD_NAMES = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT",
+                    8: "Back", 9: "Start", 10: "L3", 11: "R3",
+                    12: "D-Pad ▲", 13: "D-Pad ▼", 14: "D-Pad ◀", 15: "D-Pad ▶", 16: "Home" };
+  function padName(i) {
+    return "🎮 " + (PAD_NAMES[i] ? PAD_NAMES[i] + " / Botão " + i : "Botão " + i);
+  }
   function keyName(k) {
     return k === " " ? "Espaço" : k.replace("Arrow", "Seta ").replace("Left", "◀").replace("Right", "▶")
       .replace("Up", "▲").replace("Down", "▼").toUpperCase();
   }
   function panelControls() {
+    if (!profile.padControls) profile.padControls = {};
+    for (var pk in PAD_DEFAULTS)
+      if (typeof profile.padControls[pk] !== "number") profile.padControls[pk] = PAD_DEFAULTS[pk];
     openPanel("🛠 Controles",
       Object.keys(CTRL_LABELS).map(function (a) {
-        return '<div class="row"><span style="min-width:130px">' + CTRL_LABELS[a] + "</span>" +
+        var pad = PAD_DEFAULTS[a] !== undefined
+          ? '<button type="button" data-pad="' + a + '">' +
+            (listeningPadAction === a ? "🎮 Aperte um botão do controle..." : padName(profile.padControls[a])) +
+            "</button>"
+          : "<span>🎮 Analógico/D-Pad</span>";
+        return '<div class="row"><span style="min-width:110px">' + CTRL_LABELS[a] + "</span>" +
           '<button type="button" data-ctrl="' + a + '">' +
-          (listeningKey === a ? "Aperte uma tecla..." : keyName(profile.controls[a])) + "</button></div>";
+          (listeningKey === a ? "Aperte uma tecla..." : keyName(profile.controls[a])) + "</button>" +
+          pad + "</div>";
       }).join("") +
-      "<p>🎮 Controle USB/Bluetooth: conecte e aperte um botão — no menu a ordem é personagens primeiro e pistas depois: analógico/setas do controle andam na grade, A confirma e avança, B/LB/RB troca de seção e Start começa; na corrida, analógico/setas dirigem, A/RT acelera, B/LT freia, X derrapa, Y item, Start pausa. Teclado no menu: Tab troca de seção (Jogador 1 → Jogador 2 → pistas → copas), setas escolhem corredor/pista do Jogador 1 e WASD escolhe o corredor do Jogador 2. Jogador 1: C item, B buzina, ⬇+C item para trás. Jogador 2: WASD dirige, F derrapa, G item, H buzina e S+G joga o item para trás. No 2 jogadores, o controle 1 escolhe/comanda o Jogador 1 e o controle 2 escolhe/comanda o Jogador 2.</p>");
+      '<div class="row"><span style="min-width:110px">🎮 Controle</span>' +
+      '<button type="button" data-pad-reset="1">Restaurar padrão</button></div>' +
+      "<p>🎮 Controle USB/Bluetooth: conecte e aperte um botão. Para trocar um botão do controle, clique/toque no botão 🎮 da ação (ou navegue até ele com o controle e aperte A) e depois aperte o botão novo no controle — fica salvo neste perfil e vale para o Jogador 1 e o Jogador 2. Direção continua no analógico/D-Pad. Padrão: RT acelera (A também), LT freia (B também), X derrapa (LB/RB também), Y item, Back buzina, Start pausa.</p>" +
+      "<p>No menu com o controle: personagens primeiro, pistas depois — analógico/setas do controle andam na grade, A confirma e avança, Start começa. Apertando Cima no topo da grade de corredores, ou LB/RB/B, você sobe para a barra superior (Idioma, Perfil, Controles, Tela, Galeria, Conquistas, Loja, Ranking, 2 Jogadores e Dificuldade): ◀ ▶ escolhe, A abre e ▼ volta. Dentro dos painéis: direções navegam, A confirma e B/Start fecha. Teclado no menu: Tab troca de seção (Jogador 1 → Jogador 2 → pistas → copas → barra superior), setas escolhem corredor/pista do Jogador 1 e WASD escolhe o corredor do Jogador 2. Jogador 1: C item, B buzina, ⬇+C item para trás. Jogador 2: WASD dirige, F derrapa, G item, H buzina e S+G joga o item para trás. No 2 jogadores, o controle 1 escolhe/comanda o Jogador 1 e o controle 2 escolhe/comanda o Jogador 2.</p>");
     document.querySelectorAll("[data-ctrl]").forEach(function (b) {
-      b.addEventListener("click", function () { listeningKey = b.getAttribute("data-ctrl"); panelControls(); });
+      b.addEventListener("click", function () {
+        listeningPadAction = null;
+        listeningKey = b.getAttribute("data-ctrl"); panelControls();
+      });
+    });
+    document.querySelectorAll("[data-pad]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var a = b.getAttribute("data-pad");
+        listeningKey = null;
+        listeningPadAction = listeningPadAction === a ? null : a;   // clicar de novo cancela
+        listeningPadWaitRelease = true;   // espera soltar o A/clique p/ não capturar ele mesmo
+        panelControls();
+      });
+    });
+    document.querySelectorAll("[data-pad-reset]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
+        listeningPadAction = null; saveProfile(); panelControls(); jingle();
+      });
     });
   }
   function setControlKey(k) {
@@ -6223,24 +6366,52 @@
   function pollGamepads() {
     if (!navigator.getGamepads) return;
     var pads = Array.prototype.filter.call(navigator.getGamepads(), function (p) { return !!p; });
+    if (listeningPadAction && panelOpen) {   // escutando o botão novo do controle
+      var lp = pads[0];
+      if (lp) {
+        var pressed = [];
+        for (var li = 0; li < lp.buttons.length; li++)
+          if (lp.buttons[li] && lp.buttons[li].pressed) pressed.push(li);
+        if (listeningPadWaitRelease) {
+          if (!pressed.length) listeningPadWaitRelease = false;
+        } else if (pressed.length) {
+          if (!profile.padControls) profile.padControls = {};
+          profile.padControls[listeningPadAction] = pressed[0];
+          listeningPadAction = null;
+          saveProfile(); initAudio(); jingle(); panelControls();
+        }
+      }
+      return;
+    }
     function read(pad, ks, idx, isP2) {
       if (!pad) return;
       var ax = pad.axes[0] || 0;
       var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+      function mapped(action, aliases) {   // botão salvo no perfil; no padrão, mantém os atalhos antigos
+        var saved = profile && profile.padControls ? profile.padControls[action] : undefined;
+        if (typeof saved !== "number") saved = PAD_DEFAULTS[action];
+        if (b(saved)) return true;
+        if (saved === PAD_DEFAULTS[action] && aliases)
+          for (var ai = 0; ai < aliases.length; ai++) if (b(aliases[ai])) return true;
+        return false;
+      }
       ks.left = ax < -0.35 || b(14); ks.right = ax > 0.35 || b(15);
-      ks.gas = b(7) || b(0) || (pad.axes[1] || 0) < -0.5;
-      ks.brake = b(6) || b(1) || (pad.axes[1] || 0) > 0.5;
-      var drift = b(2) || b(4) || b(5);
+      ks.gas = mapped("gas", [0, 7]) || (pad.axes[1] || 0) < -0.5;
+      ks.brake = mapped("brake", [1, 6]) || (pad.axes[1] || 0) > 0.5;
+      var drift = mapped("drift", [2, 4, 5]);
       if (drift && !ks.drift && !isP2) driftPressedEdge = true;
       ks.drift = drift;
-      var item = b(3);
+      var item = mapped("item", [3]);
       if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
       if (isP2) ks.item = item;
-      var start = b(9);
-      if (start && !padPrev[idx].start && screen === "race") {
+      var horn = mapped("horn", [8]);
+      if (horn && !padPrev[idx].horn) { initAudio(); honk(isP2); }
+      var pause = mapped("pause", [9]);
+      if (pause && !padPrev[idx].pause && screen === "race") {
         initAudio(); togglePause();
       }
-      padPrev[idx] = { item: item, start: start, nav: "", navAt: 0, a: b(0), b: b(1), lb: b(4), rb: b(5) };
+      padPrev[idx] = { item: item, horn: horn, pause: pause, start: b(9),
+                       nav: "", navAt: 0, a: b(0), b: b(1), lb: b(4), rb: b(5) };
     }
     function readMenu(pad, idx, isP2) {
       if (!pad) return;
@@ -6251,20 +6422,49 @@
       var dy = (b(13) || (pad.axes[1] || 0) > 0.45) ? 1 : (b(12) || (pad.axes[1] || 0) < -0.45) ? -1 : 0;
       var nav = dx ? (dx > 0 ? "right" : "left") : dy ? (dy > 0 ? "down" : "up") : "";
       var a = b(0), bb = b(1), lb = b(4), rb = b(5), start = b(9);
+      var navEdge = nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280);
       if (storyOpen) {
         if ((a && !prev.a) || (start && !prev.start)) { initAudio(); storyAdvance(); }
       } else if (panelOpen) {
-        if ((bb && !prev.b) || (start && !prev.start)) closePanel();
+        if (!isP2) {   // painel navega só com o controle 1
+          if (navEdge) {
+            movePanelFocus(dx ? dx : dy);
+            prev.navAt = now;
+          }
+          if (a && !prev.a) activatePanelFocus();
+          else if ((bb && !prev.b) || (start && !prev.start)) closePanel();
+        }
+      } else if (!isP2 && focusSection === "bar") {   // barra superior
+        if (navEdge) {
+          initAudio();
+          if (dx) moveBar(dx);
+          else if (dy > 0) exitBar();
+          prev.navAt = now;
+        }
+        if ((lb && !prev.lb) || (rb && !prev.rb) || (bb && !prev.b)) exitBar();
+        else if (a && !prev.a) activateBarButton();
+        else if (start && !prev.start) {
+          initAudio();
+          if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+        }
       } else {
-        if (nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280)) {
+        if (navEdge) {
           initAudio();
           if (isP2) {
             cycleRacer2(dx || dy * menuCols("cards2"));
+          } else if (dy < 0 && !dx && menuTab === "cups") {
+            enterBar();   // Cima na grade de copas sobe p/ barra superior
+          } else if (dy < 0 && !dx && focusSection === "racers" &&
+                     selectedIdx < menuCols("cards")) {
+            enterBar();   // Cima no topo da grade de corredores sobe p/ barra
           } else if (menuTab === "cups") {
             selectCup(clamp(selectedCupIdx + (dx || dy), 0, CUPS.length - 1));
           } else if (focusSection === "tracks") {
             var td = dx || dy * menuCols("trackCards");
             selectTrack(((selectedTrackIdx + td) % TRACKS.length + TRACKS.length) % TRACKS.length);
+          } else if (focusSection === "racers2") {
+            var r2d = dx || dy * menuCols("cards2");
+            cycleRacer2(r2d);
           } else {
             var rd = dx || dy * menuCols("cards");
             selectRacer(((selectedIdx + rd) % RACERS.length + RACERS.length) % RACERS.length);
@@ -6272,11 +6472,7 @@
           prev.navAt = now;
         }
         if (!isP2 && ((lb && !prev.lb) || (rb && !prev.rb) || (bb && !prev.b))) {
-          initAudio();
-          if (menuTab === "cups") setMenuTab("racers");
-          else if (focusSection === "racers" && profile && profile.twoP) setMenuTab("racers2");
-          else if (focusSection === "racers" || focusSection === "racers2") setMenuTab("tracks");
-          else setMenuTab("cups");
+          enterBar();   // LB/RB/B sobe p/ barra superior
         }
         if (a && !prev.a) {   // A confirma e avança: personagem -> pista
           initAudio();
@@ -6294,7 +6490,8 @@
           if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         }
       }
-      padPrev[idx] = { item: false, start: start, nav: nav, navAt: prev.navAt || 0,
+      padPrev[idx] = { item: false, horn: false, pause: start, start: start,
+                       nav: nav, navAt: prev.navAt || 0,
                        a: a, b: bb, lb: lb, rb: rb };
     }
     if (screen === "race") {
