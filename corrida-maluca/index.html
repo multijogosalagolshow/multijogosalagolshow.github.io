@@ -1087,14 +1087,21 @@
   function saveUnlocks() {
     try { localStorage.setItem("corridaMalucaUnlocked", JSON.stringify(unlockedBosses)); } catch (e) {}
   }
-  /* a cada 2 corridas terminadas entram mais corredores na pista:
-     começa com 4, depois 6, 8, 10, até lotar com os 12. Salvo no aparelho. */
+  /* progressão de corredores: corrida avulsa pela dificuldade
+     (Fácil 6, Normal 9, Difícil 12) e copas pelo capítulo
+     (Praia 6, Colinas 8, Sertão 9, Neve 10, Espaço 12). */
   var racesDone = 0;
   try { racesDone = Math.max(0, parseInt(localStorage.getItem("corridaMalucaRacesDone"), 10) || 0); }
   catch (e) { racesDone = 0; }
-  function racerCountFor(done) { return Math.min(12, 4 + 2 * Math.floor(done / 2)); }
-  function racesToGrow() { return totalRacers >= 12 ? 0 : 2 - (racesDone % 2); }
-  var totalRacers = racerCountFor(racesDone);
+  var CUP_RACERS = [6, 8, 9, 10, 12];   // Praia, Colinas, Sertão, Neve, Espaço
+  function racerCountFor() {
+    if (cup) return CUP_RACERS[cup.idx];
+    if (typeof menuTab !== "undefined" && menuTab === "cups") return CUP_RACERS[selectedCupIdx];
+    var d = (typeof profile !== "undefined" && profile) ? profile.diff : "normal";
+    return d === "easy" ? 6 : d === "hard" ? 12 : 9;
+  }
+  function refreshRacerCount() { totalRacers = racerCountFor(); return totalRacers; }
+  var totalRacers = 9;
   var countedThisRace = false;
   var playerMeta = RACERS[0], p2Meta = RACERS[1], selectedIdx = 0, selected2Idx = 1, screen = "select", paused = false;
   function ensureP2Meta() {
@@ -1139,6 +1146,7 @@
   var finalLapT = 0, alertKind = "";   // aviso ÚLTIMA VOLTA / seta de alerta
 
   function resetRace() {
+    refreshRacerCount();
     var start = pointAt(-26);
     player = {
       x: start.x, y: start.y, ang: start.ang, speed: 0, vx: 0, vy: 0,
@@ -1149,7 +1157,7 @@
     };
     camAng = start.ang; camBackCur = CAM_BACK;
     countedThisRace = false; cupScored = false;
-    /* grade de largada conforme o nº de corredores (4 -> 6 -> 8 -> 10 -> 12):
+    /* grade de largada conforme o nº de corredores (6, 8, 9, 10 ou 12):
        os 5 primeiros lugares são os de sempre, na frente do jogador;
        quando a pista lota, os extras largam atrás dele, perseguindo */
     var rivalCount = totalRacers - 1;
@@ -2060,15 +2068,10 @@
         buildRacerCards();
       }
     }
-    /* terminou a corrida: conta p/ aumentar o nº de corredores a cada 2 */
-    var grewTo = 0;
     if (!countedThisRace) {
       countedThisRace = true;
-      var beforeCount = totalRacers;
       racesDone++;
       try { localStorage.setItem("corridaMalucaRacesDone", String(racesDone)); } catch (e) {}
-      totalRacers = racerCountFor(racesDone);
-      if (totalRacers > beforeCount) grewTo = totalRacers;
     }
     var list = standings();
     var pos = positionOf(player.progress);
@@ -2121,12 +2124,9 @@
     if (justUnlocked) finishMsgs.push("🔓 DESBLOQUEOU: " + justUnlocked.name + " agora é jogável!");
     else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss)))
       finishMsgs.push("Chegue na frente do " + racerById(currentTrack.boss).name + " para desbloqueá-lo!");
-    if (grewTo) finishMsgs.push("🎉 Agora são " + grewTo + " corredores na pista!");
-    else if (totalRacers < 12)
-      finishMsgs.push("🏁 " + totalRacers + " corredores · falta" +
-        (racesToGrow() === 1 ? " 1 corrida" : "m " + racesToGrow() + " corridas") +
-        " p/ aumentar!");
-    else finishMsgs.push("🏁 Pista cheia: 12 corredores!");
+    finishMsgs.push(totalRacers >= 12
+      ? "🏁 Pista cheia: 12 corredores!"
+      : "🏁 " + totalRacers + " corredores nesta corrida");
     document.getElementById("unlockLine").textContent = finishMsgs.join(" · ");
     // pódio 2º - 1º - 3º com retratos
     var podium = document.getElementById("podium");
@@ -5889,8 +5889,9 @@
   var barFocusIdx = 0, barReturnSection = "racers";
   var tabsReturnSection = "racers";   // de onde o foco subiu p/ as abas (Corredor+Pista / Copas)
   function syncMenu() {
+    refreshRacerCount();
     document.getElementById("menuSub").textContent = menuTab === "cups"
-      ? "5 copas · 24 pistas · pontos por posição · troféu no fim"
+      ? "5 copas · 24 pistas · " + totalRacers + " corredores na " + CUPS[selectedCupIdx].name + " · troféu no fim"
       : "Escolha a pista e o corredor · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
     document.getElementById("startBtn").textContent = menuTab === "cups"
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
@@ -5955,7 +5956,8 @@
       summary.textContent = "🎮 Abas: ◀ ▶ troca Corredor+Pista / 🏆 Copas · A/Enter confirma · ▼ entra · ▲ barra superior";
     } else if (menuTab === "cups") {
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
-        " · " + CUPS[selectedCupIdx].tracks.length + " pistas · chefão na última · pontos por posição";
+        " · " + CUPS[selectedCupIdx].tracks.length + " pistas · " + CUP_RACERS[selectedCupIdx] +
+        " corredores · chefão na última · pontos por posição";
     } else if ((focusSection === "racers" || focusSection === "racers2") &&
                (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
                !isUnlocked(focused)) {
@@ -5975,9 +5977,7 @@
         : "Sem recorde em " + currentTrack.name + " ainda") +
       " · Chefões desbloqueados: " + unlockedBosses.length + "/5" +
       " · Corridas feitas: " + racesDone +
-      (totalRacers < 11
-        ? " · faltam " + racesToGrow() + " p/ aumentar os corredores"
-        : " · pista cheia com 12!");
+      " · " + totalRacers + " corredores (Fácil 6 · Normal 9 · Difícil 12)";
   }
   function drawTrackThumb(cv, track) {
     var c = cv.getContext("2d");
@@ -6081,7 +6081,7 @@
     CUPS.forEach(function (c, i) {
       var b = document.createElement("button");
       b.type = "button"; b.className = "card cupCard";
-      b.setAttribute("aria-label", c.name + ": " + c.tracks.length + " corridas com pontos, nas pistas " +
+      b.setAttribute("aria-label", c.name + ": " + CUP_RACERS[i] + " corredores, " + c.tracks.length + " corridas com pontos, nas pistas " +
         c.tracks.map(function (id) { return trackById(id).name; }).join(", "));
       var ic = document.createElement("span"); ic.className = "cupIcon";
       ic.textContent = "🏆" + c.icon;
@@ -6095,8 +6095,8 @@
       var best = cupBest[c.id];
       var bs = document.createElement("span"); bs.className = "cupBest";
       bs.textContent = best
-        ? (best.pos === 1 ? "🏆 Campeão · " : "Melhor: " + best.pos + "º · ") + best.pts + " pts"
-        : c.tracks.length + " pistas · pontos";
+        ? (best.pos === 1 ? "🏆 Campeão · " : "Melhor: " + best.pos + "º · ") + best.pts + " pts · " + CUP_RACERS[i] + " corredores"
+        : c.tracks.length + " pistas · " + CUP_RACERS[i] + " corredores";
       b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs);
       b.addEventListener("click", function () { selectCup(i); });
       b.addEventListener("dblclick", function () { startCup(i); });
@@ -6877,7 +6877,7 @@
     });
     document.getElementById("diffBtn").addEventListener("click", function () {
       profile.diff = profile.diff === "easy" ? "normal" : profile.diff === "normal" ? "hard" : "easy";
-      saveProfile(); syncPkgBar(); resetRace(); initAudio(); beep(740, 0.1, 0, "square", 0.07);
+      saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); beep(740, 0.1, 0, "square", 0.07);
     });
     document.getElementById("rankSave").addEventListener("click", function () {
       var name = document.getElementById("rankName").value.trim().slice(0, 12) || profile.name;
