@@ -44,6 +44,12 @@
     background: rgba(8,10,24,.72); text-align: center; padding: 20px;
   }
   .finish.show { display: flex; }
+  .story { z-index: 6; background: linear-gradient(rgba(10,30,60,.88), rgba(8,10,24,.96)); cursor: pointer; }
+  .storyEmoji { font-size: clamp(56px, 14vw, 104px); line-height: 1.15; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+  .storyText { max-width: 560px; background: rgba(10,16,38,.92); border: 3px solid #ffd93b; border-radius: 16px;
+    padding: 14px 18px; font-size: clamp(16px, 3vw, 22px) !important; line-height: 1.45; }
+  .storyBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .storyBtns .alt { background: #3457c9; color: #fff; box-shadow: 0 4px 0 #1e357c; }
   .finish h2 { margin: 0; font-family: "Press Start 2P", monospace; font-size: clamp(18px, 4.5vw, 34px); color: #ffd93b; text-shadow: 3px 3px 0 #b33; line-height: 1.5; }
   .finish p { margin: 0; font-size: clamp(15px, 2.6vw, 20px); font-weight: 700; }
   .finish button, .startBtn {
@@ -356,6 +362,15 @@
         </div>
       </div>
     </div>
+      <div class="finish story show" id="story">
+        <h2 id="storyTitle">🏁 A Corrida Maluca</h2>
+        <div class="storyEmoji" id="storyEmoji">🏖️</div>
+        <p class="storyText" id="storyText"></p>
+        <div class="storyBtns">
+          <button id="storyNext" type="button">Continuar ▶</button>
+          <button id="storySkip" type="button" class="alt">PULAR ⏭</button>
+        </div>
+      </div>
   </div>
 
   <div class="controls">
@@ -1683,6 +1698,8 @@
     }
     document.getElementById("finish").classList.add("show");
     finishSound(); fanfare();
+    if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1)
+      setTimeout(function () { showStory(STORY_FINAL, "🏆 O Troféu Sandália de Ouro"); }, 1100);
   }
   function drawPortraitTo(cv, kind) {
     var mainCtx = ctx;
@@ -4725,24 +4742,41 @@
     driftFilter.frequency.setTargetAtTime(680 + Math.min(player.driftTime, 1.5) * 360, t, 0.05);
     driftGain.gain.setTargetAtTime(soundOn && !paused && screen === "race" && player.drifting ? 0.055 : 0, t, 0.05);
   }
-  /* musiquinha original em loop (melodia + baixo), só na corrida */
-  var musicStep = 0, musicNext = 0;
+  /* musiquinhas originais em loop (melodia + baixo): menu calmo e corrida animada */
+  var musicStep = 0, musicNext = 0, musicMode = "";
   var MELODY = [523,659,784,659, 880,784,659,587, 523,659,784,1046, 988,880,784,659,
                 587,698,880,698, 784,659,587,523, 587,659,587,494, 523,0,523,0];
   var BASS = [131,0,196,0, 147,0,196,0, 131,0,196,0, 165,0,196,0,
               147,0,220,0, 131,0,196,0, 147,0,165,0, 131,0,196,0];
+  /* menu: mesmo clima da trilha, mais devagar e suave enquanto escolhe pista/corredor */
+  var MENU_MELODY = [659,0,784,0, 880,0,784,659, 587,0,659,0, 523,0,0,0,
+                     659,0,784,0, 1046,0,988,880, 784,0,659,587, 523,0,0,0];
+  var MENU_BASS = [131,0,0,196, 147,0,0,196, 131,0,0,196, 165,0,0,196,
+                   147,0,0,220, 131,0,0,196, 147,0,165,0, 131,0,196,0];
   function updateMusic() {
-    if (!audioCtx || !soundOn || screen !== "race" || paused || finished) return;
+    if (!audioCtx || !soundOn || paused) return;
+    var mode = screen === "select" ? "menu" : (screen === "race" && !finished) ? "race" : "";
+    if (!mode) { musicMode = ""; return; }
     var now = audioCtx.currentTime;
+    if (mode !== musicMode) { musicMode = mode; musicStep = 0; musicNext = now + 0.05; }  // troca limpa menu <-> corrida
     if (musicNext < now) musicNext = now + 0.05;
+    var mel = mode === "menu" ? MENU_MELODY : MELODY;
+    var bas = mode === "menu" ? MENU_BASS : BASS;
     while (musicNext < now + 0.35) {
       var delay = musicNext - now;
-      var m = MELODY[musicStep % MELODY.length];
-      var b = BASS[musicStep % BASS.length];
-      if (m) beep(m, 0.19, delay, "square", 0.028);
-      if (b) beep(b, 0.2, delay, "triangle", 0.05);
-      musicStep++;
-      musicNext += (player && player.lap >= TOTAL_LAPS && !finished) ? 0.21 / 1.25 : 0.21;  // última volta: trilha 1.25x
+      var m = mel[musicStep % mel.length];
+      var b = bas[musicStep % bas.length];
+      if (mode === "menu") {
+        if (m) beep(m, 0.34, delay, "triangle", 0.045);
+        if (b) beep(b, 0.3, delay, "sine", 0.055);
+        musicStep++;
+        musicNext += 0.26;
+      } else {
+        if (m) beep(m, 0.19, delay, "square", 0.028);
+        if (b) beep(b, 0.2, delay, "triangle", 0.05);
+        musicStep++;
+        musicNext += (player && player.lap >= TOTAL_LAPS && !finished) ? 0.21 / 1.25 : 0.21;  // última volta: trilha 1.25x
+      }
     }
   }
   function beep(freq, dur, delay, type, vol) {
@@ -4863,6 +4897,10 @@
     " ": "drift", z: "drift", Z: "drift", x: "gas", X: "gas"
   };
   window.addEventListener("keydown", function (e) {
+    if (storyOpen) {
+      if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); storyAdvance(); }
+      return;
+    }
     if (screen === "select") {
       var delta = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 :
                   e.key === "ArrowDown" ? 6 : e.key === "ArrowUp" ? -6 : 0;
@@ -5203,6 +5241,50 @@
     else if (cup) startCup(cup.idx);
     else startRace();
   });
+
+  /* ---------------- historinha: abertura e final ---------------- */
+  var STORY_OPEN = [
+    ["🏖️", "Numa manhã de sol na Praia da Barra, o Guardião teve uma ideia maluca..."],
+    ["📣", "— Turma! Convoco todo mundo para a CORRIDA MALUCA da praia!"],
+    ["🏎️", "Kart, jet ski, trenó e até espaçonave: vale tudo, menos ficar para trás!"],
+    ["🏆", "Quem vencer as 3 copas ganha o Troféu Sandália de Ouro! Preparados?"]
+  ];
+  var STORY_FINAL = [
+    ["🏆", "E o Troféu Sandália de Ouro vai para... você, campeão das 3 copas!"],
+    ["🎉", "O Guardião entrega o troféu no calçadão, com a turma toda comemorando!"],
+    ["🩴", "Campeão da Corrida Maluca! Agora é defender o título... ou correr de novo!"]
+  ];
+  var storyOpen = false, storyScenes = [], storyIdx = 0, storyTimer = null;
+  function showStory(scenes, title) {
+    storyScenes = scenes; storyIdx = 0; storyOpen = true;
+    document.getElementById("storyTitle").textContent = title;
+    document.getElementById("story").classList.add("show");
+    storyRender();
+  }
+  function storyRender() {
+    var sc = storyScenes[storyIdx];
+    document.getElementById("storyEmoji").textContent = sc[0];
+    document.getElementById("storyText").textContent = sc[1];
+    document.getElementById("storyNext").textContent =
+      storyIdx >= storyScenes.length - 1 ? "🏁 Vamos correr!" : "Continuar ▶";
+    clearTimeout(storyTimer);
+    storyTimer = setTimeout(storyAdvance, 3600);
+  }
+  function storyAdvance() {
+    if (!storyOpen) return;
+    initAudio();
+    if (storyIdx >= storyScenes.length - 1) { closeStory(); return; }
+    storyIdx++; beep(740, 0.09, 0, "square", 0.06); storyRender();
+  }
+  function closeStory() {
+    storyOpen = false; clearTimeout(storyTimer);
+    document.getElementById("story").classList.remove("show");
+    initAudio(); jingle();
+  }
+  document.getElementById("storyNext").addEventListener("click", function (e) { e.stopPropagation(); storyAdvance(); });
+  document.getElementById("storySkip").addEventListener("click", function (e) { e.stopPropagation(); closeStory(); });
+  document.getElementById("story").addEventListener("click", storyAdvance);
+  showStory(STORY_OPEN, "🏁 A Corrida Maluca");
 
   buildTrackCards();
   buildRacerCards();
