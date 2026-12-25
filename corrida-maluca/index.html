@@ -44,7 +44,7 @@
     background: rgba(8,10,24,.72); text-align: center; padding: 20px;
   }
   .finish.show { display: flex; }
-  .story { z-index: 6; background: linear-gradient(rgba(10,30,60,.88), rgba(8,10,24,.96)); cursor: pointer; }
+  .finish.story { z-index: 6; background: linear-gradient(#0a1e3c, #080a18); cursor: pointer; }
   .storyEmoji { font-size: clamp(56px, 14vw, 104px); line-height: 1.15; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
   .storyImgs { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 92%; }
   .storyImgs img { height: clamp(150px, 38vh, 300px); max-width: 92vw; object-fit: cover; border-radius: 16px; border: 3px solid #ffd93b; box-shadow: 0 10px 28px rgba(0,0,0,.55); animation: storyZoom 3.6s ease both; }
@@ -54,6 +54,8 @@
     padding: 14px 18px; font-size: clamp(16px, 3vw, 22px) !important; line-height: 1.45; }
   .storyBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .storyBtns .alt { background: #3457c9; color: #fff; box-shadow: 0 4px 0 #1e357c; }
+  .storyBtns button.focus { outline: 4px solid #fff; outline-offset: 3px;
+    box-shadow: 0 0 0 3px #111827, 0 0 22px rgba(255,255,255,.98); transform: scale(1.08); }
   .pkgBar { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; max-width:98%; }
   .pkgBar button { font:inherit; font-weight:800; font-size:12.5px; cursor:pointer; border:0; border-radius:999px;
     padding:6px 11px; min-height:34px; background:#ffd93b; color:#40260a; box-shadow:0 3px 0 #c79a12; }
@@ -1092,18 +1094,38 @@
     for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
     return TRACKS[0];
   }
-  /* chefões desbloqueados, salvos neste aparelho */
+  /* chefões só liberam vencendo a copa de cada um, nesta ordem:
+     Seu Carvão → Ciclope Olhão → Solzão do Sertão → Gelão da Montanha → Imperador do Espaço */
+  var BOSS_ORDER = ["carvao", "ciclope", "reisol", "reigelo", "imperador"];
   var unlockedBosses = [];
   try {
     unlockedBosses = JSON.parse(localStorage.getItem("corridaMalucaUnlocked") || "[]");
     if (!Array.isArray(unlockedBosses)) unlockedBosses = [];
   } catch (e) { unlockedBosses = []; }
+  (function () {   // vale só a sequência desde o 1º chefão, sem pular ordem
+    var seq = [];
+    for (var i = 0; i < BOSS_ORDER.length; i++) {
+      if (unlockedBosses.indexOf(BOSS_ORDER[i]) < 0) break;
+      seq.push(BOSS_ORDER[i]);
+    }
+    unlockedBosses = seq;
+  })();
+  function bossOrderIdx(id) { return BOSS_ORDER.indexOf(id); }
+  function bossCupName(id) {
+    var i = bossOrderIdx(id);
+    return i >= 0 ? CUPS[i].name : "";
+  }
+  function nextBossToUnlock() {
+    for (var i = 0; i < BOSS_ORDER.length; i++)
+      if (unlockedBosses.indexOf(BOSS_ORDER[i]) < 0) return racerById(BOSS_ORDER[i]);
+    return null;
+  }
   function isUnlocked(meta) { return !meta.boss || unlockedBosses.indexOf(meta.id) >= 0; }
   function saveUnlocks() {
     try { localStorage.setItem("corridaMalucaUnlocked", JSON.stringify(unlockedBosses)); } catch (e) {}
   }
   /* galeria trancada: corredor normal abre ao correr contra ele;
-     chefão só abre ao derrotar (mesmo desbloqueio de corredor jogável) */
+     chefão só abre vencendo a copa dele, na ordem (mesmo desbloqueio de corredor jogável) */
   function gallerySeen(meta) {
     if (meta.boss) return unlockedBosses.indexOf(meta.id) >= 0;
     return !!(typeof profile !== "undefined" && profile && Array.isArray(profile.gallerySeen) &&
@@ -1210,7 +1232,7 @@
           { s: -82, lat: -34, phase: 2.9 }
         ];
     slots = slots.slice(0, rivalCount);
-    /* rivais: o chefão da pista sempre entra (é ele que desbloqueia);
+    /* rivais: o chefão da pista sempre entra (libera só vencendo a copa dele);
        no Planeta Final vêm todos os chefões; depois gira entre os 7 da turma
        e, com a pista cheia, os outros chefões também entram na corrida */
     var others = [];
@@ -2092,21 +2114,8 @@
     if (bestLap === 0 || finalLap < bestLap) bestLap = finalLap;
     if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
     saveRecords();
-    /* venceu o chefão da pista? ele vira corredor jogável, salvo no aparelho */
     justUnlocked = null;
-    if (currentTrack.boss && currentTrack.boss !== playerMeta.id) {
-      var bossMeta = racerById(currentTrack.boss);
-      var bossRival = null;
-      rivals.forEach(function (r) { if (r.meta.id === bossMeta.id) bossRival = r; });
-      if (bossRival && player.progress > bossRival.progress && !isUnlocked(bossMeta)) {
-        unlockedBosses.push(bossMeta.id);
-        saveUnlocks();
-        markGallerySeen(bossMeta.id);
-        if (typeof saveProfile === "function") saveProfile();
-        justUnlocked = bossMeta;
-        buildRacerCards();
-      }
-    }
+    var bossOrderBlocked = null;
     if (!countedThisRace) {
       countedThisRace = true;
       racesDone++;
@@ -2140,6 +2149,23 @@
         }
       }
     }
+    /* chefão só libera vencendo a copa dele, e na ordem dos chefões */
+    if (cupFinal && cupPos === 1) {
+      var cupBoss = racerById(BOSS_ORDER[cup.idx]);
+      if (!isUnlocked(cupBoss)) {
+        var nextBoss = nextBossToUnlock();
+        if (nextBoss && nextBoss.id === cupBoss.id) {
+          unlockedBosses.push(cupBoss.id);
+          saveUnlocks();
+          markGallerySeen(cupBoss.id);
+          if (typeof saveProfile === "function") saveProfile();
+          justUnlocked = cupBoss;
+          buildRacerCards(); buildTrackCards(); buildCupCards();
+        } else {
+          bossOrderBlocked = nextBoss;   // venceu fora de ordem: ainda não libera
+        }
+      }
+    }
     var medals = [" 🏆", " 🥈", " 🥉"];
     document.getElementById("finishTitle").textContent = cupFinal
       ? (cupPos === 1 ? "🏆 CAMPEÃO DA COPA!" : cupPos + "º NA COPA" + (medals[cupPos - 1] || ""))
@@ -2161,8 +2187,12 @@
         ? "🎉 Você levantou o troféu da " + CUPS[cup.idx].name + "!"
         : "🏆 Fim da " + CUPS[cup.idx].name + " — jogue de novo p/ levantar o troféu!");
     if (justUnlocked) finishMsgs.push("🔓 DESBLOQUEOU: " + justUnlocked.name + " agora é jogável!");
+    else if (bossOrderBlocked)
+      finishMsgs.push("🔒 Na ordem dos chefões, o próximo é " + bossOrderBlocked.name +
+        ": vença a " + bossCupName(bossOrderBlocked.id) + " para liberá-lo!");
     else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss)))
-      finishMsgs.push("Chegue na frente do " + racerById(currentTrack.boss).name + " para desbloqueá-lo!");
+      finishMsgs.push("Vença a " + bossCupName(currentTrack.boss) + " para desbloquear " +
+        racerById(currentTrack.boss).name + "!");
     finishMsgs.push(totalRacers >= 12
       ? "🏁 Pista cheia: 12 corredores!"
       : "🏁 " + totalRacers + " corredores nesta corrida");
@@ -2235,7 +2265,10 @@
     overlayFocusIdx = 0; syncOverlayFocus();
     startPodiumFx();
     finishSound(); fanfare();
-    if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1)
+    /* vídeo do final: só ao zerar de verdade — vencer a última copa
+       com os 5 chefões liberados na ordem */
+    if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1 &&
+        unlockedBosses.length >= BOSS_ORDER.length)
       setTimeout(function () { showStory(STORY_FINAL, "🏆 O Troféu Sandália de Ouro"); }, 1100);
   }
   function drawPortraitTo(cv, kind) {
@@ -5836,7 +5869,15 @@
     if (k2 && profile && profile.twoP && screen === "race") keys2[k2] = true;
     if (storyOpen) {
       if (e.key === "Escape") { e.preventDefault(); closeStory(); }
-      else if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) storyAdvance(); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp" ||
+               e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Tab") {
+        e.preventDefault();
+        if (!e.repeat) moveStoryFocus(e.key === "ArrowLeft" || e.key === "ArrowUp" ||
+          (e.key === "Tab" && e.shiftKey) ? -1 : 1);
+      }
+      else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault(); if (!e.repeat) activateStoryFocus();
+      }
       return;
     }
     if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
@@ -6028,13 +6069,14 @@
     } else if ((focusSection === "racers" || focusSection === "racers2") &&
                (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
                !isUnlocked(focused)) {
-      summary.textContent = "🔒 " + focused.name + ": vença ele em " +
-        trackById(focused.unlockTrack).name + " p/ desbloquear!";
+      summary.textContent = "🔒 " + focused.name + " (" + (bossOrderIdx(focused.id) + 1) +
+        "º chefão): vença a " + bossCupName(focused.id) + ", na ordem, p/ desbloquear!";
     } else {
       summary.textContent = (vehicleLabel(currentTrack).split(" ")[0] + " ") + currentTrack.name +
         " · P1 " + playerMeta.name + (twoP ? " × P2 " + p2Meta.name : " — " + playerMeta.desc) +
         (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
-          ? " · 🔒 vença o " + racerById(currentTrack.boss).name + "!" : "");
+          ? " · 🔒 vença a " + bossCupName(currentTrack.boss) + " p/ liberar " +
+            racerById(currentTrack.boss).name + "!" : "");
     }
     document.getElementById("recordLine").textContent = menuTab === "cups"
       ? "Pontos por posição: 1º=15 · 2º=12 · 3º=10 · 4º=8 · 5º=6 · 6º=5... · quem somar mais nas corridas da copa levanta o troféu!"
@@ -6111,7 +6153,8 @@
         var b = document.createElement("button");
         b.type = "button"; b.className = "card" + (locked ? " locked" : "");
         b.setAttribute("aria-label", locked
-          ? r.name + " bloqueado. Chegue na frente dele na pista " + trackById(r.unlockTrack).name + " para desbloquear"
+          ? r.name + " bloqueado, " + (bossOrderIdx(r.id) + 1) + "º chefão. Vença a " +
+            bossCupName(r.id) + ", na ordem dos chefões, para desbloquear"
           : (isP2 ? "Jogador 2 correr com " : "Jogador 1 correr com ") + r.name + " — " + r.desc);
         var badge = document.createElement("span"); badge.className = "pickBadge";
         badge.textContent = isP2 ? "P2" : "P1"; b.appendChild(badge);
@@ -6123,7 +6166,9 @@
         }
         var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
         var ds = document.createElement("span"); ds.className = "ds";
-        ds.textContent = locked ? "Vença em " + trackById(r.unlockTrack).name : r.desc;
+        ds.textContent = locked
+          ? (bossOrderIdx(r.id) + 1) + "º chefão · Vença a " + bossCupName(r.id)
+          : r.desc;
         b.appendChild(nm); b.appendChild(ds);
         b.addEventListener("click", function () {
           if (isP2) { selectRacer2(i); if (isUnlocked(r)) focusSection = "tracks"; }
@@ -6164,7 +6209,11 @@
       bs.textContent = best
         ? (best.pos === 1 ? "🏆 Campeão · " : "Melhor: " + best.pos + "º · ") + best.pts + " pts · " + CUP_RACERS[i] + " corredores"
         : c.tracks.length + " pistas · " + CUP_RACERS[i] + " corredores";
-      b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs);
+      var bossLine = document.createElement("span"); bossLine.className = "cupBest";
+      var cupBoss = racerById(BOSS_ORDER[i]);
+      bossLine.textContent = (i + 1) + "º chefão: " + cupBoss.name +
+        (isUnlocked(cupBoss) ? " 🔓" : " 🔒 vença esta copa");
+      b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs); b.appendChild(bossLine);
       b.addEventListener("click", function () { selectCup(i); });
       b.addEventListener("dblclick", function () { startCup(i); });
       wrap.appendChild(b);
@@ -6763,13 +6812,13 @@
     }).length;
     openPanel("🖼 Galeria " + seenCount + "/" + RACERS.length,
       "<p>As ilustrações abrem jogando: corredor normal, ao correr contra ele; " +
-      "chefão, só ao derrotar. Pista abre ao correr nela.</p>" +
+      "chefão, só vencendo a copa dele, na ordem dos chefões. Pista abre ao correr nela.</p>" +
       "<h3>Ilustrações dos participantes (" + seenCount + "/" + RACERS.length + ")</h3>" +
       "<div class='galGrid'>" + RACERS.map(function (r) {
         if (!gallerySeen(r))
           return "<div class='galCard'><div class='galLocked' aria-label='Ilustração trancada'>🔒</div>" +
             "<b>???</b><span class='galHint'>" +
-            (r.boss ? "Derrote o chefão na pista dele" : "Corra contra ele numa pista") +
+            (r.boss ? "Vença a copa dele, na ordem dos chefões" : "Corra contra ele numa pista") +
             "</span></div>";
         return "<div class='galCard'><img alt='" + esc(r.name) + "' src='" + ILUSTRACOES[r.id] +
           "' /><b>" + esc(r.name) + "</b><span class='galHint'>" + esc(r.desc) + "</span></div>";
@@ -6825,9 +6874,54 @@
       "<p>Top 10 por pista, salvo neste aparelho.</p>");
   }
   var padPrev = [{}, {}];
+  var storyPadPrev = null;   // botões já apertados quando a historinha abre
   function pollGamepads() {
     if (!navigator.getGamepads) return;
     var pads = Array.prototype.filter.call(navigator.getGamepads(), function (p) { return !!p; });
+    if (storyOpen) {
+      /* introdução/final: direcional/analógico anda entre Continuar e PULAR
+         com foco visível, A escolhe a opção destacada e B pula tudo */
+      var padState = pads.slice(0, 2).map(function (pad) {
+        var list = [];
+        for (var bi = 0; bi < pad.buttons.length; bi++)
+          if (pad.buttons[bi] && pad.buttons[bi].pressed) list.push(bi);
+        return { buttons: list, axes: [pad.axes[0] || 0, pad.axes[1] || 0] };
+      });
+      if (!storyPadPrev) { storyPadPrev = padState; return; }
+      var acted = false;
+      padState.forEach(function (st, idx) {
+        var prev = storyPadPrev[idx] || { buttons: [], axes: [0, 0] };
+        var navBtn = [14, 15, 12, 13].filter(function (bi) {
+          return st.buttons.indexOf(bi) >= 0 && prev.buttons.indexOf(bi) < 0;
+        })[0];
+        var axisNav = 0;
+        if (Math.abs(st.axes[0]) > 0.5 && Math.abs(prev.axes[0]) <= 0.5)
+          axisNav = st.axes[0] > 0 ? 1 : -1;
+        else if (Math.abs(st.axes[1]) > 0.5 && Math.abs(prev.axes[1]) <= 0.5)
+          axisNav = st.axes[1] > 0 ? 1 : -1;
+        if (!acted && (navBtn !== undefined || axisNav)) {
+          acted = true;
+          moveStoryFocus(navBtn !== undefined
+            ? (navBtn === 15 || navBtn === 13 ? 1 : -1) : axisNav);
+        }
+        st.buttons.forEach(function (bi) {
+          if (!acted && prev.buttons.indexOf(bi) < 0 && [12, 13, 14, 15].indexOf(bi) < 0) {
+            acted = true;
+            initAudio();
+            if (bi === 1) closeStory(); else activateStoryFocus();
+          }
+        });
+        var pad = pads[idx];
+        if (pad) {
+          var bb = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+          padPrev[idx] = { item: false, horn: false, pause: bb(9), start: bb(9),
+                           nav: "", navAt: 0, a: bb(0), b: bb(1), lb: bb(4), rb: bb(5) };
+        }
+      });
+      storyPadPrev = padState;
+      return;
+    }
+    storyPadPrev = null;
     if (listeningPadAction && panelOpen) {   // escutando o botão novo do controle
       var lp = pads[0];
       if (lp) {
@@ -7061,9 +7155,21 @@
     ["🎉", "O Guardião entrega o troféu no calçadão, com a turma toda comemorando!", ["caranguejo", "tartaruga", "macaco", "cachorrinho"]],
     ["🩴", "Campeão da Corrida Maluca! Agora é defender o título... ou correr de novo!", ["guardiao", "tubarao", "imperador"]]
   ];
-  var storyOpen = false, storyScenes = [], storyIdx = 0, storyTimer = null;
+  var storyOpen = false, storyScenes = [], storyIdx = 0, storyTimer = null, storyFocusIdx = 0;
+  function syncStoryFocus() {
+    document.getElementById("storyNext").classList.toggle("focus", storyFocusIdx === 0);
+    document.getElementById("storySkip").classList.toggle("focus", storyFocusIdx === 1);
+  }
+  function moveStoryFocus(delta) {
+    storyFocusIdx = ((storyFocusIdx + delta) % 2 + 2) % 2;
+    syncStoryFocus(); initAudio(); beep(700, 0.06, 0, "square", 0.05);
+  }
+  function activateStoryFocus() {
+    initAudio();
+    if (storyFocusIdx === 1) closeStory(); else storyAdvance();
+  }
   function showStory(scenes, title) {
-    storyScenes = scenes; storyIdx = 0; storyOpen = true;
+    storyScenes = scenes; storyIdx = 0; storyOpen = true; storyFocusIdx = 0;
     document.getElementById("storyTitle").textContent = title;
     document.getElementById("story").classList.add("show");
     storyRender();
@@ -7080,6 +7186,7 @@
     document.getElementById("storyText").textContent = sc[1];
     document.getElementById("storyNext").textContent =
       storyIdx >= storyScenes.length - 1 ? "🏁 Vamos correr!" : "Continuar ▶";
+    syncStoryFocus();   // foco fica onde o jogador deixou entre as cenas
     clearTimeout(storyTimer);
     storyTimer = setTimeout(storyAdvance, 3600);
   }
@@ -7090,12 +7197,14 @@
     storyIdx++; beep(740, 0.09, 0, "square", 0.06); storyRender();
   }
   function closeStory() {
-    storyOpen = false; clearTimeout(storyTimer);
+    storyOpen = false; storyPadPrev = null; clearTimeout(storyTimer);
     document.getElementById("story").classList.remove("show");
     initAudio(); jingle();
   }
   document.getElementById("storyNext").addEventListener("click", function (e) { e.stopPropagation(); storyAdvance(); });
   document.getElementById("storySkip").addEventListener("click", function (e) { e.stopPropagation(); closeStory(); });
+  document.getElementById("storyNext").addEventListener("mouseenter", function () { storyFocusIdx = 0; syncStoryFocus(); });
+  document.getElementById("storySkip").addEventListener("mouseenter", function () { storyFocusIdx = 1; syncStoryFocus(); });
   document.getElementById("story").addEventListener("click", storyAdvance);
   initPackage();
   showStory(STORY_OPEN, "🏁 A Corrida Maluca");
