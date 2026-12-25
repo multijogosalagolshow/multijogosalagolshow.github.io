@@ -5602,13 +5602,13 @@
   /* ---------------- laço principal ---------------- */
   var last = performance.now();
   function frame(now) {
+    requestAnimationFrame(frame);   // agenda antes: um erro nunca mata o controle/menus
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     pollGamepads();
     update(dt);
     updateAudio();
     draw();
-    requestAnimationFrame(frame);
   }
 
   /* ---------------- sons (WebAudio, começa no primeiro toque) ---------------- */
@@ -6958,7 +6958,8 @@
       if (!storyPadPrev) { storyPadPrev = padState; return; }
       var acted = false;
       padState.forEach(function (st, idx) {
-        var prev = storyPadPrev[idx] || { buttons: [], axes: [0, 0] };
+        if (!storyOpen) return;   // o controle 1 já fechou a introdução: não lê o 2
+        var prev = (storyPadPrev && storyPadPrev[idx]) || { buttons: [], axes: [0, 0] };
         var navBtn = [14, 15, 12, 13].filter(function (bi) {
           return st.buttons.indexOf(bi) >= 0 && prev.buttons.indexOf(bi) < 0;
         })[0];
@@ -6986,7 +6987,7 @@
                            nav: "", navAt: 0, a: bb(0), b: bb(1), lb: bb(4), rb: bb(5) };
         }
       });
-      storyPadPrev = padState;
+      storyPadPrev = storyOpen ? padState : null;
       return;
     }
     storyPadPrev = null;
