@@ -10,6 +10,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body, button { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  .card, .tab, .btn, .restart { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
   html, body { margin: 0; height: 100%; }
   body {
     background: #10131f;
@@ -385,7 +387,7 @@
   var W = 640, H = 480, TOP = 348;          // em pé: corrida em cima, minimapa em faixa baixa
   var HORIZON = 138;                        // linha do horizonte dentro da tela da corrida
   var wide = false;                         // celular deitado: corrida na tela toda
-  var FOCAL = 380, KPERSP = 7600;           // perspectiva Mode 7
+  var FOCAL = 380, focalCur = 380, KPERSP = 7600;  // perspectiva Mode 7 (focalCur afasta no turbo)
   var CAM_BACK = 64;                        // câmera atrás do kart
   var ROAD_HALF = 78;            // pista bem larga (156 de largura)                       // metade da largura da pista (mundo)
   var KART_W = 17;                          // largura do kart (mundo) — igual para os 3
@@ -869,6 +871,8 @@
   var goT, countStage, items, projectiles, itemMsg, itemMsgT, itemMsgColor;
   var heldItem, itemRollT, itemRollFinal, rollTickT;
   var camAng = 0, camBackCur = CAM_BACK;   // câmera com atraso suave nas curvas
+  var skidMarks = [], rainbowTrail = [], boostPads = [];
+  var finalLapT = 0, alertKind = "";   // aviso ÚLTIMA VOLTA / seta de alerta
 
   function resetRace() {
     var start = pointAt(-26);
@@ -877,7 +881,7 @@
       idx: start.idx, progress: -26, lap: 1, lat: 0, trackAng: start.ang,
       hopT: 0, hopDur: 0.34, drifting: false, driftTime: 0, driftDir: 0,
       boostT: 0, boostLevel: 0, steerAngle: 0, steerVis: 0, slideVis: 0, offRoad: false,
-      wheelAng: 0, bobPhase: 0, starT: 0
+      wheelAng: 0, bobPhase: 0, starT: 0, stunT: 0, crashCd: 0, sparkStage: 0, prevX: start.x, prevY: start.y
     };
     camAng = start.ang; camBackCur = CAM_BACK;
     countedThisRace = false; cupScored = false;
@@ -919,7 +923,7 @@
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
                phase: g.phase, progress: g.s, lean: 0, yawVis: 0,
-               bob: g.phase, stunT: 0, wheelAng: 0 };
+               bob: g.phase, stunT: 0, wheelAng: 0, item: null, itemT: 3 + Math.random() * 5, boostT: 0, reactT: 0, collideCd: 0 };
     });
     rivals.forEach(function (r) {
       var rp = pointAt(r.s);
@@ -937,6 +941,13 @@
       var p = pointAt(spot[0] * TRACK_LEN);
       return { x: p.x + (-Math.sin(p.ang)) * spot[1], y: p.y + (Math.cos(p.ang)) * spot[1],
                active: true, respawnT: 0, phase: i * 1.7 };
+    });
+    skidMarks = []; rainbowTrail = []; finalLapT = 0; alertKind = ""; focalCur = FOCAL;
+    /* faixas de turbo luminosas em pontos estratégicos (mesmas 12 pistas) */
+    boostPads = [[0.18, -38], [0.47, 38], [0.73, -38], [0.93, 0]].map(function (spot) {
+      var bp = pointAt(spot[0] * TRACK_LEN);
+      return { s: spot[0] * TRACK_LEN, lat: spot[1], ang: bp.ang, cool: 0,
+               x: bp.x + (-Math.sin(bp.ang)) * spot[1], y: bp.y + Math.cos(bp.ang) * spot[1] };
     });
     document.getElementById("finish").classList.remove("show");
   }
@@ -965,6 +976,9 @@
     camAng += diff * (1 - Math.exp(-rate * dt));
     var targetBack = CAM_BACK + clamp(player.speed, 0, 185) * 0.055 + (player.boostT > 0 ? 8 : 0);
     camBackCur += (targetBack - camBackCur) * Math.min(1, 2.2 * dt);
+    /* zoom afasta no Turbo / Turbo Azul / Estrela: sensação de velocidade */
+    var targetFocal = FOCAL - (player.boostT > 0 ? (player.boostLevel >= 2 ? 52 : 38) : 0) - (player.starT > 0 ? 26 : 0);
+    focalCur += (Math.max(312, targetFocal) - focalCur) * Math.min(1, 3.2 * dt);
   }
 
   function update(dt) {
@@ -1048,15 +1062,26 @@
       }
       player.driftTime += dt;
       spawnSmoke();
+      /* marcas de pneu temporárias no asfalto */
+      if (currentTrack.vehicle !== "jetski" && Math.abs(fSpeed) > 30) {
+        var sfx = Math.cos(player.ang), sfy = Math.sin(player.ang), srx = -sfy, sry = sfx;
+        [-7, 7].forEach(function (off) {
+          skidMarks.push({ x1: player.prevX - sfx * 7 + srx * off, y1: player.prevY - sfy * 7 + sry * off,
+                           x2: player.x - sfx * 7 + srx * off, y2: player.y - sfy * 7 + sry * off, life: 2.4 });
+        });
+        if (skidMarks.length > 240) skidMarks.splice(0, skidMarks.length - 240);
+      }
       if (player.driftTime > 0.55)   // faíscas: laranja = turbo pronto, azul = turbo forte
         spawnSparks(player.x, player.y, player.ang, player.driftTime > 1.25 ? 2 : 1, 2);
+      var sparkStage = player.driftTime > 1.25 ? 2 : player.driftTime > 0.55 ? 1 : 0;
+      if (sparkStage > player.sparkStage) { player.sparkStage = sparkStage; sparkChargeSound(sparkStage); }
     } else {
       if (player.drifting && player.driftTime > 0.55) {
         player.boostLevel = player.driftTime > 1.25 ? 2 : 1;   // derrapada longa = turbo azul
         player.boostT = player.boostLevel === 2 ? 1.35 : 0.9;
         whoosh(player.boostLevel);
       }
-      player.drifting = false; player.driftTime = 0;
+      player.drifting = false; player.driftTime = 0; player.sparkStage = 0;
     }
 
     /* virar: forte em velocidade média, um pouco menos no talo; derrapando vira mais */
@@ -1076,7 +1101,8 @@
       if (Math.random() < dt * 22) spawnSparks(player.x, player.y, player.ang, 1, 1);
     }
     var force = 0;
-    if (keys.gas) force = (132 * Math.max(0, 1 - fSpeed / topSpeed) + 16) * playerMeta.accel + (player.boostT > 0 ? 95 : 0) + (player.drifting ? 42 : 0) + (player.starT > 0 ? 55 : 0);
+    if (player.stunT > 0) { player.stunT -= dt; player.ang += Math.sin(raceTime * 16) * 0.9 * dt; }
+    if (keys.gas) force = (player.stunT > 0 ? 0.25 : 1) * (132 * Math.max(0, 1 - fSpeed / topSpeed) + 16) * playerMeta.accel + (player.boostT > 0 ? 95 : 0) + (player.drifting ? 42 : 0) + (player.starT > 0 ? 55 : 0);
     if (keys.brake) force = fSpeed > 6 ? -165 : -72;
     player.vx += fx * force * dt;
     player.vy += fy * force * dt;
@@ -1126,6 +1152,29 @@
       }
     }
 
+    if (player.crashCd > 0) player.crashCd -= dt;
+    if (finalLapT > 0) finalLapT -= dt;
+    /* rastro arco-íris da Estrela */
+    if (player.starT > 0) {
+      rainbowTrail.push({ x: player.x, y: player.y, ang: player.ang, life: 0.75, hue: (raceTime * 420) % 360 });
+      if (rainbowTrail.length > 70) rainbowTrail.shift();
+    }
+    rainbowTrail = rainbowTrail.filter(function (t) { t.life -= dt; return t.life > 0; });
+    skidMarks = skidMarks.filter(function (m) { m.life -= dt; return m.life > 0; });
+    player.prevX = player.x; player.prevY = player.y;
+    /* faixas de turbo: jogador */
+    var playerS = ((player.progress % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
+    boostPads.forEach(function (pad) {
+      if (pad.cool > 0) pad.cool -= dt;
+      var ds = Math.abs(playerS - pad.s); if (ds > TRACK_LEN / 2) ds = TRACK_LEN - ds;
+      if (pad.cool <= 0 && ds < 17 && Math.abs(player.lat - pad.lat) < 30 && player.speed > 25) {
+        pad.cool = 2.5;
+        player.boostT = Math.max(player.boostT, 0.95); player.boostLevel = Math.max(player.boostLevel, 1);
+        itemMsg = "FAIXA DE TURBO!"; itemMsgColor = "#37c8ff"; itemMsgT = 1.1;
+        boostPadSound(); spawnSparks(player.x, player.y, player.ang, 2, 10);
+      }
+    });
+
     // progresso / voltas
     var n2 = nearestIdx(player.x, player.y, player.idx);
     var dIdx = n2.idx - player.idx;
@@ -1143,9 +1192,14 @@
       var lapTime = raceTime - lapStart;
       lapStart = raceTime;
       if (bestLap === 0 || lapTime < bestLap) { bestLap = lapTime; saveRecords(); }
-      itemMsg = "VOLTA " + newLap + " · " + fmtTime(lapTime);
-      itemMsgColor = "#7fe3f7"; itemMsgT = 1.8;
-      jingle();
+      if (newLap >= TOTAL_LAPS) {
+        itemMsg = "ÚLTIMA VOLTA!"; itemMsgColor = "#ff4757"; itemMsgT = 2.4; finalLapT = 2.4;
+        finalLapSound();
+      } else {
+        itemMsg = "VOLTA " + newLap + " · " + fmtTime(lapTime);
+        itemMsgColor = "#7fe3f7"; itemMsgT = 1.8;
+        jingle();
+      }
     }
     player.lap = newLap;
     if (player.progress >= TRACK_LEN * TOTAL_LAPS) finishRace();
@@ -1173,9 +1227,36 @@
       if (other) {
         latTarget = other.lat >= 0 ? -48 : 48;    // não bate no outro rival
         if (r.progress < other.progress) target += 4;
+        if (Math.abs(r.progress - other.progress) < 17 && Math.abs(r.lat - other.lat) < 17 && r.collideCd <= 0) {
+          r.collideCd = 0.6; other.collideCd = 0.6;
+          var push = (r.lat >= other.lat ? 1 : -1) * (16 + Math.abs(r.speed - other.speed) * 0.35);
+          r.latVel += push; other.latVel -= push;
+          spawnSparks((r.x + other.x) / 2, (r.y + other.y) / 2, r.ang, 1, 6);
+        }
       }
       if (gap < -460) target += 19; else if (gap < -220) target += 11; else if (gap > 320) target -= 10;  // borracha suave
 
+      if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 30); }
+      if (r.collideCd > 0) r.collideCd -= dt;
+      /* faixa de turbo também vale para os rivais */
+      var rivalS = ((r.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
+      boostPads.forEach(function (pad) {
+        var pds = Math.abs(rivalS - pad.s); if (pds > TRACK_LEN / 2) pds = TRACK_LEN - pds;
+        if (pds < 16 && Math.abs(r.lat - pad.lat) < 30 && r.speed > 30 && r.boostT <= 0) {
+          r.boostT = 0.9; spawnSparks(r.x, r.y, r.ang, 2, 5);
+        }
+      });
+      /* reação: jogador de turbo/estrela colado atrás -> rival acelera e sai da linha */
+      if (gap > 0 && gap < 95 && (player.boostT > 0 || player.starT > 0)) {
+        r.reactT = 0.7;
+        latTarget = player.lat >= r.lat ? clamp(r.lat - 52, -52, 52) : clamp(r.lat + 52, -52, 52);
+        target += 13;
+      } else if (r.reactT > 0) { r.reactT -= dt; target += 7; }
+      /* item do rival: espera um pouco e lança coco/sandália */
+      if (r.item && r.stunT <= 0 && countdown <= 0) {
+        r.itemT -= dt;
+        if (r.itemT <= 0) rivalUseItem(r);
+      }
       if (r.stunT > 0) { r.stunT -= dt; target = 14; }   // sandalhada: gira e perde velocidade
       // aceleração progressiva igual à do jogador
       var accel = target > r.speed ? Math.max(22, 96 * (1 - r.speed / (r.top + 20))) : 110;
@@ -1222,10 +1303,18 @@
       }
       if (dd > 0.01 && dd < 16) {
         var nx = dx / dd, ny = dy / dd;
+        var relSpeed = Math.abs(player.speed - r.speed) + Math.hypot(player.vx, player.vy) * 0.25;
+        var recoil = 13 + relSpeed * 0.22;   // recuo proporcional à velocidade
         player.x += nx * (16 - dd) * 0.6;
         player.y += ny * (16 - dd) * 0.6;
-        player.vx += nx * 13; player.vy += ny * 13;
-        r.latVel -= (nx * (-Math.sin(r.ang)) + ny * Math.cos(r.ang)) * 20;
+        player.vx += nx * recoil; player.vy += ny * recoil;
+        r.latVel -= (nx * (-Math.sin(r.ang)) + ny * Math.cos(r.ang)) * (20 + relSpeed * 0.3);
+        r.reactT = 0.6;   // rival reage ao encostão
+        if (player.crashCd <= 0 && relSpeed > 18) {
+          player.crashCd = 0.55;
+          spawnSparks((player.x + r.x) / 2, (player.y + r.y) / 2, player.ang, 1, 9);
+          crashSound(relSpeed);
+        }
         if (gap < 0 && player.starT <= 0) { r.speed += 3; player.vx *= 0.96; player.vy *= 0.96; }
       }
     });
@@ -1320,13 +1409,13 @@
     } else if (kind === "estrela") {
       player.starT = 6;
       itemMsg = "ESTRELA! INVENCÍVEL!"; itemMsgColor = "#ffd93b"; itemMsgT = 1.8;
-      [1046, 1318, 1568, 2093].forEach(function (f, i) { beep(f, 0.22, i * 0.1, "triangle", 0.12); });
+      starSound();
     } else if (kind === "coco") {
       projectiles.push({
         kind: "coco",
         x: player.x + Math.cos(throwAng) * 15, y: player.y + Math.sin(throwAng) * 15,
         ang: throwAng, speed: backwards ? 205 : 245, life: backwards ? 2.4 : 3.2,
-        target: null, spin: 0, stun: 1.8
+        target: null, spin: 0, stun: 1.8, owner: "player"
       });
       itemMsg = backwards ? "COCO P/ TRÁS! ⬇" : "COCO ROLANDO!";
       itemMsgColor = "#e8b06a"; itemMsgT = 1.4;
@@ -1338,7 +1427,7 @@
         kind: kind,
         x: player.x + Math.cos(throwAng) * 14, y: player.y + Math.sin(throwAng) * 14,
         ang: throwAng, speed: kind === "concha" ? 305 : 255,
-        life: 3.0, target: target, spin: 0,
+        life: 3.0, target: target, spin: 0, owner: "player",
         stun: kind === "concha" ? 2.0 : 1.5
       });
       itemMsg = backwards
@@ -1347,6 +1436,22 @@
       itemMsgColor = kind === "concha" ? "#ff9ecf" : "#ffd93b"; itemMsgT = 1.4;
       throwSound();
     }
+  }
+  function rivalUseItem(r) {
+    var kind = r.item; r.item = null;
+    var gapP = player.progress - r.progress;   // >0 jogador na frente do rival
+    var backwards = gapP < -12;
+    var throwAng = r.ang + (backwards ? Math.PI : 0);
+    if (kind === "coco") {
+      projectiles.push({ kind: "coco", owner: r,
+        x: r.x + Math.cos(throwAng) * 15, y: r.y + Math.sin(throwAng) * 15,
+        ang: throwAng, speed: 240, life: 3.0, target: null, spin: 0, stun: 1.6 });
+    } else {   // sandália persegue o jogador
+      projectiles.push({ kind: "sandal", owner: r,
+        x: r.x + Math.cos(throwAng) * 14, y: r.y + Math.sin(throwAng) * 14,
+        ang: throwAng, speed: 252, life: 3.0, target: "player", spin: 0, stun: 1.4 });
+    }
+    if (Math.abs(gapP) < 320) throwSound();
   }
   function updateItems(dt) {
     if (itemRollT > 0) {           // roleta do item girando no ícone do topo
@@ -1368,20 +1473,48 @@
         return;
       }
       var dx = player.x - it.x, dy = player.y - it.y;
-      if (dx * dx + dy * dy < 22 * 22) collectItem(it);
+      if (dx * dx + dy * dy < 22 * 22) { collectItem(it); return; }
+      /* rivais também pegam caixas: coco ou sandália para lançar */
+      for (var ri = 0; ri < rivals.length; ri++) {
+        var rv = rivals[ri];
+        if (rv.item || rv.stunT > 0) continue;
+        var rdx = rv.x - it.x, rdy = rv.y - it.y;
+        if (rdx * rdx + rdy * rdy < 22 * 22) {
+          it.active = false; it.respawnT = 7;
+          rv.item = Math.random() < 0.55 ? "coco" : "sandal";
+          rv.itemT = 1.2 + Math.random() * 2.6;
+          break;
+        }
+      }
     });
     projectiles = projectiles.filter(function (pr) {
       pr.spin += dt * (pr.kind === "coco" ? 11 : 15);
       pr.life -= dt;
-      if (pr.target && pr.target.stunT <= 0) {
+      if (pr.target === "player") {
+        var desiredP = Math.atan2(player.y - pr.y, player.x - pr.x);
+        pr.ang += clamp(normAng(desiredP - pr.ang), -3.1 * dt, 3.1 * dt);
+      } else if (pr.target && pr.target.stunT <= 0) {
         var desired = Math.atan2(pr.target.y - pr.y, pr.target.x - pr.x);
         var turn = pr.kind === "concha" ? 4.4 : 3.4;
         pr.ang += clamp(normAng(desired - pr.ang), -turn * dt, turn * dt);
       }
       pr.x += Math.cos(pr.ang) * pr.speed * dt;
       pr.y += Math.sin(pr.ang) * pr.speed * dt;
+      if (pr.owner && pr.owner !== "player") {   // projétil de rival pode acertar o jogador
+        var pdx = player.x - pr.x, pdy = player.y - pr.y;
+        if (pdx * pdx + pdy * pdy < 20 * 20) {
+          if (player.starT > 0) { spawnSparks(player.x, player.y, player.ang, 1, 8); return false; }
+          player.stunT = pr.stun; player.vx *= 0.35; player.vy *= 0.35;
+          spawnSparks(player.x, player.y, player.ang, 1, 12);
+          itemMsg = pr.kind === "coco" ? "COCO NA SUA CABEÇA!" : "SANDÁLIA TE PEGOU!";
+          itemMsgColor = "#ff4757"; itemMsgT = 1.5;
+          thud();
+          return false;
+        }
+      }
       for (var i = 0; i < rivals.length; i++) {
         var r = rivals[i];
+        if (pr.owner === r) continue;
         var dx = r.x - pr.x, dy = r.y - pr.y;
         if (dx * dx + dy * dy < 20 * 20) {
           r.stunT = pr.stun; r.speed *= 0.25;
@@ -1549,7 +1682,7 @@
       changeTrackBtn.textContent = "Trocar pista";
     }
     document.getElementById("finish").classList.add("show");
-    fanfare();
+    finishSound(); fanfare();
   }
   function drawPortraitTo(cv, kind) {
     var mainCtx = ctx;
@@ -1575,9 +1708,9 @@
     for (var row = 0; row < rows; row++) {
       var dy = row + 1;
       var dist = KPERSP / dy;
-      var stepX = rx * dist / (FOCAL * scaleX), stepY = ry * dist / (FOCAL * scaleX);
-      var wx = camX + fx * dist - rx * (gw / 2) * dist / (FOCAL * scaleX);
-      var wy = camY + fy * dist - ry * (gw / 2) * dist / (FOCAL * scaleX);
+      var stepX = rx * dist / (focalCur * scaleX), stepY = ry * dist / (focalCur * scaleX);
+      var wx = camX + fx * dist - rx * (gw / 2) * dist / (focalCur * scaleX);
+      var wy = camY + fy * dist - ry * (gw / 2) * dist / (focalCur * scaleX);
       var base = row * gw * 4;
       var far = dist > 620;
       for (var col = 0; col < gw; col++) {
@@ -1597,6 +1730,18 @@
     }
     gctx.putImageData(groundImg, 0, 0);
     ctx.drawImage(ground, 0, HORIZON - 3, W, (TOP - HORIZON) + 6);
+    /* neblina atmosférica suave no horizonte: sem corte seco chão/céu */
+    var fog = ctx.createLinearGradient(0, HORIZON - 26, 0, HORIZON + 58);
+    fog.addColorStop(0, hexA(currentTrack.theme.skyBot, 0));
+    fog.addColorStop(0.38, hexA(currentTrack.theme.skyBot, 0.82));
+    fog.addColorStop(0.62, hexA(currentTrack.theme.skyBot, 0.45));
+    fog.addColorStop(1, hexA(currentTrack.theme.skyBot, 0));
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, HORIZON - 26, W, 84);
+  }
+  function hexA(hex, a) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
   }
 
   function drawSky(ang) {
@@ -1822,9 +1967,9 @@
     if (d < 9) return null;
     var lat = dx * rx + dy * ry;
     return {
-      sx: W / 2 + lat * FOCAL / d,
+      sx: W / 2 + lat * focalCur / d,
       sy: HORIZON + KPERSP / d,
-      scale: FOCAL / d,
+      scale: focalCur / d,
       d: d
     };
   }
@@ -4118,15 +4263,76 @@
   function drawRace() {
     var fx = Math.cos(camAng), fy = Math.sin(camAng);
     var rx = -fy, ry = fx;
-    var shake = player.offRoad && player.speed > 20 ? (Math.random() - 0.5) * 3 : 0;
+    var boostActive = player.boostT > 0 || player.starT > 0;
+    var shake = (player.offRoad && player.speed > 20 ? (Math.random() - 0.5) * 3 : 0) +
+                (boostActive ? (Math.random() - 0.5) * (player.boostLevel >= 2 || player.starT > 0 ? 3.4 : 2.2) : 0);
+    var shakeX = boostActive ? (Math.random() - 0.5) * 2.4 : 0;
     var camX = player.x - fx * camBackCur - rx * player.steerVis * 7;
     var camY = player.y - fy * camBackCur - ry * player.steerVis * 7;
 
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, TOP); ctx.clip();
-    ctx.translate(0, shake);
+    ctx.translate(shakeX, shake);
     drawSky(camAng);
     drawGround(camX, camY, fx, fy, rx, ry);
+
+    /* faixas de turbo luminosas pintadas na pista */
+    boostPads.map(function (pad) {
+      return { pad: pad, p: project(pad.x, pad.y, camX, camY, fx, fy, rx, ry) };
+    }).filter(function (e) { return e.p && e.p.d < 700; })
+      .sort(function (a, b) { return b.p.d - a.p.d; })
+      .forEach(function (e) {
+        var pad = e.pad, pulse = 0.72 + Math.sin(performance.now() / 130 + pad.s) * 0.28;
+        var corners = [[-16, -30], [16, -30], [16, 30], [-16, 30]].map(function (c) {
+          var pt = pointAt(pad.s + c[0]);
+          var wx2 = pt.x + (-Math.sin(pt.ang)) * (pad.lat + c[1]);
+          var wy2 = pt.y + Math.cos(pt.ang) * (pad.lat + c[1]);
+          return project(wx2, wy2, camX, camY, fx, fy, rx, ry);
+        });
+        if (corners.some(function (c) { return !c; })) return;
+        ctx.beginPath();
+        corners.forEach(function (c, i) { if (i === 0) ctx.moveTo(c.sx, c.sy); else ctx.lineTo(c.sx, c.sy); });
+        ctx.closePath();
+        ctx.fillStyle = "rgba(20,190,255," + (0.5 * pulse) + ")"; ctx.fill();
+        ctx.lineWidth = Math.max(1.5, e.p.scale * 2.4);
+        ctx.strokeStyle = "rgba(160,245,255," + pulse + ")"; ctx.stroke();
+        /* setinhas (chevrons) apontando para frente */
+        ctx.strokeStyle = "rgba(255,240,120," + pulse + ")";
+        ctx.lineWidth = Math.max(1.5, e.p.scale * 3);
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        [-8, 4].forEach(function (off) {
+          var cpt = pointAt(pad.s + off);
+          var pts = [[-4, -18], [5, 0], [-4, 18]].map(function (c) {
+            var pt2 = pointAt(pad.s + off + c[0]);
+            return project(pt2.x + (-Math.sin(pt2.ang)) * (pad.lat + c[1]),
+                           pt2.y + Math.cos(pt2.ang) * (pad.lat + c[1]), camX, camY, fx, fy, rx, ry);
+          });
+          if (pts.some(function (c) { return !c; })) return;
+          ctx.beginPath();
+          pts.forEach(function (c, i) { if (i === 0) ctx.moveTo(c.sx, c.sy); else ctx.lineTo(c.sx, c.sy); });
+          ctx.stroke();
+        });
+      });
+
+    /* marcas de pneu da derrapagem */
+    ctx.lineCap = "round";
+    skidMarks.forEach(function (m) {
+      var a = project(m.x1, m.y1, camX, camY, fx, fy, rx, ry);
+      var b = project(m.x2, m.y2, camX, camY, fx, fy, rx, ry);
+      if (!a || !b || a.d > 520) return;
+      ctx.strokeStyle = "rgba(18,18,24," + Math.min(0.55, m.life / 2.4 * 0.55) + ")";
+      ctx.lineWidth = Math.max(1, a.scale * 2.6);
+      ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+    });
+
+    /* rastro arco-íris da Estrela */
+    rainbowTrail.forEach(function (t) {
+      var rp2 = project(t.x, t.y, camX, camY, fx, fy, rx, ry);
+      if (!rp2) return;
+      var rr2 = Math.max(2, 13 * rp2.scale * (t.life / 0.75));
+      ctx.fillStyle = "hsla(" + t.hue + ",95%,60%," + (t.life / 0.75 * 0.5) + ")";
+      ctx.beginPath(); ctx.ellipse(rp2.sx, rp2.sy - 4 * rp2.scale, rr2 * 1.5, rr2 * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    });
 
     // sprites ordenados do longe para o perto
     var sprites = [];
@@ -4199,7 +4405,7 @@
     // jogador: pequeno; a posição na tela vem da câmera (sai do centro na curva)
     var hopPx = player.hopT > 0 ? Math.sin((player.hopDur - player.hopT) / player.hopDur * Math.PI) * (currentTrack.theme.horizon === "moon" ? 40 : 28) : 0;
     var pp = project(player.x, player.y, camX, camY, fx, fy, rx, ry);
-    var playerW = pp ? clamp(KART_W * FOCAL / pp.d, 70, 118) : KART_W * FOCAL / CAM_BACK;
+    var playerW = pp ? clamp(KART_W * focalCur / pp.d, 70, 118) : KART_W * focalCur / CAM_BACK;
     var playerX = pp ? clamp(pp.sx + player.steerVis * 8, 150, W - 150) : W / 2;
     var playerY = pp ? pp.sy + 22 : HORIZON + KPERSP / CAM_BACK + 22;
     if (countdown > 0 && keys.gas) playerX += (Math.random() - 0.5) * 3;  // ronco na largada
@@ -4212,6 +4418,28 @@
                steer: player.steerVis, star: player.starT > 0,
                side: clamp(playerYaw * 1.45 + player.steerVis * 0.78 +
                            (player.drifting ? player.driftDir * 0.38 : 0), -1, 1) });
+
+    /* linhas de velocidade nas bordas durante Turbo / Turbo Azul / Estrela */
+    if (boostActive && countdown <= 0) {
+      var intensity = player.starT > 0 || player.boostLevel >= 2 ? 1 : 0.65;
+      ctx.lineCap = "round";
+      for (var li = 0; li < 26; li++) {
+        var seed = li * 137.5 + Math.floor(performance.now() / 55) * 61.7;
+        var frac = (Math.sin(seed) * 43758.5453) % 1; if (frac < 0) frac += 1;
+        var sideL = li % 2 === 0;
+        var ly = HORIZON + frac * (TOP - HORIZON - 18);
+        var len = (34 + frac * 74) * intensity;
+        var lx = sideL ? frac * W * 0.14 : W - frac * W * 0.14;
+        ctx.strokeStyle = player.starT > 0
+          ? "hsla(" + ((li * 47 + performance.now() / 4) % 360) + ",95%,68%," + (0.5 * intensity) + ")"
+          : "rgba(255,255,255," + (0.42 * intensity) + ")";
+        ctx.lineWidth = 2 + frac * 2;
+        ctx.beginPath();
+        ctx.moveTo(lx, ly);
+        ctx.lineTo(lx + (sideL ? len : -len), ly + (ly - TOP / 2) * 0.12);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
 
     /* HUD da corrida (deitado: tudo pequeno no topo, cantos livres p/ os dedos) */
@@ -4236,6 +4464,42 @@
     else if (player.drifting) pixelText("DERRAPANDO...", W / 2, msgY, 13, "#cdb4ff", "center");
 
     drawItemSlot();
+
+    /* alerta: rival colado atrás ou projétil se aproximando */
+    alertKind = "";
+    if (countdown <= 0 && !finished) {
+      rivals.forEach(function (r) {
+        var g = r.progress - player.progress;
+        if (g < -6 && g > -105 && Math.abs(r.lat - player.lat) < 48 && r.speed > player.speed - 6)
+          alertKind = "rival";
+      });
+      projectiles.forEach(function (pr) {
+        if (!pr.owner || pr.owner === "player") return;
+        var adx = player.x - pr.x, ady = player.y - pr.y, ad = Math.hypot(adx, ady);
+        if (ad < 190 && (Math.cos(pr.ang) * adx + Math.sin(pr.ang) * ady) / Math.max(1, ad) > 0.55)
+          alertKind = "projectile";
+      });
+    }
+    if (alertKind) {
+      var pulseA = 0.65 + Math.sin(performance.now() / 90) * 0.35;
+      var ax = W / 2, ay = TOP - 30 + Math.sin(performance.now() / 90) * 3;
+      ctx.save();
+      ctx.globalAlpha = pulseA;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay + 16); ctx.lineTo(ax - 17, ay - 8); ctx.lineTo(ax + 17, ay - 8);
+      ctx.closePath();
+      ctx.fillStyle = "#ff2e3e"; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.font = "900 15px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("!", ax, ay - 1);
+      ctx.restore();
+      pixelText(alertKind === "projectile" ? "CUIDADO!" : "RIVAL ATRÁS!", ax, ay - 30, 10, "#ff6b7a", "center");
+    }
+    if (finalLapT > 0 && countdown <= 0) {
+      var flPulse = 1 + Math.sin(performance.now() / 110) * 0.07;
+      pixelText("🏁 ÚLTIMA VOLTA!", W / 2, wide ? 128 : 104, Math.round(26 * flPulse), "#ff4757", "center");
+    }
     if (countdown > 0) {
       pixelText(currentTrack.name.toUpperCase(), W / 2, 168, 15, "#ffffff", "center");
       pixelText((currentTrack.vehicle === "jetski" ? "JET SKI" : isSledTrack() ? "TRENÓ" : isSpaceTrack() ? "ESPAÇONAVE" : "KART") +
@@ -4478,7 +4742,7 @@
       if (m) beep(m, 0.19, delay, "square", 0.028);
       if (b) beep(b, 0.2, delay, "triangle", 0.05);
       musicStep++;
-      musicNext += 0.21;
+      musicNext += (player && player.lap >= TOTAL_LAPS && !finished) ? 0.21 / 1.25 : 0.21;  // última volta: trilha 1.25x
     }
   }
   function beep(freq, dur, delay, type, vol) {
@@ -4533,6 +4797,38 @@
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
     osc.connect(g); g.connect(audioCtx.destination);
     osc.start(t); osc.stop(t + 0.32);
+  }
+
+  function sparkChargeSound(level) {   // faísca laranja / azul carregando
+    if (level >= 2) { beep(1568, 0.16, 0, "square", 0.10); beep(2093, 0.22, 0.07, "square", 0.10); }
+    else beep(1174, 0.15, 0, "square", 0.09);
+  }
+  function boostPadSound() {           // faixa de turbo
+    whoosh(2);
+    [784, 1046, 1568].forEach(function (f, i) { beep(f, 0.13, i * 0.05, "triangle", 0.11); });
+  }
+  function starSound() {               // Estrela
+    [1046, 1318, 1568, 2093, 2637].forEach(function (f, i) { beep(f, 0.24, i * 0.09, "triangle", 0.12); });
+  }
+  function finalLapSound() {           // aviso da última volta
+    [659, 659, 988].forEach(function (f, i) { beep(f, 0.2, i * 0.16, "square", 0.13); });
+    whoosh(1);
+  }
+  function finishSound() {             // cruzou a linha de chegada
+    [784, 988, 1174, 1568, 2093].forEach(function (f, i) { beep(f, 0.34, i * 0.13, "triangle", 0.13); });
+  }
+  function crashSound(relSpeed) {      // batida entre corredores
+    thud();
+    if (!audioCtx || !soundOn || !noiseBuf) return;
+    var t = audioCtx.currentTime;
+    var src = audioCtx.createBufferSource(); src.buffer = noiseBuf;
+    var f = audioCtx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 900;
+    var g = audioCtx.createGain();
+    var vol = Math.min(0.22, 0.06 + relSpeed * 0.0016);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    src.connect(f); f.connect(g); g.connect(audioCtx.destination);
+    src.start(t); src.stop(t + 0.22);
   }
 
   /* ---------------- controles ---------------- */
