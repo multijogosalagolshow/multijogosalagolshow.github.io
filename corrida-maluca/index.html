@@ -67,9 +67,9 @@
   .panelBody button.focus, .panelBody input.focus, #panelClose.focus {
     outline:4px solid #ffd93b; outline-offset:1px;
     box-shadow:0 0 0 3px #111827, 0 0 16px rgba(255,217,59,.9); }
-  .finish.panel { z-index:7; justify-content:flex-start; overflow:hidden; background:#080a18; }
+  .finish.panel { position:fixed; inset:0; z-index:50; justify-content:flex-start; overflow:hidden; background:#080a18; max-height:100dvh; }
   #panelTitle, .panel .finishBtns { flex:0 0 auto; }
-  .panelBody { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
+  .panelBody { flex:1 1 auto; min-height:0; max-height:100%; overflow-y:auto; overflow-x:hidden; scrollbar-gutter:stable; overscroll-behavior:contain;
     -webkit-overflow-scrolling:touch; width:min(760px,98%); text-align:left;
     font-size:14.5px; font-weight:650; line-height:1.5; padding:2px 6px 10px; }
   .panelBody h3 { margin:14px 0 8px; }
@@ -5847,6 +5847,18 @@
     }
     return KEYMAP[e.key];
   }
+  function keyAction2(e) {
+    var c = profile && profile.controls2;
+    if (c) {
+      for (var a in c) {
+        var saved = String(c[a]);
+        if (saved === e.key || (saved.length === 1 && e.key.length === 1 &&
+            saved.toLowerCase() === e.key.toLowerCase())) return a;
+      }
+      return undefined;
+    }
+    return KEYMAP2[e.key];
+  }
   window.addEventListener("keydown", function (e) {
     if (listeningKey) { e.preventDefault(); setControlKey(e.key); return; }
     if (panelOpen) {
@@ -5865,8 +5877,8 @@
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) activatePanelFocus(); return; }
       return;
     }
-    var k2 = KEYMAP2[e.key];
-    if (k2 && profile && profile.twoP && screen === "race") keys2[k2] = true;
+    var k2 = keyAction2(e);
+    if (k2 && keys2[k2] !== undefined && profile && profile.twoP && screen === "race") keys2[k2] = true;
     if (storyOpen) {
       if (e.key === "Escape") { e.preventDefault(); closeStory(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp" ||
@@ -5897,11 +5909,12 @@
     }
     if (screen === "select") {
       if (panelOpen) return;
-      if (profile && profile.twoP && "adwsADWS".indexOf(e.key) >= 0) {
+      var menuK2 = profile && profile.twoP ? keyAction2(e) : null;
+      if (menuK2 && ["left", "right", "gas", "brake"].indexOf(menuK2) >= 0) {
         e.preventDefault();
         var cols2 = menuCols("cards2");
-        var d2 = (e.key === "d" || e.key === "D") ? 1 : (e.key === "a" || e.key === "A") ? -1 :
-                 (e.key === "s" || e.key === "S") ? cols2 : -cols2;
+        var d2 = menuK2 === "right" ? 1 : menuK2 === "left" ? -1 :
+                 menuK2 === "brake" ? cols2 : -cols2;
         cycleRacer2(d2);
         return;
       }
@@ -5961,7 +5974,7 @@
         !e.repeat && screen === "race") {
       e.preventDefault(); honk(false); return;
     }
-    if ((e.key === "h" || e.key === "H") && !e.repeat && screen === "race" &&
+    if (keyAction2(e) === "horn" && !e.repeat && screen === "race" &&
         profile && profile.twoP) {
       e.preventDefault(); honk(true); return;
     }
@@ -5983,7 +5996,7 @@
     }
   });
   window.addEventListener("keyup", function (e) {
-    var k2 = KEYMAP2[e.key]; if (k2) keys2[k2] = false;
+    var k2 = keyAction2(e); if (k2 && keys2[k2] !== undefined) keys2[k2] = false;
     var k = keyAction(e);
     if (k) {
       e.preventDefault(); keys[k] = false;
@@ -6542,7 +6555,10 @@
              gallerySeen: ["guardiao"], galleryTracks: [],
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
                          drift: " ", item: "c", horn: "b", pause: "p" },
-             padControls: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 } };
+             padControls: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 },
+             controls2: { left: "a", right: "d", gas: "w", brake: "s",
+                         drift: "f", item: "g", horn: "h", pause: "p" },
+             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 } };
   }
   function loadProfiles() {
     try { profilesData = JSON.parse(localStorage.getItem("corridaMalucaProfiles") || "null"); } catch (e) {}
@@ -6559,6 +6575,11 @@
     if (!profile.padControls) profile.padControls = {};
     for (var pk in d.padControls)
       if (typeof profile.padControls[pk] !== "number") profile.padControls[pk] = d.padControls[pk];
+    if (!profile.controls2) profile.controls2 = {};
+    for (var ck2 in d.controls2) if (profile.controls2[ck2] === undefined) profile.controls2[ck2] = d.controls2[ck2];
+    if (!profile.padControls2) profile.padControls2 = {};
+    for (var pk2 in d.padControls2)
+      if (typeof profile.padControls2[pk2] !== "number") profile.padControls2[pk2] = d.padControls2[pk2];
     if (!profile.cupWins) profile.cupWins = {};
     ["easy", "normal", "hard"].forEach(function (df) {
       if (!profile.cupWins[df]) profile.cupWins[df] = {};
@@ -6746,51 +6767,98 @@
     return k === " " ? "Espaço" : k.replace("Arrow", "Seta ").replace("Left", "◀").replace("Right", "▶")
       .replace("Up", "▲").replace("Down", "▼").toUpperCase();
   }
-  function panelControls() {
+  function ensureControlProfiles() {
+    if (!profile.controls) profile.controls = {};
+    if (!profile.controls2) profile.controls2 = {};
     if (!profile.padControls) profile.padControls = {};
-    for (var pk in PAD_DEFAULTS)
+    if (!profile.padControls2) profile.padControls2 = {};
+    var d = defaultProfile(profile.name);
+    for (var ck in d.controls) if (profile.controls[ck] === undefined) profile.controls[ck] = d.controls[ck];
+    for (var ck2 in d.controls2) if (profile.controls2[ck2] === undefined) profile.controls2[ck2] = d.controls2[ck2];
+    for (var pk in PAD_DEFAULTS) {
       if (typeof profile.padControls[pk] !== "number") profile.padControls[pk] = PAD_DEFAULTS[pk];
-    openPanel("🛠 Controles",
+      if (typeof profile.padControls2[pk] !== "number") profile.padControls2[pk] = PAD_DEFAULTS[pk];
+    }
+  }
+  function controlsSection(player) {
+    var keyMap = player === 2 ? profile.controls2 : profile.controls;
+    var padMap = player === 2 ? profile.padControls2 : profile.padControls;
+    return "<h3>" + (player === 2 ? "👥 Jogador 2 — teclado e controle 2" :
+                                   "🏎 Jogador 1 — teclado e controle 1") + "</h3>" +
       Object.keys(CTRL_LABELS).map(function (a) {
+        var listenKey = player + ":" + a;
         var pad = PAD_DEFAULTS[a] !== undefined
-          ? '<button type="button" data-pad="' + a + '">' +
-            (listeningPadAction === a ? "🎮 Aperte um botão do controle..." : padName(profile.padControls[a])) +
-            "</button>"
+          ? '<button type="button" data-pad="' + listenKey + '">' +
+            (listeningPadAction === listenKey
+              ? "🎮 Aperte um botão do controle " + player + "..."
+              : padName(padMap[a])) + "</button>"
           : "<span>🎮 Analógico/D-Pad</span>";
         return '<div class="row"><span style="min-width:110px">' + CTRL_LABELS[a] + "</span>" +
-          '<button type="button" data-ctrl="' + a + '">' +
-          (listeningKey === a ? "Aperte uma tecla..." : keyName(profile.controls[a])) + "</button>" +
+          '<button type="button" data-ctrl="' + listenKey + '">' +
+          (listeningKey === listenKey ? "Aperte uma tecla..." : keyName(keyMap[a])) + "</button>" +
           pad + "</div>";
       }).join("") +
-      '<div class="row"><span style="min-width:110px">🎮 Controle</span>' +
-      '<button type="button" data-pad-reset="1">Restaurar padrão</button></div>' +
-      "<p>🎮 Controle USB/Bluetooth: conecte e aperte um botão. Para trocar um botão do controle, clique/toque no botão 🎮 da ação (ou navegue até ele com o controle e aperte A) e depois aperte o botão novo no controle — fica salvo neste perfil e vale para o Jogador 1 e o Jogador 2. Direção continua no analógico/D-Pad. Padrão: RT acelera (A também), LT freia (B também), X derrapa (LB/RB também), Y item, Back buzina, Start pausa.</p>" +
-      "<p>No menu com o controle: personagens primeiro, pistas depois — analógico/setas do controle andam na grade, A confirma e avança, Start começa. Apertando Cima no topo da grade de corredores, ou LB/RB/B, você sobe para a barra superior (Idioma, Perfil, Controles, Tela, Galeria, Conquistas, Loja, Ranking, 2 Jogadores e Dificuldade): ◀ ▶ escolhe, A abre e ▼ volta. Dentro dos painéis: direções navegam, A confirma e B/Start fecha. Teclado no menu: Tab troca de seção (Jogador 1 → Jogador 2 → pistas → copas → barra superior), setas escolhem corredor/pista do Jogador 1 e WASD escolhe o corredor do Jogador 2. Jogador 1: C item, B buzina, ⬇+C item para trás. Jogador 2: WASD dirige, F derrapa, G item, H buzina e S+G joga o item para trás. No 2 jogadores, o controle 1 escolhe/comanda o Jogador 1 e o controle 2 escolhe/comanda o Jogador 2.</p>");
+      '<div class="row"><span style="min-width:110px">🎮 Controle ' + player + '</span>' +
+      '<button type="button" data-pad-reset="' + player + '">Restaurar padrão do Jogador ' +
+      player + "</button></div>";
+  }
+  function panelControls() {
+    ensureControlProfiles();
+    var p2 = profile.twoP
+      ? controlsSection(2)
+      : "<h3>👥 Jogador 2</h3><p>Ative <b>2 Jogadores</b> na barra superior e volte aqui: " +
+        "as configurações de teclado e do controle 2 do Jogador 2 aparecem nesta tela.</p>";
+    openPanel("🛠 Controles",
+      "<p>✅ Tudo o que você trocar aqui fica <b>gravado neste perfil</b> e já vale na corrida, " +
+      "sem precisar configurar de novo.</p>" +
+      controlsSection(1) + p2 +
+      "<p>🎮 Controle USB/Bluetooth: conecte e aperte um botão. Para trocar, clique/toque no botão 🎮 " +
+      "da ação (ou navegue até ele com o controle e aperte A) e depois aperte o botão novo no controle " +
+      "daquele jogador — o Jogador 1 usa o controle 1 e o Jogador 2 usa o controle 2. " +
+      "Direção continua no analógico/D-Pad. Padrão: RT acelera (A também), LT freia (B também), " +
+      "X derrapa (LB/RB também), Y item, Back buzina, Start pausa.</p>" +
+      "<p>Teclado padrão: Jogador 1 nas setas, Espaço derrapa, C item, B buzina, ⬇+C item para trás e P pausa. " +
+      "Jogador 2 em WASD, F derrapa, G item, H buzina, S+G item para trás e P pausa. " +
+      "No menu, as teclas de direção salvas do Jogador 2 também escolhem o corredor dele.</p>" +
+      "<p>No menu com o controle: personagens primeiro, pistas depois — analógico/setas do controle andam na grade, " +
+      "A confirma e avança, Start começa. Apertando Cima no topo da grade de corredores, ou LB/RB/B, você sobe " +
+      "para a barra superior (Idioma, Perfil, Controles, Tela, Galeria, Conquistas, Loja, Ranking, 2 Jogadores e " +
+      "Dificuldade): ◀ ▶ escolhe, A abre e ▼ volta. Dentro dos painéis: direções navegam, A confirma e B/Start fecha.</p>");
     document.querySelectorAll("[data-ctrl]").forEach(function (b) {
       b.addEventListener("click", function () {
         listeningPadAction = null;
-        listeningKey = b.getAttribute("data-ctrl"); panelControls();
+        var a = b.getAttribute("data-ctrl");
+        listeningKey = listeningKey === a ? null : a;
+        panelControls();
       });
     });
     document.querySelectorAll("[data-pad]").forEach(function (b) {
       b.addEventListener("click", function () {
         var a = b.getAttribute("data-pad");
         listeningKey = null;
-        listeningPadAction = listeningPadAction === a ? null : a;   // clicar de novo cancela
-        listeningPadWaitRelease = true;   // espera soltar o A/clique p/ não capturar ele mesmo
+        listeningPadAction = listeningPadAction === a ? null : a;
+        listeningPadWaitRelease = true;
         panelControls();
       });
     });
     document.querySelectorAll("[data-pad-reset]").forEach(function (b) {
       b.addEventListener("click", function () {
-        profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
+        var player = b.getAttribute("data-pad-reset");
+        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
+        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
         listeningPadAction = null; saveProfile(); panelControls(); jingle();
       });
     });
   }
   function setControlKey(k) {
     if (!listeningKey) return;
-    profile.controls[listeningKey] = k; listeningKey = null; saveProfile(); panelControls();
+    ensureControlProfiles();
+    var parts = String(listeningKey).split(":");
+    var player = parts.length > 1 ? parts[0] : "1";
+    var action = parts.length > 1 ? parts[1] : parts[0];
+    if (player === "2") profile.controls2[action] = k;
+    else profile.controls[action] = k;
+    listeningKey = null; saveProfile(); panelControls(); jingle();
   }
   function panelScreen() {
     openPanel("🖥 Tela — " + profile.res + "%",
@@ -6922,8 +6990,11 @@
       return;
     }
     storyPadPrev = null;
-    if (listeningPadAction && panelOpen) {   // escutando o botão novo do controle
-      var lp = pads[0];
+    if (listeningPadAction && panelOpen) {   // escutando o botão novo do controle daquele jogador
+      var listenParts = String(listeningPadAction).split(":");
+      var listenPlayer = listenParts.length > 1 ? listenParts[0] : "1";
+      var listenAction = listenParts.length > 1 ? listenParts[1] : listenParts[0];
+      var lp = pads[listenPlayer === "2" ? 1 : 0] || pads[0];
       if (lp) {
         var pressed = [];
         for (var li = 0; li < lp.buttons.length; li++)
@@ -6931,8 +7002,9 @@
         if (listeningPadWaitRelease) {
           if (!pressed.length) listeningPadWaitRelease = false;
         } else if (pressed.length) {
-          if (!profile.padControls) profile.padControls = {};
-          profile.padControls[listeningPadAction] = pressed[0];
+          ensureControlProfiles();
+          if (listenPlayer === "2") profile.padControls2[listenAction] = pressed[0];
+          else profile.padControls[listenAction] = pressed[0];
           listeningPadAction = null;
           saveProfile(); initAudio(); jingle(); panelControls();
         }
@@ -6943,8 +7015,9 @@
       if (!pad) return;
       var ax = pad.axes[0] || 0;
       var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
-      function mapped(action, aliases) {   // botão salvo no perfil; no padrão, mantém os atalhos antigos
-        var saved = profile && profile.padControls ? profile.padControls[action] : undefined;
+      function mapped(action, aliases) {   // botão salvo daquele jogador; no padrão, mantém atalhos
+        var padMap = profile ? (isP2 ? profile.padControls2 : profile.padControls) : null;
+        var saved = padMap ? padMap[action] : undefined;
         if (typeof saved !== "number") saved = PAD_DEFAULTS[action];
         if (b(saved)) return true;
         if (saved === PAD_DEFAULTS[action] && aliases)
@@ -7085,8 +7158,9 @@
       var dy = (b(13) || (pad.axes[1] || 0) > 0.45) ? 1 : (b(12) || (pad.axes[1] || 0) < -0.45) ? -1 : 0;
       var nav = dx ? (dx > 0 ? "right" : "left") : dy ? (dy > 0 ? "down" : "up") : "";
       var a = b(0), bb = b(1), start = b(9);
-      var pauseBtn = profile && profile.padControls && typeof profile.padControls.pause === "number"
-        ? profile.padControls.pause : 9;
+      var overlayPadMap = profile ? (idx === 1 ? profile.padControls2 : profile.padControls) : null;
+      var pauseBtn = overlayPadMap && typeof overlayPadMap.pause === "number"
+        ? overlayPadMap.pause : 9;
       if (nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280)) {
         moveOverlayFocus(dx || dy); prev.navAt = now;
       }
