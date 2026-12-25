@@ -50,6 +50,28 @@
     padding: 14px 18px; font-size: clamp(16px, 3vw, 22px) !important; line-height: 1.45; }
   .storyBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .storyBtns .alt { background: #3457c9; color: #fff; box-shadow: 0 4px 0 #1e357c; }
+  .pkgBar { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; max-width:98%; }
+  .pkgBar button { font:inherit; font-weight:800; font-size:12.5px; cursor:pointer; border:0; border-radius:999px;
+    padding:6px 11px; min-height:34px; background:#ffd93b; color:#40260a; box-shadow:0 3px 0 #c79a12; }
+  .pkgBar button.on { background:#2ed573; box-shadow:0 3px 0 #1a9e4b; }
+  .pkgBar button.alt { background:#3457c9; color:#fff; box-shadow:0 3px 0 #1e357c; }
+  .panel { z-index:7; justify-content:flex-start; overflow-y:auto; background:rgba(8,10,24,.94); }
+  .panelBody { width:min(600px,96%); text-align:left; font-size:14.5px; font-weight:650; line-height:1.5; }
+  .panelBody .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0;
+    background:rgba(255,255,255,.08); border-radius:12px; padding:8px 10px; }
+  .panelBody button { font-size:13.5px; padding:7px 13px; min-height:38px; }
+  .panelBody input { font:inherit; font-weight:800; padding:8px 10px; border-radius:10px; border:2px solid #ffd93b;
+    background:#101830; color:#fff; max-width:180px; }
+  .galGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; }
+  .galCard { background:rgba(255,255,255,.09); border-radius:12px; padding:7px; text-align:center; font-size:12px; }
+  .galCard canvas { width:64px; height:64px; }
+  .flagBtn { font-size:19px !important; padding:4px 8px !important; background:rgba(255,255,255,.14) !important;
+    box-shadow:none !important; color:#fff !important; }
+  .flagBtn.on { background:#ffd93b !important; }
+  #rankEntry { display:none; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  #rankEntry.show { display:flex; }
+  #rankEntry input { font:inherit; font-weight:800; padding:8px 10px; border-radius:10px;
+    border:2px solid #ffd93b; background:#101830; color:#fff; width:150px; }
   .finish h2 { margin: 0; font-family: "Press Start 2P", monospace; font-size: clamp(18px, 4.5vw, 34px); color: #ffd93b; text-shadow: 3px 3px 0 #b33; line-height: 1.5; }
   .finish p { margin: 0; font-size: clamp(15px, 2.6vw, 20px); font-weight: 700; }
   .finish button, .startBtn {
@@ -323,6 +345,9 @@
         <p id="finishText"></p>
         <p id="unlockLine" style="color:#ffd93b"></p>
         <div class="standList" id="standList"></div>
+        <div id="rankEntry"><span>🏅 Top 10! Seu nome:</span>
+          <input id="rankName" maxlength="12" placeholder="Nome" />
+          <button id="rankSave" type="button">Salvar</button></div>
         <div class="finishBtns">
           <button id="againBtn" type="button">Correr de novo</button>
           <button id="changeBtn" type="button" class="alt">Trocar corredor</button>
@@ -335,6 +360,18 @@
         <div class="tabs">
           <button class="tab sel" id="tabRace" type="button">🏁 Pista + Corredor</button>
           <button class="tab" id="tabCups" type="button">🏆 Copas</button>
+        </div>
+        <div class="pkgBar" id="pkgBar">
+          <button type="button" data-pkg="lang">🌐 Idioma</button>
+          <button type="button" data-pkg="profile">👤 Perfil</button>
+          <button type="button" data-pkg="controls">🛠 Controles</button>
+          <button type="button" data-pkg="screen">🖥 Tela</button>
+          <button type="button" data-pkg="gallery">🖼 Galeria</button>
+          <button type="button" data-pkg="ach">🏆 Conquistas</button>
+          <button type="button" data-pkg="shop">🛒 Loja</button>
+          <button type="button" data-pkg="rank">🏅 Ranking</button>
+          <button type="button" id="twoPBtn">👥 2 Jogadores: NÃO</button>
+          <button type="button" id="diffBtn" class="alt">🎚 Normal</button>
         </div>
         <p class="sub" id="menuSummary"></p>
         <p class="sub" id="recordLine"></p>
@@ -362,6 +399,11 @@
         </div>
       </div>
     </div>
+      <div class="finish panel" id="panel">
+        <h2 id="panelTitle">Painel</h2>
+        <div class="panelBody" id="panelBody"></div>
+        <div class="finishBtns"><button id="panelClose" type="button">⬅ Voltar</button></div>
+      </div>
       <div class="finish story show" id="story">
         <h2 id="storyTitle">🏁 A Corrida Maluca</h2>
         <div class="storyEmoji" id="storyEmoji">🏖️</div>
@@ -933,7 +975,7 @@
     var grid = slots.map(function (sl, i) {
       var diff = Math.min(4, selectedTrackIdx * 0.35);
       return { meta: others[i], s: sl.s, lat: sl.lat,
-               top: others[i].top - 10 + (others[i].boss ? 3 : 0) + diff, phase: sl.phase };
+               top: others[i].top - 10 + (others[i].boss ? 3 : 0) + diff + diffTop(), phase: sl.phase };
     });
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
@@ -965,6 +1007,13 @@
                x: bp.x + (-Math.sin(bp.ang)) * spot[1], y: bp.y + Math.cos(bp.ang) * spot[1] };
     });
     document.getElementById("finish").classList.remove("show");
+    player.shield = !!(profile && profile.upgrades.shield > 0);
+    p2Rival = null;
+    if (profile && profile.twoP && rivals.length) {
+      p2Rival = rivals[rivals.length - 1];
+      p2Rival.isP2 = true; p2Rival.driftT = 0;
+    }
+    raceFlags = {};
   }
 
   var keys = { left: false, right: false, gas: false, brake: false, drift: false };
@@ -1093,7 +1142,8 @@
     } else {
       if (player.drifting && player.driftTime > 0.55) {
         player.boostLevel = player.driftTime > 1.25 ? 2 : 1;   // derrapada longa = turbo azul
-        player.boostT = player.boostLevel === 2 ? 1.35 : 0.9;
+        player.boostT = (player.boostLevel === 2 ? 1.35 : 0.9) * boostMul();
+        if (player.boostLevel === 2) raceFlags.blueTurbo = true;
         whoosh(player.boostLevel);
       }
       player.drifting = false; player.driftTime = 0; player.sparkStage = 0;
@@ -1102,13 +1152,13 @@
     /* virar: forte em velocidade média, um pouco menos no talo; derrapando vira mais */
     var speedFactor = clamp(Math.abs(fSpeed) / 44, 0, 1);
     var highDamp = 1 - 0.26 * clamp((Math.abs(fSpeed) - 92) / 58, 0, 1);
-    var turnRate = 2.05 * playerMeta.turn * currentTrack.theme.turn * speedFactor * highDamp * (player.drifting ? 1.3 : 1);
+    var turnRate = 2.05 * playerMeta.turn * currentTrack.theme.turn * speedFactor * highDamp * (player.drifting ? 1.3 : 1) * (1 + (profile ? profile.upgrades.grip * 0.03 : 0));
     player.ang += player.steerAngle * turnRate * dt * (fSpeed < 0 ? -1 : 1);
     if (player.drifting) player.ang += player.driftDir * 0.2 * speedFactor * dt;
     fx = Math.cos(player.ang); fy = Math.sin(player.ang); rx = -fy; ry = fx;
 
     /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
-    var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top;
+    var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top + (profile ? profile.upgrades.motor * 3 : 0);
     if (player.boostT > 0) topSpeed = 180;
     if (player.starT > 0) {
       player.starT -= dt;
@@ -1128,7 +1178,7 @@
     player.vx *= dragK; player.vy *= dragK;
 
     /* aderência: no normal o kart gruda na direção; derrapando, desliza de lado */
-    var grip = (player.drifting ? 1.5 : (player.hopT > 0 ? 3.2 : 8.5)) * currentTrack.theme.grip;
+    var grip = (player.drifting ? 1.5 : (player.hopT > 0 ? 3.2 : 8.5)) * currentTrack.theme.grip * (1 + (profile ? profile.upgrades.grip * 0.08 : 0));
     var latVel = player.vx * rx + player.vy * ry;
     var gripK = 1 - Math.exp(-grip * dt);
     player.vx -= rx * latVel * gripK;
@@ -1184,7 +1234,7 @@
       var ds = Math.abs(playerS - pad.s); if (ds > TRACK_LEN / 2) ds = TRACK_LEN - ds;
       if (pad.cool <= 0 && ds < 17 && Math.abs(player.lat - pad.lat) < 30 && player.speed > 25) {
         pad.cool = 2.5;
-        player.boostT = Math.max(player.boostT, 0.95); player.boostLevel = Math.max(player.boostLevel, 1);
+        player.boostT = Math.max(player.boostT, 0.95 * boostMul()); player.boostLevel = Math.max(player.boostLevel, 1);
         itemMsg = "FAIXA DE TURBO!"; itemMsgColor = "#37c8ff"; itemMsgT = 1.1;
         boostPadSound(); spawnSparks(player.x, player.y, player.ang, 2, 10);
       }
@@ -1229,7 +1279,13 @@
       var target = r.top * (1 - Math.min(0.26, bend * 0.38));
       var gap = r.progress - player.progress;
 
-      if (gap > -175 && gap < 14 && Math.abs(r.lat - player.lat) < 32) {
+      if (r.isP2) { /* Jogador 2 dirige este kart (WASD / controle 2) */
+        latTarget = clamp(r.lat + ((keys2.right ? 1 : 0) - (keys2.left ? 1 : 0)) * 78, -63, 63);
+        target = keys2.gas ? r.top + 8 : keys2.brake ? 26 : r.top * 0.5;
+        if (keys2.drift && Math.abs((keys2.right ? 1 : 0) - (keys2.left ? 1 : 0)) > 0 && r.speed > 46) r.driftT = (r.driftT || 0) + dt;
+        else { if ((r.driftT || 0) > 0.55) { r.boostT = r.driftT > 1.25 ? 1.35 : 0.9; whoosh(1); } r.driftT = 0; }
+        if (keys2.item && r.item && r.stunT <= 0) rivalUseItem(r);
+      } else if (gap > -175 && gap < 14 && Math.abs(r.lat - player.lat) < 32) {
         latTarget = player.lat >= 0 ? -50 : 50;   // ultrapassagem pelo lado livre
         target += 10;                             // acelera para passar
       } else if (gap >= 14 && gap < 90 && player.speed > r.speed + 4) {
@@ -1249,7 +1305,7 @@
           spawnSparks((r.x + other.x) / 2, (r.y + other.y) / 2, r.ang, 1, 6);
         }
       }
-      if (gap < -460) target += 19; else if (gap < -220) target += 11; else if (gap > 320) target -= 10;  // borracha suave
+      if (!r.isP2) { var rb = diffRubber(); if (gap < -460) target += 19 * rb; else if (gap < -220) target += 11 * rb; else if (gap > 320) target -= 10; }  // borracha suave
 
       if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 30); }
       if (r.collideCd > 0) r.collideCd -= dt;
@@ -1268,7 +1324,7 @@
         target += 13;
       } else if (r.reactT > 0) { r.reactT -= dt; target += 7; }
       /* item do rival: espera um pouco e lança coco/sandália */
-      if (r.item && r.stunT <= 0 && countdown <= 0) {
+      if (r.item && !r.isP2 && r.stunT <= 0 && countdown <= 0) {
         r.itemT -= dt;
         if (r.itemT <= 0) rivalUseItem(r);
       }
@@ -1418,11 +1474,11 @@
     var behind = rivals.filter(function (r) { return r.progress < player.progress; })
                        .sort(function (a, b) { return b.progress - a.progress; });
     if (kind === "turbo") {
-      player.boostT = 1.5; player.boostLevel = 2;
+      player.boostT = 1.5 * boostMul(); player.boostLevel = 2;
       itemMsg = "TURBO!"; itemMsgColor = "#37c8ff"; itemMsgT = 1.4;
       whoosh(2);
     } else if (kind === "estrela") {
-      player.starT = 6;
+      player.starT = 6; raceFlags.star = true;
       itemMsg = "ESTRELA! INVENCÍVEL!"; itemMsgColor = "#ffd93b"; itemMsgT = 1.8;
       starSound();
     } else if (kind === "coco") {
@@ -1497,7 +1553,7 @@
         if (rdx * rdx + rdy * rdy < 22 * 22) {
           it.active = false; it.respawnT = 7;
           rv.item = Math.random() < 0.55 ? "coco" : "sandal";
-          rv.itemT = 1.2 + Math.random() * 2.6;
+          rv.itemT = (1.2 + Math.random() * 2.6) * diffItemMul();
           break;
         }
       }
@@ -1519,6 +1575,7 @@
         var pdx = player.x - pr.x, pdy = player.y - pr.y;
         if (pdx * pdx + pdy * pdy < 20 * 20) {
           if (player.starT > 0) { spawnSparks(player.x, player.y, player.ang, 1, 8); return false; }
+          if (player.shield) { player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4; spawnSparks(player.x, player.y, player.ang, 2, 10); thud(); return false; }
           player.stunT = pr.stun; player.vx *= 0.35; player.vy *= 0.35;
           spawnSparks(player.x, player.y, player.ang, 1, 12);
           itemMsg = pr.kind === "coco" ? "COCO NA SUA CABEÇA!" : "SANDÁLIA TE PEGOU!";
@@ -1696,6 +1753,7 @@
       changeBtn.style.display = "";
       changeTrackBtn.textContent = "Trocar pista";
     }
+    awardFinish(pos, cupFinal, cupPos);
     document.getElementById("finish").classList.add("show");
     finishSound(); fanfare();
     if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1)
@@ -4358,9 +4416,14 @@
       if (p && p.d > 52 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed, variant: d.variant, deco: true });
     });
     rivals.forEach(function (r) {
+      if (r === hideRival) return;
       var p = project(r.x, r.y, camX, camY, fx, fy, rx, ry);
       if (p) sprites.push({ p: p, kind: r.meta.id, rival: r });
     });
+    if (viewOther) {
+      var po = project(viewOther.x, viewOther.y, camX, camY, fx, fy, rx, ry);
+      if (po) sprites.push({ p: po, kind: viewOther.meta.id, rival: viewOther });
+    }
     particles.forEach(function (pt) {
       var p = project(pt.x, pt.y, camX, camY, fx, fy, rx, ry);
       if (p) sprites.push({ p: p, kind: pt.kind, life: pt.life, maxLife: pt.maxLife });
@@ -4677,8 +4740,42 @@
   }
 
   function draw() {
+    if (profile && profile.twoP && p2Rival && screen === "race") {
+      /* tela partida ao meio: cima Jogador 1, baixo Jogador 2 */
+      var half = H / 2, sc = half / TOP;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, half); ctx.clip();
+      ctx.scale(1, sc); drawRace(); ctx.restore();
+      var saved = { player: player, meta: playerMeta, camAng: camAng, camBack: camBackCur,
+                    focal: focalCur, item: heldItem, roll: itemRollT };
+      player = p2AsPlayer(); playerMeta = p2Rival.meta;
+      camAng = p2Rival.ang; camBackCur = CAM_BACK; focalCur = FOCAL;
+      heldItem = p2Rival.item; itemRollT = 0;
+      hideRival = p2Rival;
+      viewOther = { meta: saved.meta, x: saved.player.x, y: saved.player.y, ang: saved.player.ang,
+                    lean: 0, yawVis: 0, latVel: 0, speed: Math.abs(saved.player.speed),
+                    wheelAng: saved.player.wheelAng, bob: saved.player.bobPhase };
+      ctx.save(); ctx.beginPath(); ctx.rect(0, half, W, half); ctx.clip();
+      ctx.translate(0, half); ctx.scale(1, sc); drawRace(); ctx.restore();
+      player = saved.player; playerMeta = saved.meta; camAng = saved.camAng;
+      camBackCur = saved.camBack; focalCur = saved.focal;
+      heldItem = saved.item; itemRollT = saved.roll;
+      hideRival = null; viewOther = null;
+      ctx.fillStyle = "#ffd93b"; ctx.fillRect(0, half - 2, W, 4);
+      pixelText("P1 · " + playerMeta.name.toUpperCase(), W / 2, 6, 13, "#ffd93b", "center");
+      pixelText("P2 · " + p2Rival.meta.name.toUpperCase() + " (WASD)", W / 2, half + 6, 13, "#7fe3f7", "center");
+      return;
+    }
     drawRace();
     drawMap();
+  }
+  function p2AsPlayer() {
+    var r = p2Rival;
+    return { x: r.x, y: r.y, ang: r.ang, speed: r.speed, vx: 0, vy: 0,
+      progress: r.progress, lap: clamp(Math.floor(r.progress / TRACK_LEN) + 1, 1, TOTAL_LAPS),
+      lat: r.lat, hopT: 0, hopDur: 0.34, drifting: (r.driftT || 0) > 0.1, driftTime: r.driftT || 0,
+      driftDir: 0, boostT: r.boostT || 0, boostLevel: r.boostT > 0 ? 1 : 0,
+      steerVis: clamp(r.latVel / 62, -1, 1), slideVis: 0, offRoad: false,
+      wheelAng: r.wheelAng, bobPhase: r.bob, starT: 0, stunT: r.stunT };
   }
 
   /* ---------------- laço principal ---------------- */
@@ -4686,6 +4783,7 @@
   function frame(now) {
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    pollGamepads();
     update(dt);
     updateAudio();
     draw();
@@ -4896,7 +4994,20 @@
     ArrowLeft: "left", ArrowRight: "right", ArrowUp: "gas", ArrowDown: "brake",
     " ": "drift", z: "drift", Z: "drift", x: "gas", X: "gas"
   };
+  var keys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
+  var KEYMAP2 = { a: "left", A: "left", d: "right", D: "right", w: "gas", W: "gas",
+                  s: "brake", S: "brake", f: "drift", F: "drift", g: "item", G: "item" };
+  function keyAction(e) {
+    if (profile && profile.controls) {
+      for (var a in profile.controls) if (profile.controls[a] === e.key) return a;
+    }
+    return KEYMAP[e.key];
+  }
   window.addEventListener("keydown", function (e) {
+    if (listeningKey) { e.preventDefault(); setControlKey(e.key); return; }
+    if (panelOpen && e.key === "Escape") { closePanel(); return; }
+    var k2 = KEYMAP2[e.key];
+    if (k2 && profile && profile.twoP && screen === "race") keys2[k2] = true;
     if (storyOpen) {
       if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); storyAdvance(); }
       return;
@@ -4929,10 +5040,10 @@
       e.preventDefault(); togglePause(); return;
     }
     if (paused) return;
-    if ((e.key === "c" || e.key === "C" || e.key === "Enter") && !e.repeat) {
+    if ((keyAction(e) === "item" || e.key === "Enter") && !e.repeat) {
       e.preventDefault(); initAudio(); useItem(); return;
     }
-    var k = KEYMAP[e.key];
+    var k = keyAction(e);
     if (k) {
       e.preventDefault();
       if (k === "drift" && !keys.drift) driftPressedEdge = true;
@@ -4941,7 +5052,8 @@
     }
   });
   window.addEventListener("keyup", function (e) {
-    var k = KEYMAP[e.key];
+    var k2 = KEYMAP2[e.key]; if (k2) keys2[k2] = false;
+    var k = keyAction(e);
     if (k) {
       e.preventDefault(); keys[k] = false;
       if (k === "brake") syncItemButton();
@@ -5242,6 +5354,326 @@
     else startRace();
   });
 
+  /* ================= PACOTE: perfil, idiomas, loja, galeria,
+     conquistas, ranking, controles, tela, 2P e dificuldade ================= */
+  var profile = null, profilesData = null, panelOpen = false, listeningKey = null;
+  var p2Rival = null, hideRival = null, viewOther = null, raceFlags = {};
+  var LANGS = [
+    ["pt", "🇧🇷", "Português"], ["en", "🇺🇸", "English"], ["es", "🇪🇸", "Español"],
+    ["it", "🇮🇹", "Italiano"], ["de", "🇩🇪", "Deutsch"], ["fr", "🇫🇷", "Français"],
+    ["ja", "🇯🇵", "日本語"], ["zh", "🇨🇳", "中文"]
+  ];
+  var I18N = {
+    pt: { race: "🏁 Pista + Corredor", cups: "🏆 Copas", track: "🗺 Escolha a pista", racer: "🏎 Escolha o corredor",
+          run: "CORRER!", cup: "COMEÇAR COPA!", racers: "corredores", back: "⬅ Voltar" },
+    en: { race: "🏁 Track + Racer", cups: "🏆 Cups", track: "🗺 Choose the track", racer: "🏎 Choose the racer",
+          run: "RACE!", cup: "START CUP!", racers: "racers", back: "⬅ Back" },
+    es: { race: "🏁 Pista + Corredor", cups: "🏆 Copas", track: "🗺 Elige la pista", racer: "🏎 Elige el corredor",
+          run: "¡CORRER!", cup: "¡EMPEZAR COPA!", racers: "corredores", back: "⬅ Volver" },
+    it: { race: "🏁 Pista + Pilota", cups: "🏆 Coppe", track: "🗺 Scegli la pista", racer: "🏎 Scegli il pilota",
+          run: "VIA!", cup: "INIZIA COPPA!", racers: "piloti", back: "⬅ Indietro" },
+    de: { race: "🏁 Strecke + Fahrer", cups: "🏆 Pokale", track: "🗺 Strecke wählen", racer: "🏎 Fahrer wählen",
+          run: "LOS!", cup: "POKAL STARTEN!", racers: "Fahrer", back: "⬅ Zurück" },
+    fr: { race: "🏁 Circuit + Pilote", cups: "🏆 Coupes", track: "🗺 Choisis le circuit", racer: "🏎 Choisis le pilote",
+          run: "COURSE !", cup: "COMMENCER LA COUPE !", racers: "pilotes", back: "⬅ Retour" },
+    ja: { race: "🏁 コース＋レーサー", cups: "🏆 カップ", track: "🗺 コースを選ぶ", racer: "🏎 レーサーを選ぶ",
+          run: "スタート！", cup: "カップ開始！", racers: "レーサー", back: "⬅ 戻る" },
+    zh: { race: "🏁 赛道＋车手", cups: "🏆 奖杯赛", track: "🗺 选择赛道", racer: "🏎 选择车手",
+          run: "开始比赛！", cup: "开始奖杯赛！", racers: "车手", back: "⬅ 返回" }
+  };
+  function t(k) { var d = I18N[profile ? profile.lang : "pt"] || I18N.pt; return d[k] || I18N.pt[k] || k; }
+  var ACH = [
+    ["first", "🏁 Primeira corrida", "Termine uma corrida"],
+    ["win", "🥇 Primeira vitória", "Vença uma corrida"],
+    ["podium", "🏅 Pódio", "Termine entre os 3 primeiros"],
+    ["cup", "🏆 Campeão de copa", "Vença uma copa"],
+    ["sandalia", "🩴 Sandália de Ouro", "Vença a última copa"],
+    ["blue", "💙 Turbo Azul", "Solte um turbo azul de derrapada"],
+    ["star", "⭐ Estrela", "Use a Estrela"],
+    ["rich", "🪙 Bolso cheio", "Junte 200 moedas"],
+    ["shop", "🛒 Tunado", "Compre um upgrade na loja"],
+    ["duo", "👥 Dupla", "Corra no modo 2 jogadores"],
+    ["hard", "🔥 Corajoso", "Vença no Difícil"],
+    ["easy", "🌱 Começando", "Termine uma corrida no Fácil"]
+  ];
+  var SHOP = [
+    ["motor", "🏎 Motor Forte", "+ velocidade máxima por nível", [60, 120, 220]],
+    ["turbo", "💨 Turbo Longo", "+ duração do turbo por nível", [50, 110, 200]],
+    ["grip", "🛞 Aderência", "+ curva e aderência por nível", [50, 110, 200]],
+    ["shield", "🛡 Escudo", "Segura 1 golpe por corrida", [90]]
+  ];
+  function defaultProfile(name) {
+    return { name: name || "Jogador", coins: 0, lang: "pt", res: 100, twoP: false, diff: "normal",
+             upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {},
+             controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
+                         drift: " ", item: "c" } };
+  }
+  function loadProfiles() {
+    try { profilesData = JSON.parse(localStorage.getItem("corridaMalucaProfiles") || "null"); } catch (e) {}
+    if (!profilesData || !profilesData.list) profilesData = { current: "Jogador", list: {} };
+    if (!profilesData.list[profilesData.current])
+      profilesData.list[profilesData.current] = defaultProfile(profilesData.current);
+    profile = profilesData.list[profilesData.current];
+    var d = defaultProfile(profile.name);
+    for (var k in d) if (profile[k] === undefined) profile[k] = d[k];
+    for (var u in d.upgrades) if (profile.upgrades[u] === undefined) profile.upgrades[u] = 0;
+  }
+  function saveProfile() {
+    if (!profile) return;
+    profilesData.list[profile.name] = profile; profilesData.current = profile.name;
+    try { localStorage.setItem("corridaMalucaProfiles", JSON.stringify(profilesData)); } catch (e) {}
+  }
+  function diffTop() { return !profile ? 0 : profile.diff === "easy" ? -14 : profile.diff === "hard" ? 9 : 0; }
+  function diffRubber() { return !profile ? 1 : profile.diff === "easy" ? 0.35 : profile.diff === "hard" ? 1.5 : 1; }
+  function diffItemMul() { return !profile ? 1 : profile.diff === "easy" ? 1.8 : profile.diff === "hard" ? 0.55 : 1; }
+  function boostMul() { return 1 + (profile ? profile.upgrades.turbo * 0.15 : 0); }
+  function unlockAch(id) {
+    if (!profile || profile.ach[id]) return;
+    profile.ach[id] = true; saveProfile();
+    var a = ACH.filter(function (x) { return x[0] === id; })[0];
+    if (a) { itemMsg = "🏆 CONQUISTA: " + a[1]; itemMsgColor = "#ffd93b"; itemMsgT = 2.6; fanfare(); }
+  }
+  function awardFinish(pos, cupFinal, cupPos) {
+    if (!profile) return;
+    var coins = [50, 40, 32, 26, 20, 16, 12, 10, 8, 6, 5][pos - 1] || 5;
+    if (cupFinal && cupPos === 1) coins += 80;
+    profile.coins += coins; saveProfile();
+    var el = document.getElementById("unlockLine");
+    setTimeout(function () { el.textContent += " · 🪙 +" + coins + " moedas (saldo " + profile.coins + ")"; }, 30);
+    unlockAch("first");
+    if (pos === 1) unlockAch("win");
+    if (pos <= 3) unlockAch("podium");
+    if (cupFinal && cupPos === 1) unlockAch("cup");
+    if (cupFinal && cupPos === 1 && cup && cup.idx === CUPS.length - 1) unlockAch("sandalia");
+    if (raceFlags.blueTurbo) unlockAch("blue");
+    if (raceFlags.star) unlockAch("star");
+    if (profile.coins >= 200) unlockAch("rich");
+    if (profile.twoP) unlockAch("duo");
+    if (profile.diff === "hard" && pos === 1) unlockAch("hard");
+    if (profile.diff === "easy") unlockAch("easy");
+    /* ranking Top 10 da pista */
+    var rank = loadRanking();
+    var list = rank[currentTrack.id] || [];
+    var qualifies = list.length < 10 || raceTime < list[list.length - 1].time;
+    document.getElementById("rankEntry").classList.toggle("show", qualifies);
+    document.getElementById("rankName").value = profile.name;
+  }
+  function loadRanking() {
+    try { return JSON.parse(localStorage.getItem("corridaMalucaRanking") || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function applyLang() {
+    document.getElementById("tabRace").textContent = t("race");
+    document.getElementById("tabCups").textContent = t("cups");
+    document.querySelector("#trackSection h3").textContent = t("track");
+    document.querySelector("#racerSection h3").textContent = t("racer");
+    document.getElementById("panelClose").textContent = t("back");
+    syncMenu();
+  }
+  function applyRes() {
+    var f = document.querySelector(".frame");
+    if (f) f.style.transform = "scale(" + ((profile ? profile.res : 100) / 100) + ")";
+  }
+  function syncPkgBar() {
+    var b = document.getElementById("twoPBtn");
+    b.textContent = "👥 2 Jogadores: " + (profile.twoP ? "SIM (tela partida)" : "NÃO");
+    b.classList.toggle("on", !!profile.twoP);
+    var d = document.getElementById("diffBtn");
+    d.textContent = profile.diff === "easy" ? "🌱 Fácil" : profile.diff === "hard" ? "🔥 Difícil" : "🎚 Normal";
+  }
+  function openPanel(title, html) {
+    panelOpen = true;
+    document.getElementById("panelTitle").textContent = title;
+    document.getElementById("panelBody").innerHTML = html;
+    document.getElementById("panel").classList.add("show");
+    initAudio(); beep(660, 0.08, 0, "square", 0.06);
+  }
+  function closePanel() {
+    panelOpen = false; listeningKey = null;
+    document.getElementById("panel").classList.remove("show");
+    syncPkgBar(); syncMenu();
+  }
+  function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function panelLang() {
+    openPanel("🌐 Idioma", LANGS.map(function (l) {
+      return '<div class="row"><button type="button" class="flagBtn' + (profile.lang === l[0] ? " on" : "") +
+        '" data-lang="' + l[0] + '">' + l[1] + "</button><span>" + l[2] + "</span></div>";
+    }).join(""));
+    document.querySelectorAll("[data-lang]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        profile.lang = b.getAttribute("data-lang"); saveProfile(); applyLang(); panelLang();
+      });
+    });
+  }
+  function panelProfile() {
+    var names = Object.keys(profilesData.list);
+    openPanel("👤 Perfil — " + esc(profile.name) + " · 🪙 " + profile.coins,
+      names.map(function (n) {
+        return '<div class="row"><span>' + (n === profile.name ? "▶ " : "") + esc(n) + "</span>" +
+          (n === profile.name ? "" : '<button type="button" data-prof="' + esc(n) + '">Usar</button>') + "</div>";
+      }).join("") +
+      '<div class="row"><input id="newProf" maxlength="12" placeholder="Novo perfil" />' +
+      '<button type="button" id="createProf">Criar</button></div>' +
+      "<p>O save fica neste aparelho: moedas, upgrades, conquistas, idioma, controles, tela, dificuldade e 2 jogadores.</p>");
+    document.querySelectorAll("[data-prof]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        profile = profilesData.list[b.getAttribute("data-prof")];
+        saveProfile(); applyLang(); applyRes(); syncPkgBar(); panelProfile();
+      });
+    });
+    document.getElementById("createProf").addEventListener("click", function () {
+      var n = document.getElementById("newProf").value.trim().slice(0, 12);
+      if (!n) return;
+      if (!profilesData.list[n]) profilesData.list[n] = defaultProfile(n);
+      profile = profilesData.list[n]; saveProfile(); applyLang(); applyRes(); syncPkgBar(); panelProfile();
+    });
+  }
+  var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
+                      brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item" };
+  function keyName(k) {
+    return k === " " ? "Espaço" : k.replace("Arrow", "Seta ").replace("Left", "◀").replace("Right", "▶")
+      .replace("Up", "▲").replace("Down", "▼").toUpperCase();
+  }
+  function panelControls() {
+    openPanel("🛠 Controles",
+      Object.keys(CTRL_LABELS).map(function (a) {
+        return '<div class="row"><span style="min-width:130px">' + CTRL_LABELS[a] + "</span>" +
+          '<button type="button" data-ctrl="' + a + '">' +
+          (listeningKey === a ? "Aperte uma tecla..." : keyName(profile.controls[a])) + "</button></div>";
+      }).join("") +
+      "<p>🎮 Controle USB/Bluetooth: conecte e aperte um botão — analógico/setas dirigem, A/RT acelera, B/LT freia, X derrapa, Y item, Start pausa/começa. No 2 jogadores, o 2º controle comanda o Jogador 2 (ou WASD + F derrapa + G item).</p>");
+    document.querySelectorAll("[data-ctrl]").forEach(function (b) {
+      b.addEventListener("click", function () { listeningKey = b.getAttribute("data-ctrl"); panelControls(); });
+    });
+  }
+  function setControlKey(k) {
+    if (!listeningKey) return;
+    profile.controls[listeningKey] = k; listeningKey = null; saveProfile(); panelControls();
+  }
+  function panelScreen() {
+    openPanel("🖥 Tela — " + profile.res + "%",
+      [100, 125, 150].map(function (r) {
+        return '<div class="row"><span>Tamanho ' + r + "%</span>" +
+          '<button type="button" data-res="' + r + '">' + (profile.res === r ? "▶ Usando" : "Usar") + "</button></div>";
+      }).join("") + "<p>Vale no menu e na corrida, em pé e deitado.</p>");
+    document.querySelectorAll("[data-res]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        profile.res = parseInt(b.getAttribute("data-res"), 10); saveProfile(); applyRes(); panelScreen();
+      });
+    });
+  }
+  function panelGallery() {
+    openPanel("🖼 Galeria",
+      "<h3>Corredores</h3><div class='galGrid'>" + RACERS.map(function (r, i) {
+        return "<div class='galCard'><canvas width='120' height='120' data-portrait='" + i + "'></canvas><br><b>" +
+          (isUnlocked(r) ? esc(r.name) : "🔒 " + esc(r.name)) + "</b><br>" + esc(r.desc) + "</div>";
+      }).join("") + "</div><h3>Pistas</h3>" + TRACKS.map(function (tr) {
+        return '<div class="row"><span><b>' + esc(tr.name) + "</b> · " + esc(tr.cap) + " · " +
+          (tr.vehicle === "jetski" ? "Jet ski" : "Kart") +
+          (tr.boss ? " · chefão: " + esc(racerById(tr.boss).name) : "") + "</span></div>";
+      }).join(""));
+    document.querySelectorAll("[data-portrait]").forEach(function (cv) {
+      drawPortraitTo(cv, RACERS[parseInt(cv.getAttribute("data-portrait"), 10)].id);
+    });
+  }
+  function panelAch() {
+    var got = ACH.filter(function (a) { return profile.ach[a[0]]; }).length;
+    openPanel("🏆 Conquistas " + got + "/" + ACH.length,
+      ACH.map(function (a) {
+        return '<div class="row"><span>' + (profile.ach[a[0]] ? a[1] : "🔒 " + a[1]) +
+          "</span><span style='opacity:.8'>" + a[2] + "</span></div>";
+      }).join(""));
+  }
+  function panelShop() {
+    openPanel("🛒 Loja — 🪙 " + profile.coins + " moedas",
+      SHOP.map(function (it) {
+        var lvl = profile.upgrades[it[0]], max = it[3].length;
+        var price = lvl < max ? it[3][lvl] : null;
+        return '<div class="row"><span style="min-width:150px"><b>' + it[1] + "</b> Nv " + lvl + "/" + max +
+          "<br><small>" + it[2] + "</small></span>" +
+          (price === null ? "<span>✅ MÁXIMO</span>"
+            : '<button type="button" data-shop="' + it[0] + '">Comprar · 🪙 ' + price + "</button>") + "</div>";
+      }).join("") + "<p>Ganhe moedas terminando corridas: quanto melhor a posição, mais moedas.</p>");
+    document.querySelectorAll("[data-shop]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var it = SHOP.filter(function (x) { return x[0] === b.getAttribute("data-shop"); })[0];
+        var lvl = profile.upgrades[it[0]], price = it[3][lvl];
+        if (profile.coins < price) { beep(220, 0.16, 0, "square", 0.08); return; }
+        profile.coins -= price; profile.upgrades[it[0]]++; saveProfile();
+        unlockAch("shop"); jingle(); panelShop();
+      });
+    });
+  }
+  function panelRank() {
+    var rank = loadRanking(), list = rank[currentTrack.id] || [];
+    openPanel("🏅 Ranking — " + currentTrack.name,
+      (list.length ? list.map(function (e, i) {
+        return '<div class="row"><span>' + (i + 1) + "º " + esc(e.name) + "</span><span>" +
+          fmtTime(e.time) + " · " + e.pos + "º lugar</span></div>";
+      }).join("") : "<p>Ainda ninguém no Top 10 desta pista. Seja o primeiro!</p>") +
+      "<p>Top 10 por pista, salvo neste aparelho.</p>");
+  }
+  var padPrev = [{}, {}];
+  function pollGamepads() {
+    if (!navigator.getGamepads) return;
+    var pads = navigator.getGamepads();
+    function read(pad, ks, idx, isP2) {
+      if (!pad) return;
+      var ax = pad.axes[0] || 0;
+      var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+      ks.left = ax < -0.35 || b(14); ks.right = ax > 0.35 || b(15);
+      ks.gas = b(7) || b(0) || (pad.axes[1] || 0) < -0.5;
+      ks.brake = b(6) || b(1) || (pad.axes[1] || 0) > 0.5;
+      var drift = b(2) || b(4) || b(5);
+      if (drift && !ks.drift && !isP2) driftPressedEdge = true;
+      ks.drift = drift;
+      var item = b(3);
+      if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
+      if (isP2) ks.item = item;
+      var start = b(9);
+      if (start && !padPrev[idx].start) {
+        initAudio();
+        if (screen === "select" && !storyOpen && !panelOpen) startRace();
+        else if (screen === "race") togglePause();
+      }
+      padPrev[idx] = { item: item, start: start };
+    }
+    if (pads[0] && screen === "race") read(pads[0], keys, 0, false);
+    if (pads[1] && profile && profile.twoP && screen === "race") read(pads[1], keys2, 1, true);
+    else if (pads[0] && screen === "select") read(pads[0], keys, 0, false);
+  }
+  function initPackage() {
+    loadProfiles();
+    document.querySelectorAll("[data-pkg]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var k = b.getAttribute("data-pkg");
+        if (k === "lang") panelLang(); else if (k === "profile") panelProfile();
+        else if (k === "controls") panelControls(); else if (k === "screen") panelScreen();
+        else if (k === "gallery") panelGallery(); else if (k === "ach") panelAch();
+        else if (k === "shop") panelShop(); else if (k === "rank") panelRank();
+      });
+    });
+    document.getElementById("panelClose").addEventListener("click", closePanel);
+    document.getElementById("twoPBtn").addEventListener("click", function () {
+      profile.twoP = !profile.twoP; saveProfile(); syncPkgBar(); resetRace(); initAudio(); jingle();
+    });
+    document.getElementById("diffBtn").addEventListener("click", function () {
+      profile.diff = profile.diff === "easy" ? "normal" : profile.diff === "normal" ? "hard" : "easy";
+      saveProfile(); syncPkgBar(); resetRace(); initAudio(); beep(740, 0.1, 0, "square", 0.07);
+    });
+    document.getElementById("rankSave").addEventListener("click", function () {
+      var name = document.getElementById("rankName").value.trim().slice(0, 12) || profile.name;
+      var rank = loadRanking(), list = rank[currentTrack.id] || [];
+      list.push({ name: name, time: raceTime, pos: positionOf(player.progress) });
+      list.sort(function (a, b) { return a.time - b.time; });
+      rank[currentTrack.id] = list.slice(0, 10);
+      try { localStorage.setItem("corridaMalucaRanking", JSON.stringify(rank)); } catch (e) {}
+      document.getElementById("rankEntry").classList.remove("show");
+      jingle();
+    });
+    applyRes(); syncPkgBar(); applyLang();
+  }
+
   /* ---------------- historinha: abertura e final ---------------- */
   var STORY_OPEN = [
     ["🏖️", "Numa manhã de sol na Praia da Barra, o Guardião teve uma ideia maluca..."],
@@ -5284,6 +5716,7 @@
   document.getElementById("storyNext").addEventListener("click", function (e) { e.stopPropagation(); storyAdvance(); });
   document.getElementById("storySkip").addEventListener("click", function (e) { e.stopPropagation(); closeStory(); });
   document.getElementById("story").addEventListener("click", storyAdvance);
+  initPackage();
   showStory(STORY_OPEN, "🏁 A Corrida Maluca");
 
   buildTrackCards();
