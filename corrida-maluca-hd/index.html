@@ -876,6 +876,10 @@
   }
   var CENTER = [], SEG_LEN = [], TRACK_LEN = 0, NPTS = 0, CUM = [0];
   function buildCenter(ctrl) {
+    var tIdx = (typeof TRACKS !== "undefined" && typeof currentTrack !== "undefined") ? TRACKS.indexOf(currentTrack) : 0;
+    if (tIdx >= 4) ctrl = ctrl.map(function (pt) { // copas 2-5: perimetro +35%
+      return [512 + (pt[0] - 512) * 1.35, 512 + (pt[1] - 512) * 1.35];
+    });
     CENTER = splinePoints(ctrl, 44);
     NPTS = CENTER.length;
     SEG_LEN = []; TRACK_LEN = 0;
@@ -2472,7 +2476,7 @@
     ctx.fillRect(-8, HORIZON - 4, W + 16, TOP - HORIZON + 12);
     // segmentos em distâncias geométricas (perto = detalhe, longe = barato)
     var segs = [], dist = 16;
-    while (dist < 980 && segs.length < 165) {
+    while (dist < 980 && segs.length < 260) {
       var sPos = player.progress + (dist - camBackCur);
       var pt = pointAt(sPos);
       var dxS = pt.x - camX, dyS = pt.y - camY;
@@ -2483,7 +2487,7 @@
                   sy: HORIZON + (KPERSP - elevS * focalCur) / dist,
                   scale: focalCur / dist,
                   bend: normAng(pointAt(sPos + 90).ang - pointAt(sPos - 30).ang) });
-      dist *= 1.045;
+      dist *= 1.027; // fatias densas ~1px na tela
     }
     function trap(x1, y1, w1, x2, y2, w2, fill) {
       ctx.beginPath();
@@ -2500,7 +2504,7 @@
       /* pista SUAVE: cores misturadas continuamente, sem traços/faixas artificiais */
       var phase = smoothPulse(near.s, 184);
       var fogT = clamp((near.d - 260) / 720, 0, 0.55);
-      ctx.fillStyle = mixHex(mixHex(theme.ground[0], theme.ground[1], phase), theme.skyBot, fogT * 0.45);
+      ctx.fillStyle = mixHex(mixHex(theme.ground[0], theme.ground[1], 0.5 + (phase - 0.5) * 0.35), theme.skyBot, fogT * 0.45);
       ctx.fillRect(-8, yTop, W + 16, yBot - yTop + 1);
       var wFar = ROAD_HALF * far.scale, wNear = ROAD_HALF * near.scale;
       var rFar = (ROAD_HALF + 10) * far.scale, rNear = (ROAD_HALF + 10) * near.scale;
@@ -2509,11 +2513,33 @@
       trap(far.sx, yTop, rFar, near.sx, yBot, rNear, mixHex(theme.edge[1], theme.edge[0], edgeT));
       trap(far.sx, yTop, rFar * 0.94, near.sx, yBot, rNear * 0.94, "rgba(255,255,255,.10)");
       trap(far.sx, yTop, wFar, near.sx, yBot, wNear,
-           mixHex(mixHex(mixHex(theme.road, theme.roadLight, 0.18 + phase * 0.26), "#5d3715", theme.horizon === "beach" ? 0.20 : 0.06), theme.skyBot, fogT * 0.22));
+           mixHex(mixHex(mixHex(theme.road, theme.roadLight, 0.42 + phase * 0.10), "#5d3715", theme.horizon === "beach" ? 0.20 : 0.06), theme.skyBot, fogT * 0.22));
       if (shiny) {
         var shineA = 0.05 + smoothPulse(near.s + 40, 150) * 0.13;
         trap(far.sx, yTop, wFar * 0.58, near.sx, yBot, wNear * 0.58, "rgba(255,255,255," + shineA + ")");
         trap(far.sx - wFar * 0.35, yTop, wFar * 0.16, near.sx - wNear * 0.35, yBot, wNear * 0.16, "rgba(190,240,255," + (shineA * 0.8) + ")");
+      }
+      /* textura procedural: ondas / gelo / grao / energia */
+      var texPh = Math.sin(near.s * 0.055 + Math.sin(near.s * 0.013) * 2.2);
+      if (jetski) {
+        [-0.55, -0.18, 0.22, 0.58].forEach(function (off, oi) {
+          var wob = Math.sin(near.s * 0.04 + oi * 1.7) * 0.06;
+          trap(far.sx + (off + wob) * wFar, yTop, Math.max(0.8, 2.6 * far.scale),
+               near.sx + (off + wob) * wNear, yBot, Math.max(0.8, 2.6 * near.scale),
+               "rgba(255,255,255," + (0.10 + 0.10 * Math.abs(texPh)) + ")");
+        });
+        trap(far.sx, yTop, wFar * 0.20, near.sx, yBot, wNear * 0.20, "rgba(255,215,120,.13)"); // reflexo dourado
+      } else if (theme.horizon === "ice" || theme.horizon === "snow") {
+        [-0.4, 0, 0.4].forEach(function (off) {
+          trap(far.sx + off * wFar, yTop, Math.max(0.6, 1.1 * far.scale),
+               near.sx + off * wNear, yBot, Math.max(0.6, 1.1 * near.scale), "rgba(255,255,255,.28)");
+        });
+        trap(far.sx - rFar, yTop, Math.max(1, 5 * far.scale), near.sx - rNear, yBot, Math.max(1, 5 * near.scale), "rgba(255,255,255,.55)");
+        trap(far.sx + rFar, yTop, Math.max(1, 5 * far.scale), near.sx + rNear, yBot, Math.max(1, 5 * near.scale), "rgba(255,255,255,.55)");
+      } else if (!neon) {
+        var grain = ((Math.floor(near.s / 14) * 2654435761) % 100) / 100;
+        if (grain > 0.55) trap(far.sx + (grain - 0.75) * wFar, yTop, Math.max(0.6, 1.6 * far.scale),
+               near.sx + (grain - 0.75) * wNear, yBot, Math.max(0.6, 1.6 * near.scale), "rgba(0,0,0,.10)");
       }
       if (neon) {
         ctx.save(); ctx.shadowColor = theme.edge[0]; ctx.shadowBlur = 9;
@@ -2549,6 +2575,97 @@
     fog.addColorStop(1, hexA(theme.skyBot, 0));
     ctx.fillStyle = fog;
     ctx.fillRect(-8, HORIZON - 26, W + 16, 84);
+  }
+
+  function drawAerialStructures(camX, camY, fx, fy, rx, ry) {
+    var theme = currentTrack.theme;
+    var neon = theme.horizon === "moon" || theme.horizon === "alien" || theme.horizon === "cave";
+    var archCol = neon ? theme.edge[0] : (theme.horizon === "ice" || theme.horizon === "snow" ? "#bfe9ff" :
+                  theme.horizon === "desert" || theme.horizon === "fair" ? "#c96f3b" : "#8a5a33");
+    function projAt(sPos, lat) {
+      var pt = pointAt(sPos);
+      return project(pt.x + (-Math.sin(pt.ang)) * lat, pt.y + Math.cos(pt.ang) * lat,
+                     camX, camY, fx, fy, rx, ry, sPos);
+    }
+    var step = TRACK_LEN / 6;
+    var items = [];
+    var k0 = Math.floor((player.progress - 60) / step);
+    for (var k = k0; k < k0 + 8; k++) {
+      var sPos = k * step, ahead = sPos - player.progress;
+      if (ahead > 40 && ahead < 920) items.push({ s: sPos, gantry: ((k % 6) + 6) % 6 === 0 });
+    }
+    items.sort(function (a, b) { return b.s - a.s; });
+    items.forEach(function (it) {
+      var L = projAt(it.s, -(ROAD_HALF + 20)), R = projAt(it.s, ROAD_HALF + 20);
+      if (!L || !R) return;
+      var hgt = (it.gantry ? 118 : 96) * L.scale;
+      var lw = Math.max(2, 9 * L.scale);
+      ctx.save();
+      if (neon) { ctx.shadowColor = archCol; ctx.shadowBlur = 14; }
+      ctx.strokeStyle = archCol; ctx.lineWidth = lw; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(L.sx, L.sy); ctx.lineTo(L.sx, L.sy - hgt); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(R.sx, R.sy); ctx.lineTo(R.sx, R.sy - hgt); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(L.sx, L.sy - hgt);
+      ctx.quadraticCurveTo((L.sx + R.sx) / 2, Math.min(L.sy, R.sy) - hgt - 26 * L.scale, R.sx, R.sy - hgt);
+      ctx.stroke();
+      ctx.restore();
+      if (it.gantry) { // portico de largada: faixa xadrez + semaforo
+        var bw2 = Math.abs(R.sx - L.sx), bh2 = Math.max(8, 20 * L.scale);
+        var bx = Math.min(L.sx, R.sx), by = Math.min(L.sy, R.sy) - hgt - bh2;
+        for (var cx2 = 0; cx2 < 12; cx2++) for (var cy2 = 0; cy2 < 2; cy2++) {
+          ctx.fillStyle = (cx2 + cy2) % 2 ? "#14141c" : "#ffffff";
+          ctx.fillRect(bx + bw2 * cx2 / 12, by + bh2 * cy2 / 2, bw2 / 12 + 1, bh2 / 2 + 1);
+        }
+        for (var li = 0; li < 3; li++) {
+          ctx.save(); ctx.shadowColor = "#ff2e3e"; ctx.shadowBlur = 10;
+          ctx.fillStyle = "#ff2e3e";
+          ctx.beginPath();
+          ctx.arc((L.sx + R.sx) / 2 + (li - 1) * 22 * L.scale, by + bh2 + 12 * L.scale, Math.max(2, 6 * L.scale), 0, Math.PI * 2);
+          ctx.fill(); ctx.restore();
+        }
+        // arquibancada com torcida perto da chegada
+        [-1, 1].forEach(function (side) {
+          var base = projAt(it.s - 30, side * (ROAD_HALF + 78));
+          if (!base) return;
+          var sw = 120 * base.scale, sh = 54 * base.scale;
+          ctx.fillStyle = "rgba(30,34,52,.88)";
+          ctx.fillRect(base.sx - sw / 2, base.sy - sh, sw, sh);
+          var cols = ["#ffd93b", "#37c8ff", "#ff7eb6", "#35c95f", "#ffffff"];
+          for (var dI = 0; dI < 42; dI++) {
+            ctx.fillStyle = cols[dI % 5];
+            var bounce = Math.sin(performance.now() / 160 + dI * 1.3) * 2 * base.scale;
+            ctx.beginPath();
+            ctx.arc(base.sx - sw / 2 + (dI % 14 + 0.5) * sw / 14,
+                    base.sy - sh + (Math.floor(dI / 14) + 0.6) * sh / 3.4 + bounce,
+                    Math.max(1, 3.2 * base.scale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+    });
+    // placas >>> antes de curvas fechadas
+    for (var dist = 150; dist < 880; dist += 130) {
+      var sC = player.progress + dist;
+      var bend = normAng(pointAt(sC + 110).ang - pointAt(sC - 20).ang);
+      if (Math.abs(bend) < 0.38) continue;
+      var side = bend > 0 ? -1 : 1;
+      var sign = projAt(sC - 70, side * (ROAD_HALF + 34));
+      if (!sign) continue;
+      var swd = 52 * sign.scale, sht = 30 * sign.scale;
+      ctx.save();
+      ctx.translate(sign.sx, sign.sy - 44 * sign.scale);
+      if (bend < 0) ctx.scale(-1, 1);
+      ctx.fillStyle = "#20242e"; ctx.fillRect(-2 * sign.scale, 0, 4 * sign.scale, 46 * sign.scale);
+      ctx.fillStyle = "#ffd93b";
+      rr(-swd / 2, -sht, swd, sht, 5 * sign.scale); ctx.fill();
+      ctx.lineWidth = Math.max(1, 2.4 * sign.scale); ctx.strokeStyle = "#20242e"; ctx.stroke();
+      ctx.fillStyle = "#20242e";
+      ctx.font = "900 " + Math.max(8, 19 * sign.scale) + "px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(">>>", 0, -sht / 2 + 1);
+      ctx.restore();
+    }
   }
   function hexA(hex, a) {
     var n = parseInt(hex.slice(1), 16);
@@ -2586,6 +2703,18 @@
         halo.addColorStop(0, "rgba(255,250,200,.30)");
         halo.addColorStop(1, "rgba(255,250,200,0)");
         ctx.fillStyle = halo; ctx.fillRect(sunX - 140, -90, 280, 240);
+        // lens flare cinematografico conforme o angulo da camera
+        var flareT = clamp(0.5 + Math.cos(ang) * 0.5, 0, 1);
+        for (var fI = 1; fI <= 4; fI++) {
+          var fx3 = sunX + (W / 2 - sunX) * fI * 0.34, fy3 = 38 + (HORIZON * 0.55 - 38) * fI * 0.34;
+          var fr = (10 + fI * 13) * (0.5 + flareT * 0.7);
+          var fg = ctx.createRadialGradient(fx3, fy3, 1, fx3, fy3, fr);
+          fg.addColorStop(0, "rgba(255,240,190," + (0.20 - fI * 0.035) + ")");
+          fg.addColorStop(0.75, "rgba(140,220,255," + (0.10 - fI * 0.018) + ")");
+          fg.addColorStop(1, "rgba(140,220,255,0)");
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(fx3, fy3, fr, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
       }
       // camada 1 (lenta): nuvens distantes
@@ -2612,7 +2741,14 @@
     for (var k = -1; k < 2; k++) {
       var ox = k * PAN - off;
       var i, hx, tx;
-      if (dark) { // estrelas / poeira de cristal
+      if (dark) { // nebulosas coloridas + estrelas cintilantes
+        [["rgba(138,63,252,.20)", 300, 42, 190], ["rgba(55,200,255,.15)", 760, 30, 230],
+         ["rgba(255,126,182,.14)", 1120, 56, 170]].forEach(function (nb) {
+          var ng = ctx.createRadialGradient(ox + nb[1], nb[2], 4, ox + nb[1], nb[2], nb[3]);
+          ng.addColorStop(0, nb[0]); ng.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = ng; ctx.fillRect(ox + nb[1] - nb[3], nb[2] - nb[3], nb[3] * 2, nb[3] * 2);
+        });
+        ctx.fillStyle = "rgba(255,255,255,.9)";
         ctx.fillStyle = "rgba(255,255,255,.9)";
         for (i = 0; i < 70; i++) {
           var sx = ox + ((i * 173) % PAN), sy = 6 + ((i * 97) % 104);
@@ -5542,7 +5678,7 @@
   }
 
   function pixelText(text, x, y, size, color, align) {
-    ctx.font = size + 'px "Press Start 2P", monospace';
+    ctx.font = '900 ' + Math.round(size * 1.28) + 'px system-ui, "Segoe UI", sans-serif';
     ctx.textAlign = align || "left";
     ctx.textBaseline = "top";
     ctx.lineJoin = "round";
@@ -5568,6 +5704,7 @@
     ctx.translate(shakeX, shake);
     drawSky(camAng);
     drawGround(camX, camY, fx, fy, rx, ry);
+    drawAerialStructures(camX, camY, fx, fy, rx, ry);
 
     /* faixas de turbo luminosas pintadas na pista */
     boostPads.map(function (pad) {
@@ -5842,9 +5979,11 @@
     ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.stroke();
     pixelText("MAPA", px + 9, py + 6, 8, "#ffffff");
     var mapX = px + 6, mapY = py + 20, mapW = pw - 12, mapH = ph - 26;
-    var scale = Math.min(mapW / 800, mapH / 780);
-    var ox = mapX + (mapW - 800 * scale) / 2 - 150 * scale;
-    var oy = mapY + (mapH - 780 * scale) / 2 - 140 * scale;
+    var bb = CENTER.reduce(function (a, pt) { return [Math.min(a[0], pt[0]), Math.min(a[1], pt[1]), Math.max(a[2], pt[0]), Math.max(a[3], pt[1])]; }, [1e9, 1e9, -1e9, -1e9]);
+    var bw = (bb[2] - bb[0]) + ROAD_HALF * 2, bh = (bb[3] - bb[1]) + ROAD_HALF * 2;
+    var scale = Math.min(mapW / bw, mapH / bh);
+    var ox = mapX + (mapW - bw * scale) / 2 - (bb[0] - ROAD_HALF) * scale;
+    var oy = mapY + (mapH - bh * scale) / 2 - (bb[1] - ROAD_HALF) * scale;
     function mx(x) { return ox + x * scale; }
     function my(y) { return oy + y * scale; }
     function mapStroke(width, style, dash) {
@@ -5926,9 +6065,11 @@
 
     // minimapa compacto à esquerda (mundo 150..950 x 140..920)
     var mapX = 10, mapY = y0 + 38, mapW = 142, mapH = H - y0 - 46;
-    var scale = Math.min(mapW / 800, mapH / 780);
-    var ox = mapX + (mapW - 800 * scale) / 2 - 150 * scale;
-    var oy = mapY + (mapH - 780 * scale) / 2 - 140 * scale;
+    var bb = CENTER.reduce(function (a, pt) { return [Math.min(a[0], pt[0]), Math.min(a[1], pt[1]), Math.max(a[2], pt[0]), Math.max(a[3], pt[1])]; }, [1e9, 1e9, -1e9, -1e9]);
+    var bw = (bb[2] - bb[0]) + ROAD_HALF * 2, bh = (bb[3] - bb[1]) + ROAD_HALF * 2;
+    var scale = Math.min(mapW / bw, mapH / bh);
+    var ox = mapX + (mapW - bw * scale) / 2 - (bb[0] - ROAD_HALF) * scale;
+    var oy = mapY + (mapH - bh * scale) / 2 - (bb[1] - ROAD_HALF) * scale;
     function mx(x) { return ox + x * scale; }
     function my(y) { return oy + y * scale; }
 
