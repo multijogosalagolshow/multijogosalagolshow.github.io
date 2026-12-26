@@ -12003,16 +12003,17 @@ window.__cap4Extra={
     try { if (typeof toast === 'function') toast(msg, 2600); } catch (e) {}
   }
 
-  /* ---------------- UI (botão no menu, painel, mic/sair) ---------------- */
+  /* ---------------- UI (botão Online no menu de configurações) ----------------
+     O botão mora na fileira de configurações do menu (#cfgRow, junto de
+     Controles/Tela/Jogar deitado) — nunca flutuando dentro da fase. */
   var css = document.createElement('style');
   css.textContent =
-    '#goOnlineBtn{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:9200;' +
-    'border:3px solid #fff;border-radius:999px;padding:16px 32px;min-height:60px;cursor:pointer;' +
-    'font:900 22px "Baloo 2",system-ui,sans-serif;color:#123a5c;' +
-    'background:linear-gradient(180deg,#ffd93c,#ff9f1a);box-shadow:0 6px 20px rgba(0,0,0,.45);' +
-    'animation:goPulse 1.6s ease-in-out infinite}' +
-    '@keyframes goPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}' +
-    '#goOnlineBtn.mini{left:auto;right:8px;bottom:auto;top:118px;padding:8px 14px;font-size:15px;min-height:40px;animation:none}' +
+    '#cfgRow #goOnlineBtn{position:static;border:2.5px solid rgba(255,255,255,.85);border-radius:999px;' +
+    'padding:6px 14px;cursor:pointer;font:800 15px "Baloo 2",system-ui,sans-serif;color:#123a5c;' +
+    'background:linear-gradient(180deg,#ffd93c,#ff9f1a);box-shadow:0 3px 10px rgba(0,40,70,.3)}' +
+    '#cfgRow #goOnlineBtn:hover{background:linear-gradient(180deg,#ffe066,#ffb020)}' +
+    '@media (max-height:500px){#cfgRow #goOnlineBtn{font-size:13px;padding:4px 10px}}' +
+    '@media (orientation:portrait){#cfgRow #goOnlineBtn{font-size:13px;padding:4px 10px}}' +
     '#goOnlineBtn:focus-visible,.goBtn:focus-visible{outline:3px solid #facc15;outline-offset:2px}' +
     '#goPanel{position:fixed;inset:0;z-index:9100;display:none;align-items:center;justify-content:center;' +
     'background:rgba(2,20,35,.62);padding:10px;box-sizing:border-box}' +
@@ -12049,7 +12050,11 @@ window.__cap4Extra={
   onlineBtn.setAttribute('data-no-i18n', '1');
   onlineBtn.textContent = '🌐 Online';
   onlineBtn.title = 'Jogar online com a turma (tecla O ou Y no controle)';
-  document.body.appendChild(onlineBtn);
+  function placeOnlineBtn() {
+    var row = document.getElementById('cfgRow');
+    if (row && onlineBtn.parentNode !== row) row.appendChild(onlineBtn);
+  }
+  placeOnlineBtn();
 
   var panel = document.createElement('div');
   panel.id = 'goPanel'; panel.setAttribute('data-no-i18n', '1');
@@ -12080,9 +12085,9 @@ window.__cap4Extra={
   }
   function syncChrome() {
     var inRoom = !!O.roomId;
-    var firstScreen = menuVisible() || introOrProfileVisible();
-    onlineBtn.classList.toggle('mini', !firstScreen);
-    onlineBtn.style.display = (!panel.classList.contains('show') && !(inRoom && O.playing)) ? 'block' : 'none';
+    placeOnlineBtn();
+    /* só no menu (fileira de configurações); dentro da fase, some */
+    onlineBtn.style.display = (menuVisible() && !panel.classList.contains('show')) ? '' : 'none';
     var showGame = inRoom && O.playing;
     micBtn.style.display = showGame ? 'flex' : 'none';
     exitBtn.style.display = showGame ? 'flex' : 'none';
@@ -13468,7 +13473,7 @@ window.__cap4Extra={
       return;
     }
     if (typing || e.repeat) return;
-    if ((e.key === 'o' || e.key === 'O') && (menuVisible() || introOrProfileVisible()) && !O.roomId) {
+    if ((e.key === 'o' || e.key === 'O') && menuVisible() && !O.roomId) {
       ensureOnline(function () { openPanel(); });
     } else if ((e.key === 'm' || e.key === 'M') && O.roomId) {
       voiceToggle();
@@ -13506,7 +13511,7 @@ window.__cap4Extra={
           }
         }
         if (edge('b', pressed(1))) closePanel();
-      } else if ((menuVisible() || introOrProfileVisible()) && !O.roomId) {
+      } else if (menuVisible() && !O.roomId) {
         if (edge('y', pressed(3))) ensureOnline(function () { openPanel(); });
       }
       return;
