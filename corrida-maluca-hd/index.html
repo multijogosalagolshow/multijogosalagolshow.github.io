@@ -451,6 +451,7 @@
           <button id="againBtn" type="button">Correr de novo</button>
           <button id="changeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="changeTrackBtn" type="button" class="alt">Trocar pista</button>
+          <button id="finishOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
       </div>
       <div class="select show" id="select">
@@ -459,6 +460,7 @@
         <div class="tabs">
           <button class="tab sel" id="tabRace" type="button">🏁 Corredor + Pista</button>
           <button class="tab" id="tabCups" type="button">🏆 Copas</button>
+          <button class="tab" id="tabOnline" type="button">🌐 Online</button>
         </div>
         <div class="pkgBar" id="pkgBar">
           <button type="button" data-pkg="lang">🌐 Idioma</button>
@@ -500,6 +502,7 @@
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
+          <button id="pauseOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
       </div>
     </div>
@@ -543,9 +546,16 @@
     </div>
   </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 (function () {
   "use strict";
+  /* ===== Multiplayer Online: cole aqui as chaves do seu projeto Firebase =====
+     Firebase Console > Configurações do projeto > Seus apps > Web.
+     Enquanto estiver "COLE_AQUI", o jogo roda offline normalmente. */
+  var FIREBASE_CONFIG = { apiKey: "COLE_AQUI", authDomain: "COLE_AQUI", databaseURL: "COLE_AQUI", projectId: "COLE_AQUI", appId: "COLE_AQUI" };
+  var onlineTabFocus = false;
 
   var W = 640, H = 480, TOP = 348;          // em pé: corrida em cima, minimapa em faixa baixa
   var HORIZON = 138;                        // linha do horizonte dentro da tela da corrida
@@ -1486,6 +1496,7 @@
       beep(tone[0] * (i % 2 ? 1.19 : 1), 0.16, i * 0.14, tone[1], 0.13);
     itemMsg = "📯 " + (isP2 ? "P2 · " : "") + meta.name.toUpperCase() + " BUZINOU!";
     itemMsgColor = isP2 ? "#7fe3f7" : "#ffd93b"; itemMsgT = 0.8;
+    if (!isP2 && typeof onlineSendHorn === "function") onlineSendHorn();
     rivals.forEach(function (r) {
       if (r.isP2) return;
       var gap = r.progress - from.progress;
@@ -1754,6 +1765,7 @@
 
     /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
     rivals.forEach(function (r) {
+      if (r.onlineId) return;   // jogador online: posição vem da rede (onlineTick)
       var here = pointAt(r.s), ahead = pointAt(r.s + 150);
       var bendSigned = normAng(ahead.ang - here.ang);
       var bend = Math.abs(bendSigned);
@@ -5852,6 +5864,13 @@
                         side: clamp(normAng(rv.ang - camAng) * 1.75 +
                                     rv.latVel / 62 * 0.28 + rv.yawVis * 0.45, -1, 1) } : null);
       }
+      if (sp.rival && sp.rival.onlineName) {
+        ctx.save(); ctx.font = "900 " + Math.max(10, Math.min(16, sp.p.scale * 7)) + "px system-ui, sans-serif";
+        ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.65)";
+        var ny = sp.p.sy - Math.min(196, KART_W * sp.p.scale) * 0.72;
+        ctx.strokeText(sp.rival.onlineName, sp.p.sx, ny);
+        ctx.fillStyle = "#7fe3f7"; ctx.fillText(sp.rival.onlineName, sp.p.sx, ny); ctx.restore();
+      }
       if (occluded) ctx.restore();
     });
 
@@ -6186,6 +6205,7 @@
     last = now;
     pollGamepads();
     update(dt);
+    if (typeof onlineTick === "function") onlineTick(dt);
     updateAudio();
     draw();
   }
@@ -6599,8 +6619,10 @@
       : "🏁 CORRER! (" + totalRacers + " corredores)";
     document.getElementById("tabRace").classList.toggle("sel", menuTab === "race");
     document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups");
-    document.getElementById("tabRace").classList.toggle("focus", focusSection === "tabs" && menuTab === "race");
-    document.getElementById("tabCups").classList.toggle("focus", focusSection === "tabs" && menuTab === "cups");
+    document.getElementById("tabRace").classList.toggle("focus", focusSection === "tabs" && menuTab === "race" && !onlineTabFocus);
+    document.getElementById("tabCups").classList.toggle("focus", focusSection === "tabs" && menuTab === "cups" && !onlineTabFocus);
+    document.getElementById("tabOnline").classList.toggle("focus", focusSection === "tabs" && onlineTabFocus);
+    document.getElementById("tabOnline").classList.toggle("sel", onlineTabFocus);
     var twoP = !!(profile && profile.twoP);
     if (twoP) ensureP2Meta();
     document.getElementById("racePick").classList.toggle("hidden", menuTab !== "race" && !twoP);
@@ -6900,6 +6922,7 @@
     selectRacer2(i);   // foco anda na grade; se estiver liberado, já escolhe
   }
   function setMenuTab(tab) {
+    onlineTabFocus = false;
     if (tab === "bar") { enterBar(); return; }
     if (tab === "cups") { menuTab = "cups"; focusSection = "racers"; previewCup(); }
     else { menuTab = "race"; focusSection = tab === "tracks" || tab === "racers2" ? tab : "racers"; }
@@ -6915,16 +6938,19 @@
     initAudio(); beep(720, 0.08, 0, "square", 0.06);
   }
   function exitTabs() {   // A/Enter/▼ nas abas: confirma e entra na grade da aba escolhida
+    if (onlineTabFocus) { panelOnline(); return; }
     if (menuTab === "cups") focusSection = "racers";   // grade de copas (menuTab manda)
     else focusSection = tabsReturnSection === "racers2" && !(profile && profile.twoP) ? "racers"
       : tabsReturnSection === "cups" ? "racers" : tabsReturnSection || "racers";
     syncMenu();
     initAudio(); beep(600, 0.08, 0, "square", 0.06);
   }
-  function moveTab(dx) {   // ◀ ▶ (ou LB/RB) nas abas troca Corredor+Pista <-> Copas, sem sair das abas
-    var target = dx > 0 ? "cups" : "racers";
-    if ((target === "cups") === (menuTab === "cups")) return;
-    setMenuTab(target);
+  function moveTab(dx) {   // ◀ ▶ (ou LB/RB): Corredor+Pista -> Copas -> Online
+    var order = ["racers", "cups", "online"];
+    var cur = onlineTabFocus ? 2 : menuTab === "cups" ? 1 : 0;
+    var nxt = ((cur + dx) % 3 + 3) % 3;
+    if (order[nxt] === "online") { onlineTabFocus = true; focusSection = "tabs"; syncMenu(); initAudio(); beep(720, 0.08, 0, "square", 0.06); return; }
+    setMenuTab(order[nxt]);
     focusSection = "tabs";
     syncMenu();
   }
@@ -7817,6 +7843,263 @@
     });
     applyRes(); syncPkgBar(); applyLang();
   }
+
+
+  /* ---------------- Multiplayer Online (Firebase Realtime Database) ---------------- */
+  var online = { db:null, roomId:null, playerId:null, isHost:false, racing:false,
+                 players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null };
+  function onlineConfigured() {
+    return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "COLE_AQUI" &&
+           typeof firebase !== "undefined";
+  }
+  function onlineInit() {
+    if (online.db) return true;
+    if (!onlineConfigured()) return false;
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      online.db = firebase.database();
+      return true;
+    } catch (e) { online.db = null; return false; }
+  }
+  function onlineName() { return (profile && profile.name) || "Guardião"; }
+  function onlinePanelHtml(inner) {
+    return '<div class="row"><span>👤 Nome:</span><input id="onlineName" maxlength="12" value="' +
+      esc(onlineName()) + '" style="flex:1;min-width:90px;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:800" />' +
+      '<button type="button" id="onlineSaveName">Salvar</button></div>' +
+      '<p>🏎 Corredor: <b>' + esc(playerMeta.name) + '</b> · 🗺 Pista: <b>' + esc(currentTrack.name) + '</b></p>' + inner;
+  }
+  function onlineBindName() {
+    var b = document.getElementById("onlineSaveName");
+    if (b) b.addEventListener("click", function () {
+      var v = document.getElementById("onlineName").value.trim().slice(0, 12);
+      if (v && profile) { profile.name = v; saveProfile(); }
+      panelOnline();
+    });
+  }
+  function panelOnline() {
+    onlineTabFocus = true; syncMenu();
+    if (!onlineConfigured()) {
+      openPanel("🌐 Online", onlinePanelHtml(
+        '<p>😴 O multiplayer online ainda não está ligado neste aparelho.</p>' +
+        '<p>Falta colar as chaves do Firebase no <b>FIREBASE_CONFIG</b> (no topo do código do jogo). ' +
+        'Enquanto isso, o jogo funciona normalmente offline: copas, 2 jogadores local e tudo mais. 🏁</p>'));
+      onlineBindName(); return;
+    }
+    if (!onlineInit()) {
+      openPanel("🌐 Online", onlinePanelHtml('<p>⚠ Não consegui conectar ao Firebase. Confira as chaves e a internet.</p>'));
+      onlineBindName(); return;
+    }
+    if (online.roomId) { onlineWaiting(); return; }
+    openPanel("🌐 Online — Lobby", onlinePanelHtml(
+      '<h3>🏁 Salas públicas abertas</h3><div id="onlineLobby"><p>Procurando salas…</p></div>' +
+      '<h3>➕ Criar sala</h3><div class="row">' +
+      '<button type="button" id="onlineCreatePublic">🌍 Sala Pública</button>' +
+      '<button type="button" id="onlineCreatePrivate">🔒 Sala Privada (código)</button></div>' +
+      '<h3>🔑 Entrar com código</h3><div class="row">' +
+      '<input id="onlineCode" maxlength="4" placeholder="KART" style="width:90px;text-transform:uppercase;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:900;text-align:center" />' +
+      '<button type="button" id="onlineJoinCode">Entrar</button></div><p id="onlineMsg"></p>'));
+    onlineBindName();
+    document.getElementById("onlineCreatePublic").addEventListener("click", function () { onlineCreate(true); });
+    document.getElementById("onlineCreatePrivate").addEventListener("click", function () { onlineCreate(false); });
+    document.getElementById("onlineJoinCode").addEventListener("click", function () {
+      var code = document.getElementById("onlineCode").value.trim().toUpperCase();
+      if (code.length === 4) onlineJoin(code);
+    });
+    if (online.lobbyRef) online.lobbyRef.off();
+    online.lobbyRef = online.db.ref("rooms").orderByChild("public").equalTo(true).limitToLast(20);
+    online.lobbyRef.on("value", function (snap) {
+      var box = document.getElementById("onlineLobby"); if (!box) return;
+      var rooms = snap.val() || {}, html = "";
+      Object.keys(rooms).forEach(function (id) {
+        var r = rooms[id];
+        if (!r || r.status !== "waiting") return;
+        var n = r.players ? Object.keys(r.players).length : 0;
+        html += '<div class="row"><span>👑 ' + esc(r.hostName || "?") + ' · 🗺 ' + esc(r.trackName || "") +
+          ' · 🏎 ' + esc((racerById(r.racerId) || {}).name || "") + ' · 👥 ' + n + '/4</span>' +
+          '<button type="button" data-join="' + esc(id) + '">Entrar</button></div>';
+      });
+      box.innerHTML = html || "<p>Nenhuma sala pública aberta. Cria uma! 🏁</p>";
+      box.querySelectorAll("[data-join]").forEach(function (b) {
+        b.addEventListener("click", function () { onlineJoin(b.getAttribute("data-join")); });
+      });
+    });
+  }
+  function onlineNewPlayerId() {
+    return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function onlineCreate(isPublic) {
+    if (!onlineInit()) return;
+    var code = "", letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    for (var i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+    online.playerId = onlineNewPlayerId(); online.isHost = true;
+    var ref = isPublic ? online.db.ref("rooms").push() : online.db.ref("rooms/" + code);
+    online.roomId = isPublic ? ref.key : code;
+    var room = { public: !!isPublic, code: isPublic ? "" : code, host: online.playerId,
+      hostName: onlineName(), trackId: currentTrack.id, trackName: currentTrack.name,
+      racerId: playerMeta.id, status: "waiting", createdAt: Date.now(), players: {} };
+    room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, joinedAt: Date.now() };
+    ref.set(room).then(function () { onlineWatchRoom(); onlineWaiting(); })
+      .catch(function () { online.roomId = null; panelOnline(); });
+  }
+  function onlineJoin(roomId) {
+    if (!onlineInit()) return;
+    online.db.ref("rooms/" + roomId).once("value").then(function (snap) {
+      var room = snap.val(), msg = document.getElementById("onlineMsg");
+      if (!room) { if (msg) msg.textContent = "Sala não encontrada. Confere o código 😉"; return; }
+      if (room.status !== "waiting") { if (msg) msg.textContent = "Essa corrida já começou!"; return; }
+      var n = room.players ? Object.keys(room.players).length : 0;
+      if (n >= 4) { if (msg) msg.textContent = "Sala cheia (4 jogadores)."; return; }
+      online.playerId = onlineNewPlayerId(); online.isHost = false; online.roomId = roomId;
+      online.db.ref("rooms/" + roomId + "/players/" + online.playerId)
+        .set({ name: onlineName(), racerId: playerMeta.id, host: false, joinedAt: Date.now() })
+        .then(function () { onlineWatchRoom(); onlineWaiting(); });
+    });
+  }
+  function onlineWatchRoom() {
+    if (online.roomRef) online.roomRef.off();
+    online.roomRef = online.db.ref("rooms/" + online.roomId);
+    online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId).onDisconnect().remove();
+    if (online.isHost) online.roomRef.onDisconnect().remove();
+    online.roomRef.on("value", function (snap) {
+      var room = snap.val();
+      if (!room) { if (!online.racing) { online.roomId = null; if (panelOpen) panelOnline(); } return; }
+      online.players = room.players || {};
+      if (room.status === "racing" && !online.racing) onlineStartRace(room);
+      else if (panelOpen && online.roomId && !online.racing) onlineWaiting(room);
+    });
+  }
+  function onlineWaiting(room) {
+    room = room || { players: online.players, trackName: currentTrack.name, code: online.roomId };
+    var players = room.players || {}, ids = Object.keys(players);
+    var html = '<p>🗺 Pista: <b>' + esc(room.trackName || "") + '</b> · 👥 ' + ids.length + '/4 jogadores' +
+      ' (rivais IA completam a grade)</p>' +
+      ids.map(function (id) {
+        var p = players[id];
+        return '<div class="row"><span>' + (p.host ? "👑 " : "🏎 ") + esc(p.name || "?") +
+          ' · ' + esc((racerById(p.racerId) || {}).name || "") + (id === online.playerId ? " (você)" : "") + '</span></div>';
+      }).join("");
+    if (room.code && !room.public)
+      html += '<div class="row"><span>🔑 Código da sala: <b style="font-size:20px;letter-spacing:3px">' + esc(room.code) + '</b></span>' +
+        '<button type="button" id="onlineCopy">📋 Copiar Código</button></div>';
+    html += '<div class="row">' +
+      (online.isHost ? '<button type="button" id="onlineStart">🏁 INICIAR CORRIDA ONLINE!</button>' : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
+      '<button type="button" id="onlineLeave">🚪 Sair da sala</button></div>';
+    openPanel("🌐 Online — Sala de Espera", onlinePanelHtml(html));
+    onlineBindName();
+    var cp = document.getElementById("onlineCopy");
+    if (cp) cp.addEventListener("click", function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(room.code);
+      cp.textContent = "✅ Copiado!";
+    });
+    var st = document.getElementById("onlineStart");
+    if (st) st.addEventListener("click", function () {
+      online.db.ref("rooms/" + online.roomId).update({ status: "racing", startedAt: Date.now() });
+    });
+    document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
+  }
+  function onlineLeave() {
+    if (online.db && online.roomId) {
+      if (online.isHost) online.db.ref("rooms/" + online.roomId).remove();
+      else if (online.playerId) online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId).remove();
+    }
+    if (online.roomRef) online.roomRef.off();
+    if (online.eventsRef) online.eventsRef.off();
+    online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
+    syncOnlineExitBtns();
+    if (screen === "race") showSelect("racers"); else panelOnline();
+  }
+  function syncOnlineExitBtns() {
+    ["pauseOnlineExit", "finishOnlineExit"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.style.display = online.roomId ? "" : "none";
+    });
+  }
+  function onlineStartRace(room) {
+    online.racing = true; online.startedAt = Date.now();
+    closePanel();
+    var ti = TRACKS.indexOf(trackById(room.trackId));
+    if (ti >= 0) selectTrack(ti);
+    cup = null;
+    var wasTwoP = profile && profile.twoP;
+    if (profile) profile.twoP = false;
+    beginRace();
+    if (profile) profile.twoP = wasTwoP;
+    /* jogadores online ocupam os primeiros lugares da grade; IA completa o resto */
+    var remotes = Object.keys(online.players).filter(function (id) { return id !== online.playerId; });
+    remotes.forEach(function (id, i) {
+      var r = rivals[i]; if (!r) return;
+      var p = online.players[id];
+      r.meta = racerById(p.racerId) || r.meta;
+      r.onlineId = id; r.onlineName = p.name || "Jogador"; r.net = null; r.item = null;
+    });
+    syncOnlineExitBtns();
+    itemMsg = "🌐 CORRIDA ONLINE! BOA SORTE!"; itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+    if (online.eventsRef) online.eventsRef.off();
+    online.eventsRef = online.db.ref("rooms/" + online.roomId + "/events");
+    online.eventsRef.orderByChild("at").startAt(online.startedAt).on("child_added", function (snap) {
+      var ev = snap.val();
+      if (!ev || ev.from === online.playerId) return;
+      if (ev.kind === "horn") {
+        beep(740, 0.16, 0, "square", 0.10);
+        itemMsg = "📯 " + (ev.name || "Jogador") + " BUZINOU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 0.9;
+      } else if (ev.kind === "projectile") {
+        var owner = null;
+        rivals.forEach(function (r) { if (r.onlineId === ev.from) owner = r; });
+        projectiles.push({ kind: ev.projKind, owner: owner || "online",
+          x: ev.x, y: ev.y, ang: ev.ang, speed: ev.speed || 250, life: 3.0,
+          target: (ev.projKind === "coco" ? null : "player"), spin: 0,
+          stun: ev.projKind === "concha" ? 2.0 : ev.projKind === "coco" ? 1.8 : 1.5, onlineSent: true });
+      }
+    });
+  }
+  function onlineSendEvent(ev) {
+    if (!online.racing || !online.db || !online.roomId) return;
+    ev.from = online.playerId; ev.name = onlineName(); ev.at = Date.now();
+    online.db.ref("rooms/" + online.roomId + "/events").push(ev);
+  }
+  function onlineSendHorn() { onlineSendEvent({ kind: "horn" }); }
+  function onlineTick(dt) {
+    if (!online.racing || !online.db || !online.roomId || screen !== "race") return;
+    online.sendT -= dt;
+    if (online.sendT <= 0 && player) {
+      online.sendT = 0.05;   // ~20 Hz
+      online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId + "/state").set({
+        x: player.x, y: player.y, ang: player.ang, speed: player.speed,
+        progress: player.progress, lap: player.lap, lat: player.lat,
+        drifting: !!player.drifting, boostT: player.boostT || 0,
+        starT: player.starT || 0, stunT: player.stunT || 0, at: Date.now()
+      });
+    }
+    /* projéteis que eu lancei vão para todo mundo ver */
+    if (projectiles) projectiles.forEach(function (pr) {
+      if (pr.owner === "player" && !pr.onlineSent) {
+        pr.onlineSent = true;
+        onlineSendEvent({ kind: "projectile", projKind: pr.kind, x: pr.x, y: pr.y,
+                          ang: pr.ang, speed: pr.speed });
+      }
+    });
+    /* interpolação suave dos outros jogadores */
+    if (rivals) rivals.forEach(function (r) {
+      if (!r.onlineId) return;
+      var p = online.players[r.onlineId], st = p && p.state;
+      if (!st) return;
+      if (!r.net) { r.x = st.x; r.y = st.y; r.progress = st.progress; r.s = st.progress; }
+      var k = Math.min(1, dt * 10);
+      r.x += (st.x - r.x) * k; r.y += (st.y - r.y) * k;
+      r.ang += normAng(st.ang - r.ang) * k;
+      r.speed = st.speed; r.progress += (st.progress - r.progress) * k; r.s = r.progress;
+      r.lat = st.lat; r.boostT = st.boostT || 0; r.stunT = st.stunT || 0;
+      r.driftT = st.drifting ? 1 : 0; r.net = st;
+      r.wheelAng += r.speed * dt / 9; r.bob += dt * 4;
+    });
+  }
+  document.getElementById("tabOnline").addEventListener("click", function () {
+    initAudio(); panelOnline();
+  });
+  ["pauseOnlineExit", "finishOnlineExit"].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener("click", function () { paused = false; onlineLeave(); });
+  });
 
   /* ---------------- historinha: abertura e final ---------------- */
   var STORY_OPEN = [
