@@ -1689,7 +1689,9 @@
       /* largada online sincronizada: segura na grade ate a hora marcada
          na sala (startAt), para todo mundo largar junto no 3-2-1 */
       if (typeof online !== "undefined" && online.holdUntil &&
-          Date.now() < online.holdUntil) {
+          online.holdUntil > serverNow() + 4000) online.holdUntil = serverNow() + 4000;
+      if (typeof online !== "undefined" && online.holdUntil &&
+          serverNow() < online.holdUntil) {
         player.vx = 0; player.vy = 0; player.speed = 0;
         updateCamera(dt);
         return;
@@ -1698,7 +1700,7 @@
       /* contagem pelo relogio, nao pelos quadros: celular lento larga na
          mesma hora do PC, sem esticar o 3-2-1 */
       if (typeof online !== "undefined" && online.goAt) {
-        countdown = Math.max(0, (online.goAt - Date.now()) / 1000);
+        countdown = Math.max(0, (online.goAt - serverNow()) / 1000);
         if (countdown <= 0) online.goAt = 0;
       } else countdown -= dt;
       if (keys.gas) player.bobPhase += dt * 34;   // ronco: kart vibra parado
@@ -6182,7 +6184,9 @@
     }
     if (countdown > 0) {
       if (typeof online !== "undefined" && online.holdUntil &&
-          Date.now() < online.holdUntil) {
+          online.holdUntil > serverNow() + 4000) online.holdUntil = serverNow() + 4000;
+      if (typeof online !== "undefined" && online.holdUntil &&
+          serverNow() < online.holdUntil) {
         pixelText("⏳ PREPARANDO A LARGADA…", W / 2, wide ? 128 : 100, 22, "#7fe3f7", "center");
         pixelText("TODO MUNDO LARGA JUNTO!", W / 2, (wide ? 128 : 100) + 34, 13, "#ffffff", "center");
       } else {
@@ -8274,8 +8278,9 @@
                  serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"" };
   /* relogio comum da sala: hora do servidor do Firebase, para a largada
      marcada (startAt) ser a mesma em todos os aparelhos */
-  function onlineNow() { return Date.now() + (online.serverOffset || 0); }
-  function onlineStartAt(delayMs) { return onlineNow() + delayMs; }
+  function serverNow() { return Date.now() + (online.serverOffset || 0); }
+  function onlineNow() { return serverNow(); }
+  function onlineStartAt(delayMs) { return serverNow() + delayMs; }
   /* Voz entre os jogadores da sala (WebRTC): o Firebase só apresenta um
      jogador ao outro (sinalização em rooms/{sala}/voice); a voz vai direto
      de aparelho para aparelho. Microfone começa DESLIGADO e só liga quando
@@ -8524,7 +8529,7 @@
          segura no PREPARANDO ate o 3-2-1, largando junto mesmo se o aviso
          demorar um pouco em algum aparelho. */
       online.db.ref("rooms/" + online.roomId).update({ status: "racing",
-        startedAt: onlineNow(), startAt: onlineStartAt(5500),
+        startedAt: serverNow(), startAt: serverNow() + 5500,
         restartId: "", restartBy: "", restartName: "" });
     });
     document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
@@ -8586,7 +8591,7 @@
     if (online.eventsRef) online.eventsRef.off();
     online.eventsRef = online.db.ref("rooms/" + online.roomId + "/events");
     /* margem de 1,5s: evento lancado bem na largada nao se perde; o "at"
-       vai no relogio do SERVIDOR (onlineNow), igual nos dois aparelhos —
+       vai no relogio do SERVIDOR (serverNow), igual nos dois aparelhos —
        com relogio local, PC e celular fora de sincronia descartavam o
        evento um do outro (o golpe nunca chegava na vitima). */
     online.eventsRef.orderByChild("at").startAt(online.startedAt - 1500).on("child_added", function (snap) {
@@ -8641,11 +8646,14 @@
        Assim ninguem larga antes do amigo aparecer na corrida. */
     online.holdUntil = 0; online.goAt = 0;
     if (room.startAt) {
-      var waitMs = room.startAt - onlineNow();
-      if (waitMs > 0) online.goAt = Date.now() + waitMs;
+      var waitMs = room.startAt - serverNow();
+      /* teto de seguranca: hold de no maximo 4s (goAt no maximo hold+3s
+         de contagem), p/ ninguem ficar travado no PREPARANDO se outro
+         jogador perder a conexao durante a contagem */
+      if (waitMs > 0) online.goAt = Math.min(room.startAt, serverNow() + 7000);
       if (waitMs > 3000) {
         countdown = 3.0; countStage = 3;
-        online.holdUntil = Date.now() + (waitMs - 3000);
+        online.holdUntil = Math.min(serverNow() + 4000, online.goAt - 3000);
         itemMsg = "⏳ PREPARANDO A LARGADA… TODO MUNDO JUNTO!";
         itemMsgColor = "#7fe3f7"; itemMsgT = Math.min(6, waitMs / 1000);
       } else if (waitMs > 0) {
@@ -8692,8 +8700,8 @@
     var restartId = online.playerId + "-" + Date.now().toString(36) +
                     Math.random().toString(36).slice(2, 8);
     online.db.ref("rooms/" + online.roomId).update({
-      status: "racing", restartId: restartId, startAt: onlineStartAt(4500),
-      restartBy: online.playerId, restartName: onlineName(), restartAt: Date.now()
+      status: "racing", restartId: restartId, startAt: serverNow() + 4500,
+      restartBy: online.playerId, restartName: onlineName(), restartAt: serverNow()
     }).catch(function () {
       online.restartPending = false;
       itemMsg = "⚠ NÃO CONSEGUI REINICIAR ONLINE. CONFERE A INTERNET!";
@@ -8739,8 +8747,8 @@
       status: "racing", trackId: track.id, trackName: track.name,
       trackBy: online.playerId, trackByName: onlineName(),
       restartId: restartId, restartBy: online.playerId,
-      restartName: onlineName(), restartAt: Date.now(),
-      startAt: onlineStartAt(5500)
+      restartName: onlineName(), restartAt: serverNow(),
+      startAt: serverNow() + 5500
     }).catch(function () {
       online.restartPending = false;
       itemMsg = "⚠ NÃO CONSEGUI TROCAR A PISTA ONLINE. CONFERE A INTERNET!";
