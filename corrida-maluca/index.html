@@ -1478,6 +1478,29 @@
 
   var keys = { left: false, right: false, gas: false, brake: false, drift: false };
   var driftPressedEdge = false;
+  /* Teclado, toque e controle USB sao fontes separadas que se SOMAM.
+     Antes o controle sobrescrevia keys a cada quadro e apagava o teclado
+     (so o Esc, que e evento, escapava) com o USB ligado. */
+  var kbKeys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var touchKeys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var padKeys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var kbKeys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
+  var padKeys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
+  function syncInput() {
+    var active = typeof screen !== "undefined" && screen === "race" && !paused;
+    ["left", "right", "gas", "brake", "drift"].forEach(function (a) {
+      keys[a] = active && !!(kbKeys[a] || touchKeys[a] || padKeys[a]);
+    });
+    ["left", "right", "gas", "brake", "drift", "item"].forEach(function (a) {
+      keys2[a] = active && !!(kbKeys2[a] || padKeys2[a]);
+    });
+  }
+  window.addEventListener("blur", function () {
+    [kbKeys, touchKeys, padKeys, kbKeys2, padKeys2].forEach(function (src) {
+      for (var a in src) src[a] = false;
+    });
+    syncInput();
+  });
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
@@ -5830,11 +5853,11 @@
     function on(e) {
       e.preventDefault();
       if (key === "drift" && !keys.drift) driftPressedEdge = true;
-      keys[key] = true; el.classList.add("held");
+      touchKeys[key] = true; syncInput(); el.classList.add("held");
       if (key === "brake") syncItemButton();
     }
     function off(e) {
-      e.preventDefault(); keys[key] = false; el.classList.remove("held");
+      e.preventDefault(); touchKeys[key] = false; syncInput(); el.classList.remove("held");
       if (key === "brake") syncItemButton();
     }
     el.addEventListener("pointerdown", on);
@@ -5895,7 +5918,7 @@
       return;
     }
     var k2 = keyAction2(e);
-    if (k2 && keys2[k2] !== undefined && profile && profile.twoP && screen === "race") keys2[k2] = true;
+    if (k2 && kbKeys2[k2] !== undefined && profile && profile.twoP && screen === "race") { kbKeys2[k2] = true; syncInput(); }
     if (storyOpen) {
       if (e.key === "Escape") { e.preventDefault(); closeStory(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp" ||
@@ -6009,15 +6032,15 @@
     if (k) {
       e.preventDefault();
       if (k === "drift" && !keys.drift) driftPressedEdge = true;
-      keys[k] = true;
+      kbKeys[k] = true; syncInput();
       if (k === "brake") syncItemButton();
     }
   });
   window.addEventListener("keyup", function (e) {
-    var k2 = keyAction2(e); if (k2 && keys2[k2] !== undefined) keys2[k2] = false;
+    var k2 = keyAction2(e); if (k2 && kbKeys2[k2] !== undefined) { kbKeys2[k2] = false; syncInput(); }
     var k = keyAction(e);
     if (k) {
-      e.preventDefault(); keys[k] = false;
+      e.preventDefault(); kbKeys[k] = false; syncInput();
       if (k === "brake") syncItemButton();
     }
   });
@@ -6984,6 +7007,7 @@
   var padPrev = [{}, {}];
   var storyPadPrev = null;   // botões já apertados quando a historinha abre
   function pollGamepads() {
+    syncInput();
     if (!navigator.getGamepads) return;
     var pads = Array.prototype.filter.call(navigator.getGamepads(), function (p) { return !!p; });
     if (storyOpen) {
@@ -7069,7 +7093,7 @@
       ks.gas = mapped("gas", [0, 7]) || (pad.axes[1] || 0) < -0.5;
       ks.brake = mapped("brake", [1, 6]) || (pad.axes[1] || 0) > 0.5;
       var drift = mapped("drift", [2, 4, 5]);
-      if (drift && !ks.drift && !isP2) driftPressedEdge = true;
+      if (drift && !ks.drift && !keys.drift && !isP2) driftPressedEdge = true;
       ks.drift = drift;
       var item = mapped("item", [3]);
       if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
@@ -7210,19 +7234,22 @@
                        nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
     }
     if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
-      keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
-      keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
+      padKeys.left = padKeys.right = padKeys.gas = padKeys.brake = padKeys.drift = false;
+      padKeys2.left = padKeys2.right = padKeys2.gas = padKeys2.brake = padKeys2.drift = padKeys2.item = false;
       if (pads[0]) readOverlay(pads[0], 0);
       if (pads[1]) readOverlay(pads[1], 1);   // controle 2 também mexe no pause e no pódio
     } else if (screen === "race") {
-      if (pads[0]) read(pads[0], keys, 0, false);
-      if (pads[1]) read(pads[1], keys2, 1, true);   // controle 2 também pausa, igual ao 1
+      if (pads[0]) read(pads[0], padKeys, 0, false);
+      else padKeys.left = padKeys.right = padKeys.gas = padKeys.brake = padKeys.drift = false;
+      if (pads[1]) read(pads[1], padKeys2, 1, true);   // controle 2 também pausa, igual ao 1
+      else padKeys2.left = padKeys2.right = padKeys2.gas = padKeys2.brake = padKeys2.drift = padKeys2.item = false;
     } else if (screen === "select") {
-      keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
-      keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
+      padKeys.left = padKeys.right = padKeys.gas = padKeys.brake = padKeys.drift = false;
+      padKeys2.left = padKeys2.right = padKeys2.gas = padKeys2.brake = padKeys2.drift = padKeys2.item = false;
       if (pads[0]) readMenu(pads[0], 0, false);
       if (pads[1] && screen === "select") readMenu(pads[1], 1, true);   // controle 2 mexe em tudo, igual ao 1
     }
+    syncInput();   // teclado + toque + USB somados, sem um apagar o outro
   }
   function initPackage() {
     loadProfiles();
