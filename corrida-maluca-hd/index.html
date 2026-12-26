@@ -88,6 +88,7 @@
   .panelBody .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:6px 0;
     background:rgba(255,255,255,.08); border-radius:12px; padding:8px 10px; }
   .panelBody button { font-size:13.5px; padding:7px 13px; min-height:38px; }
+  .panelBody button.srcOn { background:#2ed573; box-shadow:0 3px 0 #1a9e4b; }
   .panelBody input { font:inherit; font-weight:800; padding:8px 10px; border-radius:10px; border:2px solid #ffd93b;
     background:#101830; color:#fff; max-width:180px; }
   .galGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
@@ -1603,24 +1604,38 @@
   }
 
   var keys = { left: false, right: false, gas: false, brake: false, drift: false };
+  /* Escolha do controle, igual ao jogo do Guardiao: cada jogador
+     escolhe "Joga com" Teclado, Controle ou Os dois, e qual controle
+     usa (Controle 1 ou Controle 2). Padrao "Os dois" (P1 no controle
+     1, P2 no controle 2), como sempre foi. Fica salvo no perfil. */
+  function srcCfg(player) {
+    var c = (typeof profile !== "undefined" && profile)
+      ? (player === 2 ? profile.inputSrc2 : profile.inputSrc) : null;
+    if (!c || ["key", "pad", "both"].indexOf(c.mode) < 0)
+      return { mode: "both", pad: player === 2 ? 2 : 1 };
+    return { mode: c.mode, pad: c.pad === 2 ? 2 : 1 };
+  }
+  function srcUsesKey(player) { return srcCfg(player).mode !== "pad"; }
+  function srcUsesPad(player) { return srcCfg(player).mode !== "key"; }
   var kbKeys = { left: false, right: false, gas: false, brake: false, drift: false };
   var touchKeys = { left: false, right: false, gas: false, brake: false, drift: false };
   var padKeys = { left: false, right: false, gas: false, brake: false, drift: false };
   var kbKeys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
   var padKeys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
   function syncInputKeys() {   // teclado OU toque OU controle: tudo funciona ao mesmo tempo
-    keys.left = kbKeys.left || touchKeys.left || padKeys.left;
-    keys.right = kbKeys.right || touchKeys.right || padKeys.right;
-    keys.gas = kbKeys.gas || touchKeys.gas || padKeys.gas;
-    keys.brake = kbKeys.brake || touchKeys.brake || padKeys.brake;
-    keys.drift = kbKeys.drift || touchKeys.drift || padKeys.drift;
+    var k1 = srcUsesKey(1), p1 = srcUsesPad(1), k2 = srcUsesKey(2), p2 = srcUsesPad(2);
+    keys.left = (k1 && kbKeys.left) || touchKeys.left || (p1 && padKeys.left);
+    keys.right = (k1 && kbKeys.right) || touchKeys.right || (p1 && padKeys.right);
+    keys.gas = (k1 && kbKeys.gas) || touchKeys.gas || (p1 && padKeys.gas);
+    keys.brake = (k1 && kbKeys.brake) || touchKeys.brake || (p1 && padKeys.brake);
+    keys.drift = (k1 && kbKeys.drift) || touchKeys.drift || (p1 && padKeys.drift);
     if (typeof keys2 !== "undefined") {
-      keys2.left = kbKeys2.left || padKeys2.left;
-      keys2.right = kbKeys2.right || padKeys2.right;
-      keys2.gas = kbKeys2.gas || padKeys2.gas;
-      keys2.brake = kbKeys2.brake || padKeys2.brake;
-      keys2.drift = kbKeys2.drift || padKeys2.drift;
-      keys2.item = kbKeys2.item || padKeys2.item;
+      keys2.left = (k2 && kbKeys2.left) || (p2 && padKeys2.left);
+      keys2.right = (k2 && kbKeys2.right) || (p2 && padKeys2.right);
+      keys2.gas = (k2 && kbKeys2.gas) || (p2 && padKeys2.gas);
+      keys2.brake = (k2 && kbKeys2.brake) || (p2 && padKeys2.brake);
+      keys2.drift = (k2 && kbKeys2.drift) || (p2 && padKeys2.drift);
+      keys2.item = (k2 && kbKeys2.item) || (p2 && padKeys2.item);
     }
   }
   function clearPadKeys() {
@@ -6789,13 +6804,13 @@
       e.preventDefault(); togglePause(); return;
     }
     if (paused) return;
-    if ((keyAction(e) === "item" || e.key === "Enter") && !e.repeat) {
+    if (srcUsesKey(1) && (keyAction(e) === "item" || e.key === "Enter") && !e.repeat) {
       e.preventDefault(); initAudio(); useItem(); return;
     }
     var k = keyAction(e);
     if (k) {
       e.preventDefault();
-      if (k === "drift" && !keys.drift) driftPressedEdge = true;
+      if (k === "drift" && srcUsesKey(1) && !keys.drift) driftPressedEdge = true;
       kbKeys[k] = true; syncInputKeys();
       if (k === "brake") syncItemButton();
     }
@@ -7503,7 +7518,8 @@
              padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
              controls2: { left: "a", right: "d", gas: "w", brake: "s",
                          drift: "j", item: "h", pause: "p" },
-             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 } };
+             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
+             inputSrc: { mode: "both", pad: 1 }, inputSrc2: { mode: "both", pad: 2 } };
   }
   function loadProfiles() {
     try { profilesData = JSON.parse(localStorage.getItem("corridaMalucaProfiles") || "null"); } catch (e) {}
@@ -7748,6 +7764,10 @@
     if (!profile.controls2) profile.controls2 = {};
     if (!profile.padControls) profile.padControls = {};
     if (!profile.padControls2) profile.padControls2 = {};
+    if (!profile.inputSrc || ["key", "pad", "both"].indexOf(profile.inputSrc.mode) < 0)
+      profile.inputSrc = { mode: "both", pad: 1 };
+    if (!profile.inputSrc2 || ["key", "pad", "both"].indexOf(profile.inputSrc2.mode) < 0)
+      profile.inputSrc2 = { mode: "both", pad: 2 };
     var d = defaultProfile(profile.name);
     for (var ck in d.controls) if (profile.controls[ck] === undefined) profile.controls[ck] = d.controls[ck];
     for (var ck2 in d.controls2) if (profile.controls2[ck2] === undefined) profile.controls2[ck2] = d.controls2[ck2];
@@ -7759,8 +7779,18 @@
   function controlsSection(player) {
     var keyMap = player === 2 ? profile.controls2 : profile.controls;
     var padMap = player === 2 ? profile.padControls2 : profile.padControls;
+    var src = srcCfg(player);
+    var srcRow = '<div class="row"><span style="min-width:110px">Joga com:</span>' +
+      [["key", "⌨ Teclado"], ["pad", "🎮 Controle"], ["both", "⌨+🎮 Os dois"]].map(function (o) {
+        return '<button type="button" data-src="' + player + ":" + o[0] + '"' +
+          (src.mode === o[0] ? ' class="srcOn"' : "") + ">" + o[1] + "</button>";
+      }).join("") +
+      (src.mode !== "key" ? [1, 2].map(function (pn) {
+        return '<button type="button" data-srcpad="' + player + ":" + pn + '"' +
+          (src.pad === pn ? ' class="srcOn"' : "") + ">🎮 Controle " + pn + "</button>";
+      }).join("") : "") + "</div>";
     return "<h3>" + (player === 2 ? "👥 Jogador 2 — teclado e controle 2" :
-                                   "🏎 Jogador 1 — teclado e controle 1") + "</h3>" +
+                                   "🏎 Jogador 1 — teclado e controle 1") + "</h3>" + srcRow +
       Object.keys(CTRL_LABELS).map(function (a) {
         var listenKey = player + ":" + a;
         var pad = PAD_DEFAULTS[a] !== undefined
@@ -7784,6 +7814,26 @@
       ? controlsSection(2)
       : "<h3>👥 Jogador 2</h3><p>Ative <b>2 Jogadores</b> para configurar.</p>";
     openPanel("🛠 Controles", controlsSection(1) + p2);
+    document.querySelectorAll("[data-src]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var parts = b.getAttribute("data-src").split(":");
+        ensureControlProfiles();
+        var cfg = parts[0] === "2" ? profile.inputSrc2 : profile.inputSrc;
+        cfg.mode = parts[1];
+        listeningKey = null; listeningPadAction = null;
+        saveProfile(); panelControls(); jingle();
+      });
+    });
+    document.querySelectorAll("[data-srcpad]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var parts = b.getAttribute("data-srcpad").split(":");
+        ensureControlProfiles();
+        var cfg = parts[0] === "2" ? profile.inputSrc2 : profile.inputSrc;
+        cfg.pad = parseInt(parts[1], 10) === 2 ? 2 : 1;
+        listeningKey = null; listeningPadAction = null;
+        saveProfile(); panelControls(); jingle();
+      });
+    });
     document.querySelectorAll("[data-ctrl]").forEach(function (b) {
       b.addEventListener("click", function () {
         listeningPadAction = null;
@@ -7966,7 +8016,7 @@
       var listenParts = String(listeningPadAction).split(":");
       var listenPlayer = listenParts.length > 1 ? listenParts[0] : "1";
       var listenAction = listenParts.length > 1 ? listenParts[1] : listenParts[0];
-      var lp = pads[listenPlayer === "2" ? 1 : 0] || pads[0];
+      var lp = pads[srcCfg(listenPlayer === "2" ? 2 : 1).pad - 1] || pads[0];
       if (lp) {
         var pressed = [];
         for (var li = 0; li < lp.buttons.length; li++)
@@ -8167,9 +8217,12 @@
       if (pads[0]) readOverlay(pads[0], 0);
       if (pads[1]) readOverlay(pads[1], 1);   // controle 2 também mexe no pause e no pódio
     } else if (screen === "race") {
-      if (pads[0]) read(pads[0], padKeys, 0, false);
+      // cada jogador dirige com o controle que escolheu (Controle 1 ou 2)
+      var padP1 = srcUsesPad(1) ? pads[srcCfg(1).pad - 1] : null;
+      var padP2 = srcUsesPad(2) ? pads[srcCfg(2).pad - 1] : null;
+      if (padP1) read(padP1, padKeys, srcCfg(1).pad - 1, false);
       else { padKeys.left = padKeys.right = padKeys.gas = padKeys.brake = padKeys.drift = false; }
-      if (pads[1]) read(pads[1], padKeys2, 1, true);   // controle 2 também pausa, igual ao 1
+      if (padP2) read(padP2, padKeys2, srcCfg(2).pad - 1, true);
       else { padKeys2.left = padKeys2.right = padKeys2.gas = padKeys2.brake = padKeys2.drift = padKeys2.item = false; }
     } else if (screen === "select") {
       clearPadKeys();
