@@ -624,10 +624,9 @@
         <button class="restart itemBtn" id="btnItem" type="button">☆ Sem item</button>
         <button class="restart" id="soundBtn" type="button">Som ligado</button>
         <button class="restart" id="pauseBtn" type="button">⏸ Pausa</button>
-        <button class="restart" id="btnHorn" type="button">📯 Buzina (B)</button>
         <button class="restart" id="wideBtn" type="button">↔ Jogar deitado</button>
       </div>
-      <div class="hint">P1: setas dirigem · Espaço = derrapada · C = item · B = buzina · ⬇ + C = item p/ trás · P = pausa<br>P2: WASD dirige · F = derrapada · G = item · H = buzina · S + G = item p/ trás</div>
+      <div class="hint">P1: setas dirigem · Numérico 5 = derrapada · Numérico 4 = item · ⬇ + Numérico 4 = item p/ trás · P = pausa<br>P2: WASD dirige · J = derrapada · H = item · S + H = item p/ trás · P = pausa</div>
     </div>
     <div class="cluster">
       <button class="btn drift" id="btnDrift" type="button" aria-label="Pular e derrapar"><span class="ico">⤴</span>Derrapa</button>
@@ -6548,15 +6547,20 @@
   window.addEventListener("keydown", initAudio);
 
   var KEYMAP = {
-    ArrowLeft: "left", ArrowRight: "right", ArrowUp: "gas", ArrowDown: "brake",
-    " ": "drift", z: "drift", Z: "drift", x: "gas", X: "gas"
+    ArrowLeft: "left", ArrowRight: "right", ArrowUp: "gas", ArrowDown: "brake"
   };
   var keys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
   var KEYMAP2 = { a: "left", A: "left", d: "right", D: "right", w: "gas", W: "gas",
-                  s: "brake", S: "brake", f: "drift", F: "drift", g: "item", G: "item" };
+                  s: "brake", S: "brake", j: "drift", J: "drift", h: "item", H: "item" };
   function keyAction(e) {
     if (profile && profile.controls) {
-      for (var a in profile.controls) if (profile.controls[a] === e.key) return a;
+      for (var a in profile.controls) {
+        var saved = String(profile.controls[a]);
+        if (saved === e.key || saved === e.code ||
+            (saved.length === 1 && e.key.length === 1 &&
+             saved.toLowerCase() === e.key.toLowerCase())) return a;
+      }
+      return undefined;
     }
     return KEYMAP[e.key];
   }
@@ -6565,7 +6569,7 @@
     if (c) {
       for (var a in c) {
         var saved = String(c[a]);
-        if (saved === e.key || (saved.length === 1 && e.key.length === 1 &&
+        if (saved === e.key || saved === e.code || (saved.length === 1 && e.key.length === 1 &&
             saved.toLowerCase() === e.key.toLowerCase())) return a;
       }
       return undefined;
@@ -6573,7 +6577,7 @@
     return KEYMAP2[e.key];
   }
   window.addEventListener("keydown", function (e) {
-    if (listeningKey) { e.preventDefault(); setControlKey(e.key); return; }
+    if (listeningKey) { e.preventDefault(); setControlKey(e.code && e.code.indexOf("Numpad") === 0 ? e.code : e.key); return; }
     if (panelOpen) {
       if (e.key === "Escape") {
         if (listeningPadAction) { listeningPadAction = null; panelControls(); }
@@ -6611,7 +6615,8 @@
         return;
       }
       var pauseKey0 = (profile && profile.controls && profile.controls.pause) || "p";
-      if (paused && (e.key === "Escape" || e.key.toLowerCase() === String(pauseKey0).toLowerCase())) {
+      var pauseKey02 = (profile && profile.controls2 && profile.controls2.pause) || "p";
+      if (paused && (e.key === "Escape" || e.key.toLowerCase() === String(pauseKey0).toLowerCase() || e.key.toLowerCase() === String(pauseKey02).toLowerCase())) {
         e.preventDefault(); if (!e.repeat) togglePause(); return;
       }
       var od = e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Tab" && !e.shiftKey ? 1
@@ -6694,17 +6699,10 @@
       }
       return;
     }
-    var hornKey = (profile && profile.controls && profile.controls.horn) || "b";
-    if ((e.key === hornKey || e.key.toLowerCase() === String(hornKey).toLowerCase()) &&
-        !e.repeat && screen === "race") {
-      e.preventDefault(); honk(false); return;
-    }
-    if (keyAction2(e) === "horn" && !e.repeat && screen === "race" &&
-        profile && profile.twoP) {
-      e.preventDefault(); honk(true); return;
-    }
     var pauseKey = (profile && profile.controls && profile.controls.pause) || "p";
+    var pauseKey2 = (profile && profile.controls2 && profile.controls2.pause) || "p";
     if ((e.key === pauseKey || e.key.toLowerCase() === String(pauseKey).toLowerCase() ||
+         e.key.toLowerCase() === String(pauseKey2).toLowerCase() ||
          e.key === "Escape") && !e.repeat) {
       e.preventDefault(); togglePause(); return;
     }
@@ -7269,7 +7267,6 @@
   document.getElementById("pauseTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
 
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
-  document.getElementById("btnHorn").addEventListener("click", function () { initAudio(); honk(false); });
   document.getElementById("wideBtn").addEventListener("click", function () { initAudio(); toggleWide(); });
   document.getElementById("soundBtn").addEventListener("click", function () {
     soundOn = !soundOn;
@@ -7343,11 +7340,11 @@
              upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {}, cupWins: { easy: {}, normal: {}, hard: {} },
              gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true,
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
-                         drift: " ", item: "c", horn: "b", pause: "p" },
-             padControls: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 },
+                         drift: "Numpad5", item: "Numpad4", pause: "p" },
+             padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
              controls2: { left: "a", right: "d", gas: "w", brake: "s",
-                         drift: "f", item: "g", horn: "h", pause: "p" },
-             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 } };
+                         drift: "j", item: "h", pause: "p" },
+             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 } };
   }
   function loadProfiles() {
     try { profilesData = JSON.parse(localStorage.getItem("corridaMalucaProfiles") || "null"); } catch (e) {}
@@ -7355,6 +7352,21 @@
     if (!profilesData.list[profilesData.current])
       profilesData.list[profilesData.current] = defaultProfile(profilesData.current);
     profile = profilesData.list[profilesData.current];
+    /* Padrao de fabrica novo: quem ainda estava no padrao antigo
+       (Espaco/C, F/G) migra; tecla trocada pelo jogador fica. */
+    if (!profile.controls) profile.controls = {};
+    if (!profile.controls2) profile.controls2 = {};
+    if (!profile.padControls) profile.padControls = {};
+    if (!profile.padControls2) profile.padControls2 = {};
+    if (!profile.controlsFactoryV2) {
+      if (profile.controls.drift === " ") profile.controls.drift = "Numpad5";
+      if (profile.controls.item === "c" || profile.controls.item === "C") profile.controls.item = "Numpad4";
+      if (profile.controls2.drift === "f" || profile.controls2.drift === "F") profile.controls2.drift = "j";
+      if (profile.controls2.item === "g" || profile.controls2.item === "G") profile.controls2.item = "h";
+      profile.controlsFactoryV2 = 1;
+    }
+    delete profile.controls.horn; delete profile.controls2.horn;
+    delete profile.padControls.horn; delete profile.padControls2.horn;
     var d = defaultProfile(profile.name);
     for (var k in d) if (profile[k] === undefined) profile[k] = d[k];
     for (var u in d.upgrades) if (profile.upgrades[u] === undefined) profile.upgrades[u] = 0;
@@ -7558,8 +7570,8 @@
   }
   var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
                       brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item",
-                      horn: "📯 Buzina", pause: "⏸ Pausa" };
-  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
+                      pause: "⏸ Pausa" };
+  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
   var PAD_NAMES = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT",
                     8: "Back", 9: "Start", 10: "L3", 11: "R3",
                     12: "D-Pad ▲", 13: "D-Pad ▼", 14: "D-Pad ◀", 15: "D-Pad ▶", 16: "Home" };
@@ -7567,6 +7579,8 @@
     return "🎮 " + (PAD_NAMES[i] ? PAD_NAMES[i] + " / Botão " + i : "Botão " + i);
   }
   function keyName(k) {
+    k = String(k);
+    if (k.indexOf("Numpad") === 0) return "NUMÉRICO " + k.slice(6);
     return k === " " ? "Espaço" : k.replace("Arrow", "Seta ").replace("Left", "◀").replace("Right", "▶")
       .replace("Up", "▲").replace("Down", "▼").toUpperCase();
   }
@@ -7609,25 +7623,8 @@
     ensureControlProfiles();
     var p2 = profile.twoP
       ? controlsSection(2)
-      : "<h3>👥 Jogador 2</h3><p>Ative <b>2 Jogadores</b> na barra superior e volte aqui: " +
-        "as configurações de teclado e do controle 2 do Jogador 2 aparecem nesta tela.</p>";
-    openPanel("🛠 Controles",
-      "<p>✅ Tudo o que você trocar aqui fica <b>gravado neste perfil</b> e já vale na corrida, " +
-      "sem precisar configurar de novo.</p>" +
-      controlsSection(1) + p2 +
-      "<p>🎮 Controle USB/Bluetooth: conecte e aperte um botão. Para trocar, clique/toque no botão 🎮 " +
-      "da ação (ou navegue até ele com o controle e aperte A) e depois aperte o botão novo no controle " +
-      "daquele jogador — o Jogador 1 usa o controle 1 e o Jogador 2 usa o controle 2. " +
-      "Direção continua no analógico/D-Pad. Padrão: RT acelera (A também), LT freia (B também), " +
-      "X derrapa (LB/RB também), Y item, Back buzina, Start pausa.</p>" +
-      "<p>Teclado padrão: Jogador 1 nas setas, Espaço derrapa, C item, B buzina, ⬇+C item para trás e P pausa. " +
-      "Jogador 2 em WASD, F derrapa, G item, H buzina, S+G item para trás e P pausa. " +
-      "No menu, as teclas de direção salvas do Jogador 2 também escolhem o corredor dele.</p>" +
-      "<p>No menu com o controle: personagens primeiro, pistas depois — analógico/setas do controle andam na grade, " +
-      "A confirma e avança, Start começa. Apertando Cima no topo da grade de corredores, ou LB/RB/B, você sobe " +
-      "para a barra superior (Idioma, Perfil, Controles, Tela, Galeria, Conquistas, Loja, Ranking, 2 Jogadores e " +
-      "Dificuldade): ◀ ▶ escolhe, A abre e ▼ volta. Dentro dos painéis: direções navegam, A confirma e B/Start fecha. " +
-      "O controle 2 faz tudo igual ao controle 1: introdução, menus, copas, barra superior, painéis, pause e pódio.</p>");
+      : "<h3>👥 Jogador 2</h3><p>Ative <b>2 Jogadores</b> para configurar.</p>";
+    openPanel("🛠 Controles", controlsSection(1) + p2);
     document.querySelectorAll("[data-ctrl]").forEach(function (b) {
       b.addEventListener("click", function () {
         listeningPadAction = null;
@@ -7648,8 +7645,8 @@
     document.querySelectorAll("[data-pad-reset]").forEach(function (b) {
       b.addEventListener("click", function () {
         var player = b.getAttribute("data-pad-reset");
-        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
-        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, horn: 8, pause: 9 };
+        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
+        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
         listeningPadAction = null; saveProfile(); panelControls(); jingle();
       });
     });
@@ -7850,9 +7847,8 @@
       var item = mapped("item", [3]);
       if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
       if (isP2) ks.item = item;
-      var horn = mapped("horn", [8]);
-      if (horn && !padPrev[idx].horn) { initAudio(); honk(isP2); }
-      var pause = mapped("pause", [9]);
+      var horn = false;
+            var pause = mapped("pause", [9]);
       if (pause && !padPrev[idx].pause && screen === "race") {
         initAudio(); togglePause();
       }
