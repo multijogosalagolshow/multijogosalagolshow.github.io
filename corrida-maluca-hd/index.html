@@ -1044,21 +1044,21 @@
           deco.push({
             x: p.x + (-Math.sin(p.ang)) * (ROAD_HALF + 14) * side,
             y: p.y + (Math.cos(p.ang)) * (ROAD_HALF + 14) * side,
-            kind: "buoy", seed: s + side * 7, variant: (n + (side > 0 ? 1 : 0)) % 2
+            kind: "buoy", s: s, seed: s + side * 7, variant: (n + (side > 0 ? 1 : 0)) % 2
           });
         });
-        if (n % 4 === 2) {
+        if (n % 3 === 1) {
           var side2 = n % 8 === 2 ? 1 : -1;
           deco.push({
             x: p.x + (-Math.sin(p.ang)) * (ROAD_HALF + 92) * side2,
             y: p.y + (Math.cos(p.ang)) * (ROAD_HALF + 92) * side2,
-            kind: kinds[n % kinds.length], seed: s * 3, variant: n % 3
+            kind: kinds[n % kinds.length], s: s, seed: s * 3, variant: n % 3
           });
         }
       }
       return;
     }
-    for (var s2 = 60; s2 < TRACK_LEN; s2 += 92, n++) {
+    for (var s2 = 60; s2 < TRACK_LEN; s2 += 64, n++) {
       var p2 = pointAt(s2);
       var side3 = n % 2 ? 1 : -1;
       var kind = kinds[n % kinds.length];
@@ -1066,8 +1066,16 @@
       deco.push({
         x: p2.x + (-Math.sin(p2.ang)) * off * side3,
         y: p2.y + (Math.cos(p2.ang)) * off * side3,
-        kind: kind, seed: s2, variant: n % 3
+        kind: kind, s: s2, seed: s2, variant: n % 3
       });
+      if (n % 3 === 0) { // segunda fileira mais longe, cenário cheio dos dois lados
+        var off2 = ROAD_HALF + 105 + ((s2 * 11) % 36);
+        deco.push({
+          x: p2.x + (-Math.sin(p2.ang)) * off2 * -side3,
+          y: p2.y + (Math.cos(p2.ang)) * off2 * -side3,
+          kind: kinds[(n + 1) % kinds.length], s: s2, seed: s2 * 5 + 13, variant: (n + 1) % 3
+        });
+      }
     }
   }
   function buildTrack(track) {
@@ -1294,7 +1302,7 @@
     projectiles = [];
     items = [[0.12, -30], [0.38, 28], [0.62, -6], [0.86, 30]].map(function (spot, i) {
       var p = pointAt(spot[0] * TRACK_LEN);
-      return { x: p.x + (-Math.sin(p.ang)) * spot[1], y: p.y + (Math.cos(p.ang)) * spot[1],
+      return { x: p.x + (-Math.sin(p.ang)) * spot[1], y: p.y + (Math.cos(p.ang)) * spot[1], s: spot[0] * TRACK_LEN,
                active: true, respawnT: 0, phase: i * 1.7 };
     });
     skidMarks = []; rainbowTrail = []; finalLapT = 0; alertKind = ""; focalCur = FOCAL;
@@ -2441,6 +2449,17 @@
   groundImg = gctx.createImageData(W, TOP - HORIZON);
   fitScreen();   // já abre no tamanho certo se o celular estiver deitado
 
+  var roadClipProfile = [];
+  function mixHex(a, b, t) {
+    function rgb(h) {
+      if (h.charAt(0) !== "#") { var m = h.match(/\d+/g); return [+m[0], +m[1], +m[2]]; }
+      var n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255];
+    }
+    var A = rgb(a), B = rgb(b); t = clamp(t, 0, 1);
+    return "rgb(" + Math.round(A[0] + (B[0] - A[0]) * t) + "," + Math.round(A[1] + (B[1] - A[1]) * t) + "," + Math.round(A[2] + (B[2] - A[2]) * t) + ")";
+  }
+  function smoothPulse(sPos, len) { var ph = ((sPos % len) + len) % len / len; return 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); }
+  function hillPitch(sPos) { return clamp((hillYAtS(sPos + 34) - hillYAtS(sPos - 34)) / 68, -0.28, 0.28); }
   function drawGround(camX, camY, fx, fy, rx, ry) {
     /* Renderizador 2.5D por segmentos (pseudo-3D estilo Horizon Chase):
        curvatura vem de CENTER/pointAt, relevo de hillYAtS(idx da pista). */
@@ -2453,7 +2472,7 @@
     ctx.fillRect(-8, HORIZON - 4, W + 16, TOP - HORIZON + 12);
     // segmentos em distâncias geométricas (perto = detalhe, longe = barato)
     var segs = [], dist = 16;
-    while (dist < 980 && segs.length < 110) {
+    while (dist < 980 && segs.length < 165) {
       var sPos = player.progress + (dist - camBackCur);
       var pt = pointAt(sPos);
       var dxS = pt.x - camX, dyS = pt.y - camY;
@@ -2464,61 +2483,62 @@
                   sy: HORIZON + (KPERSP - elevS * focalCur) / dist,
                   scale: focalCur / dist,
                   bend: normAng(pointAt(sPos + 90).ang - pointAt(sPos - 30).ang) });
-      dist *= 1.075;
+      dist *= 1.045;
     }
     function trap(x1, y1, w1, x2, y2, w2, fill) {
       ctx.beginPath();
       ctx.moveTo(x1 - w1, y1); ctx.lineTo(x1 + w1, y1);
-      ctx.lineTo(x2 + w2, y2); ctx.lineTo(x2 - w2, y2);
+      ctx.lineTo(x2 + w2, y2 + 1.6); ctx.lineTo(x2 - w2, y2 + 1.6);
       ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
     }
-    var clipY = TOP + 6;
+    var clipY = TOP + 6; roadClipProfile = [{ d: 0, clip: clipY }];
     for (var i = 0; i < segs.length - 1; i++) { // perto -> longe, clipY oclui atrás da lombada
       var far = segs[i + 1], near = segs[i];
       if (far.sy >= clipY) continue; // atrás da lombada: oclusão do relevo
       var yTop = Math.min(far.sy, clipY), yBot = Math.min(near.sy, clipY);
       if (yBot <= yTop) { clipY = Math.min(clipY, far.sy); continue; }
-      var band = Math.floor(near.s / 46) % 2 === 0;
-      // faixas alternadas do chão (grama/areia/água/gelo/neve do tema)
-      ctx.fillStyle = theme.ground[band ? 0 : 1];
+      /* pista SUAVE: cores misturadas continuamente, sem traços/faixas artificiais */
+      var phase = smoothPulse(near.s, 184);
+      var fogT = clamp((near.d - 260) / 720, 0, 0.55);
+      ctx.fillStyle = mixHex(mixHex(theme.ground[0], theme.ground[1], phase), theme.skyBot, fogT * 0.45);
       ctx.fillRect(-8, yTop, W + 16, yBot - yTop + 1);
       var wFar = ROAD_HALF * far.scale, wNear = ROAD_HALF * near.scale;
       var rFar = (ROAD_HALF + 10) * far.scale, rNear = (ROAD_HALF + 10) * near.scale;
-      // sombra projetada da pista no chão
-      trap(far.sx + 7 * far.scale, yTop, rFar, near.sx + 7 * near.scale, yBot, rNear, "rgba(0,0,0,.18)");
-      // zebras 3D em relevo (borda larga alternada + filete de luz no topo)
-      trap(far.sx, yTop, rFar, near.sx, yBot, rNear, theme.edge[band ? 0 : 1]);
-      trap(far.sx, yTop, rFar, near.sx, yTop + Math.max(1, (yBot - yTop) * 0.22), rNear,
-           "rgba(255,255,255,.28)");
-      // asfalto/areia/água/gelo alternando tom por faixa
-      trap(far.sx, yTop, wFar, near.sx, yBot, wNear, band ? theme.road : theme.roadLight);
-      // reflexo brilhante em água/gelo; brilho neon à noite/espaço
-      if (shiny) trap(far.sx, yTop, wFar * 0.55, near.sx, yBot, wNear * 0.55,
-                      "rgba(255,255,255," + (band ? 0.16 : 0.07) + ")");
+      trap(far.sx + 7 * far.scale, yTop, rFar, near.sx + 7 * near.scale, yBot, rNear, "rgba(0,0,0,.20)");
+      var edgeT = 0.5 + 0.5 * Math.tanh(Math.sin(near.s / 46 * Math.PI) * 2.2); // zebra com transição macia
+      trap(far.sx, yTop, rFar, near.sx, yBot, rNear, mixHex(theme.edge[1], theme.edge[0], edgeT));
+      trap(far.sx, yTop, rFar * 0.94, near.sx, yBot, rNear * 0.94, "rgba(255,255,255,.10)");
+      trap(far.sx, yTop, wFar, near.sx, yBot, wNear,
+           mixHex(mixHex(mixHex(theme.road, theme.roadLight, 0.18 + phase * 0.26), "#5d3715", theme.horizon === "beach" ? 0.20 : 0.06), theme.skyBot, fogT * 0.22));
+      if (shiny) {
+        var shineA = 0.05 + smoothPulse(near.s + 40, 150) * 0.13;
+        trap(far.sx, yTop, wFar * 0.58, near.sx, yBot, wNear * 0.58, "rgba(255,255,255," + shineA + ")");
+        trap(far.sx - wFar * 0.35, yTop, wFar * 0.16, near.sx - wNear * 0.35, yBot, wNear * 0.16, "rgba(190,240,255," + (shineA * 0.8) + ")");
+      }
       if (neon) {
-        ctx.save();
-        ctx.shadowColor = theme.edge[0]; ctx.shadowBlur = 9;
-        trap(far.sx - wFar, yTop, Math.max(1, 2.2 * far.scale), near.sx - wNear, yBot,
-             Math.max(1, 2.2 * near.scale), theme.edge[0]);
-        trap(far.sx + wFar, yTop, Math.max(1, 2.2 * far.scale), near.sx + wNear, yBot,
-             Math.max(1, 2.2 * near.scale), theme.edge[1]);
+        ctx.save(); ctx.shadowColor = theme.edge[0]; ctx.shadowBlur = 9;
+        trap(far.sx - wFar, yTop, Math.max(1, 2.2 * far.scale), near.sx - wNear, yBot, Math.max(1, 2.2 * near.scale), theme.edge[0]);
+        trap(far.sx + wFar, yTop, Math.max(1, 2.2 * far.scale), near.sx + wNear, yBot, Math.max(1, 2.2 * near.scale), theme.edge[1]);
         ctx.restore();
       }
-      // faixas centrais em perspectiva (tracejado)
-      if (!jetski && band) {
-        [-0.48, 0, 0.48].forEach(function (off) {
-          trap(far.sx + off * wFar, yTop, Math.max(0.7, 1.8 * far.scale),
-               near.sx + off * wNear, yBot, Math.max(0.7, 1.8 * near.scale),
-               off === 0 ? "rgba(255,240,150,.85)" : theme.line);
+      if (!jetski) { // guias centrais com alpha suave, nascem e somem sem corte
+        var guideA = Math.pow(smoothPulse(near.s, 92), 1.35) * 0.88;
+        if (guideA > 0.03) [-0.48, 0, 0.48].forEach(function (off) {
+          ctx.save(); ctx.globalAlpha = guideA;
+          trap(far.sx + off * wFar, yTop, Math.max(0.7, 1.7 * far.scale), near.sx + off * wNear, yBot, Math.max(0.7, 1.7 * near.scale),
+               off === 0 ? "rgba(255,240,150,.9)" : theme.line);
+          ctx.restore();
         });
       }
-      if (jetski && band) { // espuma do canal
+      if (jetski) {
+        var foamA = 0.25 + smoothPulse(near.s + 25, 110) * 0.55;
         [-0.82, 0.82].forEach(function (off) {
-          trap(far.sx + off * wFar, yTop, Math.max(0.8, 2.4 * far.scale),
-               near.sx + off * wNear, yBot, Math.max(0.8, 2.4 * near.scale),
-               "rgba(255,255,255,.75)");
+          ctx.save(); ctx.globalAlpha = foamA;
+          trap(far.sx + off * wFar, yTop, Math.max(0.8, 2.3 * far.scale), near.sx + off * wNear, yBot, Math.max(0.8, 2.3 * near.scale), "rgba(255,255,255,.8)");
+          ctx.restore();
         });
       }
+      roadClipProfile.push({ d: far.d, clip: clipY }); // crista ANTES deste segmento
       clipY = Math.min(clipY, far.sy);
     }
     /* neblina suave no horizonte */
@@ -2757,6 +2777,114 @@
           ctx.beginPath(); ctx.arc(tx, ty - 6, 11 + (i % 3) * 3, 0, Math.PI * 2); ctx.fill();
         }
       }
+      /* cenário rico de cada tema no horizonte */
+      (function () {
+        var tNow = performance.now() / 1000;
+        function house(hx2, col, roofCol) {
+          ctx.fillStyle = col; ctx.fillRect(ox + hx2, HORIZON - 30, 44, 32);
+          ctx.fillStyle = roofCol; ctx.beginPath();
+          ctx.moveTo(ox + hx2 - 5, HORIZON - 30); ctx.lineTo(ox + hx2 + 22, HORIZON - 50); ctx.lineTo(ox + hx2 + 49, HORIZON - 30);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#fff3b0"; ctx.fillRect(ox + hx2 + 8, HORIZON - 22, 9, 10); ctx.fillRect(ox + hx2 + 27, HORIZON - 22, 9, 10);
+        }
+        if (hz === "beach") { // farol listrado + guarda-sóis
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(ox + 210, HORIZON - 92, 30, 94);
+          ctx.fillStyle = "#e63946"; [78, 52, 26].forEach(function (yy) { ctx.fillRect(ox + 210, HORIZON - yy, 30, 14); });
+          ctx.fillStyle = "#23262e"; ctx.fillRect(ox + 216, HORIZON - 106, 18, 15);
+          ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(ox + 225, HORIZON - 98, 6, 0, Math.PI * 2); ctx.fill();
+          [520, 760, 1040].forEach(function (ux, ui) {
+            ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(ox + ux, HORIZON + 2); ctx.lineTo(ox + ux + 4, HORIZON - 26); ctx.stroke();
+            ctx.fillStyle = ["#e63946", "#37c8ff", "#ffd93b"][ui];
+            ctx.beginPath(); ctx.arc(ox + ux + 4, HORIZON - 25, 27, Math.PI, 0); ctx.fill();
+          });
+        } else if (hz === "sea") { // ilhas + barcos
+          [180, 700, 1120].forEach(function (ix, ii) {
+            ctx.fillStyle = "#1e8449"; ctx.beginPath(); ctx.ellipse(ox + ix, HORIZON - 8, 78, 17, 0, Math.PI, 0); ctx.fill();
+            ctx.strokeStyle = "#145c34"; ctx.lineWidth = 4; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(ox + ix, HORIZON - 18); ctx.quadraticCurveTo(ox + ix + 6, HORIZON - 42, ox + ix + 14, HORIZON - 52); ctx.stroke();
+            ctx.beginPath(); ctx.arc(ox + ix + 14, HORIZON - 54, 17, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+          });
+          ctx.fillStyle = "#ffffff"; ctx.beginPath();
+          ctx.moveTo(ox + 930, HORIZON - 58); ctx.lineTo(ox + 930, HORIZON - 22); ctx.lineTo(ox + 958, HORIZON - 22); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#e63946"; ctx.fillRect(ox + 904, HORIZON - 21, 62, 9);
+        } else if (hz === "hills" || hz === "falls") { // moinho + casinhas
+          house(140, "#fff4d6", "#c6531a"); house(980, "#ffe9ec", "#8a3ffc");
+          ctx.fillStyle = "#f7e3b8"; ctx.beginPath();
+          ctx.moveTo(ox + 620, HORIZON + 2); ctx.lineTo(ox + 634, HORIZON - 74); ctx.lineTo(ox + 662, HORIZON - 74); ctx.lineTo(ox + 676, HORIZON + 2);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 5; ctx.lineCap = "round";
+          for (var wi = 0; wi < 4; wi++) { var wa = tNow * 0.5 + wi * Math.PI / 2;
+            ctx.beginPath(); ctx.moveTo(ox + 648, HORIZON - 78);
+            ctx.lineTo(ox + 648 + Math.cos(wa) * 38, HORIZON - 78 + Math.sin(wa) * 38); ctx.stroke(); }
+          if (hz === "falls") { ctx.fillStyle = "rgba(255,255,255,.55)";
+            [600, 660, 720].forEach(function (mx3) { ctx.beginPath(); ctx.ellipse(ox + mx3, HORIZON - 6, 42, 10, 0, 0, Math.PI * 2); ctx.fill(); }); }
+        } else if (hz === "desert") { // ossada/rochas + cactos grandes
+          [240, 880].forEach(function (cx3) {
+            ctx.fillStyle = "#2fa84e"; rr(ox + cx3, HORIZON - 62, 17, 64, 8); ctx.fill();
+            rr(ox + cx3 - 20, HORIZON - 46, 12, 28, 6); ctx.fill(); rr(ox + cx3 + 25, HORIZON - 54, 12, 34, 6); ctx.fill();
+            ell(ox + cx3 + 8, HORIZON - 66, 6, 6, "#ff7eb6", 0, 0);
+          });
+          ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 5; ctx.lineCap = "round";
+          for (var bi = 0; bi < 4; bi++) { ctx.beginPath();
+            ctx.arc(ox + 540 + bi * 24, HORIZON - 8, 17, Math.PI * 1.05, Math.PI * 1.9); ctx.stroke(); }
+        } else if (hz === "fair") { // roda-gigante da feira
+          ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 6; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(ox + 880, HORIZON + 2); ctx.lineTo(ox + 930, HORIZON - 72); ctx.lineTo(ox + 980, HORIZON + 2); ctx.stroke();
+          ctx.strokeStyle = "#e63946"; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(ox + 930, HORIZON - 82, 58, 0, Math.PI * 2); ctx.stroke();
+          var fcols2 = ["#ffd93b", "#37c8ff", "#35c95f", "#ff7eb6"];
+          for (var fi2 = 0; fi2 < 8; fi2++) { var fa2 = tNow * 0.25 + fi2 * Math.PI / 4;
+            ell(ox + 930 + Math.cos(fa2) * 58, HORIZON - 82 + Math.sin(fa2) * 58, 10, 10, fcols2[fi2 % 4], 2.4, 0); }
+          house(180, "#fff4d6", "#e63946");
+        } else if (hz === "lake") { // barquinho de pescador + juncos
+          ctx.fillStyle = "#8a5a2b"; ctx.beginPath();
+          ctx.moveTo(ox + 820, HORIZON - 16); ctx.lineTo(ox + 896, HORIZON - 16); ctx.lineTo(ox + 880, HORIZON - 2); ctx.lineTo(ox + 836, HORIZON - 2);
+          ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = "#5b4a2f"; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(ox + 858, HORIZON - 16); ctx.lineTo(ox + 858, HORIZON - 54); ctx.stroke();
+          ctx.fillStyle = "#ffffff"; ctx.beginPath();
+          ctx.moveTo(ox + 858, HORIZON - 54); ctx.lineTo(ox + 858, HORIZON - 20); ctx.lineTo(ox + 886, HORIZON - 20); ctx.closePath(); ctx.fill();
+        } else if (hz === "snow" || hz === "ice") { // vila nevada + aurora no gelo
+          house(170, "#eaf4ff", "#5b7a99"); house(1010, "#fff4d6", "#c6531a");
+          ctx.fillStyle = "rgba(255,255,255,.75)";
+          [0, 1, 2].forEach(function (si3) { ctx.beginPath();
+            ctx.arc(ox + 205 + Math.sin(tNow + si3) * 4, HORIZON - 58 - si3 * 14, 6 + si3 * 3, 0, Math.PI * 2); ctx.fill(); });
+          if (hz === "ice") { ctx.save(); ctx.globalCompositeOperation = "lighter";
+            ["rgba(80,255,190,.20)", "rgba(120,160,255,.18)", "rgba(255,140,230,.14)"].forEach(function (ac, ai) {
+              ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(ox, 18 + ai * 22);
+              for (var ax2 = 0; ax2 <= 8; ax2++) ctx.lineTo(ox + ax2 * 160, 18 + ai * 22 + Math.sin(tNow * 0.7 + ax2 + ai) * 16);
+              ctx.lineTo(ox + PAN, 62 + ai * 22); ctx.lineTo(ox, 62 + ai * 22); ctx.closePath(); ctx.fill(); });
+            ctx.restore(); }
+        } else if (hz === "cave") { // cristais gigantes brilhando
+          [[220, "#37c8ff"], [620, "#ff7eb6"], [1020, "#b197fc"]].forEach(function (cr2) {
+            ctx.save(); ctx.shadowColor = cr2[1]; ctx.shadowBlur = 22;
+            ctx.fillStyle = cr2[1]; ctx.beginPath();
+            ctx.moveTo(ox + cr2[0] - 26, HORIZON + 2); ctx.lineTo(ox + cr2[0], HORIZON - 86); ctx.lineTo(ox + cr2[0] + 26, HORIZON + 2);
+            ctx.closePath(); ctx.fill(); ctx.restore();
+            ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.beginPath();
+            ctx.moveTo(ox + cr2[0] - 8, HORIZON - 30); ctx.lineTo(ox + cr2[0], HORIZON - 86); ctx.lineTo(ox + cr2[0] + 7, HORIZON - 28);
+            ctx.closePath(); ctx.fill();
+          });
+        } else if (hz === "moon" || hz === "alien") { // foguete / cogumelos alien
+          if (hz === "moon") {
+            ctx.fillStyle = "#e8eef4"; ctx.beginPath(); ctx.ellipse(ox + 300, HORIZON - 62, 20, 52, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.ellipse(ox + 300, HORIZON - 106, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
+            ell(ox + 300, HORIZON - 72, 9, 9, "#37c8ff", 3, 0);
+            ctx.fillStyle = "#ff9f1a"; ctx.beginPath();
+            ctx.moveTo(ox + 286, HORIZON - 14); ctx.lineTo(ox + 300, HORIZON + 16 + Math.sin(tNow * 9) * 4); ctx.lineTo(ox + 314, HORIZON - 14);
+            ctx.closePath(); ctx.fill();
+          } else {
+            [[240, "#ff7eb6"], [640, "#37c8ff"], [1040, "#b197fc"]].forEach(function (mu) {
+              ctx.fillStyle = "#e8eef4"; ctx.fillRect(ox + mu[0] - 7, HORIZON - 38, 14, 40);
+              ctx.save(); ctx.shadowColor = mu[1]; ctx.shadowBlur = 18; ctx.fillStyle = mu[1];
+              ctx.beginPath(); ctx.arc(ox + mu[0], HORIZON - 38, 34, Math.PI, 0); ctx.fill(); ctx.restore();
+              ell(ox + mu[0] - 13, HORIZON - 52, 6, 5, "rgba(255,255,255,.8)", 0, 0);
+              ell(ox + mu[0] + 14, HORIZON - 46, 5, 4, "rgba(255,255,255,.8)", 0, 0);
+            });
+          }
+        }
+      })();
       if (hz === "snow" || hz === "ice") { // neve caindo
         ctx.fillStyle = "rgba(255,255,255,.9)";
         for (i = 0; i < 46; i++) {
@@ -2808,18 +2936,25 @@
     return amp * (7.5 * Math.sin(u * 3 + ph) + 4.5 * Math.sin(u * 5 - ph * 1.7) +
                   2.6 * Math.sin(u * 9 + ph * 2.3));
   }
-  function project(x, y, camX, camY, fx, fy, rx, ry) {
+  function project(x, y, camX, camY, fx, fy, rx, ry, sHint) {
     var dx = x - camX, dy = y - camY;
     var d = dx * fx + dy * fy;
     if (d < 9) return null;
     var lat = dx * rx + dy * ry;
-    var sEst = (typeof player !== "undefined" && player ? player.progress : 0) + (d - camBackCur);
-    var elev = hillYAtS(sEst) - hillYAtS(typeof player !== "undefined" && player ? player.progress : 0);
+    var baseS = (typeof player !== "undefined" && player ? player.progress : 0);
+    var sEst = sHint !== undefined && sHint !== null ? sHint : null;
+    if (sEst === null && typeof player !== "undefined" && player && NPTS) {
+      var nearP = nearestIdx(x, y, player.idx || 0);
+      var rawS = CUM[nearP.idx];
+      sEst = rawS + Math.round((baseS - rawS) / TRACK_LEN) * TRACK_LEN; // mesma volta do jogador
+    }
+    if (sEst === null) sEst = baseS + (d - camBackCur);
+    var elev = hillYAtS(sEst) - hillYAtS(baseS);
     return {
       sx: W / 2 + lat * focalCur / d,
       sy: HORIZON + (KPERSP - elev * focalCur) / d,
       scale: focalCur / d,
-      d: d
+      d: d, s: sEst, pitch: hillPitch(sEst)
     };
   }
 
@@ -2885,6 +3020,48 @@
      personagem sentado dentro do cockpit balançando suave.
      Na curva ele inclina só um pouquinho e o topo desloca de lado
      (cisalhamento) — nunca gira inteiro como se fosse tombar. */
+  /* ===== DETALHE DELUXE DOS VEÍCULOS (2.5D Arcade HD) ===== */
+  function metalGrad(y0, y1, pal) {
+    var g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, pal.light); g.addColorStop(0.45, pal.body); g.addColorStop(1, pal.dark);
+    return g;
+  }
+  function chromeGrad(y0, y1) {
+    var g = ctx.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.35, "#c7d2e0");
+    g.addColorStop(0.62, "#7d8aa0"); g.addColorStop(1, "#e8eef6");
+    return g;
+  }
+  function clearcoat(pts, u, alpha) {
+    ctx.save(); ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(255,255,255," + (alpha || 0.55) + ")"; ctx.lineWidth = 2.4 * u;
+    ctx.beginPath(); ctx.moveTo(pts[0][0] * u, pts[0][1] * u);
+    for (var i = 1; i < pts.length; i++) ctx.quadraticCurveTo(pts[i][0] * u, pts[i][1] * u, pts[i][2] * u, pts[i][3] * u);
+    ctx.stroke(); ctx.restore();
+  }
+  function cockpitShadow(cx, cy, rx, ry, u) {
+    var g = ctx.createRadialGradient(cx, cy - ry * 0.4, rx * 0.15, cx, cy, rx);
+    g.addColorStop(0, "rgba(0,0,0,.08)"); g.addColorStop(0.72, "rgba(0,0,0,.30)"); g.addColorStop(1, "rgba(0,0,0,.52)");
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill(); ctx.restore();
+  }
+  function tailLight(x, y, w, h, u, braking) {
+    ctx.save();
+    if (braking) { ctx.shadowColor = "#ff1626"; ctx.shadowBlur = 18 * u; }
+    rrect(x, y, w, h, Math.min(w, h) * 0.42, braking ? "#ff4050" : "#d91f30", 1.8 * u);
+    if (braking) rrect(x + w * 0.12, y + h * 0.16, w * 0.76, h * 0.68, h * 0.3, "rgba(255,180,180,.85)", 0);
+    shine(x + w * 0.32, y + h * 0.32, w * 0.24, h * 0.18, -0.3, 0.9);
+    ctx.restore();
+  }
+  function chromeEngine(cx, cy, w, h, u) {
+    rrect(cx - w / 2, cy - h / 2, w, h, 4 * u, chromeGrad(cy - h / 2, cy + h / 2), 2.6 * u);
+    ctx.save(); ctx.strokeStyle = "rgba(40,50,66,.65)"; ctx.lineWidth = 1.7 * u; ctx.lineCap = "round";
+    for (var i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(cx + i * w * 0.16, cy - h * 0.34); ctx.lineTo(cx + i * w * 0.16, cy + h * 0.34); ctx.stroke(); }
+    ctx.restore();
+    ell(cx - w * 0.28, cy - h * 0.28, 3.2 * u, 2.4 * u, "#39414f", 1.4 * u, 0);
+    ell(cx + w * 0.28, cy - h * 0.28, 3.2 * u, 2.4 * u, "#39414f", 1.4 * u, 0);
+    shine(cx - w * 0.22, cy - h * 0.30, w * 0.20, 2 * u, -0.15, 0.9);
+  }
   function drawKart(cx, baseY, w, kind, lean, hopPx, boost, boostLevel, yaw, motion) {
     var u = w / 100; // unidade — mesmo tamanho para os 3
     var mo = motion || { wheel: 0, phase: 0, speedRatio: 0, steer: 0 };
@@ -2932,7 +3109,7 @@
     var squash = Math.sin(mo.phase + 1.2) * 0.013 * sr;
     var roll = clamp((lean || 0) * 0.05 + (yaw || 0) * 0.09, -0.085, 0.085);
     ctx.translate(0, -hopPx + bobY);
-    ctx.rotate(roll);
+    ctx.rotate(roll + clamp(mo.pitch || 0, -0.28, 0.28) * 0.10);
     ctx.transform(1, 0, clamp(-(yaw || 0) * 0.2, -0.1, 0.1), 1, 0, 0);
     ctx.scale(1 + squash * 0.5, 1 - squash);
     if (mo.star) {
@@ -2959,7 +3136,10 @@
         rrect((bx - 1.3) * u, -19 * u, 2.4 * u, 18 * u, 1.2 * u, "rgba(255,255,255,.9)", 0);
       });
       // estrado de madeira do trenó, sob a carroceria
-      rrect(-45 * u, -14 * u, 90 * u, 7.5 * u, 3.5 * u, gradY(-14 * u, -6.5 * u, "#c98d54", "#7a4a21"), 2.6 * u);
+      rrect(-45 * u, -14 * u, 90 * u, 7.5 * u, 3.5 * u, gradY(-14 * u, -6.5 * u, "#e0aa6e", "#7a4a21"), 2.6 * u);
+      shine(-24 * u, -11.5 * u, 18 * u, 1.7 * u, -0.05, 0.65); shine(25 * u, -11.5 * u, 16 * u, 1.7 * u, 0.05, 0.55);
+      [-38, 38].forEach(function (bx) { ctx.save(); ctx.shadowColor = "#bdeaff"; ctx.shadowBlur = 7 * u;
+        rrect((bx - 1) * u, -20 * u, 2 * u, 19 * u, 1 * u, "rgba(220,245,255,.95)", 0); ctx.restore(); });
       ctx.strokeStyle = "rgba(74,42,16,.65)"; ctx.lineWidth = 1.8 * u; ctx.lineCap = "round";
       [-30, -15, 0, 15, 30].forEach(function (px) {
         ctx.beginPath(); ctx.moveTo(px * u, -13.4 * u); ctx.lineTo(px * u, -7.2 * u); ctx.stroke();
@@ -2967,11 +3147,11 @@
     } else {
       // rodas dianteiras menores, espiando dos lados e virando com o volante
       var fSteerX = steer * 3.2 * u, fWide = 1 + Math.abs(steer) * 0.3;
-      wheel(-41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
-      wheel(41 * u + fSteerX, -32 * u, 9.5 * u * fWide, 13.5 * u, u, mo.wheel * 1.25);
-      // rodas traseiras GRANDES, girando com a velocidade (sulcos + calota)
-      wheel(-43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
-      wheel(43 * u, -17 * u, 14.5 * u, 19 * u, u, mo.wheel);
+      wheel(-42 * u + fSteerX, -32 * u, 10.8 * u * fWide, 14 * u, u, mo.wheel * 1.25);
+      wheel(42 * u + fSteerX, -32 * u, 10.8 * u * fWide, 14 * u, u, mo.wheel * 1.25);
+      // rodas traseiras GRANDES e largas, girando com a velocidade (sulcos + calota)
+      wheel(-44 * u, -17 * u, 16.2 * u, 19.5 * u, u, mo.wheel);
+      wheel(44 * u, -17 * u, 16.2 * u, 19.5 * u, u, mo.wheel);
     }
     // carroceria baixa e larga, bem assentada sobre as rodas
     ctx.beginPath();
@@ -2983,10 +3163,35 @@
     ctx.lineTo(-28 * u, -2 * u);
     ctx.quadraticCurveTo(-38 * u, -2 * u, -40 * u, -8 * u);
     ctx.closePath();
-    ctx.fillStyle = gradY(-47 * u, -2 * u, pal.light, pal.body);
+    ctx.fillStyle = metalGrad(-47 * u, -2 * u, pal);
     ctx.fill();
     ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(-18 * u, -38 * u, 14 * u, 4 * u, -0.18, 0.45);
+    clearcoat([[-36, -34, -18, -42, 2, -43], [2, -43, 22, -42, 36, -33]], u, 0.6);
+    [-31, 31].forEach(function (sx) { // faixas esportivas laterais branca/dourada
+      rrect((sx - 3) * u, -38 * u, 6 * u, 27 * u, 3 * u, "#ffffff", 1.6 * u);
+      rrect((sx - 1.2) * u, -38 * u, 2.4 * u, 27 * u, 1.2 * u, "#ffd93b", 0);
+    });
+    if (sled) { // carenagem aerodinâmica do trenó espiando dos lados do cockpit
+      [-1, 1].forEach(function (sd) {
+        ctx.beginPath(); ctx.moveTo(sd * 20 * u, -58 * u);
+        ctx.quadraticCurveTo(sd * 46 * u, -52 * u, sd * 43 * u, -34 * u);
+        ctx.quadraticCurveTo(sd * 30 * u, -40 * u, sd * 20 * u, -42 * u); ctx.closePath();
+        ctx.fillStyle = metalGrad(-58 * u, -34 * u, pal); ctx.fill();
+        ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+        shine(sd * 34 * u, -49 * u, 8 * u, 2.6 * u, sd * -0.25, 0.65);
+      });
+    } else { // aerofólio traseiro + motor cromado (personagem desenha por cima do centro)
+      [-27, 27].forEach(function (sx) {
+        limb([[sx * u, -38 * u], [sx * 1.12 * u, -59 * u]], 5.5 * u, "#39414f");
+        limb([[sx * u, -38 * u], [sx * 1.12 * u, -59 * u]], 2.2 * u, "#d7e3ee");
+      });
+      rrect(-48 * u, -67 * u, 96 * u, 10 * u, 5 * u, metalGrad(-67 * u, -57 * u, pal), 3 * u);
+      rrect(-48 * u, -64.5 * u, 96 * u, 3.2 * u, 1.6 * u, "#ffffff", 0);
+      rrect(-30 * u, -64.5 * u, 60 * u, 3.2 * u, 1.6 * u, "#ffd93b", 0);
+      [-50, 44].forEach(function (ex) { rrect(ex * u, -71 * u, 6 * u, 18 * u, 3 * u, pal.body, 2.6 * u); });
+      chromeEngine(0, -43 * u, 38 * u, 17 * u, u);
+    }
     // para-lamas sobre as rodas traseiras (no trenó, não tem roda)
     if (!sled) [-43, 43].forEach(function (wx) {
       ctx.beginPath();
@@ -3067,13 +3272,13 @@
       ctx.fillStyle = "#2fa84e"; ctx.fill();
       ctx.lineWidth = 1.6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     }
-    // lanternas
-    [-22, 22].forEach(function (lx) {
-      rrect((lx - 5) * u, -24 * u, 10 * u, 6.5 * u, 3 * u, "#ff2e3e", 2 * u);
-      shine((lx - 2) * u, -22.4 * u, 2.6 * u, 1.3 * u, -0.3, 0.8);
-    });
-    // para-choque e escapamentos cromados rentes ao chão
-    rrect(-36 * u, -7 * u, 72 * u, 5.5 * u, 2.7 * u, pal.deep, 2.4 * u);
+    // lanternas: acendem forte ao frear/derrapar
+    [-22, 22].forEach(function (lx) { tailLight((lx - 5.5) * u, -24.5 * u, 11 * u, 7 * u, u, !!(mo.braking || mo.drifting)); });
+    // para-choque com difusor e escapamentos cromados rentes ao chão
+    rrect(-37 * u, -7.5 * u, 74 * u, 6 * u, 2.7 * u, pal.deep, 2.4 * u);
+    ctx.save(); ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.8 * u; ctx.lineCap = "round";
+    [-30, -12, 0, 12, 30].forEach(function (dx) { ctx.beginPath(); ctx.moveTo(dx * u, -7 * u); ctx.lineTo(dx * 0.92 * u, -2.2 * u); ctx.stroke(); });
+    ctx.restore();
     [-20, 20].forEach(function (ex) {
       rrect((ex - 6) * u, -11 * u, 12 * u, 9.5 * u, 4 * u, gradY(-11 * u, -1.5 * u, "#f4f7fb", "#8b95a8"), 2.6 * u);
       ell(ex * u, -5.8 * u, 3.8 * u, 3.1 * u, "#23262e", 0, 0);
@@ -3083,6 +3288,7 @@
     rrect(-16 * u, -72 * u, 32 * u, 15 * u, 7 * u, gradY(-72 * u, -57 * u, "#3a4152", "#23262e"), 3 * u);
     rrect(-24 * u, -62 * u, 48 * u, 30 * u, 10 * u, gradY(-62 * u, -32 * u, "#2e3444", "#1b1e26"), 3 * u);
     ell(0, -37 * u, 33 * u, 10.5 * u, "#14161c", 0, 0);
+    cockpitShadow(0, -43 * u, 31 * u, 19 * u, u);
     // personagem SENTADO dentro: quadril ancorado no banco, corpo balança
     // com um atrasinho em relação ao kart e pende de leve na curva
     var swayX = -steer * 3.4 * u + Math.sin(mo.phase - 0.9) * 1.1 * u * sr;
@@ -3102,11 +3308,14 @@
     ctx.fill();
     ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(-14 * u, -29 * u, 10 * u, 2.6 * u, -0.15, 0.4);
+    ell(0, -27 * u, 24 * u, 4.5 * u, "rgba(0,0,0,.28)", 0, 0); // sombra do quadril no assento
     ctx.restore();
   }
   function wheel(x, y, rx, ry, u, ang) {
     ang = ang || 0;
-    ell(x, y, rx, ry, gradY(y - ry, y + ry, "#454b58", "#0c0e12"), 3.2 * u, 0);
+    ell(x, y, rx, ry, gradY(y - ry, y + ry, "#565e6e", "#0c0e12"), 3.2 * u, 0);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx * 0.88, ry * 0.90, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = 2.2 * u; ctx.stroke(); ctx.restore();
     // sulcos GROSSOS descendo pelo pneu: dá para ver girando de longe
     ctx.save();
     ctx.beginPath(); ctx.ellipse(x, y, rx - 1 * u, ry - 1 * u, 0, 0, Math.PI * 2); ctx.clip();
@@ -3140,6 +3349,8 @@
     ell(x + Math.cos(ang) * rx * 0.42, y + Math.sin(ang) * ry * 0.34,
         rx * 0.20, rx * 0.20, "#ff2e3e", 1.6 * u, 0);
     ell(x, y, rx * 0.20, ry * 0.17, "#ffd93b", 1.8 * u, 0);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, rx * 0.52, ry * 0.40, 0, ang, ang + 1.15);
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2.4 * u; ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
   }
   // roda de lado: círculo com blocos de borracha e raios girando
   function sideWheel(x, y, r, u, ang) {
@@ -3165,6 +3376,8 @@
     }
     ell(x + Math.cos(ang) * r * 0.42, y + Math.sin(ang) * r * 0.42, r * 0.17, r * 0.17, "#ff2e3e", 1.6 * u, 0);
     ell(x, y, r * 0.19, r * 0.19, "#ffd93b", 1.8 * u, 0);
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r * 0.50, ang, ang + 1.2);
+    ctx.strokeStyle = "rgba(255,255,255,.92)"; ctx.lineWidth = 2.6 * u; ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
   }
   function flame(x, y, u, level) {
     var big = level >= 2 ? 1.35 : 1;
@@ -3201,6 +3414,7 @@
     ell(dir * 38 * u * open, 2 * u, 15 * u * shK, 4.6 * u * shK, "rgba(8,14,8," + (0.5 * shK) + ")", 0, 0);
     var bobY = Math.sin(mo.phase) * 1.5 * u * sr;
     ctx.translate(0, -hopPx + bobY);
+    ctx.rotate(clamp(mo.pitch || 0, -0.28, 0.28) * 0.16 * dir);
     ctx.scale(dir * open, 1);   // daqui em diante: frente do kart = +x
     if (mo.star) {
       var hue = Math.floor((mo.phase * 42) % 360);
@@ -3241,7 +3455,11 @@
     if (sled) {
       runner(-7, -8, 0.55);   // lâmina do lado de lá, espiando atrás
       // estrado de madeira do trenó
-      rrect(-53 * u, -16 * u, 114 * u, 7 * u, 3.5 * u, gradY(-16 * u, -9 * u, "#c98d54", "#7a4a21"), 2.6 * u);
+      rrect(-53 * u, -16 * u, 114 * u, 7 * u, 3.5 * u, gradY(-16 * u, -9 * u, "#e0aa6e", "#7a4a21"), 2.6 * u);
+      ctx.save(); ctx.strokeStyle = "rgba(90,50,18,.6)"; ctx.lineWidth = 1.5 * u; ctx.lineCap = "round";
+      [-13.5, -11].forEach(function (gy) { ctx.beginPath(); ctx.moveTo(-48 * u, gy * u);
+        ctx.quadraticCurveTo(0, (gy - 1.2) * u, 56 * u, gy * u); ctx.stroke(); }); ctx.restore();
+      shine(8 * u, -14.2 * u, 30 * u, 1.6 * u, -0.02, 0.6);
     } else {
       // rodas do lado de lá, espiando atrás da carroceria
       ctx.globalAlpha = 0.55;
@@ -3259,10 +3477,28 @@
     ctx.lineTo(-40 * u, -7 * u);
     ctx.quadraticCurveTo(-50 * u, -8 * u, -50 * u, -16 * u);
     ctx.closePath();
-    ctx.fillStyle = gradY(-43 * u, -7 * u, pal.light, pal.body);
+    ctx.fillStyle = metalGrad(-43 * u, -7 * u, pal);
     ctx.fill();
     ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(24 * u, -34 * u, 16 * u, 3.6 * u, -0.12, 0.45);
+    clearcoat([[-44, -35, -12, -40, 18, -38], [18, -38, 42, -35, 56, -25]], u, 0.6);
+    if (sled) { // carenagem frontal aerodinâmica do trenó
+      ctx.beginPath(); ctx.moveTo(18 * u, -42 * u);
+      ctx.quadraticCurveTo(52 * u, -42 * u, 63 * u, -25 * u);
+      ctx.quadraticCurveTo(46 * u, -31 * u, 22 * u, -32 * u); ctx.closePath();
+      ctx.fillStyle = metalGrad(-42 * u, -25 * u, pal); ctx.fill();
+      ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      shine(42 * u, -36 * u, 12 * u, 2.8 * u, -0.18, 0.7);
+    } else { // aerofólio de perfil + motor cromado atrás do banco
+      limb([[-40 * u, -36 * u], [-50 * u, -58 * u]], 5.5 * u, "#39414f");
+      limb([[-40 * u, -36 * u], [-50 * u, -58 * u]], 2.2 * u, "#d7e3ee");
+      ctx.save(); ctx.translate(-50 * u, -62 * u); ctx.rotate(-0.10);
+      rrect(-17 * u, -5 * u, 34 * u, 10 * u, 5 * u, metalGrad(-5 * u, 5 * u, pal), 3 * u);
+      rrect(-17 * u, -2.5 * u, 34 * u, 3 * u, 1.5 * u, "#ffd93b", 0);
+      rrect(-19 * u, -9 * u, 6 * u, 18 * u, 3 * u, pal.body, 2.6 * u); ctx.restore();
+      chromeEngine(-34 * u, -43 * u, 24 * u, 15 * u, u);
+    }
+    tailLight(-56 * u, -31 * u, 8 * u, 10 * u, u, !!(mo.braking || mo.drifting));
     // faixa lateral + emblema na porta
     ctx.beginPath();
     ctx.moveTo(-48 * u, -20 * u);
@@ -3288,6 +3524,7 @@
     rrect(-8 * u, -20 * u, 16 * u, 38 * u, 7 * u, gradY(-20 * u, 18 * u, "#3a4152", "#23262e"), 3 * u);
     ctx.restore();
     ell(2 * u, -38 * u, 27 * u, 8.5 * u, "#14161c", 0, 0);
+    cockpitShadow(0, -43 * u, 26 * u, 15 * u, u);
     // personagem de PERFIL, sentado e olhando para a frente (+x)
     var sway = Math.sin(mo.phase - 0.9) * 1.1 * u * sr;
     ctx.save();
@@ -3307,8 +3544,8 @@
       runner(0, -1.5, 1);
     } else {
       // rodas do lado de cá por cima da carroceria, girando bem visível
-      sideWheel(-36 * u, -17 * u, 18 * u, u, mo.wheel);
-      sideWheel(38 * u, -15 * u, 15 * u, u, mo.wheel * 1.2);
+      sideWheel(-36 * u, -17 * u, 19 * u, u, mo.wheel);
+      sideWheel(38 * u, -15 * u, 16 * u, u, mo.wheel * 1.2);
     }
     // para-lamas
     if (!sled) [[-36, 19.5], [38, 16.5]].forEach(function (fw) {
@@ -4122,7 +4359,7 @@
       ctx.quadraticCurveTo(20 * u, -2 * u, -38 * u, -4 * u);
       ctx.quadraticCurveTo(-52 * u, -5 * u, -52 * u, -14 * u);
       ctx.closePath();
-      ctx.fillStyle = gradY(-38 * u, -2 * u, pal.light, pal.body);
+      ctx.fillStyle = metalGrad(-38 * u, -2 * u, pal);
       ctx.fill();
       ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
       ctx.beginPath();   // faixa lateral
@@ -4132,10 +4369,23 @@
       ctx.quadraticCurveTo(0, -16 * u, -48 * u, -11 * u);
       ctx.closePath(); ctx.fillStyle = pal.dark; ctx.fill();
       shine(26 * u, -32 * u, 15 * u, 3.4 * u, -0.12, 0.5);
+      clearcoat([[-42, -31, 0, -35, 38, -32], [38, -32, 54, -28, 60, -20]], u, 0.65);
+      // entrada de ar da carenagem frontal + reflexos de água
+      ctx.beginPath(); ctx.moveTo(34 * u, -31 * u); ctx.quadraticCurveTo(52 * u, -29 * u, 56 * u, -21 * u);
+      ctx.quadraticCurveTo(44 * u, -22 * u, 34 * u, -25 * u); ctx.closePath();
+      ctx.fillStyle = "#17202e"; ctx.fill(); ctx.lineWidth = 2.2 * u; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ctx.save(); ctx.strokeStyle = "rgba(160,235,255,.85)"; ctx.lineWidth = 2.2 * u; ctx.lineCap = "round";
+      [[-34, -10], [-8, -8], [22, -10]].forEach(function (rp) { ctx.beginPath();
+        ctx.moveTo(rp[0] * u, rp[1] * u); ctx.quadraticCurveTo((rp[0] + 8) * u, (rp[1] - 3) * u, (rp[0] + 17) * u, rp[1] * u); ctx.stroke(); });
+      ctx.restore();
+      // bocal de turbina detalhado atrás
+      rrect(-60 * u, -22 * u, 13 * u, 14 * u, 5 * u, chromeGrad(-22 * u, -8 * u), 2.6 * u);
+      ell(-57 * u, -15 * u, 3.4 * u, 5 * u, "#14161c", 0, 0);
       ell(-8 * u, -27 * u, 10 * u, 8.5 * u, "#ffffff", 2.6 * u, 0);
       ell(-8 * u, -27 * u, 5.4 * u, 6.2 * u, pal.dark, 1.6 * u, 0);
       // banco comprido
       rrect(-40 * u, -44 * u, 52 * u, 13 * u, 6.5 * u, gradY(-44 * u, -31 * u, "#3a4152", "#23262e"), 3 * u);
+      cockpitShadow(-4 * u, -42 * u, 25 * u, 12 * u, u);
       // personagem de perfil sentado
       ctx.save();
       ctx.translate(Math.sin(mo.phase - 0.9) * 1.1 * u * sr, Math.sin(mo.phase - 1.1) * 1.1 * u * sr);
@@ -4145,6 +4395,9 @@
       limb([[42 * u, -34 * u], [33 * u, -50 * u]], 5 * u, "#3a4152");
       limb([[27 * u, -54 * u], [38 * u, -50 * u]], 5.5 * u, "#23262e");
       ell(30 * u, -52 * u, 5.4 * u, 5 * u, "#14161c", 2.2 * u, 0);
+      limb([[36 * u, -48 * u], [44 * u, -62 * u]], 3.6 * u, "#23262e"); // retrovisor esportivo
+      ell(47 * u, -65 * u, 8 * u, 5.5 * u, chromeGrad(-71 * u, -59 * u), 2.6 * u, -0.25);
+      ell(47 * u, -65 * u, 5.6 * u, 3.6 * u, "#bdeaff", 0, -0.25); shine(45 * u, -67 * u, 3 * u, 1.4 * u, -0.4, 0.9);
       // respingos na proa
       if (sr > 0.25) {
         ctx.fillStyle = "rgba(255,255,255,.9)";
@@ -4180,24 +4433,44 @@
     ctx.lineTo(-26 * u, 0);
     ctx.quadraticCurveTo(-38 * u, 0, -42 * u, -6 * u);
     ctx.closePath();
-    ctx.fillStyle = gradY(-57 * u, 0, pal.light, pal.body);
+    ctx.fillStyle = metalGrad(-57 * u, 0, pal);
     ctx.fill();
     ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(-18 * u, -44 * u, 13 * u, 4 * u, -0.2, 0.5);
+    clearcoat([[-36, -38, -16, -50, 2, -52], [2, -52, 22, -49, 36, -37]], u, 0.65);
+    [-1, 1].forEach(function (sd) { // entradas de ar laterais + reflexo de água
+      ctx.beginPath(); ctx.moveTo(sd * 24 * u, -48 * u);
+      ctx.quadraticCurveTo(sd * 42 * u, -42 * u, sd * 40 * u, -30 * u);
+      ctx.quadraticCurveTo(sd * 30 * u, -34 * u, sd * 23 * u, -39 * u); ctx.closePath();
+      ctx.fillStyle = "#17202e"; ctx.fill(); ctx.lineWidth = 2.2 * u; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ctx.save(); ctx.strokeStyle = "rgba(160,235,255,.9)"; ctx.lineWidth = 2.2 * u; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(sd * 18 * u, -12 * u);
+      ctx.quadraticCurveTo(sd * 28 * u, -15 * u, sd * 37 * u, -12 * u); ctx.stroke(); ctx.restore();
+    });
     // painel traseiro + emblema + saída do jato
     rrect(-27 * u, -25 * u, 54 * u, 16 * u, 7 * u, gradY(-25 * u, -9 * u, pal.dark, pal.deep), 2.6 * u);
     ell(0, -17 * u, 10 * u, 8.5 * u, "#ffffff", 2.6 * u, 0);
     ell(0, -17 * u, 5.4 * u, 6.2 * u, pal.dark, 1.6 * u, 0);
-    [-20, 20].forEach(function (lx) {
-      rrect((lx - 5) * u, -23 * u, 10 * u, 6.5 * u, 3 * u, "#ff2e3e", 2 * u);
-    });
-    rrect(-13 * u, -8 * u, 26 * u, 7 * u, 3.5 * u, "#23262e", 2.4 * u);
+    [-20, 20].forEach(function (lx) { tailLight((lx - 5.5) * u, -23.5 * u, 11 * u, 7 * u, u, !!(mo.braking || mo.drifting)); });
+    // bocal de turbina central detalhado
+    rrect(-15 * u, -10 * u, 30 * u, 10 * u, 5 * u, chromeGrad(-10 * u, 0), 2.6 * u);
+    ell(0, -5 * u, 9 * u, 3.6 * u, "#14161c", 0, 0);
+    ctx.save(); ctx.strokeStyle = "rgba(40,50,66,.7)"; ctx.lineWidth = 1.6 * u;
+    [-6, 0, 6].forEach(function (fx) { ctx.beginPath(); ctx.moveTo(fx * u, -8.5 * u); ctx.lineTo(fx * u, -1.5 * u); ctx.stroke(); });
+    ctx.restore();
     // banco e boca do cockpit
     rrect(-17 * u, -70 * u, 34 * u, 14 * u, 7 * u, gradY(-70 * u, -56 * u, "#3a4152", "#23262e"), 3 * u);
     ell(0, -38 * u, 31 * u, 10 * u, "#14161c", 0, 0);
+    cockpitShadow(0, -43 * u, 29 * u, 17 * u, u);
     // guidão espiando dos lados do personagem
     limb([[-14 * u, -52 * u], [-24 * u, -48 * u]], 5 * u, "#23262e");
     limb([[14 * u, -52 * u], [24 * u, -48 * u]], 5 * u, "#23262e");
+    [-1, 1].forEach(function (sd) { // retrovisores esportivos
+      limb([[sd * 20 * u, -50 * u], [sd * 34 * u, -62 * u]], 3.6 * u, "#23262e");
+      ell(sd * 38 * u, -65 * u, 9 * u, 6 * u, chromeGrad(-71 * u, -59 * u), 2.6 * u, sd * 0.25);
+      ell(sd * 38 * u, -65 * u, 6.2 * u, 4 * u, "#bdeaff", 0, sd * 0.25);
+      shine(sd * 36 * u, -67 * u, 3.4 * u, 1.5 * u, -0.4, 0.9);
+    });
     // personagem sentado, balançando com as ondinhas
     var swayX = -steer * 3.6 * u + Math.sin(mo.phase - 0.9) * 1.3 * u * sr;
     ctx.save();
@@ -4265,6 +4538,10 @@
       ctx.beginPath();   // brilho do vidro
       ctx.ellipse(cxd, baseYd, rx * 0.82, ry * 0.86, 0, Math.PI * 1.12, Math.PI * 1.42);
       ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 4 * u; ctx.lineCap = "round"; ctx.stroke();
+      ctx.beginPath();   // segundo reflexo do vidro
+      ctx.ellipse(cxd, baseYd, rx * 0.62, ry * 0.70, 0, Math.PI * 1.18, Math.PI * 1.38);
+      ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 2.6 * u; ctx.stroke();
+      shine(cxd + rx * 0.42, baseYd - ry * 0.62, rx * 0.16, ry * 0.10, -0.5, 0.75);
       rrect(cxd - rx - 2 * u, baseYd - 4.5 * u, (rx + 2 * u) * 2, 9 * u, 4.5 * u,
             gradY(baseYd - 4.5 * u, baseYd + 4.5 * u, pal.dark, pal.deep), 2.6 * u);   // aro da cúpula
       limb([[cxd, baseYd - ry + 2 * u], [cxd, baseYd - ry - 10 * u]], 3.4 * u, "#39414f");   // anteninha
@@ -4275,7 +4552,8 @@
       for (var i = 0; i < n; i++) {
         var lx = x0 + (x1 - x0) * i / (n - 1);
         ctx.globalAlpha = 0.55 + 0.45 * Math.sin(mo.phase * 4 + i * 1.7);
-        ell(lx * u, y * u, 3.1 * u, 3.1 * u, LIGHTS[i % 4], 1.5 * u, 0);
+        ctx.save(); ctx.shadowColor = LIGHTS[i % 4]; ctx.shadowBlur = 10 * u;
+        ell(lx * u, y * u, 3.1 * u, 3.1 * u, LIGHTS[i % 4], 1.5 * u, 0); ctx.restore();
       }
       ctx.globalAlpha = 1;
     }
@@ -4312,14 +4590,23 @@
       ctx.quadraticCurveTo(48 * u, -12 * u, 2 * u, -10 * u);
       ctx.quadraticCurveTo(-42 * u, -10 * u, -56 * u, -25 * u);
       ctx.closePath();
-      ctx.fillStyle = gradY(-43 * u, -10 * u, pal.light, pal.body);
+      ctx.fillStyle = metalGrad(-43 * u, -10 * u, pal);
       ctx.fill();
       ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
       shine(28 * u, -36 * u, 15 * u, 3.6 * u, -0.12, 0.5);
-      rrect(-60 * u, -29 * u, 12 * u, 13 * u, 4 * u, gradY(-29 * u, -16 * u, "#f4f7fb", "#8b95a8"), 2.4 * u);   // bocal do motor
+      clearcoat([[-42, -36, 0, -41, 42, -36]], u, 0.6);
+      ctx.save(); ctx.shadowColor = "#37c8ff"; ctx.shadowBlur = 12 * u; // anel luminoso da base
+      ctx.beginPath(); ctx.ellipse(2 * u, -14 * u, 52 * u, 8 * u, 0, Math.PI * 0.08, Math.PI * 0.92);
+      ctx.strokeStyle = "rgba(110,225,255,.95)"; ctx.lineWidth = 3.2 * u; ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
+      // propulsor auxiliar no flanco
+      if (sr > 0.04 || boost) engineFlame(-38 * u, -13 * u, (boost ? 30 : 11 + 15 * sr) * u, 5.5 * u, true);
+      rrect(-44 * u, -19 * u, 13 * u, 11 * u, 4 * u, chromeGrad(-19 * u, -8 * u), 2.4 * u);
+      ell(-41 * u, -13.5 * u, 2.8 * u, 3.8 * u, "#23262e", 0, 0);
+      rrect(-60 * u, -29 * u, 12 * u, 13 * u, 4 * u, chromeGrad(-29 * u, -16 * u), 2.4 * u);   // bocal do motor
       ell(-57 * u, -22.5 * u, 3 * u, 4.6 * u, "#23262e", 0, 0);
       ell(58 * u, -25 * u, 5 * u, 4.4 * u, "#fff6bf", 2.4 * u, 0);   // farol no bico
       ell(-2 * u, -40 * u, 28 * u, 8 * u, "#14161c", 0, 0);   // boca da cabine
+      cockpitShadow(-2 * u, -44 * u, 26 * u, 14 * u, u);
       ctx.save();   // personagem de perfil dentro da cúpula
       ctx.translate(-2 * u + Math.sin(mo.phase - 0.9) * 1.1 * u * sr,
                     Math.sin(mo.phase - 1.1) * 1.1 * u * sr);
@@ -4341,9 +4628,11 @@
     var roll = clamp((lean || 0) * 0.06 + (yaw || 0) * 0.10, -0.10, 0.10);
     ctx.rotate(roll);
     ctx.transform(1, 0, clamp(-(yaw || 0) * 0.2, -0.1, 0.1), 1, 0, 0);
-    if (sr > 0.04 || boost) {   // chama dos 2 motores para baixo
+    if (sr > 0.04 || boost) {   // chama dos motores principais + auxiliares dos flancos
       engineFlame(-20 * u, -9 * u, (boost ? 36 : 13 + 17 * sr) * u, 7.5 * u, false);
       engineFlame(20 * u, -9 * u, (boost ? 36 : 13 + 17 * sr) * u, 7.5 * u, false);
+      engineFlame(-47 * u, -14 * u, (boost ? 26 : 10 + 13 * sr) * u, 5 * u, false);
+      engineFlame(47 * u, -14 * u, (boost ? 26 : 10 + 13 * sr) * u, 5 * u, false);
     }
     [-1, 1].forEach(function (sd) {   // asinhas dos lados
       ctx.beginPath();
@@ -4354,22 +4643,30 @@
       ctx.fillStyle = gradY(-34 * u, -15 * u, pal.body, pal.dark);
       ctx.fill();
       ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
-      ell(sd * 59 * u, -21 * u, 3.4 * u, 3.4 * u, sd < 0 ? "#ff2e3e" : "#37c8ff", 1.6 * u, 0);
+      rrect((sd * 47 - 6) * u, -22 * u, 12 * u, 9 * u, 4 * u, chromeGrad(-22 * u, -13 * u), 2.4 * u); // propulsor auxiliar
+      ell(sd * 47 * u, -15.5 * u, 3.4 * u, 2.6 * u, "#23262e", 0, 0);
+      ctx.save(); ctx.shadowColor = sd < 0 ? "#ff2e3e" : "#37c8ff"; ctx.shadowBlur = 13 * u;
+      ell(sd * 59 * u, -21 * u, 3.4 * u, 3.4 * u, sd < 0 ? "#ff2e3e" : "#37c8ff", 1.6 * u, 0); ctx.restore();
     });
     ctx.beginPath();   // disco do casco
     ctx.moveTo(-54 * u, -27 * u);
     ctx.quadraticCurveTo(0, -46 * u, 54 * u, -27 * u);
     ctx.quadraticCurveTo(0, -5 * u, -54 * u, -27 * u);
     ctx.closePath();
-    ctx.fillStyle = gradY(-40 * u, -12 * u, pal.light, pal.body);
+    ctx.fillStyle = metalGrad(-40 * u, -12 * u, pal);
     ctx.fill();
     ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
     shine(-24 * u, -33 * u, 13 * u, 3.6 * u, -0.18, 0.5);
+    clearcoat([[-42, -30, 0, -39, 42, -30]], u, 0.6);
+    ctx.save(); ctx.shadowColor = "#37c8ff"; ctx.shadowBlur = 13 * u; // anel luminoso na base do disco
+    ctx.beginPath(); ctx.ellipse(0, -18 * u, 50 * u, 10 * u, 0, Math.PI * 0.06, Math.PI * 0.94);
+    ctx.strokeStyle = "rgba(110,225,255,.95)"; ctx.lineWidth = 3.4 * u; ctx.lineCap = "round"; ctx.stroke(); ctx.restore();
     [-20, 20].forEach(function (ex) {   // bocais dos motores embaixo do disco
       rrect((ex - 7) * u, -16 * u, 14 * u, 10 * u, 4 * u, gradY(-16 * u, -6 * u, "#f4f7fb", "#8b95a8"), 2.6 * u);
       ell(ex * u, -8.5 * u, 4.2 * u, 3.2 * u, "#23262e", 0, 0);
     });
     ell(0, -42 * u, 30 * u, 9 * u, "#14161c", 0, 0);   // boca da cabine
+    cockpitShadow(0, -46 * u, 28 * u, 15 * u, u);
     var swayX = -steer * 3.4 * u + Math.sin(mo.phase - 0.9) * 1.1 * u * sr;
     ctx.save();   // personagem sentado dentro da cúpula
     ctx.translate(0, -42 * u);
@@ -4798,7 +5095,7 @@
   }
 
   function drawDeco(p, kind, seed, variant) {
-    var s = p.scale, x = p.sx, y = p.sy;
+    var s = Math.min(p.scale, 2.35), x = p.sx, y = p.sy;
     function shadow(w) {
       ctx.fillStyle = "rgba(0,0,0,.22)";
       ctx.beginPath(); ctx.ellipse(x, y, w * s, w * 0.26 * s, 0, 0, Math.PI * 2); ctx.fill();
@@ -5274,7 +5571,7 @@
 
     /* faixas de turbo luminosas pintadas na pista */
     boostPads.map(function (pad) {
-      return { pad: pad, p: project(pad.x, pad.y, camX, camY, fx, fy, rx, ry) };
+      return { pad: pad, p: project(pad.x, pad.y, camX, camY, fx, fy, rx, ry, pad.s) };
     }).filter(function (e) { return e.p && e.p.d < 700; })
       .sort(function (a, b) { return b.p.d - a.p.d; })
       .forEach(function (e) {
@@ -5283,7 +5580,7 @@
           var pt = pointAt(pad.s + c[0]);
           var wx2 = pt.x + (-Math.sin(pt.ang)) * (pad.lat + c[1]);
           var wy2 = pt.y + Math.cos(pt.ang) * (pad.lat + c[1]);
-          return project(wx2, wy2, camX, camY, fx, fy, rx, ry);
+          return project(wx2, wy2, camX, camY, fx, fy, rx, ry, pad.s + c[0]);
         });
         if (corners.some(function (c) { return !c; })) return;
         ctx.beginPath();
@@ -5301,7 +5598,7 @@
           var pts = [[-4, -18], [5, 0], [-4, 18]].map(function (c) {
             var pt2 = pointAt(pad.s + off + c[0]);
             return project(pt2.x + (-Math.sin(pt2.ang)) * (pad.lat + c[1]),
-                           pt2.y + Math.cos(pt2.ang) * (pad.lat + c[1]), camX, camY, fx, fy, rx, ry);
+                           pt2.y + Math.cos(pt2.ang) * (pad.lat + c[1]), camX, camY, fx, fy, rx, ry, pad.s + off + c[0]);
           });
           if (pts.some(function (c) { return !c; })) return;
           ctx.beginPath();
@@ -5333,16 +5630,16 @@
     // sprites ordenados do longe para o perto
     var sprites = [];
     deco.forEach(function (d) {
-      var p = project(d.x, d.y, camX, camY, fx, fy, rx, ry);
-      if (p && p.d > 52 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed, variant: d.variant, deco: true });
+      var p = project(d.x, d.y, camX, camY, fx, fy, rx, ry, d.s);
+      if (p && p.d > 72 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed, variant: d.variant, deco: true });
     });
     rivals.forEach(function (r) {
       if (r === hideRival) return;
-      var p = project(r.x, r.y, camX, camY, fx, fy, rx, ry);
+      var p = project(r.x, r.y, camX, camY, fx, fy, rx, ry, r.progress);
       if (p) sprites.push({ p: p, kind: r.meta.id, rival: r });
     });
     if (viewOther) {
-      var po = project(viewOther.x, viewOther.y, camX, camY, fx, fy, rx, ry);
+      var po = project(viewOther.x, viewOther.y, camX, camY, fx, fy, rx, ry, viewOther.progress);
       if (po) sprites.push({ p: po, kind: viewOther.meta.id, rival: viewOther });
     }
     particles.forEach(function (pt) {
@@ -5351,16 +5648,16 @@
     });
     raceCoins.forEach(function (c) {
       if (!c.active) return;
-      var p = project(c.x, c.y, camX, camY, fx, fy, rx, ry);
+      var p = project(c.x, c.y, camX, camY, fx, fy, rx, ry, c.s);
       if (p && p.d < 640) sprites.push({ p: p, kind: "coin", phase: c.phase });
     });
     hazards.forEach(function (hz) {
-      var p = project(hz.x, hz.y, camX, camY, fx, fy, rx, ry);
+      var p = project(hz.x, hz.y, camX, camY, fx, fy, rx, ry, hz.s);
       if (p && p.d < 640) sprites.push({ p: p, kind: "hazard", hazard: hz });
     });
     items.forEach(function (it) {
       if (!it.active) return;
-      var p = project(it.x, it.y, camX, camY, fx, fy, rx, ry);
+      var p = project(it.x, it.y, camX, camY, fx, fy, rx, ry, it.s);
       if (p && p.d < 640) sprites.push({ p: p, kind: "item", phase: it.phase });
     });
     projectiles.forEach(function (pr) {
@@ -5369,6 +5666,11 @@
     });
     sprites.sort(function (a, b) { return b.p.d - a.p.d; });
     sprites.forEach(function (sp) {
+      var crestClip = TOP + 6;
+      for (var ci2 = 0; ci2 < roadClipProfile.length; ci2++)
+        if (roadClipProfile[ci2].d <= sp.p.d) crestClip = roadClipProfile[ci2].clip;
+      var occluded = sp.p.sy > crestClip + 3;
+      if (occluded) { ctx.save(); ctx.beginPath(); ctx.rect(-40, -40, W + 80, crestClip + 42); ctx.clip(); }
       if (sp.kind === "coin") drawCoin(sp.p, sp.phase);
       else if (sp.kind === "hazard") drawHazard(sp.p, sp.hazard);
       else if (sp.kind === "item") drawItemBox(sp.p, sp.phase);
@@ -5400,7 +5702,7 @@
           : "rgba(205,165,105," + alpha + ")";
         ctx.beginPath();
         ctx.arc(sp.p.sx, sp.p.sy - 4 * sp.p.scale,
-                Math.max(2, ((sp.kind === "puff" ? 3 + 9 * age : 5 + 17 * age)) * sp.p.scale), 0, Math.PI * 2);
+                Math.min(34, Math.max(2, ((sp.kind === "puff" ? 3 + 9 * age : 5 + 17 * age)) * Math.min(sp.p.scale, 1.6))), 0, Math.PI * 2);
         ctx.fill();
       } else {
         var w = Math.min(196, KART_W * sp.p.scale);
@@ -5409,15 +5711,16 @@
                  0, false, 0, rv ? rv.yawVis * 0.7 : 0,
                  rv ? { wheel: rv.wheelAng, phase: rv.bob,
                         speedRatio: clamp(rv.speed / 135, 0, 1),
-                        steer: clamp(rv.latVel / 62, -1, 1),
+                        steer: clamp(rv.latVel / 62, -1, 1), pitch: sp.p.pitch || 0, braking: (rv.driftT || 0) > 0.05, drifting: (rv.driftT || 0) > 0.05,
                         side: clamp(normAng(rv.ang - camAng) * 1.75 +
                                     rv.latVel / 62 * 0.28 + rv.yawVis * 0.45, -1, 1) } : null);
       }
+      if (occluded) ctx.restore();
     });
 
     // jogador: pequeno; a posição na tela vem da câmera (sai do centro na curva)
     var hopPx = player.hopT > 0 ? Math.sin((player.hopDur - player.hopT) / player.hopDur * Math.PI) * (currentTrack.theme.horizon === "moon" ? 40 : 28) : 0;
-    var pp = project(player.x, player.y, camX, camY, fx, fy, rx, ry);
+    var pp = project(player.x, player.y, camX, camY, fx, fy, rx, ry, player.progress);
     var playerW = pp ? clamp(KART_W * focalCur / pp.d, 70, 118) : KART_W * focalCur / CAM_BACK;
     var playerX = pp ? clamp(pp.sx + player.steerVis * 8, 150, W - 150) : W / 2;
     var playerY = pp ? pp.sy + 22 : HORIZON + KPERSP / CAM_BACK + 22;
@@ -5428,7 +5731,7 @@
              hopPx, player.boostT > 0, player.boostLevel, playerYaw,
              { wheel: player.wheelAng, phase: player.bobPhase,
                speedRatio: clamp(Math.abs(player.speed) / 140, 0, 1),
-               steer: player.steerVis, star: player.starT > 0,
+               steer: player.steerVis, star: player.starT > 0, pitch: hillPitch(player.progress), braking: keys.brake || player.drifting, drifting: player.drifting,
                side: clamp(playerYaw * 1.45 + player.steerVis * 0.78 +
                            (player.drifting ? player.driftDir * 0.38 : 0), -1, 1) });
 
