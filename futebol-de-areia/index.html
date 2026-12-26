@@ -1054,5 +1054,94 @@ refreshRanking();
   circ(c,216,238,8,"#ff5d47");
 })();
 </script>
+
+<!-- JOGAR_DEITADO_V1: botao "Jogar deitado" igual ao da Corrida Maluca:
+     tela cheia + trava na horizontal (sem a barra do navegador em cima);
+     deitado, o botao vira "Em pe" e volta. Nao muda mais nada do jogo. -->
+<style>
+#hud{flex-wrap:wrap}
+.jogar-deitado-btn{pointer-events:auto;cursor:pointer;white-space:nowrap}
+.jogar-deitado-btn.jd-pill{border:2.5px solid #083763;background:rgba(255,246,201,.95);color:#083763;
+  border-radius:999px;font:inherit;font-weight:900;font-size:14px;min-height:38px;padding:6px 14px;
+  box-shadow:0 3px 0 #083763;width:auto;height:auto}
+@media (max-width:600px){
+  .jogar-deitado-btn.hud-btn{padding:4px 7px!important;font-size:11px!important;min-height:34px!important}
+  .jogar-deitado-btn.jd-pill{font-size:13px;min-height:34px;padding:5px 11px}
+}
+</style>
+<script>
+(function(){
+  "use strict";
+  if (document.querySelector(".jogar-deitado-btn")) return;
+  var lugares = [[".tags","jd-pill"],[".topbar","jd-pill"]];
+  var botoes = [];
+  function deitado(){
+    return window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;
+  }
+  function rotulo(){
+    var t = deitado() ? "\u21f5 Em p\u00e9" : "\u2194 Jogar deitado";
+    botoes.forEach(function(b){ b.textContent = t; });
+  }
+  function avisarResize(){
+    setTimeout(function(){
+      try { window.dispatchEvent(new Event("resize")); } catch(e){}
+      rotulo();
+    }, 90);
+  }
+  /* mesmo comportamento do botao da Corrida Maluca: tela cheia + trava na
+     horizontal onde o aparelho deixa; se nao deixar, avisa p/ virar na mao */
+  function alternar(){
+    function falhou(){
+      var t = deitado() ? "Vire o celular \u21f5" : "Vire o celular \u2194";
+      botoes.forEach(function(b){ b.textContent = t; });
+      setTimeout(rotulo, 2400);
+    }
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (window.screen.orientation && window.screen.orientation.unlock)
+          window.screen.orientation.unlock();
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        avisarResize();
+        return;
+      }
+      var alvo = deitado() ? "portrait" : "landscape";
+      var el = document.documentElement;
+      var travar = function(){
+        if (window.screen.orientation && window.screen.orientation.lock) {
+          var q = window.screen.orientation.lock(alvo);
+          if (q && q.catch) q.catch(falhou);
+        } else falhou();
+        avisarResize();
+      };
+      var p = null;
+      if (el.requestFullscreen) p = el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      if (p && p.then) p.then(travar).catch(falhou);
+      else if (document.fullscreenElement || document.webkitFullscreenElement) travar();
+      else setTimeout(function(){
+        if (document.fullscreenElement || document.webkitFullscreenElement) travar();
+        else falhou();
+      }, 350);
+    } catch(e) { falhou(); }
+  }
+  lugares.forEach(function(lugar){
+    var host = document.querySelector(lugar[0]);
+    if (!host) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "jogar-deitado-btn" + (lugar[1] ? " " + lugar[1] : "");
+    b.textContent = "\u2194 Jogar deitado";
+    b.setAttribute("aria-label", "Jogar deitado: tela cheia na horizontal");
+    b.addEventListener("click", alternar);
+    host.appendChild(b);
+    botoes.push(b);
+  });
+  window.addEventListener("resize", rotulo);
+  window.addEventListener("orientationchange", function(){ setTimeout(rotulo, 80); });
+  document.addEventListener("fullscreenchange", function(){ setTimeout(rotulo, 80); });
+  rotulo();
+})();
+</script>
 </body>
 </html>
