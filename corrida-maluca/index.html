@@ -38,6 +38,17 @@
     box-shadow: 0 10px 34px rgba(0,0,0,.55);
   }
   canvas#game { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  /* microfone do online: botãozinho no topo da corrida, longe dos botões de virar */
+  #micBtn {
+    position: absolute; left: calc(50% - 96px); top: 54px; z-index: 4;
+    display: none; font: inherit; font-size: 19px; line-height: 1; cursor: pointer;
+    color: #fff; background: rgba(35,41,70,.88); border: 2px solid rgba(255,255,255,.5);
+    border-radius: 50%; padding: 0; width: 40px; height: 40px; min-height: 40px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.45);
+  }
+  #micBtn.on { background: #1d9e4b; border-color: #b6ffd2; }
+  #micBtn.speaking { box-shadow: 0 0 0 3px rgba(46,213,115,.85), 0 0 18px rgba(46,213,115,.9); }
+  #voiceAudios { display: none; }
   .finish {
     position: absolute; inset: 0; display: none;
     align-items: center; justify-content: center; flex-direction: column; gap: 14px;
@@ -439,6 +450,7 @@
   <div class="stage">
     <div class="frame">
       <canvas id="game" width="640" height="480" aria-label="O Guardião — Corrida Maluca: 24 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 12 corredores jogáveis"></canvas>
+      <button id="micBtn" type="button" aria-label="Microfone desligado (aperta p/ ligar e falar)" title="Microfone">🔇</button>
       <div class="finish" id="finish">
         <canvas id="podiumFx" aria-hidden="true"></canvas>
         <h2 id="finishTitle">FIM!</h2>
@@ -453,6 +465,7 @@
           <button id="againBtn" type="button">Correr de novo</button>
           <button id="changeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="changeTrackBtn" type="button" class="alt">Trocar pista</button>
+          <button id="finishOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
       </div>
       <div class="select show" id="select">
@@ -461,6 +474,7 @@
         <div class="tabs">
           <button class="tab sel" id="tabRace" type="button">🏁 Corredor + Pista</button>
           <button class="tab" id="tabCups" type="button">🏆 Copas</button>
+          <button class="tab" id="tabOnline" type="button">🌐 Online</button>
         </div>
         <div class="pkgBar" id="pkgBar">
           <button type="button" data-pkg="lang">🌐 Idioma</button>
@@ -502,6 +516,8 @@
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
+          <button id="pauseMicBtn" type="button" class="alt" style="display:none">🔇 Microfone desligado</button>
+          <button id="pauseOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
       </div>
     </div>
@@ -522,6 +538,7 @@
       </div>
   </div>
 
+  <div id="voiceAudios" aria-hidden="true"></div>
   <div class="controls">
     <div class="cluster">
       <button class="btn steer" id="btnLeft" type="button" aria-label="Virar para a esquerda"><span class="ico">◀</span>Esquerda</button>
@@ -544,9 +561,22 @@
     </div>
   </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
 (function () {
   "use strict";
+  /* ===== Multiplayer Online (corrida-original-online-v1): mesmo projeto Firebase do HD,
+     salas em namespace proprio sob rooms (regras liberam so rooms):
+     rooms/corrida-original/<sala>. Nao mistura com as salas do HD. */
+  var FIREBASE_CONFIG = { apiKey: "AIzaSyD8YdCM0o4JUEAnCd8oixFxc0jpaGeeaXQ", authDomain: "guardiao-corrida-maluca.firebaseapp.com", databaseURL: "https://guardiao-corrida-maluca-default-rtdb.firebaseio.com", projectId: "guardiao-corrida-maluca", storageBucket: "guardiao-corrida-maluca.firebasestorage.app", messagingSenderId: "80733406707", appId: "1:80733406707:web:5f5ea9fe01d697e32b7e86" };
+  var ONLINE_GAME = "corrida-original";
+  var ONLINE_ROOMS = "rooms/corrida-original";
+  var onlineTabFocus = false;
+  /* celular/tablet (toque): rede envia posicao 10x/s (interpolacao cobre);
+     PC 20x/s. Mesmo criterio do HD, p/ desempenho no celular. */
+  var PERF_MOBILE = !!(window.matchMedia &&
+    window.matchMedia("(pointer: coarse)").matches);
 
   var W = 640, H = 480, TOP = 348;          // em pé: corrida em cima, minimapa em faixa baixa
   var HORIZON = 138;                        // linha do horizonte dentro da tela da corrida
@@ -1469,6 +1499,7 @@
       beep(tone[0] * (i % 2 ? 1.19 : 1), 0.16, i * 0.14, tone[1], 0.13);
     itemMsg = "📯 " + (isP2 ? "P2 · " : "") + meta.name.toUpperCase() + " BUZINOU!";
     itemMsgColor = isP2 ? "#7fe3f7" : "#ffd93b"; itemMsgT = 0.8;
+    if (!isP2 && typeof onlineSendHorn === "function") onlineSendHorn();
     rivals.forEach(function (r) {
       if (r.isP2) return;
       var gap = r.progress - from.progress;
@@ -1562,7 +1593,23 @@
     if (itemMsgT > 0) itemMsgT -= dt;
     if (countdown <= 0 && goT > 0) goT -= dt;
     if (countdown > 0) {
-      countdown -= dt;
+      /* largada online sincronizada: segura na grade ate a hora marcada
+         na sala (startAt), para todo mundo largar junto no 3-2-1 */
+      if (typeof online !== "undefined" && online.holdUntil &&
+          online.holdUntil > serverNow() + 4000) online.holdUntil = serverNow() + 4000;
+      if (typeof online !== "undefined" && online.holdUntil &&
+          serverNow() < online.holdUntil) {
+        player.vx = 0; player.vy = 0; player.speed = 0;
+        updateCamera(dt);
+        return;
+      }
+      if (typeof online !== "undefined") online.holdUntil = 0;
+      /* contagem pelo relogio, nao pelos quadros: celular lento larga na
+         mesma hora do PC, sem esticar o 3-2-1 */
+      if (typeof online !== "undefined" && online.goAt) {
+        countdown = Math.max(0, (online.goAt - serverNow()) / 1000);
+        if (countdown <= 0) online.goAt = 0;
+      } else countdown -= dt;
       if (keys.gas) player.bobPhase += dt * 34;   // ronco: kart vibra parado
       player.vx = 0; player.vy = 0; player.speed = 0;
       var stage = countdown > 2 ? 3 : countdown > 1 ? 2 : countdown > 0 ? 1 : 0;
@@ -1775,6 +1822,41 @@
 
     /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
     rivals.forEach(function (r) {
+      if (r.onlineId) {
+        /* jogador online: posicao vem da rede (onlineTick), mas o CONTATO
+           com ele e daqui: estrela atropelando e encostao tem que pegar */
+        if (r.starHitCd > 0) r.starHitCd -= dt;
+        var odx = player.x - r.x, ody = player.y - r.y, odd = Math.hypot(odx, ody);
+        if (player.starT > 0 && odd > 0.01 && odd < 21 && r.stunT <= 0 && !(r.starHitCd > 0)) {
+          r.starHitCd = 2.2; r.stunT = 1.6; r.speed *= 0.3;
+          spawnSparks(r.x, r.y, r.ang, 1, 10);
+          itemMsg = "ESTRELA ATROPELOU!"; itemMsgColor = "#ffd93b"; itemMsgT = 1.2;
+          thud();
+          if (typeof onlineSendHit === "function") onlineSendHit(r.onlineId, "estrela", 1.6);
+        } else if (r.starT > 0 && odd > 0.01 && odd < 25 && player.starT <= 0 &&
+                   countdown <= 0 && !finished && !(player.starHitCd > 0)) {
+          /* a estrela e dele, mas quem confirma o atropelamento sou eu, na
+             minha posicao de verdade (a que ele ve vem atrasada pela rede) */
+          player.starHitCd = 2.2;
+          spawnSparks(player.x, player.y, player.ang, 1, 12);
+          if (player.shield) {
+            player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4;
+            shieldBreakSound();
+          } else {
+            player.stunT = Math.max(player.stunT || 0, 1.6);
+            player.vx *= 0.35; player.vy *= 0.35;
+            itemMsg = "ESTRELA TE ATROPELOU!"; itemMsgColor = "#ff4757"; itemMsgT = 1.5;
+            thud();
+          }
+        } else if (odd > 0.01 && odd < 16 && countdown <= 0) {
+          var onx = odx / odd, ony = ody / odd;
+          player.x += onx * (16 - odd) * 0.6;
+          player.y += ony * (16 - odd) * 0.6;
+          player.vx += onx * 9; player.vy += ony * 9;
+          if (player.crashCd <= 0) { player.crashCd = 0.6; spawnSparks(player.x, player.y, player.ang, 1, 5); }
+        }
+        return;
+      }
       var here = pointAt(r.s), ahead = pointAt(r.s + 150);
       var bendSigned = normAng(ahead.ang - here.ang);
       var bend = Math.abs(bendSigned);
@@ -2167,7 +2249,15 @@
         var desiredP = Math.atan2(player.y - pr.y, player.x - pr.x);
         pr.ang += clamp(normAng(desiredP - pr.ang), -3.1 * dt, 3.1 * dt);
       } else if (pr.target && pr.target.stunT <= 0) {
-        var desired = Math.atan2(pr.target.y - pr.y, pr.target.x - pr.x);
+        var aimX = pr.target.x, aimY = pr.target.y;
+        if (pr.target.onlineId && !pr.visualOnly) {
+          /* a posicao do jogador online que eu vejo vem atrasada pela rede;
+             mira um pouco a frente dele, senao o golpe passa atras */
+          var leadT = Math.min(0.38, Math.hypot(aimX - pr.x, aimY - pr.y) / Math.max(60, pr.speed));
+          aimX += Math.cos(pr.target.ang) * (pr.target.speed || 0) * leadT;
+          aimY += Math.sin(pr.target.ang) * (pr.target.speed || 0) * leadT;
+        }
+        var desired = Math.atan2(aimY - pr.y, aimX - pr.x);
         var turn = pr.kind === "concha" ? 4.4 : 3.4;
         pr.ang += clamp(normAng(desired - pr.ang), -turn * dt, turn * dt);
       }
@@ -2175,7 +2265,13 @@
       pr.y += Math.sin(pr.ang) * pr.speed * dt;
       if (pr.owner && pr.owner !== "player") {   // projétil de rival pode acertar o jogador
         var pdx = player.x - pr.x, pdy = player.y - pr.y;
-        if (pdx * pdx + pdy * pdy < 20 * 20) {
+        var pHitR = pr.visualOnly ? 27 : 20;
+        if (pdx * pdx + pdy * pdy < pHitR * pHitR) {
+          if (pr.visualOnly && pr.target !== "player" && pr.kind !== "coco") {
+            /* golpe online mirado em OUTRO corredor: aqui e so visual */
+            spawnSparks(player.x, player.y, player.ang, 1, 8); return false;
+          }
+          if (countdown > 0 || finished) { spawnSparks(player.x, player.y, player.ang, 1, 8); return false; }
           if (player.starT > 0) { spawnSparks(player.x, player.y, player.ang, 1, 8); return false; }
           if (player.shield) { player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4; spawnSparks(player.x, player.y, player.ang, 2, 10); shieldBreakSound(); return false; }
           player.stunT = pr.stun; player.vx *= 0.35; player.vy *= 0.35;
@@ -2194,9 +2290,15 @@
         var r = rivals[i];
         if (pr.owner === r) continue;
         var dx = r.x - pr.x, dy = r.y - pr.y;
-        if (dx * dx + dy * dy < 20 * 20) {
+        var rHitR = (r.onlineId && pr.owner === "player") ? 34 : 20;
+        if (dx * dx + dy * dy < rHitR * rHitR) {
+          if (pr.visualOnly) { spawnSparks(r.x, r.y, r.ang, 1, 8); return false; }
           if (r.starT > 0 || r.shield) {
-            if (r.shield && !(r.starT > 0)) { r.shield = false; shieldBreakSound(); }
+            /* estrela/escudo dele seguram: avisa (p/ gastar o escudo dele)
+               mas nao atordoa o kart dele na minha tela */
+            if (pr.owner === "player" && r.onlineId && typeof onlineSendHit === "function")
+              onlineSendHit(r.onlineId, pr.kind, pr.stun);
+            if (!r.onlineId && r.shield && !(r.starT > 0)) { r.shield = false; shieldBreakSound(); }
             spawnSparks(r.x, r.y, r.ang, 2, 10);
             itemMsg = r.starT > 0 ? (r.isP2 ? "ESTRELA DO P2 SEGUROU!" : "ESTRELA DELE SEGUROU!")
                                   : (r.isP2 ? "🛡 ESCUDO DO P2 SEGUROU!" : "🛡 ESCUDO DELE SEGUROU!");
@@ -2204,6 +2306,12 @@
             return false;
           }
           r.stunT = pr.stun; r.speed *= 0.25;
+          /* golpe MEU em jogador online: a vitima precisa saber, senao no
+             aparelho dela nada acontece e a posicao dela apaga o meu acerto.
+             Manda o acerto confirmado; ela aplica no kart dela. */
+          if (pr.owner === "player" && r.onlineId &&
+              typeof onlineSendHit === "function")
+            onlineSendHit(r.onlineId, pr.kind, pr.stun);
           spawnSparks(r.x, r.y, r.ang, 1, 12);
           itemMsg = r.isP2
             ? (pr.kind === "coco" ? "COCO NA CABEÇA DO P2!" :
@@ -5407,6 +5515,13 @@
                         side: clamp(normAng(rv.ang - camAng) * 1.75 +
                                     rv.latVel / 62 * 0.28 + rv.yawVis * 0.45, -1, 1) } : null);
       }
+      if (sp.rival && sp.rival.onlineName) {
+        ctx.save(); ctx.font = "900 " + Math.max(10, Math.min(16, sp.p.scale * 7)) + "px system-ui, sans-serif";
+        ctx.textAlign = "center"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.65)";
+        var ny = sp.p.sy - Math.min(196, KART_W * sp.p.scale) * 0.72;
+        ctx.strokeText(sp.rival.onlineName, sp.p.sx, ny);
+        ctx.fillStyle = "#7fe3f7"; ctx.fillText(sp.rival.onlineName, sp.p.sx, ny); ctx.restore();
+      }
     });
 
     // jogador: pequeno; a posição na tela vem da câmera (sai do centro na curva)
@@ -5517,8 +5632,16 @@
                 W / 2, 192, 10, "#ffd93b", "center");
     }
     if (countdown > 0) {
-      var label = countdown > 2 ? "3" : countdown > 1 ? "2" : "1";
-      pixelText(label, W / 2, wide ? 128 : 100, 56, "#ffd93b", "center");
+      if (typeof online !== "undefined" && online.holdUntil &&
+          online.holdUntil > serverNow() + 4000) online.holdUntil = serverNow() + 4000;
+      if (typeof online !== "undefined" && online.holdUntil &&
+          serverNow() < online.holdUntil) {
+        pixelText("⏳ PREPARANDO A LARGADA…", W / 2, wide ? 128 : 100, 22, "#7fe3f7", "center");
+        pixelText("TODO MUNDO LARGA JUNTO!", W / 2, (wide ? 128 : 100) + 34, 13, "#ffffff", "center");
+      } else {
+        var label = countdown > 2 ? "3" : countdown > 1 ? "2" : "1";
+        pixelText(label, W / 2, wide ? 128 : 100, 56, "#ffd93b", "center");
+      }
     } else if (goT > 0) {
       pixelText("VAI!", W / 2, wide ? 128 : 100, 56, "#2ed573", "center");
     }
@@ -5736,6 +5859,7 @@
     last = now;
     pollGamepads();
     update(dt);
+    if (typeof onlineTick === "function") onlineTick(dt);
     updateAudio();
     draw();
   }
@@ -6149,13 +6273,18 @@
     document.getElementById("menuSub").textContent = menuTab === "cups"
       ? "5 copas · 24 pistas · " + totalRacers + " corredores na " + CUPS[selectedCupIdx].name + " · troféu no fim"
       : "Escolha a pista e o corredor · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
-    document.getElementById("startBtn").textContent = menuTab === "cups"
+    document.getElementById("startBtn").textContent =
+      typeof online !== "undefined" && online.racing && focusSection === "tracks"
+      ? "🗺 TROCAR PISTA P/ TODO MUNDO!"
+      : menuTab === "cups"
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
       : "🏁 CORRER! (" + totalRacers + " corredores)";
-    document.getElementById("tabRace").classList.toggle("sel", menuTab === "race");
-    document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups");
-    document.getElementById("tabRace").classList.toggle("focus", focusSection === "tabs" && menuTab === "race");
-    document.getElementById("tabCups").classList.toggle("focus", focusSection === "tabs" && menuTab === "cups");
+    document.getElementById("tabRace").classList.toggle("sel", menuTab === "race" && !onlineTabFocus);
+    document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups" && !onlineTabFocus);
+    document.getElementById("tabRace").classList.toggle("focus", focusSection === "tabs" && menuTab === "race" && !onlineTabFocus);
+    document.getElementById("tabCups").classList.toggle("focus", focusSection === "tabs" && menuTab === "cups" && !onlineTabFocus);
+    document.getElementById("tabOnline").classList.toggle("focus", focusSection === "tabs" && onlineTabFocus);
+    document.getElementById("tabOnline").classList.toggle("sel", onlineTabFocus);
     var twoP = !!(profile && profile.twoP);
     if (twoP) ensureP2Meta();
     document.getElementById("racePick").classList.toggle("hidden", menuTab !== "race" && !twoP);
@@ -6214,7 +6343,9 @@
       summary.textContent = "🎮 Barra superior: ◀ ▶ escolhe · A/Enter abre · ▼ volta — " +
         (bb ? bb.textContent : "");
     } else if (focusSection === "tabs") {
-      summary.textContent = "🎮 Abas: ◀ ▶ troca Corredor+Pista / 🏆 Copas · A/Enter confirma · ▼ entra · ▲ barra superior";
+      summary.textContent = onlineTabFocus
+        ? "🌐 Online: crie ou entre numa sala e fale no microfone 🎙️ · A/Enter abre · ◀ ▶ troca de aba"
+        : "🎮 Abas: ◀ ▶ troca Corredor+Pista / 🏆 Copas / 🌐 Online · A/Enter confirma · ▼ entra · ▲ barra superior";
     } else if (menuTab === "cups") {
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · " + CUPS[selectedCupIdx].tracks.length + " pistas · " + CUP_RACERS[selectedCupIdx] +
@@ -6395,6 +6526,9 @@
     loadRecords();
   }
   function startCup(i) {
+    if (typeof onlineRequestTrackChange === "function" && online.roomId && online.db) {
+      onlineRequestTrackChange(trackById(CUPS[i].tracks[0])); return;
+    }
     selectedCupIdx = i;
     cup = { idx: i, race: 0, points: {}, wins: {}, gained: {} };
     gotoCupTrack();
@@ -6409,6 +6543,14 @@
   function selectTrack(i) {
     focusSection = "tracks";
     selectedTrackIdx = i;
+    /* correndo online: a previa local da pista nova NAO e troca da sala.
+       Sem esta marca, o aviso da sala (que chega a cada posicao dos outros)
+       via pista diferente e puxava o jogador de volta p/ pista antiga,
+       sem deixar escolher. A troca de verdade vai no botao CORRER. */
+    if (typeof online !== "undefined" && online.racing && online.roomId) {
+      online.trackPendingId = TRACKS[i].id;
+      online.trackPendingAt = Date.now();
+    }
     buildTrack(TRACKS[i]);
     loadRecords();
     syncMenu();
@@ -6429,6 +6571,12 @@
       }
       playerMeta = RACERS[i];
       resetRace();
+      if (typeof online !== "undefined" && online.db && online.roomId && online.playerId) {
+        var updR = {};
+        updR["players/" + online.playerId + "/racerId"] = playerMeta.id;
+        if (online.isHost) updR["racerId"] = playerMeta.id;
+        online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update(updR);
+      }
       initAudio(); beep(880, 0.1, 0, "square", 0.07);
     } else {
       initAudio(); beep(220, 0.16, 0, "square", 0.08);
@@ -6480,6 +6628,7 @@
     selectRacer2(i);   // foco anda na grade; se estiver liberado, já escolhe
   }
   function setMenuTab(tab) {
+    onlineTabFocus = false;
     if (tab === "bar") { enterBar(); return; }
     if (tab === "cups") { menuTab = "cups"; focusSection = "racers"; previewCup(); }
     else { menuTab = "race"; focusSection = tab === "tracks" || tab === "racers2" ? tab : "racers"; }
@@ -6495,16 +6644,19 @@
     initAudio(); beep(720, 0.08, 0, "square", 0.06);
   }
   function exitTabs() {   // A/Enter/▼ nas abas: confirma e entra na grade da aba escolhida
+    if (onlineTabFocus) { panelOnline(); return; }
     if (menuTab === "cups") focusSection = "racers";   // grade de copas (menuTab manda)
     else focusSection = tabsReturnSection === "racers2" && !(profile && profile.twoP) ? "racers"
       : tabsReturnSection === "cups" ? "racers" : tabsReturnSection || "racers";
     syncMenu();
     initAudio(); beep(600, 0.08, 0, "square", 0.06);
   }
-  function moveTab(dx) {   // ◀ ▶ (ou LB/RB) nas abas troca Corredor+Pista <-> Copas, sem sair das abas
-    var target = dx > 0 ? "cups" : "racers";
-    if ((target === "cups") === (menuTab === "cups")) return;
-    setMenuTab(target);
+  function moveTab(dx) {   // ◀ ▶ (ou LB/RB): Corredor+Pista -> Copas -> Online
+    var order = ["racers", "cups", "online"];
+    var cur = onlineTabFocus ? 2 : menuTab === "cups" ? 1 : 0;
+    var nxt = ((cur + dx) % 3 + 3) % 3;
+    if (order[nxt] === "online") { onlineTabFocus = true; focusSection = "tabs"; syncMenu(); initAudio(); beep(720, 0.08, 0, "square", 0.06); return; }
+    setMenuTab(order[nxt]);
     focusSection = "tabs";
     syncMenu();
   }
@@ -6559,7 +6711,11 @@
     }
     initAudio(); jingle();
   }
-  function startRace() { cup = null; beginRace(); }   // corrida avulsa
+  function startRace() {   // corrida avulsa; com sala online aberta, leva todos juntos
+    if (typeof onlineRequestTrackChange === "function" &&
+        onlineRequestTrackChange(currentTrack)) return;
+    cup = null; beginRace();
+  }
   function showSelect(tab) {
     screen = "select"; paused = false; cup = null; p2Confirmed = false;
     menuTab = tab === "cups" ? "cups" : "race";
@@ -6618,6 +6774,11 @@
   document.getElementById("tabRace").addEventListener("click", function () { setMenuTab("racers"); });
   document.getElementById("tabCups").addEventListener("click", function () { setMenuTab("cups"); });
   document.getElementById("menuBackBtn").addEventListener("click", function () {
+    if (typeof online !== "undefined" && online.racing && online.roomId &&
+        (focusSection === "tracks" || focusSection === "racers" ||
+         focusSection === "racers2")) {
+      onlineReturnToRace(); return;   // desistiu de trocar: volta p/ corrida
+    }
     if (focusSection === "bar") exitBar();
     else if (focusSection === "tabs") exitTabs();
     else if (menuTab === "cups") setMenuTab("racers");
@@ -6632,7 +6793,11 @@
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseRestartBtn").addEventListener("click", function () {
     paused = false; document.getElementById("pause").classList.remove("show");
-    document.getElementById("pauseBtn").textContent = "⏸ Pausa"; resetRace();
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa";
+    /* online: quem aperta reinicia para todo mundo (ver onlineRequestRestart);
+       offline/2P local: reinicia só aqui, como sempre */
+    if (typeof onlineRequestRestart === "function" && onlineRequestRestart()) return;
+    resetRace();
   });
   document.getElementById("pauseChangeBtn").addEventListener("click", function () { showSelect("racers"); });
   document.getElementById("pauseTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
@@ -6640,6 +6805,10 @@
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
   document.getElementById("wideBtn").addEventListener("click", function () { initAudio(); toggleWide(); });
   document.getElementById("restartBtn").addEventListener("click", function () {
+    /* online: reinicia para todo mundo; offline: só aqui, como sempre */
+    if (typeof onlineRequestRestart === "function" && onlineRequestRestart()) {
+      paused = false; document.getElementById("pause").classList.remove("show"); return;
+    }
     if (screen === "race" && !(cup && cupScored)) { paused = false; document.getElementById("pause").classList.remove("show"); resetRace(); }
   });
   document.getElementById("soundBtn").addEventListener("click", function () {
@@ -6648,6 +6817,8 @@
     if (soundOn) initAudio();
   });
   document.getElementById("againBtn").addEventListener("click", function () {
+    /* online: "Correr de novo" também reinicia para todo mundo na mesma pista */
+    if (typeof onlineRequestRestart === "function" && onlineRequestRestart()) return;
     if (cup && cup.race < CUPS[cup.idx].tracks.length - 1) nextCupRace();
     else if (cup) startCup(cup.idx);
     else startRace();
@@ -7293,7 +7464,8 @@
         else if (a && !prev.a) exitTabs();        // A confirma a aba e entra na grade
         else if (start && !prev.start) {
           initAudio();
-          if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+          if (onlineTabFocus) panelOnline();
+          else if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         }
       } else if (focusSection === "bar") {   // barra superior
         if (navEdge) {
@@ -7337,9 +7509,9 @@
           prev.navAt = now;
         }
         if ((lb && !prev.lb) || (rb && !prev.rb)) {
-          // LB/RB troca de aba direto: Corredor+Pista <-> 🏆 Copas (era o que faltava no USB)
+          // LB/RB troca de aba direto: Corredor+Pista -> 🏆 Copas -> 🌐 Online
           initAudio();
-          setMenuTab(menuTab === "cups" ? "racers" : "cups");
+          moveTab(lb && !prev.lb ? -1 : 1);
         } else if (bb && !prev.b) {
           enterBar();   // B sobe p/ barra superior
         }
@@ -7437,6 +7609,857 @@
     });
     applyRes(); syncPkgBar(); applyLang();
   }
+
+  /* ---------------- Multiplayer Online (Firebase Realtime Database) ---------------- */
+  var online = { db:null, roomId:null, playerId:null, isHost:false, racing:false,
+                 players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
+                 epoch:"", restartPending:false, restartPendingAt:0, seenHits:{},
+                 trackPendingId:"", trackPendingAt:0,
+                 serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"" };
+  /* relogio comum da sala: hora do servidor do Firebase, para a largada
+     marcada (startAt) ser a mesma em todos os aparelhos */
+  function serverNow() { return Date.now() + (online.serverOffset || 0); }
+  function onlineNow() { return serverNow(); }
+  function onlineStartAt(delayMs) { return serverNow() + delayMs; }
+  /* Voz entre os jogadores da sala (WebRTC): o Firebase só apresenta um
+     jogador ao outro (sinalização em rooms/corrida-original/{sala}/voice); a voz vai direto
+     de aparelho para aparelho. Microfone começa DESLIGADO e só liga quando
+     o jogador aperta o botão e aceita a permissão do navegador. Quem está
+     com o microfone desligado continua OUVINDO quem ligou. */
+  var voice = { on:false, stream:null, peers:{}, sigRef:null, roomKey:null,
+                status:"", starting:false, analyser:null, levelT:null, silent:null };
+  function onlineConfigured() {
+    return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "COLE_AQUI" &&
+           typeof firebase !== "undefined";
+  }
+  function onlineInit() {
+    if (online.db) return true;
+    if (!onlineConfigured()) return false;
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+      online.db = firebase.database();
+      online.db.ref(".info/serverTimeOffset").on("value", function (snap) {
+        var v = snap.val();
+        if (typeof v === "number" && isFinite(v)) online.serverOffset = v;
+      });
+      return true;
+    } catch (e) { online.db = null; return false; }
+  }
+  function onlineName() { return (profile && profile.name) || "Guardião"; }
+  function onlinePanelHtml(inner) {
+    return '<div class="row"><span>👤 Nome:</span><input id="onlineName" maxlength="12" value="' +
+      esc(onlineName()).replace(/"/g, "&quot;") + '" style="flex:1;min-width:90px;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:800" />' +
+      '<button type="button" id="onlineSaveName">Salvar</button></div>' + inner +
+      '<h3>🏎🗺 Escolher corredor e pista</h3>' +
+      '<div class="row"><span>🏎 Corredor:</span>' +
+      '<button type="button" id="onlineRacerPrev" aria-label="Corredor anterior">◀</button>' +
+      '<b id="onlineRacerName">' + esc(playerMeta.name) + '</b>' +
+      '<button type="button" id="onlineRacerNext" aria-label="Próximo corredor">▶</button></div>' +
+      '<div class="row"><span>🗺 Pista:</span>' +
+      '<button type="button" id="onlineTrackPrev" aria-label="Pista anterior">◀</button>' +
+      '<b id="onlineTrackName">' + esc(currentTrack.name) + '</b>' +
+      '<button type="button" id="onlineTrackNext" aria-label="Próxima pista">▶</button>' +
+      '<span>(trocar leva todo mundo p/ a mesma pista)</span></div>';
+  }
+  function onlineBindPick() {   // embaixo do Online: escolher corredor e pista
+    function cycleRacer(d) {
+      var i = RACERS.indexOf(playerMeta);
+      for (var k = 0; k < RACERS.length; k++) {
+        i = ((i + d) % RACERS.length + RACERS.length) % RACERS.length;
+        if (isUnlocked(RACERS[i])) break;
+      }
+      playerMeta = RACERS[i]; selectedIdx = i;
+      if (profile && profile.twoP) { ensureP2Meta();
+        if (playerMeta.id === p2Meta.id) { p2Meta = RACERS[(i + 1) % RACERS.length];
+          if (!isUnlocked(p2Meta)) p2Meta = RACERS[0];
+          selected2Idx = RACERS.indexOf(p2Meta); profile.p2Racer = p2Meta.id; saveProfile(); } }
+      resetRace(); syncMenu();
+      var el = document.getElementById("onlineRacerName");
+      if (el) el.textContent = playerMeta.name;
+      if (online.db && online.roomId && online.playerId) {
+        var upd = {};
+        upd["players/" + online.playerId + "/racerId"] = playerMeta.id;
+        if (online.isHost) upd["racerId"] = playerMeta.id;
+        online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update(upd);
+      }
+      initAudio(); beep(880, 0.08, 0, "square", 0.06);
+    }
+    function cycleTrack(d) {
+      var i = ((selectedTrackIdx + d) % TRACKS.length + TRACKS.length) % TRACKS.length;
+      selectedTrackIdx = i;
+      buildTrack(TRACKS[i]); loadRecords(); resetRace(); syncMenu();
+      var el = document.getElementById("onlineTrackName");
+      if (el) el.textContent = currentTrack.name;
+      if (online.db && online.roomId)   // qualquer jogador troca: a sala inteira vai junto
+        online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update(
+          { trackId: currentTrack.id, trackName: currentTrack.name,
+            trackBy: online.playerId, trackByName: onlineName() });
+      initAudio(); beep(740, 0.08, 0, "square", 0.06);
+    }
+    var rp = document.getElementById("onlineRacerPrev"), rn = document.getElementById("onlineRacerNext");
+    var tp = document.getElementById("onlineTrackPrev"), tn = document.getElementById("onlineTrackNext");
+    if (rp) rp.addEventListener("click", function () { cycleRacer(-1); });
+    if (rn) rn.addEventListener("click", function () { cycleRacer(1); });
+    if (tp) tp.addEventListener("click", function () { cycleTrack(-1); });
+    if (tn) tn.addEventListener("click", function () { cycleTrack(1); });
+  }
+  function onlineBindName() {
+    var b = document.getElementById("onlineSaveName");
+    if (b) b.addEventListener("click", function () {
+      var v = document.getElementById("onlineName").value.replace(/["<>]/g, "").trim().slice(0, 12);
+      if (v && profile) { profile.name = v; saveProfile(); }
+      panelOnline();
+    });
+  }
+  function panelOnline() {
+    onlineTabFocus = true; syncMenu();
+    if (!onlineConfigured()) {
+      openPanel("🌐 Online", onlinePanelHtml(
+        '<p>😴 O multiplayer online ainda não está ligado neste aparelho.</p>' +
+        '<p>Falta colar as chaves do Firebase no <b>FIREBASE_CONFIG</b> (no topo do código do jogo). ' +
+        'Enquanto isso, o jogo funciona normalmente offline: copas, 2 jogadores local e tudo mais. 🏁</p>'));
+      onlineBindName(); onlineBindPick(); return;
+    }
+    if (!onlineInit()) {
+      openPanel("🌐 Online", onlinePanelHtml('<p>⚠ Não consegui conectar ao Firebase. Confira as chaves e a internet.</p>'));
+      onlineBindName(); onlineBindPick(); return;
+    }
+    if (online.roomId) { onlineWaiting(); return; }
+    openPanel("🌐 Online — Lobby", onlinePanelHtml(
+      '<p>🎙️ Dentro da sala dá para <b>ligar o microfone</b> e falar com a turma na espera e na corrida!</p>' +
+      '<h3>🏁 Salas públicas abertas</h3><div id="onlineLobby"><p>Procurando salas…</p></div>' +
+      '<h3>➕ Criar sala</h3><div class="row">' +
+      '<button type="button" id="onlineCreatePublic">🌍 Sala Pública</button>' +
+      '<button type="button" id="onlineCreatePrivate">🔒 Sala Privada (código)</button></div>' +
+      '<h3>🔑 Entrar com código</h3><div class="row">' +
+      '<input id="onlineCode" maxlength="4" placeholder="KART" style="width:90px;text-transform:uppercase;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:900;text-align:center" />' +
+      '<button type="button" id="onlineJoinCode">Entrar</button></div><p id="onlineMsg"></p>'));
+    onlineBindName(); onlineBindPick();
+    document.getElementById("onlineCreatePublic").addEventListener("click", function () { onlineCreate(true); });
+    document.getElementById("onlineCreatePrivate").addEventListener("click", function () { onlineCreate(false); });
+    document.getElementById("onlineJoinCode").addEventListener("click", function () {
+      var code = document.getElementById("onlineCode").value.trim().toUpperCase();
+      if (code.length === 4) onlineJoin(code);
+    });
+    if (online.lobbyRef) online.lobbyRef.off();
+    online.lobbyRef = online.db.ref(ONLINE_ROOMS).orderByChild("public").equalTo(true).limitToLast(20);
+    online.lobbyRef.on("value", function (snap) {
+      var box = document.getElementById("onlineLobby"); if (!box) return;
+      var rooms = snap.val() || {}, html = "";
+      Object.keys(rooms).forEach(function (id) {
+        var r = rooms[id];
+        if (!r || r.status !== "waiting" || (r.game && r.game !== ONLINE_GAME)) return;
+        var n = r.players ? Object.keys(r.players).length : 0;
+        html += '<div class="row"><span>👑 ' + esc(r.hostName || "?") + ' · 🗺 ' + esc(r.trackName || "") +
+          ' · 🏎 ' + esc((racerById(r.racerId) || {}).name || "") + ' · 👥 ' + n + '/4</span>' +
+          '<button type="button" data-join="' + esc(id) + '">Entrar</button></div>';
+      });
+      var lobbyHtml = html || "<p>Nenhuma sala pública aberta. Cria uma! 🏁</p>";
+      if (box.__lastHtml === lobbyHtml) return;   // posicao de quem corre nao redesenha o lobby
+      box.__lastHtml = lobbyHtml;
+      box.innerHTML = lobbyHtml;
+      box.querySelectorAll("[data-join]").forEach(function (b) {
+        b.addEventListener("click", function () { onlineJoin(b.getAttribute("data-join")); });
+      });
+    });
+  }
+  function onlineNewPlayerId() {
+    return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+  function onlineCreate(isPublic) {
+    if (!onlineInit()) return;
+    var code = "", letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    for (var i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+    online.playerId = onlineNewPlayerId(); online.isHost = true;
+    var ref = isPublic ? online.db.ref(ONLINE_ROOMS).push() : online.db.ref(ONLINE_ROOMS + "/" + code);
+    online.roomId = isPublic ? ref.key : code;
+    var room = { game: ONLINE_GAME, public: !!isPublic, code: isPublic ? "" : code, host: online.playerId,
+      hostName: onlineName(), trackId: currentTrack.id, trackName: currentTrack.name,
+      racerId: playerMeta.id, status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
+    room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, mic: false, joinedAt: Date.now() };
+    ref.set(room).then(function () { onlineWatchRoom(); onlineWaiting(); })
+      .catch(function () { online.roomId = null; panelOnline(); });
+  }
+  function onlineJoin(roomId) {
+    if (!onlineInit()) return;
+    online.db.ref(ONLINE_ROOMS + "/" + roomId).once("value").then(function (snap) {
+      var room = snap.val(), msg = document.getElementById("onlineMsg");
+      if (!room || !room.host || (room.game && room.game !== ONLINE_GAME)) { if (msg) msg.textContent = "Sala não encontrada. Confere o código 😉"; return; }
+      if (room.status !== "waiting") { if (msg) msg.textContent = "Essa corrida já começou!"; return; }
+      var n = room.players ? Object.keys(room.players).length : 0;
+      if (n >= 4) { if (msg) msg.textContent = "Sala cheia (4 jogadores)."; return; }
+      online.playerId = onlineNewPlayerId(); online.isHost = false; online.roomId = roomId;
+      online.db.ref(ONLINE_ROOMS + "/" + roomId + "/players/" + online.playerId)
+        .set({ name: onlineName(), racerId: playerMeta.id, host: false, mic: false, joinedAt: Date.now() })
+        .then(function () { onlineWatchRoom(); onlineWaiting(); });
+    });
+  }
+  function onlineWatchRoom() {
+    if (online.roomRef) online.roomRef.off();
+    online.roomRef = online.db.ref(ONLINE_ROOMS + "/" + online.roomId);
+    voiceStart();
+    online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/players/" + online.playerId).onDisconnect().remove();
+    if (online.isHost) online.roomRef.onDisconnect().remove();
+    online.roomRef.on("value", function (snap) {
+      var room = snap.val();
+      if (!room || !room.host || !room.status) { if (!online.racing) { if (room && online.db && online.roomId) online.db.ref(ONLINE_ROOMS + "/" + online.roomId).remove(); if (online.roomRef) online.roomRef.off(); voiceStopAll(); online.roomId = null; syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
+      online.players = room.players || {};
+      if (room.trackId) online.roomTrackId = room.trackId;
+      voiceSyncPeers();
+      var trackDiff = room.trackId && room.trackId !== currentTrack.id;
+      var trackPending = online.trackPendingId && room.trackId !== online.trackPendingId &&
+        Date.now() - online.trackPendingAt < 4000;
+      /* escolhendo pista/corredor no menu durante a corrida online: a previa
+         local muda currentTrack, mas a sala continua na pista antiga ate o
+         jogador apertar CORRER. Nao tratar isso como troca vinda da sala,
+         senao cada aviso de posicao puxa ele de volta e nem deixa escolher. */
+      var choosingLocal = online.racing && screen === "select";
+      if (room.status === "racing" && !online.racing) onlineStartRace(room);
+      else if (room.status === "racing" && online.racing &&
+               ((room.restartId || "") !== (online.epoch || "") ||
+                (trackDiff && !trackPending && !choosingLocal))) onlineApplyRestart(room);
+      else {
+        if (trackDiff && !trackPending && !online.racing) {
+          var ti2 = TRACKS.indexOf(trackById(room.trackId));
+          if (ti2 >= 0) {   // outro jogador trocou a pista: acompanha na hora
+            selectedTrackIdx = ti2; buildTrack(TRACKS[ti2]); loadRecords();
+            resetRace(); syncMenu();
+          }
+        }
+        if (panelOpen && online.roomId && !online.racing) {
+          var wsig = room.status + "|" + room.trackId + "|" + Object.keys(online.players).sort().map(function (id) {
+            var pp = online.players[id] || {};
+            return id + ":" + pp.name + ":" + pp.racerId + ":" + (pp.mic ? 1 : 0);
+          }).join(",");
+          if (wsig !== online.waitSig) { online.waitSig = wsig; onlineWaiting(room); }
+        }
+      }
+    });
+  }
+  function onlineWaiting(room) {
+    room = room || { players: online.players, trackName: currentTrack.name, code: online.roomId };
+    var players = room.players || {}, ids = Object.keys(players);
+    var html = '<p>🗺 Pista: <b>' + esc(room.trackName || "") + '</b> · 👥 ' + ids.length + '/4 jogadores' +
+      ' (rivais IA completam a grade)</p>' +
+      ids.map(function (id) {
+        var p = players[id];
+        return '<div class="row"><span>' + (p.host ? "👑 " : "🏎 ") + esc(p.name || "?") +
+          ' · ' + esc((racerById(p.racerId) || {}).name || "") + (id === online.playerId ? " (você)" : "") +
+          ' · ' + (p.mic ? "🎙️ microfone ligado" : "🔇 sem microfone") + '</span></div>';
+      }).join("");
+    if (room.code && !room.public)
+      html += '<div class="row"><span>🔑 Código da sala: <b style="font-size:20px;letter-spacing:3px">' + esc(room.code) + '</b></span>' +
+        '<button type="button" id="onlineCopy">📋 Copiar Código</button></div>';
+    html += '<div class="row"><button type="button" id="onlineMicBtn">' + voiceLabel() + '</button>' +
+      '<span>' + esc(voice.status || "Aperta para falar com a turma. O navegador vai pedir permissão do microfone.") + '</span></div>';
+    html += '<div class="row">' +
+      (online.isHost ? '<button type="button" id="onlineStart">🏁 INICIAR CORRIDA ONLINE!</button>' : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
+      '<button type="button" id="onlineLeave">🚪 Sair da sala</button></div>';
+    openPanel("🌐 Online — Sala de Espera", onlinePanelHtml(html));
+    onlineBindName(); onlineBindPick();
+    var cp = document.getElementById("onlineCopy");
+    if (cp) cp.addEventListener("click", function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(room.code);
+      cp.textContent = "✅ Copiado!";
+    });
+    var st = document.getElementById("onlineStart");
+    if (st) st.addEventListener("click", function () {
+      /* largada sincronizada: marca a hora do VAI! ~5,5s no futuro (relogio
+         do servidor). Todo mundo entra na grade na hora que o aviso chega e
+         segura no PREPARANDO ate o 3-2-1, largando junto mesmo se o aviso
+         demorar um pouco em algum aparelho. */
+      online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update({ status: "racing",
+        startedAt: serverNow(), startAt: serverNow() + 5500,
+        restartId: "", restartBy: "", restartName: "" });
+    });
+    document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
+    var mb = document.getElementById("onlineMicBtn");
+    if (mb) mb.addEventListener("click", voiceToggle);
+  }
+  function onlineLeave() {
+    voiceStopAll();
+    if (online.db && online.roomId) {
+      if (online.isHost) online.db.ref(ONLINE_ROOMS + "/" + online.roomId).remove();
+      else if (online.playerId) online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/players/" + online.playerId).remove();
+    }
+    if (online.roomRef) online.roomRef.off();
+    if (online.eventsRef) online.eventsRef.off();
+    online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
+    online.epoch = ""; online.restartPending = false;
+    online.holdUntil = 0; online.goAt = 0; online.roomTrackId = ""; online.trackPendingId = "";
+    syncOnlineExitBtns();
+    if (screen === "race") showSelect("racers"); else panelOnline();
+  }
+  function syncOnlineExitBtns() {
+    ["pauseOnlineExit", "finishOnlineExit"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.style.display = online.roomId ? "" : "none";
+    });
+    voiceSyncUI();
+  }
+  function voiceLabel() {
+    return voice.on ? "🎙️ Microfone ligado (aperta p/ desligar)"
+                    : "🔇 Microfone desligado (aperta p/ ligar e falar)";
+  }
+  function voiceSyncUI() {
+    var show = !!online.roomId;
+    ["micBtn", "pauseMicBtn"].forEach(function (id) {
+      var b = document.getElementById(id); if (!b) return;
+      b.style.display = show ? (id === "micBtn" ? "block" : "") : "none";
+      if (id === "micBtn") {   // na tela do jogo: so o icone pequeno, sem frase
+        b.textContent = voice.on ? "🎙️" : "🔇";
+        b.setAttribute("aria-label", voiceLabel());
+        b.title = voiceLabel();
+      } else b.textContent = voiceLabel();
+      b.classList.toggle("on", voice.on);
+    });
+    var wb = document.getElementById("onlineMicBtn");
+    if (wb) wb.textContent = voiceLabel();
+  }
+  /* jogadores online ocupam os primeiros lugares da grade; IA completa o resto.
+     Precisa rodar de novo a cada reinício, porque resetRace() recria os rivais. */
+  function onlineAssignRemotes() {
+    var remotes = Object.keys(online.players).filter(function (id) { return id !== online.playerId; });
+    remotes.forEach(function (id, i) {
+      var r = rivals[i]; if (!r) return;
+      var pl = online.players[id];
+      r.meta = racerById(pl.racerId) || r.meta;
+      r.onlineId = id; r.onlineName = pl.name || "Jogador"; r.net = null; r.item = null;
+    });
+  }
+  function onlineBindEvents() {
+    if (online.eventsRef) online.eventsRef.off();
+    online.eventsRef = online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/events");
+    /* margem de 1,5s: evento lancado bem na largada nao se perde; o "at"
+       vai no relogio do SERVIDOR (serverNow), igual nos dois aparelhos —
+       com relogio local, PC e celular fora de sincronia descartavam o
+       evento um do outro (o golpe nunca chegava na vitima). */
+    online.eventsRef.orderByChild("at").startAt(online.startedAt - 10000).on("child_added", function (snap) {
+      var ev = snap.val();
+      if (!ev || ev.from === online.playerId) return;
+      /* evento da corrida anterior ao reinício não entra na nova */
+      if (ev.epoch !== undefined && ev.epoch !== online.epoch) return;
+      if (ev.kind === "hit") { onlineApplyHit(ev); return; }
+      if (ev.kind === "horn") {
+        beep(740, 0.16, 0, "square", 0.10);
+        itemMsg = "📯 " + (ev.name || "Jogador") + " BUZINOU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 0.9;
+      } else if (ev.kind === "projectile") {
+        var owner = null, tgt = null;
+        rivals.forEach(function (r) { if (r.onlineId === ev.from) owner = r; });
+        /* persegue quem o atirador mirou: eu, outro jogador online, ou
+           ninguem (IA/reto). Antes perseguia sempre o jogador da tela,
+           mesmo quando o golpe era p/ outro. Replica e SO VISUAL: quem
+           atordoa a vitima e o acerto confirmado (kind:"hit") do atirador,
+           calculado no aparelho dele, onde o alvo estava de verdade. */
+        if (ev.targetId && ev.targetId === online.playerId) tgt = "player";
+        else if (ev.targetId) rivals.forEach(function (r) { if (r.onlineId === ev.targetId) tgt = r; });
+        projectiles.push({ kind: ev.projKind, owner: owner || "online",
+          x: ev.x, y: ev.y, ang: ev.ang, speed: ev.speed || 250, life: 3.0,
+          target: tgt, spin: 0, visualOnly: true,
+          stun: ev.projKind === "concha" ? 2.0 : ev.projKind === "coco" ? 1.8 : 1.5, onlineSent: true });
+      }
+    });
+  }
+  function onlineBeginSyncedRace(room) {
+    online.racing = true; online.startedAt = onlineNow(); online.sendT = 0;
+    online.seenHits = {};
+    online.epoch = room.restartId || "";
+    online.trackPendingId = "";
+    if (room.trackId) online.roomTrackId = room.trackId;
+    closePanel();
+    if (typeof storyOpen !== "undefined" && storyOpen) closeStory();
+    paused = false;
+    document.getElementById("pause").classList.remove("show");
+    document.getElementById("finish").classList.remove("show");
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa";
+    var ti = TRACKS.indexOf(trackById(room.trackId));
+    if (ti >= 0) selectTrack(ti);
+    cup = null;
+    var wasTwoP = profile && profile.twoP;
+    if (profile) profile.twoP = false;
+    beginRace();
+    if (profile) profile.twoP = wasTwoP;
+    onlineAssignRemotes();
+    syncOnlineExitBtns();
+    /* segura na grade ate a hora marcada: quem recebeu o aviso antes espera
+       no PREPARANDO; quem recebeu depois entra direto no 3-2-1 restante.
+       Assim ninguem larga antes do amigo aparecer na corrida. */
+    online.holdUntil = 0; online.goAt = 0;
+    if (room.startAt) {
+      var waitMs = room.startAt - serverNow();
+      /* teto de seguranca: hold de no maximo 4s (goAt no maximo hold+3s
+         de contagem), p/ ninguem ficar travado no PREPARANDO se outro
+         jogador perder a conexao durante a contagem */
+      if (waitMs > 0) online.goAt = Math.min(room.startAt, serverNow() + 7000);
+      if (waitMs > 3000) {
+        countdown = 3.0; countStage = 3;
+        online.holdUntil = Math.min(serverNow() + 4000, online.goAt - 3000);
+        itemMsg = "⏳ PREPARANDO A LARGADA… TODO MUNDO JUNTO!";
+        itemMsgColor = "#7fe3f7"; itemMsgT = Math.min(6, waitMs / 1000);
+      } else if (waitMs > 0) {
+        countdown = waitMs / 1000;
+        countStage = Math.min(3, Math.ceil(countdown));
+      } else {
+        countdown = 0; countStage = 0; goT = 0.9;
+      }
+    }
+    onlineBindEvents();
+  }
+  /* desistiu de trocar pista/corredor no meio da corrida online: volta
+     p/ pista da sala e p/ tela de pausa, sem reiniciar p/ ninguem */
+  function onlineReturnToRace() {
+    var ti = TRACKS.indexOf(trackById(online.roomTrackId));
+    if (ti >= 0 && currentTrack.id !== online.roomTrackId) {
+      selectedTrackIdx = ti; buildTrack(TRACKS[ti]); loadRecords();
+    }
+    online.trackPendingId = "";
+    screen = "race"; cup = null;
+    document.getElementById("select").classList.remove("show");
+    document.getElementById("finish").classList.remove("show");
+    resetRace(); countdown = 0; countStage = 0;
+    onlineAssignRemotes();
+    paused = true;
+    document.getElementById("pause").classList.add("show");
+    document.getElementById("pauseBtn").textContent = "▶ Continuar";
+    overlayFocusIdx = 0; syncOverlayFocus();
+    initAudio(); beep(600, 0.08, 0, "square", 0.06);
+  }
+  function onlineStartRace(room) {
+    online.restartPending = false;
+    onlineBeginSyncedRace(room);
+    itemMsg = "🌐 CORRIDA ONLINE! BOA SORTE!"; itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+  }
+  /* Reiniciar online: quem aperta NÃO reinicia sozinho. Ele avisa a sala no
+     Firebase e todo mundo (inclusive ele) reinicia junto quando o aviso chega,
+     na mesma pista e com a contagem do começo para todos. */
+  function onlineRequestRestart() {
+    if (!online.racing || !online.db || !online.roomId) return false;
+    if (online.restartPending && Date.now() - online.restartPendingAt < 4000) return true;
+    online.restartPending = true; online.restartPendingAt = Date.now();
+    itemMsg = "↺ REINICIANDO PARA TODO MUNDO…"; itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+    var restartId = online.playerId + "-" + Date.now().toString(36) +
+                    Math.random().toString(36).slice(2, 8);
+    online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update({
+      status: "racing", restartId: restartId, startAt: serverNow() + 4500,
+      restartBy: online.playerId, restartName: onlineName(), restartAt: serverNow()
+    }).catch(function () {
+      online.restartPending = false;
+      itemMsg = "⚠ NÃO CONSEGUI REINICIAR ONLINE. CONFERE A INTERNET!";
+      itemMsgColor = "#ff8a8a"; itemMsgT = 2.6;
+    });
+    return true;
+  }
+  function onlineApplyRestart(room) {
+    online.restartPending = false;
+    var trackChanged = room.trackId && (room.trackId !== currentTrack.id ||
+      (room.restartId || "").indexOf("-pista-") >= 0);
+    onlineBeginSyncedRace(room);
+    if (trackChanged) {
+      var who2 = room.trackByName || room.restartName || "Alguém";
+      itemMsg = "🗺 " + who2.toUpperCase() + " TROCOU A PISTA: " +
+        currentTrack.name.toUpperCase() + "!";
+    } else {
+      var who = room.restartName || "Alguém";
+      itemMsg = "↺ " + who.toUpperCase() + " REINICIOU A CORRIDA!";
+    }
+    itemMsgColor = "#7fe3f7"; itemMsgT = 2.4;
+  }
+  /* Trocar de pista com a sala aberta leva TODO MUNDO para a mesma pista:
+     na espera, atualiza a sala; correndo, reinicia todos juntos na pista nova. */
+  function onlineRequestTrackChange(track) {
+    if (!online.db || !online.roomId || !track) return false;
+    online.trackPendingId = track.id; online.trackPendingAt = Date.now();
+    if (!online.racing) {
+      online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update({
+        trackId: track.id, trackName: track.name,
+        trackBy: online.playerId, trackByName: onlineName()
+      });
+      panelOnline();   // volta p/ a sala de espera, ja na pista nova p/ todos
+      return true;
+    }
+    if (online.restartPending && Date.now() - online.restartPendingAt < 4000) return true;
+    online.restartPending = true; online.restartPendingAt = Date.now();
+    itemMsg = "🗺 TROCANDO A PISTA PARA TODO MUNDO…";
+    itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+    var restartId = online.playerId + "-pista-" + Date.now().toString(36) +
+                    Math.random().toString(36).slice(2, 8);
+    online.db.ref(ONLINE_ROOMS + "/" + online.roomId).update({
+      status: "racing", trackId: track.id, trackName: track.name,
+      trackBy: online.playerId, trackByName: onlineName(),
+      restartId: restartId, restartBy: online.playerId,
+      restartName: onlineName(), restartAt: serverNow(),
+      startAt: serverNow() + 5500
+    }).catch(function () {
+      online.restartPending = false;
+      itemMsg = "⚠ NÃO CONSEGUI TROCAR A PISTA ONLINE. CONFERE A INTERNET!";
+      itemMsgColor = "#ff8a8a"; itemMsgT = 2.6;
+    });
+    return true;
+  }
+  function onlineSendEvent(ev) {
+    if (!online.racing || !online.db || !online.roomId) return;
+    ev.from = online.playerId; ev.name = onlineName(); ev.at = onlineNow(); ev.epoch = online.epoch;
+    online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/events").push(ev);
+  }
+  /* acerto confirmado: meu golpe pegou num jogador online; ele aplica
+     o atordoamento no kart dele (estrela/escudo dele ainda seguram) */
+  function onlineSendHit(toId, kind, stun) {
+    onlineSendEvent({ kind: "hit", to: toId, projKind: kind, stun: stun || 1.5,
+      hitId: online.playerId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) });
+  }
+  function onlineApplyHit(ev) {
+    if (!ev || ev.to !== online.playerId || !online.racing || screen !== "race") return;
+    if (ev.hitId) {
+      if (online.seenHits[ev.hitId]) return;
+      online.seenHits[ev.hitId] = 1;
+    }
+    if (countdown > 0 || finished || !player) return;
+    /* ja atordoei aqui quando o golpe chegou em mim: o aviso do atirador
+       nao reinicia nem estica o mesmo atordoamento */
+    if ((player.stunT || 0) >= (ev.stun || 1.5) - 0.45) return;
+    if (player.starT > 0) { spawnSparks(player.x, player.y, player.ang, 1, 8); return; }
+    if (player.shield) {
+      player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4;
+      spawnSparks(player.x, player.y, player.ang, 2, 10); shieldBreakSound(); return;
+    }
+    player.stunT = Math.max(player.stunT || 0, ev.stun || 1.5);
+    player.vx *= 0.35; player.vy *= 0.35;
+    spawnSparks(player.x, player.y, player.ang, 1, 12);
+    itemMsg = ev.projKind === "coco" ? "COCO NA SUA CABEÇA!" :
+              ev.projKind === "concha" ? "CONCHA TE PEGOU!" :
+              ev.projKind === "estrela" ? "ESTRELA TE ATROPELOU!" : "SANDÁLIA TE PEGOU!";
+    itemMsgColor = "#ff4757"; itemMsgT = 1.5;
+    thud();
+  }
+  function onlineSendHorn() { onlineSendEvent({ kind: "horn" }); }
+  function onlineTick(dt) {
+    if (!online.racing || !online.db || !online.roomId || screen !== "race") return;
+    online.sendT -= dt;
+    if (online.sendT <= 0 && player) {
+      /* celular: 10 envios/s (interpolacao cobre o resto); PC: 20/s.
+         Na grade/pausa/fim, so um sinal de vida de vez em quando. */
+      var idleSend = paused || countdown > 0 || finished;
+      online.sendT = idleSend ? 0.5 : (PERF_MOBILE ? 0.1 : 0.05);
+      var r1 = function (v) { return Math.round(v * 10) / 10; };
+      online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/players/" + online.playerId + "/state").set({
+        x: r1(player.x), y: r1(player.y), ang: Math.round(player.ang * 1000) / 1000,
+        speed: r1(player.speed), progress: r1(player.progress), lap: player.lap,
+        lat: r1(player.lat), drifting: !!player.drifting,
+        boostT: r1(player.boostT || 0), starT: r1(player.starT || 0),
+        shield: !!player.shield,
+        stunT: r1(player.stunT || 0), epoch: online.epoch, at: Date.now()
+      });
+    }
+    /* projéteis que eu lancei vão para todo mundo ver */
+    if (projectiles) projectiles.forEach(function (pr) {
+      if (pr.owner === "player" && !pr.onlineSent) {
+        pr.onlineSent = true;
+        onlineSendEvent({ kind: "projectile", projKind: pr.kind, x: pr.x, y: pr.y,
+                          ang: pr.ang, speed: pr.speed,
+                          targetId: (pr.target && pr.target.onlineId) || "" });
+      }
+    });
+    /* interpolação suave dos outros jogadores */
+    if (rivals) rivals.forEach(function (r) {
+      if (!r.onlineId) return;
+      var p = online.players[r.onlineId], st = p && p.state;
+      if (!st || !isFinite(st.x) || !isFinite(st.y) || !isFinite(st.progress)) return;
+      /* posição da corrida anterior ao reinício não puxa o rival de volta */
+      if (st.epoch !== undefined && st.epoch !== online.epoch) return;
+      if (!r.net) { r.x = st.x; r.y = st.y; r.progress = st.progress; r.s = st.progress; }
+      var k = Math.min(1, dt * 10);
+      r.x += (st.x - r.x) * k; r.y += (st.y - r.y) * k;
+      r.ang += normAng(st.ang - r.ang) * k;
+      r.speed = st.speed; r.progress += (st.progress - r.progress) * k; r.s = r.progress;
+      r.lat = st.lat; r.boostT = st.boostT || 0;
+      r.starT = st.starT || 0; r.shield = !!st.shield;
+      /* meu acerto nele continua visivel aqui ate a rede confirmar o
+         atordoamento dele; sem isso o golpe parecia nao pegar */
+      r.stunT = Math.max(st.stunT || 0, (r.stunT || 0) - dt);
+      r.driftT = st.drifting ? 1 : 0; r.net = st;
+      r.wheelAng += r.speed * dt / 9; r.bob += dt * 4;
+    });
+  }
+
+  /* ---------------- voz da sala (microfone) ---------------- */
+  function voiceSay(msg, bad) {
+    voice.status = msg;
+    if (online.racing) { itemMsg = msg; itemMsgColor = bad ? "#ff8a8a" : "#7fe3f7"; itemMsgT = 2.4; }
+    else if (panelOpen && online.roomId) onlineWaiting();
+  }
+  function voiceStart() {
+    if (!online.db || !online.roomId || !online.playerId) return;
+    var key = online.roomId + "/" + online.playerId;
+    if (voice.roomKey === key) { voiceSyncPeers(); return; }
+    voiceStopAll(true);
+    voice.roomKey = key;
+    voice.sigRef = online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/voice/" + online.playerId);
+    voice.sigRef.onDisconnect().remove();
+    voice.sigRef.on("value", function (snap) {
+      var all = snap.val() || {};
+      Object.keys(all).forEach(function (fromId) { voiceHandleSignal(fromId, all[fromId]); });
+    });
+    voiceSyncPeers(); voiceSyncUI();
+  }
+  function voiceSyncPeers() {
+    if (!voice.roomKey || !online.roomId) return;
+    var ids = Object.keys(online.players || {}).filter(function (id) { return id !== online.playerId; });
+    /* A sala avisa a cada posicao enviada (dezenas de vezes/s correndo).
+       So mexe nos pares de voz quando a LISTA de jogadores muda; antes,
+       cada aviso relia a sinalizacao no Firebase e travava o celular. */
+    var sig = voice.roomKey + "|" + ids.slice().sort().join(",");
+    if (sig === voice.peersSig) return;
+    voice.peersSig = sig;
+    ids.forEach(function (id) { voicePeer(id); });
+    if (voice.sigRef) voice.sigRef.once("value").then(function (snap) {
+      var all = snap.val() || {};
+      ids.forEach(function (id) { if (all[id]) voiceHandleSignal(id, all[id]); });
+    }).catch(function () {});
+    Object.keys(voice.peers).forEach(function (id) {
+      if (ids.indexOf(id) < 0) voiceDropPeer(id);
+    });
+  }
+  function voiceSilentTrack() {
+    if (voice.silent) return voice.silent;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      var ac = new AC(), dest = ac.createMediaStreamDestination();
+      var osc = ac.createOscillator(), gain = ac.createGain();
+      gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
+      voice.silent = dest.stream.getAudioTracks()[0];
+      voice.silentStream = dest.stream;
+      voice.silentCtx = ac;
+    } catch (e) { voice.silent = null; if (window.console) console.warn("voz: silencio falhou", e); }
+    return voice.silent;
+  }
+  function voicePeer(peerId) {
+    var cur = voice.peers[peerId];
+    if (cur) return cur;
+    if (typeof RTCPeerConnection === "undefined") return null;
+    var pc = new RTCPeerConnection({ iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" } ] });
+    /* canal de áudio já nasce pronto, com silêncio ou com a voz; ligar o
+       microfone só troca a trilha, sem precisar reconectar com ninguém.
+       addTrack (com a stream) e nao addTransceiver solto: senao o canal
+       nasce desassociado e a resposta vem so ouvindo, sem mandar voz. */
+    var startStream = (voice.on && voice.stream) ? voice.stream
+      : (voiceSilentTrack(), voice.silentStream);
+    var startTrack = startStream && startStream.getAudioTracks()[0];
+    var sender0 = startTrack ? pc.addTrack(startTrack, startStream) : null;
+    var tr = sender0 ? (pc.getTransceivers().filter(function (t) { return t.sender === sender0; })[0] ||
+                         pc.addTransceiver("audio", { direction: "sendrecv" }))
+                     : pc.addTransceiver("audio", { direction: "sendrecv" });
+    if (tr.direction !== "sendrecv") tr.direction = "sendrecv";
+    var audio = document.createElement("audio");
+    audio.autoplay = true; audio.playsInline = true;
+    document.getElementById("voiceAudios").appendChild(audio);
+    var entry = { pc: pc, sender: tr.sender, transceiver: tr, audio: audio, chain: Promise.resolve(),
+                  seenOffer: 0, seenAnswer: 0, seenRenego: 0, seenIce: {}, iceQueue: [], offered: false };
+    voice.peers[peerId] = entry;
+    pc.ontrack = function (ev) {
+      audio.srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      audio.play().catch(function () {});
+    };
+    pc.onicecandidate = function (ev) {
+      if (!ev.candidate || !online.db || !online.roomId || !voice.roomKey) return;
+      online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/voice/" + peerId + "/" + online.playerId + "/ice")
+        .push(ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate);
+    };
+    pc.onconnectionstatechange = function () {
+      if (pc.connectionState === "failed" && online.playerId < peerId) voiceOffer(peerId, true);
+    };
+    online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/voice/" + peerId + "/" + online.playerId)
+      .onDisconnect().remove();
+    /* quem tem o id menor chama; o outro atende (sem os dois chamarem juntos) */
+    if (online.playerId < peerId) voiceOffer(peerId, false);
+    return entry;
+  }
+  function voiceOffer(peerId, restart) {
+    var entry = voice.peers[peerId]; if (!entry) return;
+    entry.chain = entry.chain.then(function () {
+      return entry.pc.createOffer(restart ? { iceRestart: true } : undefined)
+        .then(function (offer) { return entry.pc.setLocalDescription(offer); })
+        .then(function () {
+          entry.offered = true;
+          return online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/voice/" + peerId + "/" + online.playerId)
+            .update({ offer: { type: entry.pc.localDescription.type,
+                               sdp: entry.pc.localDescription.sdp, at: Date.now() } });
+        });
+    }).catch(function (e) { if (window.console) console.warn("voz: oferta falhou", e); });
+  }
+  function voiceHandleSignal(fromId, sig) {
+    if (!sig || fromId === online.playerId) return;
+    if (Object.keys(online.players || {}).length && !online.players[fromId]) return;
+    var entry = voicePeer(fromId); if (!entry) return;
+    entry.chain = entry.chain.then(function () {
+      var jobs = Promise.resolve();
+      if (sig.offer && sig.offer.sdp && sig.offer.at && sig.offer.at !== entry.seenOffer) {
+        entry.seenOffer = sig.offer.at;
+        jobs = jobs.then(function () {
+          if (entry.transceiver) entry.transceiver.direction = "sendrecv";
+          var trk = (voice.on && voice.stream && voice.stream.getAudioTracks()[0]) || voiceSilentTrack();
+          var prep = (trk && !entry.sender.track) ? entry.sender.replaceTrack(trk) : Promise.resolve();
+          return prep.then(function () {
+            return entry.pc.setRemoteDescription({ type: sig.offer.type, sdp: sig.offer.sdp });
+          })
+            .then(function () { return entry.pc.createAnswer(); })
+            .then(function (ans) { return entry.pc.setLocalDescription(ans); })
+            .then(function () {
+              return online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/voice/" + fromId + "/" + online.playerId)
+                .update({ answer: { type: entry.pc.localDescription.type,
+                                    sdp: entry.pc.localDescription.sdp, at: Date.now() } });
+            })
+            .then(function () { return voiceFlushIce(entry); })
+            .catch(function (e) { entry.seenOffer = 0; throw e; });
+        });
+      }
+      if (sig.answer && sig.answer.sdp && sig.answer.at && sig.answer.at !== entry.seenAnswer) {
+        entry.seenAnswer = sig.answer.at;
+        jobs = jobs.then(function () {
+          if (entry.pc.signalingState !== "have-local-offer") return null;
+          return entry.pc.setRemoteDescription({ type: sig.answer.type, sdp: sig.answer.sdp })
+            .then(function () { return voiceFlushIce(entry); })
+            .catch(function (e) { entry.seenAnswer = 0; throw e; });
+        });
+      }
+      if (sig.renego && sig.renego !== entry.seenRenego) {
+        entry.seenRenego = sig.renego;
+        if (online.playerId < fromId) voiceOffer(fromId, false);
+      }
+      if (sig.ice) Object.keys(sig.ice).forEach(function (k) {
+        if (entry.seenIce[k]) return;
+        var cand0 = sig.ice[k];
+        /* candidato incompleto nao entra nem fica marcado: tenta no proximo aviso */
+        if (!cand0 || !cand0.candidate ||
+            (cand0.sdpMid == null && cand0.sdpMLineIndex == null)) return;
+        entry.seenIce[k] = true;
+        jobs = jobs.then(function () { return voiceAddIce(entry, sig.ice[k]); });
+      });
+      return jobs;
+    }).catch(function (e) { if (window.console) console.warn("voz: sinal falhou", e); });
+  }
+  /* candidato ICE nao trava a fila de sinalizacao: vai direto, sem esperar */
+  function voiceAddIce(entry, cand) {
+    if (!entry.pc.remoteDescription) { entry.iceQueue.push(cand); return null; }
+    entry.pc.addIceCandidate(cand).catch(function (e) { console.warn("voz ice erro", e && e.message, JSON.stringify(cand).slice(0,160)); });
+    return null;
+  }
+  function voiceFlushIce(entry) {
+    var q = entry.iceQueue; entry.iceQueue = [];
+    q.forEach(function (cand) { entry.pc.addIceCandidate(cand).catch(function (e) { console.warn("voz ice erro", e && e.message, JSON.stringify(cand).slice(0,160)); }); });
+    return null;
+  }
+  function voiceDropPeer(peerId) {
+    var entry = voice.peers[peerId]; if (!entry) return;
+    delete voice.peers[peerId];
+    try { entry.pc.close(); } catch (e) {}
+    if (entry.audio) { entry.audio.srcObject = null; entry.audio.remove(); }
+  }
+  function voicePublishMic() {
+    if (online.db && online.roomId && online.playerId && online.players[online.playerId])
+      online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/players/" + online.playerId)
+        .update({ mic: !!voice.on }).catch(function () {});
+  }
+  function voiceToggle() {
+    if (!online.roomId) { voiceSay("🎙️ Entra numa sala online primeiro para usar o microfone.", true); return; }
+    if (voice.on) { voiceMicOff(); voiceSay("🔇 Microfone desligado. Você continua ouvindo a turma."); return; }
+    if (voice.starting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      voiceSay("⚠ Este navegador não deixou usar o microfone aqui.", true); return;
+    }
+    voice.starting = true;
+    navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then(function (stream) {
+        voice.starting = false;
+        if (!online.roomId) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+        voice.stream = stream; voice.on = true;
+        var track = stream.getAudioTracks()[0];
+        Object.keys(voice.peers).forEach(function (id) {
+          var e2 = voice.peers[id];
+          if (e2.transceiver) e2.transceiver.direction = "sendrecv";
+          e2.sender.replaceTrack(track).then(function () {
+            if (online.playerId < id) voiceOffer(id, false);
+            else if (online.db && online.roomId)
+              online.db.ref(ONLINE_ROOMS + "/" + online.roomId + "/voice/" + id + "/" + online.playerId)
+                .update({ renego: Date.now() }).catch(function () {});
+          }).catch(function () {});
+        });
+        voiceStartLevel(stream);
+        voicePublishMic(); voiceSyncUI();
+        voiceSay("🎙️ Microfone ligado! A turma já te ouve.");
+      })
+      .catch(function () {
+        voice.starting = false;
+        voiceSay("⚠ Não consegui ligar o microfone. Aceita a permissão do navegador e tenta de novo.", true);
+      });
+  }
+  function voiceMicOff() {
+    voice.on = false;
+    if (voice.stream) voice.stream.getTracks().forEach(function (t) { t.stop(); });
+    voice.stream = null;
+    var silent = voiceSilentTrack();
+    Object.keys(voice.peers).forEach(function (id) {
+      voice.peers[id].sender.replaceTrack(silent).catch(function () {});
+    });
+    if (voice.levelT) { clearInterval(voice.levelT); voice.levelT = null; }
+    var b = document.getElementById("micBtn"); if (b) b.classList.remove("speaking");
+    voicePublishMic(); voiceSyncUI();
+  }
+  /* botão acende quando a sua voz está saindo */
+  function voiceStartLevel(stream) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC(), src = ac.createMediaStreamSource(stream);
+      voice.analyser = ac.createAnalyser(); voice.analyser.fftSize = 512;
+      src.connect(voice.analyser);
+      var data = new Uint8Array(voice.analyser.fftSize);
+      if (voice.levelT) clearInterval(voice.levelT);
+      voice.levelT = setInterval(function () {
+        if (!voice.on || !voice.analyser) return;
+        voice.analyser.getByteTimeDomainData(data);
+        var peak = 0;
+        for (var i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
+        var b = document.getElementById("micBtn");
+        if (b) b.classList.toggle("speaking", peak > 14);
+      }, 120);
+    } catch (e) {}
+  }
+  function voiceStopAll(keepRoom) {
+    voice.peersSig = "";
+    if (voice.on || voice.stream) voiceMicOff();
+    Object.keys(voice.peers).forEach(voiceDropPeer);
+    if (voice.sigRef) { voice.sigRef.off(); voice.sigRef = null; }
+    voice.roomKey = null; voice.status = "";
+    if (!keepRoom) voiceSyncUI();
+  }
+  ["micBtn", "pauseMicBtn"].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener("click", function () { initAudio(); voiceToggle(); b.blur(); });
+  });
+  /* tecla M liga/desliga o microfone na sala e na corrida */
+  document.addEventListener("keydown", function (e) {
+    if (!online.roomId || e.repeat) return;
+    if (e.key !== "m" && e.key !== "M") return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    voiceToggle();
+  });
+  /* se o navegador segurar o som da turma, o primeiro toque libera */
+  document.addEventListener("pointerdown", function () {
+    Object.keys(voice.peers).forEach(function (id) {
+      var a = voice.peers[id].audio;
+      if (a && a.srcObject && a.paused) a.play().catch(function () {});
+    });
+  }, true);
+  document.getElementById("tabOnline").addEventListener("click", function () {
+    initAudio(); panelOnline();
+  });
+  ["pauseOnlineExit", "finishOnlineExit"].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener("click", function () { paused = false; onlineLeave(); });
+  });
 
   /* ---------------- historinha: abertura e final ---------------- */
   var STORY_OPEN = [
