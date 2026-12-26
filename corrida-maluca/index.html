@@ -1273,7 +1273,7 @@
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
                phase: g.phase, progress: g.s, lean: 0, yawVis: 0, coinCount: 0, hornDodgeT: 0, hazardCd: 0, shield: false,
-               bob: g.phase, stunT: 0, wheelAng: 0, item: null, itemT: 3 + Math.random() * 5, boostT: 0, reactT: 0, collideCd: 0 };
+               bob: g.phase, stunT: 0, starT: 0, boostLevel: 0, wheelAng: 0, item: null, itemT: 3 + Math.random() * 5, boostT: 0, reactT: 0, collideCd: 0 };
     });
     rivals.forEach(function (r) {
       var rp = pointAt(r.s);
@@ -1438,7 +1438,7 @@
       }
       rivals.forEach(function (r) {
         if (r.hazardCd > 0) r.hazardCd -= dt;
-        if (hz.cool > 0 || r.hazardCd > 0 || r.speed < 18 || r.stunT > 0) return;
+        if (hz.cool > 0 || r.hazardCd > 0 || r.speed < 18 || r.stunT > 0 || r.starT > 0) return;
         var dx = r.x - hz.x, dy = r.y - hz.y;
         if (dx * dx + dy * dy >= 21 * 21) return;
         r.hazardCd = 1.4; hz.cool = 0.7;
@@ -1860,6 +1860,7 @@
         r.itemT -= dt;
         if (r.itemT <= 0) rivalUseItem(r);
       }
+      if (r.starT > 0) { r.starT -= dt; target = Math.max(target, r.top + 26); }
       if (r.stunT > 0) { r.stunT -= dt; target = 14; }   // sandalhada: gira e perde velocidade
       // aceleração progressiva igual à do jogador
       var accel = target > r.speed ? Math.max(30, 112 * (1 - r.speed / (r.top + 24))) : 124;
@@ -1898,12 +1899,36 @@
       }
       // encostou no jogador: empurrão com troca de velocidade
       var dx = player.x - r.x, dy = player.y - r.y, dd = Math.hypot(dx, dy);
-      if (player.starT > 0 && dd > 0.01 && dd < 21 && r.stunT <= 0) {
-        r.stunT = 1.6; r.speed *= 0.3;
-        spawnSparks(r.x, r.y, r.ang, 1, 10);
-        itemMsg = "ESTRELA ATROPELOU!"; itemMsgColor = "#ffd93b"; itemMsgT = 1.2;
-        thud();
+      if (player.starT > 0 && dd > 0.01 && dd < 21 && r.stunT <= 0 && !(r.starT > 0)) {
+        if (r.shield) {
+          r.shield = false; r.starHitCd = 2.2;
+          spawnSparks(r.x, r.y, r.ang, 2, 10); shieldBreakSound();
+          itemMsg = r.isP2 ? "\u{1F6E1} ESCUDO DO P2 SEGUROU!" : "\u{1F6E1} ESCUDO DELE SEGUROU!";
+          itemMsgColor = "#7fe3f7"; itemMsgT = 1.3;
+        } else {
+          r.stunT = 1.6; r.speed *= 0.3;
+          spawnSparks(r.x, r.y, r.ang, 1, 10);
+          itemMsg = r.isP2 ? "ESTRELA ATROPELOU O P2!" : "ESTRELA ATROPELOU!";
+          itemMsgColor = "#ffd93b"; itemMsgT = 1.2;
+          thud();
+        }
+      } else if (r.starT > 0 && dd > 0.01 && dd < 21 && player.starT <= 0 &&
+                 countdown <= 0 && !finished && !(r.starHitCd > 0) && !(player.stunT > 0)) {
+        /* estrela do Jogador 2 atropelando o Jogador 1: dano igual */
+        r.starHitCd = 2.2;
+        spawnSparks(player.x, player.y, player.ang, 1, 12);
+        if (player.shield) {
+          player.shield = false;
+          itemMsg = "\u{1F6E1} ESCUDO SEGUROU A ESTRELA DO P2!";
+          itemMsgColor = "#7fe3f7"; itemMsgT = 1.4; shieldBreakSound();
+        } else {
+          player.stunT = Math.max(player.stunT || 0, 1.6);
+          player.vx *= 0.35; player.vy *= 0.35;
+          itemMsg = "ESTRELA DO P2 TE ATROPELOU!";
+          itemMsgColor = "#ff4757"; itemMsgT = 1.5; thud();
+        }
       }
+      if (r.starHitCd > 0) r.starHitCd -= dt;
       if (dd > 0.01 && dd < 16) {
         var nx = dx / dd, ny = dy / dd;
         var relSpeed = Math.abs(player.speed - r.speed) + Math.hypot(player.vx, player.vy) * 0.25;
@@ -2042,6 +2067,16 @@
   }
   function rivalUseItem(r, backwardsOverride) {
     var kind = r.item; r.item = null;
+    if (kind === "turbo") {
+      r.boostT = 1.5 * boostMul(); r.boostLevel = 2;
+      if (r.isP2) { itemMsg = "P2 \u00B7 TURBO!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.2; }
+      whoosh(2); return;
+    }
+    if (kind === "estrela") {
+      r.starT = 6;
+      if (r.isP2) { itemMsg = "P2 \u00B7 ESTRELA! INVENC\u00CDVEL!"; itemMsgColor = "#ffd93b"; itemMsgT = 1.5; }
+      starSound(); return;
+    }
     var gapP = player.progress - r.progress;   // >0 jogador na frente do rival
     var backwards = backwardsOverride !== undefined ? !!backwardsOverride : gapP < -12;
     var throwAng = r.ang + (backwards ? Math.PI : 0);
@@ -2059,11 +2094,14 @@
                    .sort(function (a, b) { return Math.abs(a.gap) - Math.abs(b.gap); });
         target = pool.length ? pool[0].o : null;
       }
-      projectiles.push({ kind: "sandal", owner: r,
+      projectiles.push({ kind: kind === "concha" ? "concha" : "sandal", owner: r,
         x: r.x + Math.cos(throwAng) * 14, y: r.y + Math.sin(throwAng) * 14,
-        ang: throwAng, speed: 252, life: 3.0, target: target, spin: 0, stun: 1.4 });
+        ang: throwAng, speed: kind === "concha" ? 305 : 252, life: 3.0, target: target, spin: 0,
+        stun: kind === "concha" ? 2.0 : 1.4 });
       if (r.isP2) {
-        itemMsg = backwards ? "P2 · SANDÁLIA P/ TRÁS! ⬇" : "P2 · SANDÁLIA VOADORA!";
+        itemMsg = kind === "concha"
+          ? (backwards ? "P2 · CONCHA P/ TRÁS! ⬇" : "P2 · CONCHA PERSEGUIDORA!")
+          : (backwards ? "P2 · SANDÁLIA P/ TRÁS! ⬇" : "P2 · SANDÁLIA VOADORA!");
         itemMsgColor = "#7fe3f7"; itemMsgT = 1.2;
       }
     }
@@ -2101,7 +2139,22 @@
         var rdx = rv.x - it.x, rdy = rv.y - it.y;
         if (rdx * rdx + rdy * rdy < 22 * 22) {
           it.active = false; it.respawnT = 7;
-          rv.item = Math.random() < 0.55 ? "coco" : "sandal";
+          if (rv.isP2) {
+            /* Jogador 2 pega os mesmos itens do Jogador 1, pelo lugar dele */
+            var pos2 = 1 + (player.progress > rv.progress ? 1 : 0);
+            rivals.forEach(function (o) { if (o !== rv && o.progress > rv.progress) pos2++; });
+            var odds2 = ITEM_ODDS[clamp(pos2, 1, ITEM_ODDS.length) - 1];
+            var roll2 = Math.random() * 100, acc2 = 0;
+            rv.item = "turbo";
+            for (var ii = 0; ii < ITEM_KINDS.length; ii++) {
+              acc2 += odds2[ii];
+              if (roll2 < acc2) { rv.item = ITEM_KINDS[ii]; break; }
+            }
+            itemMsg = "P2 · ITEM: " + ITEM_NAMES[rv.item] + "!";
+            itemMsgColor = "#7fe3f7"; itemMsgT = 1.3;
+          } else {
+            rv.item = Math.random() < 0.55 ? "coco" : "sandal";
+          }
           rv.itemT = (1.2 + Math.random() * 2.6) * diffItemMul();
           break;
         }
@@ -2127,7 +2180,11 @@
           if (player.shield) { player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4; spawnSparks(player.x, player.y, player.ang, 2, 10); shieldBreakSound(); return false; }
           player.stunT = pr.stun; player.vx *= 0.35; player.vy *= 0.35;
           spawnSparks(player.x, player.y, player.ang, 1, 12);
-          itemMsg = pr.kind === "coco" ? "COCO NA SUA CABEÇA!" : "SANDÁLIA TE PEGOU!";
+          itemMsg = (pr.owner && pr.owner.isP2)
+            ? (pr.kind === "coco" ? "COCO DO P2 NA SUA CABEÇA!" :
+               pr.kind === "concha" ? "CONCHA DO P2 TE PEGOU!" : "SANDÁLIA DO P2 TE PEGOU!")
+            : (pr.kind === "coco" ? "COCO NA SUA CABEÇA!" :
+               pr.kind === "concha" ? "CONCHA TE PEGOU!" : "SANDÁLIA TE PEGOU!");
           itemMsgColor = "#ff4757"; itemMsgT = 1.5;
           thud();
           return false;
@@ -2138,10 +2195,24 @@
         if (pr.owner === r) continue;
         var dx = r.x - pr.x, dy = r.y - pr.y;
         if (dx * dx + dy * dy < 20 * 20) {
+          if (r.starT > 0 || r.shield) {
+            if (r.shield && !(r.starT > 0)) { r.shield = false; shieldBreakSound(); }
+            spawnSparks(r.x, r.y, r.ang, 2, 10);
+            itemMsg = r.starT > 0 ? (r.isP2 ? "ESTRELA DO P2 SEGUROU!" : "ESTRELA DELE SEGUROU!")
+                                  : (r.isP2 ? "🛡 ESCUDO DO P2 SEGUROU!" : "🛡 ESCUDO DELE SEGUROU!");
+            itemMsgColor = "#7fe3f7"; itemMsgT = 1.3;
+            return false;
+          }
           r.stunT = pr.stun; r.speed *= 0.25;
           spawnSparks(r.x, r.y, r.ang, 1, 12);
-          itemMsg = pr.kind === "coco" ? "COCO NA CABEÇA!" :
-                    pr.kind === "concha" ? "CONCHA ACERTOU!" : "ACERTOU A SANDÁLIA!";
+          itemMsg = r.isP2
+            ? (pr.kind === "coco" ? "COCO NA CABEÇA DO P2!" :
+               pr.kind === "concha" ? "CONCHA ACERTOU O P2!" : "SANDÁLIA ACERTOU O P2!")
+            : (pr.owner && pr.owner.isP2)
+            ? (pr.kind === "coco" ? "P2 · COCO NA CABEÇA!" :
+               pr.kind === "concha" ? "P2 · CONCHA ACERTOU!" : "P2 · ACERTOU A SANDÁLIA!")
+            : (pr.kind === "coco" ? "COCO NA CABEÇA!" :
+               pr.kind === "concha" ? "CONCHA ACERTOU!" : "ACERTOU A SANDÁLIA!");
           itemMsgColor = "#ffd93b"; itemMsgT = 1.5;
           thud();
           return false;
@@ -5332,7 +5403,7 @@
                  0, false, 0, rv ? rv.yawVis * 0.7 : 0,
                  rv ? { wheel: rv.wheelAng, phase: rv.bob,
                         speedRatio: clamp(rv.speed / 135, 0, 1),
-                        steer: clamp(rv.latVel / 62, -1, 1),
+                        steer: clamp(rv.latVel / 62, -1, 1), star: (rv.starT || 0) > 0,
                         side: clamp(normAng(rv.ang - camAng) * 1.75 +
                                     rv.latVel / 62 * 0.28 + rv.yawVis * 0.45, -1, 1) } : null);
       }
@@ -5654,7 +5725,7 @@
       lat: r.lat, hopT: 0, hopDur: 0.34, drifting: (r.driftT || 0) > 0.1, driftTime: r.driftT || 0,
       driftDir: 0, boostT: r.boostT || 0, boostLevel: r.boostT > 0 ? 1 : 0,
       steerVis: clamp(r.latVel / 62, -1, 1), slideVis: 0, offRoad: false,
-      wheelAng: r.wheelAng, bobPhase: r.bob, starT: 0, stunT: r.stunT, coinCountView: r.coinCount || 0 };
+      wheelAng: r.wheelAng, bobPhase: r.bob, starT: r.starT || 0, stunT: r.stunT, coinCountView: r.coinCount || 0 };
   }
 
   /* ---------------- laço principal ---------------- */
