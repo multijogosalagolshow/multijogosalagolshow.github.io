@@ -660,6 +660,10 @@
   var canvas = document.getElementById("game");
   var ctx = canvas.getContext("2d");
   var HD_SCALE = 1.5; // 960x720 em pé; deitado até 1440x720 (coords lógicas iguais)
+  /* celular/tablet (toque): desenha em resolucao interna menor p/ nao travar,
+     principalmente online (rede + voz + desenho juntos). PC continua HD. */
+  var PERF_MOBILE = !!(window.matchMedia &&
+    window.matchMedia("(pointer: coarse)").matches);
   ctx.setTransform(HD_SCALE, 0, 0, HD_SCALE, 0, 0);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
@@ -676,7 +680,7 @@
       newW = Math.round(Math.max(760, Math.min(1120, 480 * aspect)));
       newTop = 480;
     }
-    HD_SCALE = Math.min(1.5, 1440 / newW);
+    HD_SCALE = Math.min(PERF_MOBILE ? 1.0 : 1.5, 1440 / newW);
     var pxW = Math.round(newW * HD_SCALE), pxH = Math.round(H * HD_SCALE);
     if (newW !== W || newTop !== TOP || canvas.width !== pxW || canvas.height !== pxH) {
       W = newW; TOP = newTop;
@@ -1667,7 +1671,21 @@
     if (itemMsgT > 0) itemMsgT -= dt;
     if (countdown <= 0 && goT > 0) goT -= dt;
     if (countdown > 0) {
-      countdown -= dt;
+      /* largada online sincronizada: segura na grade ate a hora marcada
+         na sala (startAt), para todo mundo largar junto no 3-2-1 */
+      if (typeof online !== "undefined" && online.holdUntil &&
+          Date.now() < online.holdUntil) {
+        player.vx = 0; player.vy = 0; player.speed = 0;
+        updateCamera(dt);
+        return;
+      }
+      if (typeof online !== "undefined") online.holdUntil = 0;
+      /* contagem pelo relogio, nao pelos quadros: celular lento larga na
+         mesma hora do PC, sem esticar o 3-2-1 */
+      if (typeof online !== "undefined" && online.goAt) {
+        countdown = Math.max(0, (online.goAt - Date.now()) / 1000);
+        if (countdown <= 0) online.goAt = 0;
+      } else countdown -= dt;
       if (keys.gas) player.bobPhase += dt * 34;   // ronco: kart vibra parado
       player.vx = 0; player.vy = 0; player.speed = 0;
       var stage = countdown > 2 ? 3 : countdown > 1 ? 2 : countdown > 0 ? 1 : 0;
@@ -2581,13 +2599,21 @@
   fitScreen();   // já abre no tamanho certo se o celular estiver deitado
 
   var roadClipProfile = [];
+  var mixHexCache = {}, mixHexCacheN = 0;
   function mixHex(a, b, t) {
+    t = clamp(t, 0, 1);
+    var key = a + "|" + b + "|" + Math.round(t * 40);
+    var hit = mixHexCache[key];
+    if (hit) return hit;
     function rgb(h) {
       if (h.charAt(0) !== "#") { var m = h.match(/\d+/g); return [+m[0], +m[1], +m[2]]; }
       var n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255];
     }
-    var A = rgb(a), B = rgb(b); t = clamp(t, 0, 1);
-    return "rgb(" + Math.round(A[0] + (B[0] - A[0]) * t) + "," + Math.round(A[1] + (B[1] - A[1]) * t) + "," + Math.round(A[2] + (B[2] - A[2]) * t) + ")";
+    var A = rgb(a), B = rgb(b);
+    var out = "rgb(" + Math.round(A[0] + (B[0] - A[0]) * t) + "," + Math.round(A[1] + (B[1] - A[1]) * t) + "," + Math.round(A[2] + (B[2] - A[2]) * t) + ")";
+    if (mixHexCacheN > 4000) { mixHexCache = {}; mixHexCacheN = 0; }
+    mixHexCache[key] = out; mixHexCacheN++;
+    return out;
   }
   function smoothPulse(sPos, len) { var ph = ((sPos % len) + len) % len / len; return 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); }
   function hillPitch(sPos) { return clamp((hillYAtS(sPos + 34) - hillYAtS(sPos - 34)) / 68, -0.28, 0.28); }
@@ -6097,8 +6123,14 @@
                 W / 2, 192, 10, "#ffd93b", "center");
     }
     if (countdown > 0) {
-      var label = countdown > 2 ? "3" : countdown > 1 ? "2" : "1";
-      pixelText(label, W / 2, wide ? 128 : 100, 56, "#ffd93b", "center");
+      if (typeof online !== "undefined" && online.holdUntil &&
+          Date.now() < online.holdUntil) {
+        pixelText("⏳ PREPARANDO A LARGADA…", W / 2, wide ? 128 : 100, 22, "#7fe3f7", "center");
+        pixelText("TODO MUNDO LARGA JUNTO!", W / 2, (wide ? 128 : 100) + 34, 13, "#ffffff", "center");
+      } else {
+        var label = countdown > 2 ? "3" : countdown > 1 ? "2" : "1";
+        pixelText(label, W / 2, wide ? 128 : 100, 56, "#ffd93b", "center");
+      }
     } else if (goT > 0) {
       pixelText("VAI!", W / 2, wide ? 128 : 100, 56, "#2ed573", "center");
     }
@@ -6771,6 +6803,8 @@
           ? "Jogador 1: escolha o seu corredor (o Jogador 2 espera a vez)"
           : "Etapa 1 de 2: escolha o corredor")
       : focusSection === "racers2" ? "Jogador 2: agora é a sua vez de escolher o corredor"
+      : focusSection === "tracks" && typeof online !== "undefined" && online.racing
+      ? "🗺 Escolha a pista nova · aperta CORRER que todo mundo vai junto!"
       : focusSection === "tracks" ? "Etapa 2 de 2: escolha a pista · " + totalRacers + " corredores · " + diffLaps() + " voltas"
       : "Escolha o corredor e a pista · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
     document.getElementById("startBtn").textContent = menuTab === "cups" && focusSection === "cups"
@@ -6781,6 +6815,8 @@
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
       : focusSection === "racers" ? (profile && profile.twoP ? "👥 Vez do Jogador 2 ▶" : "🗺 Escolher a pista ▶")
       : focusSection === "racers2" ? "🗺 Escolher a pista ▶"
+      : typeof online !== "undefined" && online.racing && focusSection === "tracks"
+      ? "🗺 TROCAR PISTA P/ TODO MUNDO!"
       : "🏁 CORRER! (" + totalRacers + " corredores)";
     document.getElementById("tabRace").classList.toggle("sel", menuTab === "race");
     document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups");
@@ -7065,6 +7101,14 @@
   function selectTrack(i) {
     focusSection = "tracks";
     selectedTrackIdx = i;
+    /* correndo online: a previa local da pista nova NAO e troca da sala.
+       Sem esta marca, o aviso da sala (que chega a cada posicao dos outros)
+       via pista diferente e puxava o jogador de volta p/ pista antiga,
+       sem deixar escolher. A troca de verdade vai no botao CORRER. */
+    if (typeof online !== "undefined" && online.racing && online.roomId) {
+      online.trackPendingId = TRACKS[i].id;
+      online.trackPendingAt = Date.now();
+    }
     buildTrack(TRACKS[i]);
     loadRecords();
     syncMenu();
@@ -7140,6 +7184,11 @@
     else setMenuTab("racers");
   }
   function menuBack() {   // voltar: etapa anterior, ou pagina inicial
+    if (typeof online !== "undefined" && online.racing && online.roomId &&
+        (focusSection === "tracks" || focusSection === "racers" ||
+         focusSection === "racers2" || menuPage === "home")) {
+      onlineReturnToRace(); return;   // desistiu de trocar: volta p/ corrida
+    }
     if (focusSection === "bar") exitBar();
     else if (focusSection === "tabs") exitTabs();
     else if (menuPage === "home") return;
@@ -8125,7 +8174,12 @@
   var online = { db:null, roomId:null, playerId:null, isHost:false, racing:false,
                  players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
                  epoch:"", restartPending:false, restartPendingAt:0,
-                 trackPendingId:"", trackPendingAt:0 };
+                 trackPendingId:"", trackPendingAt:0,
+                 serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"" };
+  /* relogio comum da sala: hora do servidor do Firebase, para a largada
+     marcada (startAt) ser a mesma em todos os aparelhos */
+  function onlineNow() { return Date.now() + (online.serverOffset || 0); }
+  function onlineStartAt(delayMs) { return onlineNow() + delayMs; }
   /* Voz entre os jogadores da sala (WebRTC): o Firebase só apresenta um
      jogador ao outro (sinalização em rooms/{sala}/voice); a voz vai direto
      de aparelho para aparelho. Microfone começa DESLIGADO e só liga quando
@@ -8143,6 +8197,10 @@
     try {
       if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
       online.db = firebase.database();
+      online.db.ref(".info/serverTimeOffset").on("value", function (snap) {
+        var v = snap.val();
+        if (typeof v === "number" && isFinite(v)) online.serverOffset = v;
+      });
       return true;
     } catch (e) { online.db = null; return false; }
   }
@@ -8255,7 +8313,10 @@
           ' · 🏎 ' + esc((racerById(r.racerId) || {}).name || "") + ' · 👥 ' + n + '/4</span>' +
           '<button type="button" data-join="' + esc(id) + '">Entrar</button></div>';
       });
-      box.innerHTML = html || "<p>Nenhuma sala pública aberta. Cria uma! 🏁</p>";
+      var lobbyHtml = html || "<p>Nenhuma sala pública aberta. Cria uma! 🏁</p>";
+      if (box.__lastHtml === lobbyHtml) return;   // posicao de quem corre nao redesenha o lobby
+      box.__lastHtml = lobbyHtml;
+      box.innerHTML = lobbyHtml;
       box.querySelectorAll("[data-join]").forEach(function (b) {
         b.addEventListener("click", function () { onlineJoin(b.getAttribute("data-join")); });
       });
@@ -8302,14 +8363,20 @@
       var room = snap.val();
       if (!room) { if (!online.racing) { voiceStopAll(); online.roomId = null; syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
       online.players = room.players || {};
+      if (room.trackId) online.roomTrackId = room.trackId;
       voiceSyncPeers();
       var trackDiff = room.trackId && room.trackId !== currentTrack.id;
       var trackPending = online.trackPendingId && room.trackId !== online.trackPendingId &&
         Date.now() - online.trackPendingAt < 4000;
+      /* escolhendo pista/corredor no menu durante a corrida online: a previa
+         local muda currentTrack, mas a sala continua na pista antiga ate o
+         jogador apertar CORRER. Nao tratar isso como troca vinda da sala,
+         senao cada aviso de posicao puxa ele de volta e nem deixa escolher. */
+      var choosingLocal = online.racing && screen === "select";
       if (room.status === "racing" && !online.racing) onlineStartRace(room);
       else if (room.status === "racing" && online.racing &&
                ((room.restartId || "") !== (online.epoch || "") ||
-                (trackDiff && !trackPending))) onlineApplyRestart(room);
+                (trackDiff && !trackPending && !choosingLocal))) onlineApplyRestart(room);
       else {
         if (trackDiff && !trackPending && !online.racing) {
           var ti2 = TRACKS.indexOf(trackById(room.trackId));
@@ -8318,7 +8385,13 @@
             resetRace(); syncMenu();
           }
         }
-        if (panelOpen && online.roomId && !online.racing) onlineWaiting(room);
+        if (panelOpen && online.roomId && !online.racing) {
+          var wsig = room.status + "|" + room.trackId + "|" + Object.keys(online.players).sort().map(function (id) {
+            var pp = online.players[id] || {};
+            return id + ":" + pp.name + ":" + pp.racerId + ":" + (pp.mic ? 1 : 0);
+          }).join(",");
+          if (wsig !== online.waitSig) { online.waitSig = wsig; onlineWaiting(room); }
+        }
       }
     });
   }
@@ -8350,7 +8423,13 @@
     });
     var st = document.getElementById("onlineStart");
     if (st) st.addEventListener("click", function () {
-      online.db.ref("rooms/" + online.roomId).update({ status: "racing", startedAt: Date.now(), restartId: "", restartBy: "", restartName: "" });
+      /* largada sincronizada: marca a hora do VAI! ~5,5s no futuro (relogio
+         do servidor). Todo mundo entra na grade na hora que o aviso chega e
+         segura no PREPARANDO ate o 3-2-1, largando junto mesmo se o aviso
+         demorar um pouco em algum aparelho. */
+      online.db.ref("rooms/" + online.roomId).update({ status: "racing",
+        startedAt: onlineNow(), startAt: onlineStartAt(5500),
+        restartId: "", restartBy: "", restartName: "" });
     });
     document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
     var mb = document.getElementById("onlineMicBtn");
@@ -8366,6 +8445,7 @@
     if (online.eventsRef) online.eventsRef.off();
     online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
     online.epoch = ""; online.restartPending = false;
+    online.holdUntil = 0; online.goAt = 0; online.roomTrackId = ""; online.trackPendingId = "";
     syncOnlineExitBtns();
     if (screen === "race") showSelect("home"); else panelOnline();
   }
@@ -8430,7 +8510,10 @@
   function onlineBeginSyncedRace(room) {
     online.racing = true; online.startedAt = Date.now(); online.sendT = 0;
     online.epoch = room.restartId || "";
+    online.trackPendingId = "";
+    if (room.trackId) online.roomTrackId = room.trackId;
     closePanel();
+    if (typeof storyOpen !== "undefined" && storyOpen) closeStory();
     paused = false;
     document.getElementById("pause").classList.remove("show");
     document.getElementById("finish").classList.remove("show");
@@ -8444,7 +8527,45 @@
     if (profile) profile.twoP = wasTwoP;
     onlineAssignRemotes();
     syncOnlineExitBtns();
+    /* segura na grade ate a hora marcada: quem recebeu o aviso antes espera
+       no PREPARANDO; quem recebeu depois entra direto no 3-2-1 restante.
+       Assim ninguem larga antes do amigo aparecer na corrida. */
+    online.holdUntil = 0; online.goAt = 0;
+    if (room.startAt) {
+      var waitMs = room.startAt - onlineNow();
+      if (waitMs > 0) online.goAt = Date.now() + waitMs;
+      if (waitMs > 3000) {
+        countdown = 3.0; countStage = 3;
+        online.holdUntil = Date.now() + (waitMs - 3000);
+        itemMsg = "⏳ PREPARANDO A LARGADA… TODO MUNDO JUNTO!";
+        itemMsgColor = "#7fe3f7"; itemMsgT = Math.min(6, waitMs / 1000);
+      } else if (waitMs > 0) {
+        countdown = waitMs / 1000;
+        countStage = Math.min(3, Math.ceil(countdown));
+      } else {
+        countdown = 0; countStage = 0; goT = 0.9;
+      }
+    }
     onlineBindEvents();
+  }
+  /* desistiu de trocar pista/corredor no meio da corrida online: volta
+     p/ pista da sala e p/ tela de pausa, sem reiniciar p/ ninguem */
+  function onlineReturnToRace() {
+    var ti = TRACKS.indexOf(trackById(online.roomTrackId));
+    if (ti >= 0 && currentTrack.id !== online.roomTrackId) {
+      selectedTrackIdx = ti; buildTrack(TRACKS[ti]); loadRecords();
+    }
+    online.trackPendingId = "";
+    screen = "race"; cup = null;
+    document.getElementById("select").classList.remove("show");
+    document.getElementById("finish").classList.remove("show");
+    resetRace(); countdown = 0; countStage = 0;
+    onlineAssignRemotes();
+    paused = true;
+    document.getElementById("pause").classList.add("show");
+    document.getElementById("pauseBtn").textContent = "▶ Continuar";
+    overlayFocusIdx = 0; syncOverlayFocus();
+    initAudio(); beep(600, 0.08, 0, "square", 0.06);
   }
   function onlineStartRace(room) {
     online.restartPending = false;
@@ -8462,7 +8583,7 @@
     var restartId = online.playerId + "-" + Date.now().toString(36) +
                     Math.random().toString(36).slice(2, 8);
     online.db.ref("rooms/" + online.roomId).update({
-      status: "racing", restartId: restartId,
+      status: "racing", restartId: restartId, startAt: onlineStartAt(4500),
       restartBy: online.playerId, restartName: onlineName(), restartAt: Date.now()
     }).catch(function () {
       online.restartPending = false;
@@ -8473,7 +8594,8 @@
   }
   function onlineApplyRestart(room) {
     online.restartPending = false;
-    var trackChanged = room.trackId && room.trackId !== currentTrack.id;
+    var trackChanged = room.trackId && (room.trackId !== currentTrack.id ||
+      (room.restartId || "").indexOf("-pista-") >= 0);
     onlineBeginSyncedRace(room);
     if (trackChanged) {
       var who2 = room.trackByName || room.restartName || "Alguém";
@@ -8508,7 +8630,8 @@
       status: "racing", trackId: track.id, trackName: track.name,
       trackBy: online.playerId, trackByName: onlineName(),
       restartId: restartId, restartBy: online.playerId,
-      restartName: onlineName(), restartAt: Date.now()
+      restartName: onlineName(), restartAt: Date.now(),
+      startAt: onlineStartAt(5500)
     }).catch(function () {
       online.restartPending = false;
       itemMsg = "⚠ NÃO CONSEGUI TROCAR A PISTA ONLINE. CONFERE A INTERNET!";
@@ -8526,12 +8649,17 @@
     if (!online.racing || !online.db || !online.roomId || screen !== "race") return;
     online.sendT -= dt;
     if (online.sendT <= 0 && player) {
-      online.sendT = 0.05;   // ~20 Hz
+      /* celular: 10 envios/s (interpolacao cobre o resto); PC: 20/s.
+         Na grade/pausa/fim, so um sinal de vida de vez em quando. */
+      var idleSend = paused || countdown > 0 || finished;
+      online.sendT = idleSend ? 0.5 : (PERF_MOBILE ? 0.1 : 0.05);
+      var r1 = function (v) { return Math.round(v * 10) / 10; };
       online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId + "/state").set({
-        x: player.x, y: player.y, ang: player.ang, speed: player.speed,
-        progress: player.progress, lap: player.lap, lat: player.lat,
-        drifting: !!player.drifting, boostT: player.boostT || 0,
-        starT: player.starT || 0, stunT: player.stunT || 0, epoch: online.epoch, at: Date.now()
+        x: r1(player.x), y: r1(player.y), ang: Math.round(player.ang * 1000) / 1000,
+        speed: r1(player.speed), progress: r1(player.progress), lap: player.lap,
+        lat: r1(player.lat), drifting: !!player.drifting,
+        boostT: r1(player.boostT || 0), starT: r1(player.starT || 0),
+        stunT: r1(player.stunT || 0), epoch: online.epoch, at: Date.now()
       });
     }
     /* projéteis que eu lancei vão para todo mundo ver */
@@ -8583,6 +8711,12 @@
   function voiceSyncPeers() {
     if (!voice.roomKey || !online.roomId) return;
     var ids = Object.keys(online.players || {}).filter(function (id) { return id !== online.playerId; });
+    /* A sala avisa a cada posicao enviada (dezenas de vezes/s correndo).
+       So mexe nos pares de voz quando a LISTA de jogadores muda; antes,
+       cada aviso relia a sinalizacao no Firebase e travava o celular. */
+    var sig = voice.roomKey + "|" + ids.slice().sort().join(",");
+    if (sig === voice.peersSig) return;
+    voice.peersSig = sig;
     ids.forEach(function (id) { voicePeer(id); });
     if (voice.sigRef) voice.sigRef.once("value").then(function (snap) {
       var all = snap.val() || {};
@@ -8800,6 +8934,7 @@
     } catch (e) {}
   }
   function voiceStopAll(keepRoom) {
+    voice.peersSig = "";
     if (voice.on || voice.stream) voiceMicOff();
     Object.keys(voice.peers).forEach(voiceDropPeer);
     if (voice.sigRef) { voice.sigRef.off(); voice.sigRef = null; }
