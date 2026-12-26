@@ -12870,5 +12870,1819 @@ window.__cap3Etapa2Test={
   rotulo();
 })();
 </script>
+<!-- GUARDIAO_ONLINE_CAP_V1:BEGIN -->
+<script>window.__GUARDIAO_ONLINE_CFG__={"cap": 3, "ns": "guardiao-cap3", "title": "Capítulo 3: Sertão"};</script>
+<script>
+/* =====================================================================
+   O GUARDIÃO — MULTIPLAYER ONLINE COOPERATIVO (capítulos de plataforma)
+   Mesmo desenho aprovado na Corrida Maluca HD: lobby público, sala
+   pública/privada com código de 4 letras, até 4 jogadores, sala de
+   espera, anfitrião inicia, nome editável, microfone WebRTC (ouve
+   mesmo sem ligar), sair do online, limpeza onDisconnect, início/
+   reinício/troca de fase sincronizados pelo relógio do servidor
+   (serverNow) com teto de segurança de 4s.
+
+   Autoridade (documentada):
+   - Cada jogador simula o PRÓPRIO herói (movimento, dano, respawn) e
+     publica o estado 11x/s; os outros desenham com interpolação.
+   - O ANFITRIÃO é a autoridade do MUNDO: publica 5x/s o retrato de
+     inimigos (perto de algum jogador), chefão, coletáveis pegos,
+     blocos quebrados e checkpoint. Convidado aplica esse retrato.
+   - Convidado que acerta inimigo/chefão, pega coletável, quebra
+     bloco ou chega no checkpoint manda um EVENTO; o anfitrião aplica
+     no mundo dele e o retrato confirma para todo mundo. Assim os
+     dois lutam no mesmo mundo, sem cada tela virar um jogo separado.
+   - Chefão ganha +3 de vida por jogador extra (igual ao 2 jogadores
+     local). Quem morre com parceiro vivo volta do lado dele; se
+     todos caírem, a fase reinicia para todo mundo junto.
+   - Tudo sob rooms/{namespace-do-capítulo}/... (regras do Firebase
+     liberam só "rooms"); salas de capítulos diferentes não se misturam.
+   ===================================================================== */
+(function () {
+  'use strict';
+  if (window.__guardiaoOnlineCap) return;
+  var CFG = window.__GUARDIAO_ONLINE_CFG__ || { cap: 1, ns: 'guardiao-cap1', title: 'Capítulo 1' };
+  var CAP = CFG.cap;
+  var FIREBASE_CONFIG = { apiKey: "AIzaSyD8YdCM0o4JUEAnCd8oixFxc0jpaGeeaXQ", authDomain: "guardiao-corrida-maluca.firebaseapp.com", databaseURL: "https://guardiao-corrida-maluca-default-rtdb.firebaseio.com", projectId: "guardiao-corrida-maluca", storageBucket: "guardiao-corrida-maluca.firebasestorage.app", messagingSenderId: "80733406707", appId: "1:80733406707:web:5f5ea9fe01d697e32b7e86" };
+  var COLORS = ['#2563eb', '#16a34a', '#ea580c', '#9333ea'];
+  var COLOR_NAMES = ['azul', 'verde', 'laranja', 'roxo'];
+
+  /* ---------------- estado online ---------------- */
+  var O = {
+    db: null, loading: false, roomId: null, playerId: null, isHost: false,
+    playing: false, players: {}, meta: null, epoch: '', appliedSeq: '',
+    serverOffset: 0, sendT: 0, worldT: 0, pollT: 0, remotes: {},
+    metaRef: null, playersRef: null, worldRef: null, eventsRef: null, lobbyRef: null,
+    pendingSeq: '', scheduledSeq: '', pendingTimer: 0, countTimer: 0, deadSince: 0, allDeadSent: '',
+    winSentSeq: '', bossToastSeq: '', scaledBossFor: 0, lateJoin: false,
+    prev: null, fx: [], waitSig: '', panelMode: '', lastMode: '', storyWas: false, lastGesture: 0, lastBroadcast: 0, lastEvent: '', lastSent: '', lastApply: 0,
+    bossIntroWas: false, suitWas: false, hpWas: null, atkWas: {}, startedAt: 0
+  };
+  function serverNow() { return Date.now() + (O.serverOffset || 0); }
+  function uid(p) { return (p || 'p') + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function roomPath(id) { return 'rooms/' + CFG.ns + '/' + id; }
+
+  /* ---------------- adapters por capítulo ----------------
+     Os 5 capítulos têm motores primos, não idênticos: Cap.1 usa
+     state/levelIdx/camX+camY, Cap.2 usa mode/currentLevel(1..12)/
+     cameraX e level.*, Cap.3-5 usam mode/levelIdx/camX e GS. */
+  function hero() { return (typeof player !== 'undefined' && player) ? player : null; }
+  function modeVal() {
+    if (CAP === 1) return (typeof state !== 'undefined') ? state : '';
+    return (typeof mode !== 'undefined') ? mode : '';
+  }
+  function levelVal() {
+    if (CAP === 2) return (typeof currentLevel !== 'undefined' ? currentLevel : 1) - 1;
+    return (typeof levelIdx !== 'undefined') ? levelIdx : 0;
+  }
+  function levelNames() {
+    var names = [], i;
+    if (CAP === 2 && typeof LEVEL_STORIES !== 'undefined') {
+      for (i = 0; i < 12; i++) names.push((LEVEL_STORIES[i] && LEVEL_STORIES[i].title) || ('Fase ' + (i + 1)));
+    } else if (typeof LEVELS !== 'undefined') {
+      for (i = 0; i < 12; i++) names.push((LEVELS[i] && LEVELS[i].name) || ('Fase ' + (i + 1)));
+    } else for (i = 0; i < 12; i++) names.push('Fase ' + (i + 1));
+    return names;
+  }
+  function heroHp() {
+    var p = hero(); if (!p) return 3;
+    if (CAP === 2) return (typeof hearts !== 'undefined') ? hearts : 3;
+    if (typeof p.hp === 'number') return p.hp;
+    if (typeof p.hearts === 'number') return p.hearts;
+    return 3;
+  }
+  function heroMaxHp() {
+    var p = hero();
+    if (CAP === 1 && typeof maxHearts === 'function') return maxHearts();
+    if (CAP === 2 && typeof fullHearts === 'function') return fullHearts();
+    if (p && typeof p.maxHearts === 'number') return p.maxHearts;
+    if (p && typeof p.maxHp === 'number') return p.maxHp;
+    return 3;
+  }
+  function suitOn() {
+    if (CAP === 1 || CAP === 2) return (typeof specialSuit !== 'undefined') && !!specialSuit;
+    return (typeof specialOutfit !== 'undefined') && !!specialOutfit;
+  }
+  function bossObj() { return (typeof boss !== 'undefined' && boss) ? boss : null; }
+  function bossStartedVal() {
+    if (CAP === 1) return (typeof bossActive !== 'undefined') && !!bossActive;
+    if (CAP === 2) { var b = bossObj(); return !!(b && (b.active || modeVal() === 'boss')); }
+    return (typeof bossStarted !== 'undefined') && !!bossStarted;
+  }
+  function checkpointVal() { return (typeof checkpointOn !== 'undefined') && !!checkpointOn; }
+  function enemyGroups() {
+    var out = [];
+    if (CAP === 2) {
+      if (typeof level !== 'undefined' && level) {
+        ['enemies', 'piranhas', 'toucans', 'lakeEnemies', 'birds', 'worms', 'ants'].forEach(function (k) {
+          if (Array.isArray(level[k])) out.push([k, level[k]]);
+        });
+      }
+    } else if (typeof enemies !== 'undefined' && Array.isArray(enemies)) out.push(['enemies', enemies]);
+    return out;
+  }
+  function collectGroups() {
+    var out = [];
+    if (CAP === 1) { if (typeof pickups !== 'undefined') out.push(['pickups', pickups]); }
+    else if (CAP === 2) { if (typeof level !== 'undefined' && level && Array.isArray(level.items)) out.push(['items', level.items]); }
+    else {
+      if (typeof coins !== 'undefined') out.push(['coins', coins]);
+      if (typeof stars !== 'undefined') out.push(['stars', stars]);
+      if (typeof pickups !== 'undefined') out.push(['pickups', pickups]);
+    }
+    return out;
+  }
+  function blockArr() {
+    if (CAP === 2) return (typeof level !== 'undefined' && level && Array.isArray(level.blocks)) ? level.blocks : [];
+    return (typeof blocks !== 'undefined' && Array.isArray(blocks)) ? blocks : [];
+  }
+  function enemyDead(e) {
+    return !e || e.dead === true || e.alive === false || e.captured === true || e.state === 'gone';
+  }
+  function killEnemyLocal(e) {
+    if (!e) return;
+    e.hp = 0;
+    if ('dead' in e) e.dead = true;
+    if ('alive' in e) e.alive = false;
+  }
+  function countEnemyDefeat(e) {
+    try {
+      if (CAP === 1 && typeof enemyDefeated === 'function') enemyDefeated(e);
+      else if (CAP >= 3 && typeof defeatEnemy === 'function') defeatEnemy(e);
+    } catch (err) {}
+  }
+  function inStory() {
+    if (CAP === 1) return (typeof storyOpen !== 'undefined') && !!storyOpen;
+    return modeVal() === 'story';
+  }
+  function inBossIntro() {
+    if (CAP === 1) return (typeof bossIntroOpen !== 'undefined') && !!bossIntroOpen;
+    return modeVal() === 'bossIntro' || modeVal() === 'bossintro';
+  }
+  function dismissStoryLocal() {
+    try {
+      if (CAP === 1 && typeof window.dismissStory === 'function') { window.dismissStory(); return; }
+      if (CAP === 2 && typeof window.dismissStoryCard === 'function') { window.dismissStoryCard(); return; }
+      if (CAP === 3 && typeof window.dismissStory === 'function') { window.dismissStory(); return; }
+      if (CAP === 4 && typeof window.beginPlay === 'function') { window.beginPlay(); return; }
+      if (CAP === 5 && typeof window.playFromStory === 'function') { window.playFromStory(); return; }
+    } catch (e) {}
+    clickVisible(['storyPlay', 'storyPlayBtn']);
+  }
+  function dismissBossIntroLocal() {
+    try {
+      if ((CAP === 1 || CAP === 2 || CAP === 3) && typeof window.dismissBossIntro === 'function') { window.dismissBossIntro(); return; }
+      if (CAP === 4 && typeof window.beginBossFight === 'function') { window.beginBossFight(); return; }
+      if (CAP === 5 && typeof window.startBossFight === 'function') { window.startBossFight(); return; }
+    } catch (e) {}
+    clickVisible(['bossFight', 'bossFightBtn']);
+  }
+  function clickVisible(ids) {
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.getClientRects().length) { el.click(); return true; }
+    }
+    return false;
+  }
+  function menuVisible() {
+    var ids = CAP === 2 ? ['startScreen'] : ['menu'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (!el) continue;
+      if (el.hidden) continue;
+      if (el.classList.contains('hidden')) continue;
+      var st = window.getComputedStyle(el);
+      if (st.display !== 'none' && st.visibility !== 'hidden') return true;
+    }
+    return false;
+  }
+  function gameToast(msg) {
+    showSmallToast(msg);
+    try { if (typeof toast === 'function') toast(msg, 2600); } catch (e) {}
+  }
+
+  /* ---------------- UI (botão no menu, painel, mic/sair) ---------------- */
+  var css = document.createElement('style');
+  css.textContent =
+    '#goOnlineBtn{position:fixed;left:10px;bottom:10px;z-index:9000;border:0;border-radius:999px;' +
+    'padding:12px 20px;font:800 17px "Baloo 2",system-ui,sans-serif;color:#fff;cursor:pointer;' +
+    'background:linear-gradient(100deg,#059669,#0891b2 80%);box-shadow:0 4px 14px rgba(0,0,0,.35)}' +
+    '#goOnlineBtn:focus-visible,.goBtn:focus-visible{outline:3px solid #facc15;outline-offset:2px}' +
+    '#goPanel{position:fixed;inset:0;z-index:9100;display:none;align-items:center;justify-content:center;' +
+    'background:rgba(2,20,35,.62);padding:10px;box-sizing:border-box}' +
+    '#goPanel.show{display:flex}' +
+    '#goCard{background:linear-gradient(180deg,#0b3b5c,#082f49);color:#fff;border:3px solid #38bdf8;' +
+    'border-radius:20px;max-width:580px;width:100%;max-height:92vh;overflow:auto;padding:16px 18px;' +
+    'font:700 15px "Nunito",system-ui,sans-serif;box-sizing:border-box}' +
+    '#goCard h2{margin:0 0 4px;font:800 24px "Baloo 2",system-ui,sans-serif}' +
+    '#goCard h3{margin:14px 0 6px;font:800 17px "Baloo 2",system-ui,sans-serif;color:#7dd3fc}' +
+    '#goCard p{margin:6px 0;line-height:1.35}' +
+    '.goRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:7px 0}' +
+    '.goBtn{border:0;border-radius:12px;padding:10px 14px;font:800 15px "Baloo 2",system-ui,sans-serif;' +
+    'background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#422006;cursor:pointer}' +
+    '.goBtn.alt{background:#155e75;color:#e0f2fe}.goBtn.go{background:linear-gradient(100deg,#059669,#0891b2);color:#fff}' +
+    '.goBtn:disabled{opacity:.5;cursor:default}' +
+    '#goCard input,#goCard select{padding:9px;border-radius:10px;border:0;font:inherit;font-weight:800;min-width:0}' +
+    '#goLobby .goRow{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;justify-content:space-between}' +
+    '.goPlayer{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;margin:6px 0}' +
+    '#goMicBtn,#goExitBtn{position:fixed;top:64px;z-index:9000;width:42px;height:42px;border-radius:50%;' +
+    'border:2px solid rgba(255,255,255,.85);background:rgba(8,47,73,.82);color:#fff;font-size:19px;' +
+    'cursor:pointer;display:none;align-items:center;justify-content:center;padding:0}' +
+    '#goMicBtn{right:8px}#goExitBtn{right:56px}' +
+    '#goMicBtn.on{background:#059669}#goMicBtn.speaking{box-shadow:0 0 0 4px rgba(74,222,128,.75)}' +
+    '#goCount{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9050;display:none;' +
+    'background:rgba(8,47,73,.9);color:#fff;border:2px solid #38bdf8;border-radius:999px;' +
+    'padding:7px 16px;font:800 16px "Baloo 2",system-ui,sans-serif;pointer-events:none;white-space:nowrap}' +
+    '#goToast{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9050;display:none;' +
+    'background:rgba(8,47,73,.92);color:#fff;border-radius:999px;padding:7px 16px;max-width:92vw;' +
+    'font:800 14px "Nunito",system-ui,sans-serif;pointer-events:none;text-align:center}';
+  document.head.appendChild(css);
+
+  var onlineBtn = document.createElement('button');
+  onlineBtn.id = 'goOnlineBtn'; onlineBtn.type = 'button';
+  onlineBtn.setAttribute('data-no-i18n', '1');
+  onlineBtn.textContent = '🌐 Online';
+  onlineBtn.title = 'Jogar online com a turma (tecla O ou Y no controle)';
+  document.body.appendChild(onlineBtn);
+
+  var panel = document.createElement('div');
+  panel.id = 'goPanel'; panel.setAttribute('data-no-i18n', '1');
+  panel.innerHTML = '<div id="goCard" role="dialog" aria-label="Multiplayer Online"></div>';
+  document.body.appendChild(panel);
+  var card = panel.firstChild;
+
+  var micBtn = document.createElement('button');
+  micBtn.id = 'goMicBtn'; micBtn.type = 'button'; micBtn.textContent = '🔇';
+  micBtn.setAttribute('data-no-i18n', '1');
+  document.body.appendChild(micBtn);
+  var exitBtn = document.createElement('button');
+  exitBtn.id = 'goExitBtn'; exitBtn.type = 'button'; exitBtn.textContent = '🚪';
+  exitBtn.title = 'Sair do Online'; exitBtn.setAttribute('aria-label', 'Sair do Online');
+  exitBtn.setAttribute('data-no-i18n', '1');
+  document.body.appendChild(exitBtn);
+  var countEl = document.createElement('div');
+  countEl.id = 'goCount'; countEl.setAttribute('data-no-i18n', '1');
+  document.body.appendChild(countEl);
+  var toastEl = document.createElement('div');
+  toastEl.id = 'goToast'; toastEl.setAttribute('data-no-i18n', '1');
+  document.body.appendChild(toastEl);
+  var toastTimer = 0;
+  function showSmallToast(msg) {
+    toastEl.textContent = msg; toastEl.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.style.display = 'none'; }, 2800);
+  }
+  function syncChrome() {
+    var inRoom = !!O.roomId;
+    onlineBtn.style.display = (!inRoom && menuVisible() && !panel.classList.contains('show')) ? 'block' : 'none';
+    var showGame = inRoom && O.playing;
+    micBtn.style.display = showGame ? 'flex' : 'none';
+    exitBtn.style.display = showGame ? 'flex' : 'none';
+    micBtn.textContent = voice.on ? '🎙️' : '🔇';
+    micBtn.classList.toggle('on', !!voice.on);
+    micBtn.title = voiceLabel(); micBtn.setAttribute('aria-label', voiceLabel());
+  }
+
+  function onlineName() {
+    var v = '';
+    try { v = localStorage.getItem('guardiaoOnlineName') || ''; } catch (e) {}
+    return (v && v.trim()) ? v.trim().slice(0, 12) : 'Guardião';
+  }
+  function saveOnlineName(v) {
+    v = String(v || '').trim().slice(0, 12);
+    if (!v) return;
+    try { localStorage.setItem('guardiaoOnlineName', v); } catch (e) {}
+    if (O.db && O.roomId && O.playerId) {
+      var upd = { name: v };
+      O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId).update(upd).catch(function () {});
+      if (O.isHost) O.db.ref(roomPath(O.roomId) + '/meta').update({ hostName: v }).catch(function () {});
+    }
+  }
+  function phaseSelectHtml(sel) {
+    var names = levelNames(), html = '<select id="goPhase" aria-label="Escolher fase">';
+    for (var i = 0; i < 12; i++)
+      html += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>Fase ' + (i + 1) + ' — ' + esc(names[i]) + '</option>';
+    return html + '</select>';
+  }
+  function panelHead(inner) {
+    return '<h2>🌐 Online — ' + esc(CFG.title) + '</h2>' +
+      '<div class="goRow"><span>👤 Nome:</span>' +
+      '<input id="goName" maxlength="12" value="' + esc(onlineName()) + '" style="flex:1;min-width:90px" />' +
+      '<button type="button" class="goBtn alt" id="goSaveName">Salvar</button></div>' + inner;
+  }
+  function bindPanelCommon() {
+    var b = document.getElementById('goSaveName');
+    if (b) b.addEventListener('click', function () {
+      saveOnlineName(document.getElementById('goName').value);
+      renderPanel(true);
+    });
+    var ph = document.getElementById('goPhase');
+    if (ph) ph.addEventListener('change', function () {
+      var lvl = parseInt(ph.value, 10) || 0;
+      if (O.roomId && O.db) {
+        if (O.playing) broadcastStart(lvl, 'troca');
+        else O.db.ref(roomPath(O.roomId) + '/meta').update(
+          { level: lvl, levelName: levelNames()[lvl] }).catch(function () {});
+      }
+    });
+  }
+  function focusPanel() {
+    var els = card.querySelectorAll('button,input,select');
+    for (var i = 0; i < els.length; i++) if (!els[i].disabled) { try { els[i].focus({ preventScroll: true }); } catch (e) { els[i].focus(); } return; }
+  }
+  function openPanel() {
+    panel.classList.add('show');
+    renderPanel(true);
+    syncChrome();
+    setTimeout(focusPanel, 30);
+  }
+  function closePanel() {
+    panel.classList.remove('show');
+    if (O.lobbyRef) { O.lobbyRef.off(); O.lobbyRef = null; }
+    syncChrome();
+  }
+  panel.addEventListener('pointerdown', function (e) { if (e.target === panel) closePanel(); });
+  onlineBtn.addEventListener('click', function () { ensureOnline(function () { openPanel(); }); });
+  exitBtn.addEventListener('click', function () { leaveOnline(true); });
+  micBtn.addEventListener('click', function () { voiceToggle(); micBtn.blur(); });
+
+  function renderPanel(force) {
+    if (!panel.classList.contains('show')) return;
+    if (O.roomId) renderWaiting(force); else renderLobby(force);
+  }
+  function renderLobby(force) {
+    if (!force && O.panelMode === 'lobby') return;
+    O.panelMode = 'lobby'; O.waitSig = '';
+    var sel = levelVal();
+    card.innerHTML = panelHead(
+      '<p>🎙️ Dentro da sala dá para <b>ligar o microfone</b> e falar com a turma na espera e na fase!</p>' +
+      '<h3>🗺 Fase da sala</h3><div class="goRow">' + phaseSelectHtml(sel) + '</div>' +
+      '<h3>🏁 Salas públicas abertas</h3><div id="goLobby"><p>Procurando salas…</p></div>' +
+      '<h3>➕ Criar sala</h3><div class="goRow">' +
+      '<button type="button" class="goBtn go" id="goCreatePublic">🌍 Sala Pública</button>' +
+      '<button type="button" class="goBtn alt" id="goCreatePrivate">🔒 Sala Privada (código)</button></div>' +
+      '<h3>🔑 Entrar com código</h3><div class="goRow">' +
+      '<input id="goCode" maxlength="4" placeholder="ABCD" style="width:90px;text-transform:uppercase;text-align:center" />' +
+      '<button type="button" class="goBtn" id="goJoinCode">Entrar</button></div>' +
+      '<p id="goMsg"></p>' +
+      '<div class="goRow"><button type="button" class="goBtn alt" id="goClose">Fechar</button></div>');
+    bindPanelCommon();
+    document.getElementById('goClose').addEventListener('click', closePanel);
+    document.getElementById('goCreatePublic').addEventListener('click', function () { createRoom(true); });
+    document.getElementById('goCreatePrivate').addEventListener('click', function () { createRoom(false); });
+    document.getElementById('goJoinCode').addEventListener('click', function () {
+      var code = document.getElementById('goCode').value.trim().toUpperCase();
+      if (code.length === 4) joinRoom(code);
+      else setMsg('O código tem 4 letras 😉');
+    });
+    watchLobby();
+  }
+  function setMsg(m) { var el = document.getElementById('goMsg'); if (el) el.textContent = m; }
+  function watchLobby() {
+    if (!O.db) return;
+    if (O.lobbyRef) O.lobbyRef.off();
+    O.lobbyRef = O.db.ref('rooms/' + CFG.ns).orderByChild('meta/public').equalTo(true).limitToLast(20);
+    O.lobbyRef.on('value', function (snap) {
+      var box = document.getElementById('goLobby'); if (!box) return;
+      var rooms = snap.val() || {}, html = '';
+      Object.keys(rooms).forEach(function (id) {
+        var r = rooms[id]; if (!r || !r.meta) return;
+        var n = r.players ? Object.keys(r.players).length : 0;
+        if (n >= 4) return;
+        html += '<div class="goRow"><span>👑 ' + esc(r.meta.hostName || '?') + ' · 🗺 Fase ' +
+          ((r.meta.level || 0) + 1) + ' ' + esc(r.meta.levelName || '') + ' · 👥 ' + n + '/4' +
+          (r.meta.status === 'playing' ? ' · ▶ jogando (dá pra entrar!)' : '') + '</span>' +
+          '<button type="button" class="goBtn" data-join="' + esc(id) + '">Entrar</button></div>';
+      });
+      var lobbyHtml = html || '<p>Nenhuma sala pública aberta. Cria uma! 🏁</p>';
+      if (box.__lastHtml === lobbyHtml) return;
+      box.__lastHtml = lobbyHtml;
+      box.innerHTML = lobbyHtml;
+      box.querySelectorAll('[data-join]').forEach(function (b) {
+        b.addEventListener('click', function () { joinRoom(b.getAttribute('data-join')); });
+      });
+    });
+  }
+  function playerList() {
+    return Object.keys(O.players || {}).map(function (id) {
+      var p = O.players[id] || {}; p.__id = id; return p;
+    }).sort(function (a, b) { return (a.joinedAt || 0) - (b.joinedAt || 0); });
+  }
+  function slotOf(id) {
+    var list = playerList();
+    for (var i = 0; i < list.length; i++) if (list[i].__id === id) return i;
+    return 0;
+  }
+  function renderWaiting(force) {
+    var meta = O.meta || {};
+    var list = playerList();
+    var sig = [meta.status, meta.level, O.isHost, voice.on, voice.status,
+      list.map(function (p) { return p.__id + ':' + p.name + ':' + (p.mic ? 1 : 0); }).join(',')].join('|');
+    if (!force && O.panelMode === 'waiting' && O.waitSig === sig) return;
+    if (document.activeElement && document.activeElement.id === 'goName' && !force) return;
+    O.panelMode = 'waiting'; O.waitSig = sig;
+    var lvl = (typeof meta.level === 'number') ? meta.level : levelVal();
+    var html = '<p>🗺 Fase: <b>' + (lvl + 1) + ' — ' + esc(meta.levelName || levelNames()[lvl]) + '</b> · 👥 ' +
+      list.length + '/4 jogadores cooperando</p>' +
+      list.map(function (p, i) {
+        return '<div class="goPlayer"><span style="color:' + COLORS[i % 4] + '">●</span> ' +
+          (p.host ? '👑 ' : '🎮 ') + esc(p.name || '?') +
+          (p.__id === O.playerId ? ' (você)' : '') +
+          ' · ' + (p.mic ? '🎙️ microfone ligado' : '🔇 sem microfone') + '</div>';
+      }).join('');
+    if (meta.code && !meta.public)
+      html += '<div class="goRow"><span>🔑 Código da sala: <b style="font-size:22px;letter-spacing:3px">' +
+        esc(meta.code) + '</b></span><button type="button" class="goBtn alt" id="goCopy">📋 Copiar</button></div>';
+    html += '<h3>🗺 Trocar a fase (leva todo mundo)</h3><div class="goRow">' + phaseSelectHtml(lvl) + '</div>';
+    html += '<div class="goRow"><button type="button" class="goBtn alt" id="goMic">' + esc(voiceLabel()) + '</button>' +
+      '<span>' + esc(voice.status || 'Aperta para falar com a turma. O navegador vai pedir permissão.') + '</span></div>';
+    html += '<div class="goRow">' +
+      (O.playing
+        ? '<button type="button" class="goBtn go" id="goBackGame">▶ Voltar para a fase</button>'
+        : O.isHost
+          ? '<button type="button" class="goBtn go" id="goStart">🏁 INICIAR FASE ONLINE!</button>'
+          : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
+      '<button type="button" class="goBtn alt" id="goLeave">🚪 Sair da sala</button></div>';
+    card.innerHTML = panelHead(html);
+    bindPanelCommon();
+    var cp = document.getElementById('goCopy');
+    if (cp) cp.addEventListener('click', function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(meta.code);
+      cp.textContent = '✅ Copiado!';
+    });
+    var st = document.getElementById('goStart');
+    if (st) st.addEventListener('click', function () { broadcastStart(lvl, 'inicio'); });
+    var bg = document.getElementById('goBackGame');
+    if (bg) bg.addEventListener('click', closePanel);
+    document.getElementById('goLeave').addEventListener('click', function () { leaveOnline(false); });
+    document.getElementById('goMic').addEventListener('click', voiceToggle);
+  }
+
+  /* ---------------- Firebase (mesma configuração da Corrida HD) ---------------- */
+  function onlineConfigured() {
+    return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== 'COLE_AQUI';
+  }
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+  function ensureOnline(cb) {
+    if (O.db) { cb(true); return; }
+    if (!onlineConfigured()) { openPanelOffline('😴 O multiplayer online ainda não está ligado neste aparelho. O jogo funciona normalmente offline.'); cb(false); return; }
+    if (O.loading) return;
+    O.loading = true;
+    var ready = function () {
+      O.loading = false;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        O.db = firebase.database();
+        O.db.ref('.info/serverTimeOffset').on('value', function (snap) {
+          var v = snap.val();
+          if (typeof v === 'number' && isFinite(v)) O.serverOffset = v;
+        });
+        cb(true);
+      } catch (e) {
+        O.db = null;
+        openPanelOffline('⚠ Não consegui conectar ao Firebase. Confira a internet e tenta de novo.');
+        cb(false);
+      }
+    };
+    if (typeof firebase !== 'undefined' && firebase.database) { ready(); return; }
+    loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js')
+      .then(function () { return loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js'); })
+      .then(ready)
+      .catch(function () {
+        O.loading = false;
+        openPanelOffline('⚠ Não consegui baixar a conexão online. Confira a internet e tenta de novo. O jogo offline continua normal.');
+        cb(false);
+      });
+  }
+  function openPanelOffline(msg) {
+    panel.classList.add('show');
+    O.panelMode = 'offline';
+    card.innerHTML = panelHead('<p>' + esc(msg) + '</p>' +
+      '<div class="goRow"><button type="button" class="goBtn alt" id="goClose">Fechar</button></div>');
+    bindPanelCommon();
+    document.getElementById('goClose').addEventListener('click', closePanel);
+    syncChrome();
+  }
+
+  function createRoom(isPublic) {
+    ensureOnline(function (ok) {
+      if (!ok) return;
+      var lvl = levelVal();
+      var ph = document.getElementById('goPhase');
+      if (ph) lvl = parseInt(ph.value, 10) || 0;
+      var code = '', letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      for (var i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+      O.playerId = uid('p'); O.isHost = true;
+      var base = isPublic ? O.db.ref('rooms/' + CFG.ns).push() : O.db.ref(roomPath(code));
+      O.roomId = isPublic ? base.key : code;
+      var room = {
+        meta: { public: !!isPublic, code: isPublic ? '' : code, host: O.playerId,
+          hostName: onlineName(), level: lvl, levelName: levelNames()[lvl],
+          status: 'waiting', createdAt: serverNow(), startSeq: '', startAt: 0 },
+        players: {}
+      };
+      room.players[O.playerId] = { name: onlineName(), host: true, mic: false, joinedAt: serverNow() };
+      base.set(room).then(function () { watchRoom(); renderPanel(true); })
+        .catch(function () { O.roomId = null; setMsg('⚠ Não consegui criar a sala. Confere a internet!'); });
+    });
+  }
+  function joinRoom(roomId) {
+    ensureOnline(function (ok) {
+      if (!ok) return;
+      O.db.ref(roomPath(roomId) + '/meta').once('value').then(function (snap) {
+        var meta = snap.val();
+        if (!meta) { setMsg('Sala não encontrada. Confere o código 😉'); return; }
+        O.db.ref(roomPath(roomId) + '/players').once('value').then(function (ps) {
+          var players = ps.val() || {};
+          if (Object.keys(players).length >= 4) { setMsg('Sala cheia (4 jogadores).'); return; }
+          O.playerId = uid('p'); O.isHost = false; O.roomId = roomId;
+          O.lateJoin = meta.status === 'playing';
+          O.db.ref(roomPath(roomId) + '/players/' + O.playerId)
+            .set({ name: onlineName(), host: false, mic: false, joinedAt: serverNow() })
+            .then(function () { watchRoom(); renderPanel(true); })
+            .catch(function () { O.roomId = null; setMsg('⚠ Não consegui entrar. Confere a internet!'); });
+        });
+      }).catch(function () { setMsg('⚠ Não consegui entrar. Confere a internet!'); });
+    });
+  }
+  function saveSession() {
+    try {
+      sessionStorage.setItem('guardiaoOnlineSession-' + CFG.ns, JSON.stringify(
+        { roomId: O.roomId, playerId: O.playerId, isHost: O.isHost, at: Date.now() }));
+    } catch (e) {}
+  }
+  function clearSession() {
+    try { sessionStorage.removeItem('guardiaoOnlineSession-' + CFG.ns); } catch (e) {}
+  }
+  function watchRoom() {
+    saveSession();
+    if (O.lobbyRef) { O.lobbyRef.off(); O.lobbyRef = null; }
+    voiceStart();
+    O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId).onDisconnect().remove();
+    if (O.isHost) O.db.ref(roomPath(O.roomId)).onDisconnect().remove();
+    if (O.metaRef) O.metaRef.off();
+    if (O.playersRef) O.playersRef.off();
+    if (O.worldRef) O.worldRef.off();
+    O.metaRef = O.db.ref(roomPath(O.roomId) + '/meta');
+    O.playersRef = O.db.ref(roomPath(O.roomId) + '/players');
+    O.worldRef = O.db.ref(roomPath(O.roomId) + '/world');
+    O.metaRef.on('value', function (snap) {
+      var meta = snap.val();
+      if (!meta) {
+        if (O.roomId) {
+          var wasPlaying = O.playing;
+          cleanupOnlineState();
+          gameToast(wasPlaying ? '🚪 O anfitrião saiu. Você continua jogando offline.' : '🚪 A sala fechou.');
+          if (panel.classList.contains('show')) renderPanel(true);
+          syncChrome();
+        }
+        return;
+      }
+      O.meta = meta;
+      if (meta.status === 'playing' && meta.startSeq && meta.startSeq !== O.appliedSeq &&
+          meta.startSeq !== O.scheduledSeq) {
+        scheduleStart(meta);
+      }
+      if (panel.classList.contains('show') && !O.playing) renderPanel(false);
+    });
+    O.playersRef.on('value', function (snap) {
+      O.players = snap.val() || {};
+      voiceSyncPeers();
+      if (panel.classList.contains('show') && !O.playing) renderPanel(false);
+      syncChrome();
+    });
+    O.worldRef.on('value', function (snap) {
+      var w = snap.val();
+      if (w && !O.isHost && O.playing) applyWorld(w);
+    });
+    bindEvents();
+    syncChrome();
+  }
+  function cleanupOnlineState() {
+    clearSession();
+    voiceStopAll();
+    if (O.metaRef) O.metaRef.off();
+    if (O.playersRef) O.playersRef.off();
+    if (O.worldRef) O.worldRef.off();
+    if (O.eventsRef) O.eventsRef.off();
+    O.metaRef = O.playersRef = O.worldRef = O.eventsRef = null;
+    O.roomId = null; O.playerId = null; O.isHost = false; O.playing = false;
+    O.players = {}; O.meta = null; O.epoch = ''; O.appliedSeq = ''; O.pendingSeq = ''; O.scheduledSeq = '';
+    O.remotes = {}; O.prev = null; O.fx = []; O.scaledBossFor = 0; O.deadSince = 0;
+    countEl.style.display = 'none';
+  }
+  function leaveOnline(fromGame) {
+    if (O.db && O.roomId) {
+      if (O.isHost) O.db.ref(roomPath(O.roomId)).remove().catch(function () {});
+      else if (O.playerId) O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId).remove().catch(function () {});
+    }
+    cleanupOnlineState();
+    if (fromGame) { closePanel(); showSmallToast('🚪 Você saiu do Online. Bom jogo!'); }
+    else renderPanel(true);
+    syncChrome();
+  }
+
+  /* ---------------- largada sincronizada (serverNow, teto 4s) ---------------- */
+  function broadcastStart(level, kind) {
+    if (!O.db || !O.roomId) return false;
+    if (Date.now() - O.lastBroadcast < 1200) return false;
+    O.lastBroadcast = Date.now();
+    level = Math.max(0, Math.min(11, level | 0));
+    var seq = uid('s');
+    O.pendingSeq = seq;
+    showCount(kind === 'inicio' ? '🌐 Começando juntos…' : '🌐 ' + (kind === 'troca' ? 'Trocando de fase' : 'Reiniciando') + ' para todo mundo…');
+    O.db.ref(roomPath(O.roomId) + '/meta').update({
+      status: 'playing', level: level, levelName: levelNames()[level],
+      startSeq: seq, startAt: serverNow() + 3500, startBy: O.playerId, startKind: kind || 'inicio'
+    }).catch(function () {
+      showSmallToast('⚠ Não consegui avisar a sala. Confere a internet!');
+    });
+    /* teto de segurança: se o aviso não voltar em 4s, começo aqui mesmo
+       para ninguém ficar travado esperando (mesma regra da Corrida HD) */
+    clearTimeout(O.pendingTimer);
+    O.pendingTimer = setTimeout(function () {
+      if (O.pendingSeq === seq && O.appliedSeq !== seq) {
+        applyStart(level, seq, false);
+      }
+    }, 4000);
+    return true;
+  }
+  function scheduleStart(meta) {
+    var seq = meta.startSeq, level = meta.level || 0;
+    O.pendingSeq = seq; O.scheduledSeq = seq; O.lastBroadcast = Date.now();
+    var wait = (meta.startAt || 0) - serverNow();
+    if (wait > 4000) wait = 4000;          /* teto de segurança de 4s */
+    if (wait < 0) wait = 0;
+    var late = O.lateJoin && wait === 0;
+    var tick = function () {
+      var left = Math.max(0, (meta.startAt || 0) - serverNow());
+      if (left > 4000) left = 4000;
+      showCount('🌐 Fase ' + (level + 1) + ' — começando juntos em ' + Math.ceil(left / 1000) + '…');
+    };
+    tick();
+    clearInterval(O.countTimer);
+    O.countTimer = setInterval(tick, 250);
+    setTimeout(function () {
+      clearInterval(O.countTimer);
+      if (O.appliedSeq !== seq) applyStart(level, seq, late);
+    }, wait);
+  }
+  function showCount(msg) { countEl.textContent = msg; countEl.style.display = 'block'; }
+  function hideCount() { countEl.style.display = 'none'; }
+
+  var origStart = null;   /* startLevel (cap 1,3,4,5) ou startPlaying (cap 2) */
+  function adapterStart(level) {
+    O.applying = true;
+    try {
+      if (origStart) origStart(CAP === 2 ? level + 1 : level);
+      else if (CAP === 2 && typeof startPlaying === 'function') startPlaying(level + 1);
+      else if (typeof startLevel === 'function') startLevel(level);
+    } catch (e) { if (window.console) console.warn('online start', e); }
+    O.applying = false;
+  }
+
+  /* Perfil novo: o jogo pede o nome na primeira fase. No online o nome
+     já foi escolhido na sala, então preenche e confirma para a largada
+     sincronizada não ficar travada atrás do cartão de perfil. */
+  function resolveProfilePrompt(level) {
+    /* ids por capítulo: Cap.1 nameOverlay/playerNameInput/nameStartBtn;
+       Cap.2-5 capNNameOverlay/capNNameInput/capNNameStartBtn */
+    var ov = document.getElementById('nameOverlay') ||
+      document.getElementById('cap' + CAP + 'NameOverlay');
+    if (!ov || !ov.classList.contains('show')) return false;
+    var input = document.getElementById('playerNameInput') ||
+      document.getElementById('cap' + CAP + 'NameInput');
+    var btn = document.getElementById('nameStartBtn') ||
+      document.getElementById('cap' + CAP + 'NameStartBtn');
+    if (!input || !btn) return false;
+    if (!input.value.trim()) input.value = onlineName();
+    /* criar o perfil recarrega a página: guarda a sessão da sala e
+       cancela a limpeza onDisconnect para voltar para a mesma sala */
+    saveSession();
+    if (O.db && O.roomId) {
+      try { O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId).onDisconnect().cancel(); } catch (e) {}
+      if (O.isHost) { try { O.db.ref(roomPath(O.roomId)).onDisconnect().cancel(); } catch (e) {} }
+    }
+    btn.click();
+    try { input.blur(); } catch (e) {}
+    if (typeof level === 'number' && level !== 0) adapterStart(level);
+    return true;
+  }
+  function skipIntro() {
+    /* largada online não espera a abertura animada (ex.: volta de reload) */
+    var ids = ['introSkip', 'skipIntro', 'introSkipBtn', 'cap' + CAP + 'IntroSkip'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.getClientRects().length) { el.click(); return; }
+    }
+    var btns = document.querySelectorAll('button');
+    for (var j = 0; j < btns.length; j++) {
+      var tx = (btns[j].textContent || '').replace(/\s+/g, ' ').trim();
+      if (/Pular|Skip/.test(tx) && btns[j].getClientRects().length &&
+          btns[j].closest && btns[j].closest('[id*="intro" i]')) { btns[j].click(); return; }
+    }
+  }
+  function applyStart(level, seq, late) {
+    O.appliedSeq = seq; O.epoch = seq; O.pendingSeq = '';
+    clearTimeout(O.pendingTimer);
+    O.playing = true; O.startedAt = serverNow();
+    O.prev = null; O.fx = []; O.deadSince = 0; O.allDeadSent = '';
+    O.winSentSeq = ''; O.bossToastSeq = ''; O.scaledBossFor = 0;
+    O.storyWas = false; O.bossIntroWas = false; O.suitWas = false; O.hpWas = null;
+    closePanel();
+    adapterStart(level);
+    resolveProfilePrompt(level);
+    setTimeout(function () { resolveProfilePrompt(level); }, 250);
+    hideCount();
+    showSmallToast('🌐 Fase ' + (level + 1) + ' online! Boa cooperação, turma! 🎮');
+    if (late) {
+      /* quem entra atrasado: pula o cartão, nasce do lado do anfitrião
+         e o retrato do mundo do anfitrião sincroniza o resto */
+      setTimeout(function () {
+        if (inStory()) dismissStoryLocal();
+        var host = hostRemote();
+        var p = hero();
+        if (host && p) { p.x = host.x + 60; p.y = host.y; p.vx = 0; p.vy = 0; }
+        O.lateJoin = false;
+      }, 450);
+    }
+    setTimeout(snapshotPrev, 350);
+    syncChrome();
+  }
+  function hostRemote() {
+    var list = playerList();
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (p.host && p.__id !== O.playerId && p.state) return p.state;
+    }
+    return null;
+  }
+
+  /* ---------------- eventos da sala ---------------- */
+  function sendEvent(ev) {
+    if (!O.playing || !O.db || !O.roomId) return;
+    ev.from = O.playerId; ev.name = onlineName(); ev.at = serverNow(); ev.epoch = O.epoch;
+    O.lastSent = ev.kind;
+    var ref = O.db.ref(roomPath(O.roomId) + '/events').push();
+    ref.set(ev).catch(function () {});
+  }
+  function bindEvents() {
+    if (O.eventsRef) O.eventsRef.off();
+    O.eventsRef = O.db.ref(roomPath(O.roomId) + '/events');
+    O.eventsRef.orderByChild('at').startAt(serverNow() - 15000).on('child_added', function (snap) {
+      var ev = snap.val();
+      if (!ev || ev.from === O.playerId) return;
+      if (ev.epoch && O.epoch && ev.epoch !== O.epoch) return;
+      handleEvent(ev);
+    });
+  }
+  function handleEvent(ev) {
+    O.lastEvent = ev.kind;
+    var p = hero();
+    if (ev.kind === 'attack') {
+      O.fx.push({ atk: ev.atk, x: ev.x, y: ev.y, dir: ev.dir || 1, t: 0, life: ev.atk === 'punch' ? 0.28 : 0.85, from: ev.from });
+      var r = O.remotes[ev.from]; if (r) r.atkUntil = Date.now() + 350;
+    } else if (ev.kind === 'hurt') {
+      O.fx.push({ atk: 'hurt', x: ev.x, y: ev.y, dir: 1, t: 0, life: 0.6, from: ev.from });
+    } else if (ev.kind === 'dismiss') {
+      if (ev.what === 'story' && inStory()) dismissStoryLocal();
+      if (ev.what === 'boss' && inBossIntro()) dismissBossIntroLocal();
+    } else if (ev.kind === 'suit') {
+      grantSuitLocal();
+    } else if (ev.kind === 'win') {
+      if (O.winSentSeq !== O.epoch) { O.winSentSeq = O.epoch; forceWinLocal(); }
+    } else if (O.isHost && ev.kind === 'hitEnemy') {
+      var groups = enemyGroups();
+      for (var i = 0; i < groups.length; i++) {
+        if (groups[i][0] !== ev.g) continue;
+        var e = groups[i][1][ev.idx];
+        if (e && !enemyDead(e)) {
+          if (ev.kill) { killEnemyLocal(e); countEnemyDefeat(e); }
+          else if (typeof e.hp === 'number') {
+            e.hp -= (ev.dmg || 1);
+            if (e.hp <= 0) { killEnemyLocal(e); countEnemyDefeat(e); }
+          }
+        }
+      }
+    } else if (O.isHost && ev.kind === 'hitBoss') {
+      var b = bossObj();
+      if (b && typeof b.hp === 'number' && b.hp > 0) {
+        b.hp = Math.max(0, b.hp - (ev.dmg || 1));
+        if (b.hp <= 0) {
+          if ('dead' in b) b.dead = true;
+          if ('defeated' in b) b.defeated = true;
+        }
+        try { if (typeof updateHUD === 'function') updateHUD(); } catch (err) {}
+      }
+    } else if (O.isHost && ev.kind === 'collect') {
+      var cg = collectGroups();
+      for (var j = 0; j < cg.length; j++)
+        if (cg[j][0] === ev.g && cg[j][1][ev.idx]) cg[j][1][ev.idx].taken = true;
+    } else if (O.isHost && ev.kind === 'block') {
+      var bl = blockArr()[ev.idx];
+      if (bl) bl.broken = true;
+    } else if (O.isHost && ev.kind === 'checkpoint') {
+      try { if (typeof checkpointOn !== 'undefined') checkpointOn = true; } catch (err) {}
+    }
+  }
+  function grantSuitLocal() {
+    if (suitOn()) return;
+    try {
+      if (CAP === 2 && typeof grantSpecialSuit === 'function') { grantSpecialSuit(); return; }
+      if (CAP >= 3 && typeof unlockSpecialOutfit === 'function') { unlockSpecialOutfit(); return; }
+      if (CAP === 1 && typeof specialSuit !== 'undefined') {
+        specialSuit = true;
+        var p = hero(); if (p) p.hp = Math.min(heroMaxHp(), (p.hp || 3) + 1);
+      }
+    } catch (e) {}
+  }
+  function forceWinLocal() {
+    var m = modeVal();
+    if (m === 'win' || m === 'celebrate' || m === 'final') return;
+    try {
+      if (CAP >= 3 && typeof winLevel === 'function') { winLevel(); return; }
+      if (CAP === 2 && typeof winBossBattle === 'function') { winBossBattle(); return; }
+      if (CAP === 1) {
+        var b = bossObj();
+        if (b) { b.hp = 0; if ('dead' in b) b.dead = true; }
+        showSmallToast('🏆 A turma venceu a fase juntos!');
+      }
+    } catch (e) {}
+  }
+
+  /* ---------------- publicar meu herói / retrato do mundo ---------------- */
+  function heroState() {
+    var p = hero(); if (!p) return null;
+    var atk = 0;
+    if ((p.punchT || p.punchTimer || 0) > 0) atk = 1;
+    else if ((p.sandalT || p.sandalTimer || 0) > 0) atk = 2;
+    else if ((p.throwT || 0) > 0) atk = 3;
+    return {
+      x: Math.round(p.x), y: Math.round(p.y),
+      vx: Math.round(p.vx || 0), vy: Math.round(p.vy || 0),
+      dir: (p.dir || p.face || 1) < 0 ? -1 : 1,
+      w: Math.round(p.w || 38), h: Math.round(p.h || 64),
+      hp: heroHp(), maxHp: heroMaxHp(), suit: suitOn() ? 1 : 0,
+      run: Math.round(((p.runPhase || p.walkPhase || p.walkT || 0) % 6.28) * 100) / 100,
+      ground: p.onGround ? 1 : 0, atk: atk,
+      level: levelVal(), mode: String(modeVal()), checkpoint: checkpointVal(),
+        voicePeers: Object.keys(voice.peers).length, micOn: !!voice.on, lastEvent: O.lastEvent, lastSent: O.lastSent,
+        takenCount: collectGroups().reduce(function (n, g) { return n + g[1].filter(function (c) { return c && c.taken; }).length; }, 0), epoch: O.epoch, at: Date.now()
+    };
+  }
+  function publishHero() {
+    if (!O.db || !O.roomId || !O.playerId || !O.playing) return;
+    var st = heroState(); if (!st) return;
+    O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId + '/state').set(st).catch(function () {});
+  }
+  function nearAnyPlayer(x, y) {
+    var p = hero();
+    if (p && Math.abs(x - p.x) < 1500) return true;
+    var list = playerList();
+    for (var i = 0; i < list.length; i++) {
+      var st = list[i].state;
+      if (st && list[i].__id !== O.playerId && Math.abs(x - st.x) < 1500) return true;
+    }
+    return false;
+  }
+  function publishWorld() {
+    if (!O.isHost || !O.db || !O.roomId || !O.playing) return;
+    var w = { epoch: O.epoch, level: levelVal(), at: Date.now(),
+      checkpoint: checkpointVal() ? 1 : 0, bossStarted: bossStartedVal() ? 1 : 0,
+      enemies: {}, taken: {}, blocks: [] };
+    enemyGroups().forEach(function (g) {
+      var arr = [];
+      g[1].forEach(function (e, idx) {
+        if (!e) return;
+        if (!enemyDead(e) && !nearAnyPlayer(e.x, e.y)) return;
+        arr.push([idx, Math.round(e.x), Math.round(e.y),
+          (typeof e.hp === 'number' ? e.hp : 1), enemyDead(e) ? 1 : 0,
+          (e.dir || e.face || -1) < 0 ? -1 : 1]);
+      });
+      w.enemies[g[0]] = arr;
+    });
+    collectGroups().forEach(function (g) {
+      var taken = [];
+      g[1].forEach(function (c, idx) { if (c && c.taken) taken.push(idx); });
+      w.taken[g[0]] = taken;
+    });
+    blockArr().forEach(function (b, idx) { if (b && b.broken) w.blocks.push(idx); });
+    var b = bossObj();
+    if (b && bossStartedVal()) {
+      w.boss = { x: Math.round(b.x), y: Math.round(b.y),
+        hp: (typeof b.hp === 'number' ? b.hp : null),
+        maxHp: (typeof b.maxHp === 'number' ? b.maxHp : null),
+        dead: (b.dead || b.defeated) ? 1 : 0, state: String(b.state || '') };
+    }
+    O.db.ref(roomPath(O.roomId) + '/world').set(w).catch(function () {});
+  }
+  function applyWorld(w) {
+    if (!w || w.epoch !== O.epoch || w.level !== levelVal()) return;
+    if (w.checkpoint) { try { if (typeof checkpointOn !== 'undefined') checkpointOn = true; } catch (e) {} }
+    var groups = {};
+    enemyGroups().forEach(function (g) { groups[g[0]] = g[1]; });
+    Object.keys(w.enemies || {}).forEach(function (gk) {
+      var arr = groups[gk]; if (!arr) return;
+      (w.enemies[gk] || []).forEach(function (rec) {
+        var e = arr[rec[0]]; if (!e) return;
+        e.__netX = rec[1]; e.__netY = rec[2];
+        if (Math.abs(e.x - rec[1]) > 260) { e.x = rec[1]; e.y = rec[2]; }
+        if (typeof rec[3] === 'number' && typeof e.hp === 'number' && !enemyDead(e)) e.hp = rec[3];
+        if (rec[4] && !enemyDead(e)) { killEnemyLocal(e); countEnemyDefeat(e); }
+        if ('dir' in e) e.dir = rec[5];
+        if ('face' in e) e.face = rec[5];
+      });
+    });
+    var cg = {};
+    collectGroups().forEach(function (g) { cg[g[0]] = g[1]; });
+    Object.keys(w.taken || {}).forEach(function (gk) {
+      var arr = cg[gk]; if (!arr) return;
+      (w.taken[gk] || []).forEach(function (idx) { if (arr[idx]) arr[idx].taken = true; });
+    });
+    var bl = blockArr();
+    (w.blocks || []).forEach(function (idx) { if (bl[idx]) bl[idx].broken = true; });
+    if (w.bossStarted && !bossStartedVal()) {
+      var p = hero();
+      if (p && p.x > 7600) ensureBossLocal();
+      else if (O.bossToastSeq !== O.epoch) {
+        O.bossToastSeq = O.epoch;
+        showSmallToast('⚔️ O chefão começou! Corre para a arena, herói!');
+      }
+    }
+    if (w.boss) {
+      var b = bossObj();
+      if (b && bossStartedVal()) {
+        b.__netX = w.boss.x; b.__netY = w.boss.y;
+        if (Math.abs(b.x - w.boss.x) > 320) { b.x = w.boss.x; b.y = w.boss.y; }
+        if (typeof w.boss.hp === 'number' && typeof b.hp === 'number') b.hp = w.boss.hp;
+        if (typeof w.boss.maxHp === 'number' && typeof b.maxHp === 'number') b.maxHp = w.boss.maxHp;
+        if (w.boss.dead) {
+          if ('dead' in b) b.dead = true;
+          if ('defeated' in b) b.defeated = true;
+        }
+        try { if (typeof updateHUD === 'function') updateHUD(); } catch (e) {}
+      }
+    }
+    snapshotPrev();
+  }
+  function ensureBossLocal() {
+    try {
+      if (CAP === 1 && typeof spawnBoss === 'function' && !bossStartedVal()) spawnBoss();
+      else if (CAP >= 3 && typeof spawnBoss === 'function' && !bossStartedVal()) spawnBoss(false);
+      /* Cap.2: o chefão nasce pelo gatilho da própria fase ao chegar na arena */
+    } catch (e) {}
+  }
+  function snapshotPrev() {
+    var prev = { enemies: {}, taken: {}, blocks: {}, bossHp: null, checkpoint: checkpointVal() };
+    enemyGroups().forEach(function (g) {
+      prev.enemies[g[0]] = g[1].map(function (e) {
+        return e ? { hp: (typeof e.hp === 'number' ? e.hp : 1), dead: enemyDead(e) } : null;
+      });
+    });
+    collectGroups().forEach(function (g) {
+      prev.taken[g[0]] = g[1].map(function (c) { return !!(c && c.taken); });
+    });
+    blockArr().forEach(function (b, idx) { prev.blocks[idx] = !!(b && b.broken); });
+    var b = bossObj();
+    prev.bossHp = (b && typeof b.hp === 'number') ? b.hp : null;
+    O.prev = prev;
+  }
+
+  /* ---------------- detecção local (ataque, acerto, morte, vitória) ---------------- */
+  function pollLocal() {
+    var p = hero();
+    /* interpolação dos remotos e dos inimigos do anfitrião */
+    var list = playerList();
+    list.forEach(function (pl) {
+      if (pl.__id === O.playerId) return;
+      var st = pl.state;
+      var r = O.remotes[pl.__id] || (O.remotes[pl.__id] = { x: st ? st.x : 0, y: st ? st.y : 0 });
+      r.name = pl.name || 'Jogador'; r.slot = slotOf(pl.__id); r.mic = !!pl.mic;
+      if (st && st.epoch === O.epoch) {
+        if (Math.abs(st.x - r.x) > 420) { r.x = st.x; r.y = st.y; }
+        r.tx = st.x; r.ty = st.y; r.vx = st.vx; r.vy = st.vy; r.dir = st.dir;
+        r.w = st.w; r.h = st.h; r.hp = st.hp; r.maxHp = st.maxHp; r.suit = st.suit;
+        r.run = st.run; r.ground = st.ground; r.atk = st.atk; r.level = st.level; r.mode = st.mode;
+        r.seenAt = Date.now();
+      }
+    });
+    Object.keys(O.remotes).forEach(function (id) {
+      var r = O.remotes[id];
+      if (typeof r.tx === 'number') {
+        var k = 0.35;
+        r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k;
+      }
+      if (!O.players[id]) delete O.remotes[id];
+    });
+    if (!O.isHost && O.playing) {
+      enemyGroups().forEach(function (g) {
+        g[1].forEach(function (e) {
+          if (e && typeof e.__netX === 'number' && !enemyDead(e)) {
+            e.x += (e.__netX - e.x) * 0.3;
+            e.y += (e.__netY - e.y) * 0.3;
+          }
+        });
+      });
+      var b0 = bossObj();
+      if (b0 && typeof b0.__netX === 'number' && bossStartedVal()) {
+        b0.x += (b0.__netX - b0.x) * 0.25;
+        b0.y += (b0.__netY - b0.y) * 0.25;
+      }
+    }
+    if (O.roomId) resolveProfilePrompt(levelVal());
+    if (O.playing) skipIntro();
+    if (O.playing && Date.now() - O.lastApply > 1800 &&
+        ['menu', 'start', 'intro', 'title'].indexOf(modeVal()) >= 0) {
+      /* voltou de reload e caiu no menu/abertura com a sala já jogando:
+         entra na fase da sala de novo */
+      O.lastApply = Date.now();
+      adapterStart(O.level || 0);
+      if (inStory()) dismissStoryLocal();
+    }
+    if (!O.playing || !p) return;
+
+    /* cartão da historinha / apresentação do chefão: quem aperta leva todos */
+    var story = inStory(), bossIntro = inBossIntro();
+    if (O.storyWas && !story) sendEvent({ kind: 'dismiss', what: 'story' });
+    if (O.bossIntroWas && !bossIntro) sendEvent({ kind: 'dismiss', what: 'boss' });
+    O.storyWas = story; O.bossIntroWas = bossIntro;
+
+    /* ataques e dano: borda de subida dos temporizadores */
+    var atkNow = {
+      punch: (p.punchT || p.punchTimer || 0) > 0,
+      sandal: (p.sandalT || p.sandalTimer || 0) > 0,
+      power: (p.throwT || 0) > 0
+    };
+    ['punch', 'sandal', 'power'].forEach(function (k) {
+      if (atkNow[k] && !O.atkWas[k])
+        sendEvent({ kind: 'attack', atk: k, x: Math.round(p.x + (p.w || 38) / 2),
+          y: Math.round(p.y + 26), dir: (p.dir || p.face || 1) < 0 ? -1 : 1 });
+      O.atkWas[k] = atkNow[k];
+    });
+    var hp = heroHp();
+    if (O.hpWas !== null && hp < O.hpWas)
+      sendEvent({ kind: 'hurt', x: Math.round(p.x + 19), y: Math.round(p.y) });
+    O.hpWas = hp;
+
+    /* roupa especial conquistada veste a turma toda (igual ao local) */
+    var suit = suitOn();
+    if (suit && !O.suitWas) sendEvent({ kind: 'suit' });
+    O.suitWas = suit;
+
+    /* chefão com vida de turma: +3 por jogador extra */
+    var b = bossObj();
+    var nPlayers = Math.max(1, playerList().length);
+    if (b && bossStartedVal() && typeof b.hp === 'number' && O.scaledBossFor < nPlayers) {
+      var extra = 3 * (nPlayers - Math.max(1, O.scaledBossFor));
+      if (O.scaledBossFor >= 1 && extra > 0) { b.hp += extra; if (typeof b.maxHp === 'number') b.maxHp += extra; }
+      else if (O.scaledBossFor === 0 && nPlayers > 1 && O.isHost) { b.hp += 3 * (nPlayers - 1); if (typeof b.maxHp === 'number') b.maxHp += 3 * (nPlayers - 1); }
+      O.scaledBossFor = nPlayers;
+    }
+
+    /* convidado: meus acertos/coletas viram evento para o anfitrião */
+    if (!O.isHost && O.prev) {
+      var prev = O.prev;
+      enemyGroups().forEach(function (g) {
+        var pg = prev.enemies[g[0]] || [];
+        g[1].forEach(function (e, idx) {
+          if (!e || !pg[idx]) return;
+          var dead = enemyDead(e);
+          if (dead && !pg[idx].dead) sendEvent({ kind: 'hitEnemy', g: g[0], idx: idx, kill: 1 });
+          else if (!dead && typeof e.hp === 'number' && e.hp < pg[idx].hp)
+            sendEvent({ kind: 'hitEnemy', g: g[0], idx: idx, dmg: pg[idx].hp - e.hp });
+        });
+      });
+      if (b && typeof b.hp === 'number' && prev.bossHp !== null && b.hp < prev.bossHp)
+        sendEvent({ kind: 'hitBoss', dmg: prev.bossHp - b.hp });
+      collectGroups().forEach(function (g) {
+        var pg = prev.taken[g[0]] || [];
+        g[1].forEach(function (c, idx) {
+          if (c && c.taken && !pg[idx]) sendEvent({ kind: 'collect', g: g[0], idx: idx });
+        });
+      });
+      blockArr().forEach(function (bl, idx) {
+        if (bl && bl.broken && !prev.blocks[idx]) sendEvent({ kind: 'block', idx: idx });
+      });
+      if (checkpointVal() && !prev.checkpoint) sendEvent({ kind: 'checkpoint' });
+      snapshotPrev();
+    }
+
+    /* vitória: quem vencer avisa, todo mundo chega na tela de vitória/loja */
+    var m = modeVal();
+    var won = m === 'win' || m === 'celebrate' || m === 'final' ||
+      (CAP === 1 && typeof winTimer !== 'undefined' && winTimer >= 0) ||
+      (b && (b.dead || b.defeated) && bossStartedVal() && m !== 'menu');
+    if (won && O.winSentSeq !== O.epoch) {
+      O.winSentSeq = O.epoch;
+      sendEvent({ kind: 'win' });
+    }
+
+    /* morte e respawn cooperativo */
+    var dead = hp <= 0 || m === 'dead' || m === 'lose';
+    var aliveRemote = null, anyRemote = false, allRemoteDead = true;
+    Object.keys(O.remotes).forEach(function (id) {
+      var r = O.remotes[id]; anyRemote = true;
+      if ((r.hp || 0) > 0 && r.level === levelVal()) { aliveRemote = r; allRemoteDead = false; }
+    });
+    if (dead && O.playing && !won) {
+      if (!O.deadSince) O.deadSince = Date.now();
+      if (aliveRemote && Date.now() - O.deadSince > 2500) respawnNear(aliveRemote);
+      else if (O.isHost && anyRemote && allRemoteDead && Date.now() - O.deadSince > 2000 &&
+               O.allDeadSent !== O.epoch) {
+        O.allDeadSent = O.epoch;
+        showSmallToast('💪 A turma caiu junta… tentando de novo juntos!');
+        broadcastStart(levelVal(), 'reinicio');
+      }
+    } else O.deadSince = 0;
+  }
+  function respawnNear(r) {
+    var p = hero(); if (!p) return;
+    O.deadSince = 0;
+    p.x = r.x + 60; p.y = r.y; p.vx = 0; p.vy = 0;
+    if ('dead' in p) p.dead = false;
+    if (CAP === 1) {
+      p.hp = heroMaxHp(); p.invuln = 2;
+      if (typeof state !== 'undefined') state = 'play';
+      var lo = document.getElementById('loseOverlay');
+      if (lo) lo.classList.remove('show');
+    } else if (CAP === 2) {
+      if (typeof hearts !== 'undefined') hearts = heroMaxHp();
+      p.invincible = 2;
+      if (typeof mode !== 'undefined') mode = bossStartedVal() ? 'boss' : 'playing';
+      var ws = document.getElementById('winScreen'); if (ws) ws.hidden = true;
+    } else {
+      p.hearts = heroMaxHp(); p.maxHearts = Math.max(p.maxHearts || 3, p.hearts); p.invuln = 2;
+      if (typeof mode !== 'undefined') mode = 'playing';
+      var ov = document.getElementById('overlay'); if (ov) ov.classList.add('hidden');
+      var ct = document.getElementById('controls'); if (ct) ct.classList.remove('hidden');
+    }
+    try { if (typeof updateHUD === 'function') updateHUD(); } catch (e) {}
+    showSmallToast('💚 Você voltou do lado da turma!');
+    O.hpWas = heroHp();
+  }
+
+  /* ---------------- desenhar a turma no mundo ---------------- */
+  function drawRemoteHero(g, r, now) {
+    var w = r.w || 38, h = r.h || 64;
+    var x = r.x, y = r.y, dir = r.dir || 1;
+    var dead = (r.hp || 0) <= 0;
+    var runPh = r.ground && Math.abs(r.vx || 0) > 12 ? now / 90 : (r.run || 0);
+    var legSwing = r.ground && Math.abs(r.vx || 0) > 12 ? Math.sin(runPh) * 9 : 0;
+    var bob = r.ground && Math.abs(r.vx || 0) > 12 ? Math.abs(Math.sin(runPh)) * 2.5 : 0;
+    var col = COLORS[(r.slot || 0) % 4];
+    g.save();
+    g.globalAlpha = dead ? 0.45 : 0.96;
+    /* sombra */
+    g.fillStyle = 'rgba(0,0,0,.25)';
+    g.beginPath(); g.ellipse(x + w / 2, y + h + 3, w * 0.42, 5, 0, 0, 6.29); g.fill();
+    var cx = x + w / 2, top = y - bob;
+    /* capa da roupa especial */
+    if (r.suit) {
+      g.fillStyle = '#dc2626';
+      g.beginPath();
+      g.moveTo(cx - dir * 6, top + 22);
+      g.quadraticCurveTo(cx - dir * 30, top + 34 + Math.sin(now / 160) * 3, cx - dir * 24, top + h - 6);
+      g.lineTo(cx - dir * 2, top + h - 10);
+      g.closePath(); g.fill();
+    }
+    /* pernas */
+    g.strokeStyle = '#1e3a5f'; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(cx - 5, top + h - 22); g.lineTo(cx - 5 + legSwing, top + h - 2);
+    g.moveTo(cx + 5, top + h - 22); g.lineTo(cx + 5 - legSwing, top + h - 2);
+    g.stroke();
+    /* sandálias */
+    g.fillStyle = '#0ea5e9';
+    g.fillRect(cx - 11 + legSwing, top + h - 5, 13, 5);
+    g.fillRect(cx - 1 - legSwing, top + h - 5, 13, 5);
+    /* corpo com a cor do jogador */
+    g.fillStyle = r.suit ? '#f8fafc' : col;
+    g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2;
+    roundRect(g, cx - 13, top + 24, 26, 24, 8); g.fill(); g.stroke();
+    if (r.suit) { g.fillStyle = '#111827'; g.font = '900 9px system-ui'; g.textAlign = 'center'; g.fillText('MAG', cx, top + 39); }
+    /* braço: soco esticado quando atacando */
+    var punching = r.atk === 1 || (r.atkUntil && r.atkUntil > now);
+    g.strokeStyle = '#f2c49b'; g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(cx + dir * 9, top + 30);
+    if (punching) g.lineTo(cx + dir * 30, top + 30);
+    else g.lineTo(cx + dir * 15, top + 42 + legSwing * 0.4);
+    g.stroke();
+    if (punching) { g.fillStyle = '#f2c49b'; g.beginPath(); g.arc(cx + dir * 32, top + 30, 6, 0, 6.29); g.fill(); }
+    /* cabeça */
+    g.fillStyle = '#f2c49b'; g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, top + 14, 13, 0, 6.29); g.fill(); g.stroke();
+    /* boné da cor do jogador */
+    g.fillStyle = col;
+    g.beginPath(); g.arc(cx, top + 11, 13.5, Math.PI, 0); g.closePath(); g.fill();
+    g.fillRect(cx + (dir > 0 ? 4 : -19), top + 8, 15, 5);
+    /* olho e sorriso */
+    g.fillStyle = '#111827';
+    g.beginPath(); g.arc(cx + dir * 5, top + 14, 2, 0, 6.29); g.fill();
+    g.strokeStyle = '#111827'; g.lineWidth = 1.8;
+    g.beginPath(); g.arc(cx + dir * 3, top + 18, 4.5, 0.15 * Math.PI, 0.8 * Math.PI); g.stroke();
+    if (dead) {
+      g.font = '900 15px system-ui'; g.textAlign = 'center';
+      g.fillText('💫', cx, top - 16);
+    }
+    /* plaquinha com nome + corações */
+    var label = (r.mic ? '🎙️ ' : '') + (r.name || 'Jogador');
+    g.font = '800 12px "Nunito",system-ui,sans-serif';
+    var tw = Math.min(150, g.measureText(label).width + 16);
+    g.fillStyle = 'rgba(8,47,73,.88)';
+    roundRect(g, cx - tw / 2, top - 34, tw, 18, 9); g.fill();
+    g.strokeStyle = col; g.lineWidth = 2; roundRect(g, cx - tw / 2, top - 34, tw, 18, 9); g.stroke();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(label, cx, top - 24.5, tw - 8);
+    var heartsTxt = '';
+    for (var i = 0; i < Math.min(6, r.maxHp || 3); i++) heartsTxt += i < (r.hp || 0) ? '♥' : '♡';
+    g.font = '900 11px system-ui'; g.fillStyle = '#fb7185';
+    g.fillText(heartsTxt, cx, top - 8);
+    g.restore();
+  }
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  function drawFx(g, now) {
+    O.fx = O.fx.filter(function (f) { return f.t < f.life; });
+    O.fx.forEach(function (f) {
+      f.t += 1 / 60;
+      var k = f.t / f.life;
+      g.save();
+      if (f.atk === 'hurt') {
+        g.globalAlpha = 1 - k; g.font = '900 17px system-ui'; g.textAlign = 'center';
+        g.fillText('💔', f.x, f.y - 14 - k * 22);
+      } else if (f.atk === 'punch') {
+        g.globalAlpha = 1 - k; g.strokeStyle = '#fde047'; g.lineWidth = 3;
+        g.beginPath(); g.arc(f.x + f.dir * 26, f.y, 8 + k * 13, 0, 6.29); g.stroke();
+      } else {
+        var px = f.x + f.dir * k * 330, py = f.y - Math.sin(k * Math.PI) * 26;
+        g.translate(px, py); g.rotate(k * 12 * f.dir);
+        g.font = '22px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(f.atk === 'sandal' ? '🩴' : '⭐', 0, 0);
+      }
+      g.restore();
+    });
+  }
+  function drawRemotes() {
+    if (!O.playing || !O.roomId) return;
+    var g = (typeof ctx !== 'undefined') ? ctx : null;
+    if (!g) return;
+    var now = Date.now();
+    g.save();
+    try {
+      if (CAP === 1) {
+        g.translate(-(typeof camX !== 'undefined' ? camX : 0), -(typeof camY !== 'undefined' ? camY : 0));
+      } else if (CAP === 2) {
+        var yOff = (typeof camYOffset !== 'undefined' ? camYOffset : 0) -
+          ((typeof currentLevel !== 'undefined' && currentLevel === 9)
+            ? (typeof cameraY !== 'undefined' ? cameraY : 0)
+            : (typeof bossLift !== 'undefined' ? bossLift : 0));
+        g.translate(-(typeof cameraX !== 'undefined' ? cameraX : 0), yOff);
+      } else {
+        g.translate(-(typeof camX !== 'undefined' ? camX : 0), 0);
+      }
+      Object.keys(O.remotes).forEach(function (id) {
+        var r = O.remotes[id];
+        if (r.level !== levelVal() || !r.seenAt || now - r.seenAt > 6000) return;
+        drawRemoteHero(g, r, now);
+      });
+      drawFx(g, now);
+    } catch (e) {}
+    g.restore();
+    drawOffscreenArrows(g, now);
+  }
+  function drawOffscreenArrows(g, now) {
+    var p = hero(); if (!p) return;
+    var viewW = CAP === 1 ? (typeof VW !== 'undefined' ? VW : 960)
+      : CAP === 2 ? (typeof viewW !== 'undefined' ? viewW : 960) : 960;
+    var cam = CAP === 2 ? (typeof cameraX !== 'undefined' ? cameraX : 0)
+      : (typeof camX !== 'undefined' ? camX : 0);
+    Object.keys(O.remotes).forEach(function (id) {
+      var r = O.remotes[id];
+      if (r.level !== levelVal() || !r.seenAt || now - r.seenAt > 6000) return;
+      var sx = r.x - cam;
+      if (sx > -60 && sx < viewW + 60) return;
+      var left = sx <= -60;
+      var ax = left ? 26 : viewW - 26;
+      g.save();
+      g.fillStyle = 'rgba(8,47,73,.88)';
+      roundRect(g, ax - 22, 86, 44, 34, 10); g.fill();
+      g.strokeStyle = COLORS[(r.slot || 0) % 4]; g.lineWidth = 2;
+      roundRect(g, ax - 22, 86, 44, 34, 10); g.stroke();
+      g.fillStyle = '#fff'; g.font = '900 15px system-ui'; g.textAlign = 'center';
+      g.fillText(left ? '◀' : '▶', ax, 103);
+      g.font = '800 10px system-ui';
+      g.fillText(String(r.name || '').slice(0, 6), ax, 115);
+      g.restore();
+    });
+  }
+
+  document.addEventListener('pointerdown', function () { O.lastGesture = Date.now(); }, true);
+  document.addEventListener('keydown', function () { O.lastGesture = Date.now(); }, true);
+  function userWantsStart() {
+    /* só troca de fase com gesto recente do jogador (menu, próxima
+       fase, rejogar, botão Fase). Chamada interna do motor (perfil
+       recarregando, retorno da dupla, abertura) não vira broadcast —
+       senão cada tela dispara uma largada e as épocas divergem. */
+    return Date.now() - O.lastGesture < 900;
+  }
+  /* ---------------- ganchos no motor (sem reescrever as fases) ---------------- */
+  function wrapEngine() {
+    try {
+      if (CAP === 1 && typeof render === 'function') {
+        var origRender1 = render;
+        render = function () { var r = origRender1.apply(this, arguments); drawRemotes(); return r; };
+      } else if (CAP === 2 && typeof render === 'function') {
+        var origRender2 = render;
+        render = function () { var r = origRender2.apply(this, arguments); drawRemotes(); return r; };
+      } else if (CAP >= 3 && typeof draw === 'function') {
+        var origDraw = draw;
+        draw = function () { var r = origDraw.apply(this, arguments); drawRemotes(); return r; };
+      }
+    } catch (e) { if (window.console) console.warn('online draw hook', e); }
+    try {
+      if (CAP === 2 && typeof startPlaying === 'function') {
+        origStart = startPlaying;
+        startPlaying = function (levelNum) {
+          if (O.playing && O.roomId && !O.applying && userWantsStart()) {
+            broadcastStart((levelNum || 1) - 1, levelNum - 1 === levelVal() ? 'reinicio' : 'troca');
+            return;
+          }
+          return origStart.apply(this, arguments);
+        };
+      } else if (typeof startLevel === 'function') {
+        origStart = startLevel;
+        startLevel = function (idx) {
+          if (O.playing && O.roomId && !O.applying && userWantsStart()) {
+            broadcastStart(idx || 0, (idx || 0) === levelVal() ? 'reinicio' : 'troca');
+            return;
+          }
+          return origStart.apply(this, arguments);
+        };
+        window.startLevel = startLevel;
+      }
+    } catch (e) { if (window.console) console.warn('online start hook', e); }
+    /* botão Reiniciar da fase também reinicia para todo mundo */
+    ['restartBtn', 'pauseRestartBtn'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener('click', function (e) {
+        if (O.playing && O.roomId) {
+          e.preventDefault(); e.stopImmediatePropagation();
+          broadcastStart(levelVal(), 'reinicio');
+        }
+      }, true);
+    });
+  }
+
+  /* ---------------- voz da sala (microfone WebRTC, igual à Corrida HD) ----------------
+     O Firebase só apresenta um jogador ao outro (sinalização em
+     rooms/{ns}/{sala}/voice); a voz vai direto de aparelho para aparelho.
+     Microfone começa DESLIGADO; quem está sem microfone continua OUVINDO. */
+  var voice = { on: false, stream: null, peers: {}, sigRef: null, roomKey: null,
+                status: '', starting: false, analyser: null, levelT: null, silent: null, peersSig: '' };
+  var voiceAudios = document.createElement('div');
+  voiceAudios.id = 'goVoiceAudios'; voiceAudios.style.display = 'none';
+  document.body.appendChild(voiceAudios);
+  function voiceLabel() {
+    return voice.on ? '🎙️ Microfone ligado (aperta p/ desligar)'
+                    : '🔇 Microfone desligado (aperta p/ ligar e falar)';
+  }
+  function voiceSay(msg, bad) {
+    voice.status = msg;
+    if (O.playing) showSmallToast(msg);
+    else if (panel.classList.contains('show') && O.roomId) renderPanel(true);
+  }
+  function voiceStart() {
+    if (!O.db || !O.roomId || !O.playerId) return;
+    var key = O.roomId + '/' + O.playerId;
+    if (voice.roomKey === key) { voiceSyncPeers(); return; }
+    voiceStopAll(true);
+    voice.roomKey = key;
+    voice.sigRef = O.db.ref(roomPath(O.roomId) + '/voice/' + O.playerId);
+    voice.sigRef.onDisconnect().remove();
+    voice.sigRef.on('value', function (snap) {
+      var all = snap.val() || {};
+      Object.keys(all).forEach(function (fromId) { voiceHandleSignal(fromId, all[fromId]); });
+    });
+    voiceSyncPeers(); syncChrome();
+  }
+  function voiceSyncPeers() {
+    if (!voice.roomKey || !O.roomId) return;
+    var ids = Object.keys(O.players || {}).filter(function (id) { return id !== O.playerId; });
+    var sig = voice.roomKey + '|' + ids.slice().sort().join(',');
+    if (sig === voice.peersSig) return;
+    voice.peersSig = sig;
+    ids.forEach(function (id) { voicePeer(id); });
+    if (voice.sigRef) voice.sigRef.once('value').then(function (snap) {
+      var all = snap.val() || {};
+      ids.forEach(function (id) { if (all[id]) voiceHandleSignal(id, all[id]); });
+    }).catch(function () {});
+    Object.keys(voice.peers).forEach(function (id) {
+      if (ids.indexOf(id) < 0) voiceDropPeer(id);
+    });
+  }
+  function voiceSilentTrack() {
+    if (voice.silent) return voice.silent;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      var ac = new AC(), dest = ac.createMediaStreamDestination();
+      var osc = ac.createOscillator(), gain = ac.createGain();
+      gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
+      voice.silent = dest.stream.getAudioTracks()[0];
+      voice.silentStream = dest.stream;
+      voice.silentCtx = ac;
+    } catch (e) { voice.silent = null; }
+    return voice.silent;
+  }
+  function voicePeer(peerId) {
+    var cur = voice.peers[peerId];
+    if (cur) return cur;
+    if (typeof RTCPeerConnection === 'undefined') return null;
+    var pc = new RTCPeerConnection({ iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' } ] });
+    var startStream = (voice.on && voice.stream) ? voice.stream
+      : (voiceSilentTrack(), voice.silentStream);
+    var startTrack = startStream && startStream.getAudioTracks()[0];
+    var sender0 = startTrack ? pc.addTrack(startTrack, startStream) : null;
+    var tr = sender0 ? (pc.getTransceivers().filter(function (t) { return t.sender === sender0; })[0] ||
+                         pc.addTransceiver('audio', { direction: 'sendrecv' }))
+                     : pc.addTransceiver('audio', { direction: 'sendrecv' });
+    if (tr.direction !== 'sendrecv') tr.direction = 'sendrecv';
+    var audio = document.createElement('audio');
+    audio.autoplay = true; audio.playsInline = true;
+    voiceAudios.appendChild(audio);
+    var entry = { pc: pc, sender: tr.sender, transceiver: tr, audio: audio, chain: Promise.resolve(),
+                  seenOffer: 0, seenAnswer: 0, seenRenego: 0, seenIce: {}, iceQueue: [], offered: false };
+    voice.peers[peerId] = entry;
+    pc.ontrack = function (ev) {
+      audio.srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      audio.play().catch(function () {});
+    };
+    pc.onicecandidate = function (ev) {
+      if (!ev.candidate || !O.db || !O.roomId || !voice.roomKey) return;
+      O.db.ref(roomPath(O.roomId) + '/voice/' + peerId + '/' + O.playerId + '/ice')
+        .push().set(ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate).catch(function () {});
+    };
+    pc.onconnectionstatechange = function () {
+      if (pc.connectionState === 'failed' && O.playerId < peerId) voiceOffer(peerId, true);
+    };
+    O.db.ref(roomPath(O.roomId) + '/voice/' + peerId + '/' + O.playerId).onDisconnect().remove();
+    if (O.playerId < peerId) voiceOffer(peerId, false);
+    return entry;
+  }
+  function voiceOffer(peerId, restart) {
+    var entry = voice.peers[peerId]; if (!entry) return;
+    entry.chain = entry.chain.then(function () {
+      return entry.pc.createOffer(restart ? { iceRestart: true } : undefined)
+        .then(function (offer) { return entry.pc.setLocalDescription(offer); })
+        .then(function () {
+          entry.offered = true;
+          return O.db.ref(roomPath(O.roomId) + '/voice/' + peerId + '/' + O.playerId)
+            .update({ offer: { type: entry.pc.localDescription.type,
+                               sdp: entry.pc.localDescription.sdp, at: Date.now() } });
+        });
+    }).catch(function (e) { if (window.console) console.warn('voz: oferta falhou', e); });
+  }
+  function voiceHandleSignal(fromId, sig) {
+    if (!sig || fromId === O.playerId) return;
+    if (Object.keys(O.players || {}).length && !O.players[fromId]) return;
+    var entry = voicePeer(fromId); if (!entry) return;
+    entry.chain = entry.chain.then(function () {
+      var jobs = Promise.resolve();
+      if (sig.offer && sig.offer.sdp && sig.offer.at && sig.offer.at !== entry.seenOffer) {
+        entry.seenOffer = sig.offer.at;
+        jobs = jobs.then(function () {
+          if (entry.transceiver) entry.transceiver.direction = 'sendrecv';
+          var trk = (voice.on && voice.stream && voice.stream.getAudioTracks()[0]) || voiceSilentTrack();
+          var prep = (trk && !entry.sender.track) ? entry.sender.replaceTrack(trk) : Promise.resolve();
+          return prep.then(function () {
+            return entry.pc.setRemoteDescription({ type: sig.offer.type, sdp: sig.offer.sdp });
+          })
+            .then(function () { return entry.pc.createAnswer(); })
+            .then(function (ans) { return entry.pc.setLocalDescription(ans); })
+            .then(function () {
+              return O.db.ref(roomPath(O.roomId) + '/voice/' + fromId + '/' + O.playerId)
+                .update({ answer: { type: entry.pc.localDescription.type,
+                                    sdp: entry.pc.localDescription.sdp, at: Date.now() } });
+            })
+            .then(function () { return voiceFlushIce(entry); })
+            .catch(function (e) { entry.seenOffer = 0; throw e; });
+        });
+      }
+      if (sig.answer && sig.answer.sdp && sig.answer.at && sig.answer.at !== entry.seenAnswer) {
+        entry.seenAnswer = sig.answer.at;
+        jobs = jobs.then(function () {
+          if (entry.pc.signalingState !== 'have-local-offer') return null;
+          return entry.pc.setRemoteDescription({ type: sig.answer.type, sdp: sig.answer.sdp })
+            .then(function () { return voiceFlushIce(entry); })
+            .catch(function (e) { entry.seenAnswer = 0; throw e; });
+        });
+      }
+      if (sig.renego && sig.renego !== entry.seenRenego) {
+        entry.seenRenego = sig.renego;
+        if (O.playerId < fromId) voiceOffer(fromId, false);
+      }
+      if (sig.ice) Object.keys(sig.ice).forEach(function (k) {
+        if (entry.seenIce[k]) return;
+        var cand0 = sig.ice[k];
+        if (!cand0 || !cand0.candidate || (cand0.sdpMid == null && cand0.sdpMLineIndex == null)) return;
+        entry.seenIce[k] = true;
+        jobs = jobs.then(function () { return voiceAddIce(entry, sig.ice[k]); });
+      });
+      return jobs;
+    }).catch(function (e) { if (window.console) console.warn('voz: sinal falhou', e); });
+  }
+  function voiceAddIce(entry, cand) {
+    if (!entry.pc.remoteDescription) { entry.iceQueue.push(cand); return null; }
+    entry.pc.addIceCandidate(cand).catch(function () {});
+    return null;
+  }
+  function voiceFlushIce(entry) {
+    var q = entry.iceQueue; entry.iceQueue = [];
+    q.forEach(function (cand) { entry.pc.addIceCandidate(cand).catch(function () {}); });
+    return null;
+  }
+  function voiceDropPeer(peerId) {
+    var entry = voice.peers[peerId]; if (!entry) return;
+    delete voice.peers[peerId];
+    try { entry.pc.close(); } catch (e) {}
+    if (entry.audio) { entry.audio.srcObject = null; entry.audio.remove(); }
+  }
+  function voicePublishMic() {
+    if (O.db && O.roomId && O.playerId)
+      O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId)
+        .update({ mic: !!voice.on }).catch(function () {});
+  }
+  function voiceToggle() {
+    if (!O.roomId) { voiceSay('🎙️ Entra numa sala online primeiro para usar o microfone.', true); return; }
+    if (voice.on) { voiceMicOff(); voiceSay('🔇 Microfone desligado. Você continua ouvindo a turma.'); return; }
+    if (voice.starting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      voiceSay('⚠ Este navegador não deixou usar o microfone aqui.', true); return;
+    }
+    voice.starting = true;
+    navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then(function (stream) {
+        voice.starting = false;
+        if (!O.roomId) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+        voice.stream = stream; voice.on = true;
+        var track = stream.getAudioTracks()[0];
+        Object.keys(voice.peers).forEach(function (id) {
+          var e2 = voice.peers[id];
+          if (e2.transceiver) e2.transceiver.direction = 'sendrecv';
+          e2.sender.replaceTrack(track).then(function () {
+            if (O.playerId < id) voiceOffer(id, false);
+            else if (O.db && O.roomId)
+              O.db.ref(roomPath(O.roomId) + '/voice/' + id + '/' + O.playerId)
+                .update({ renego: Date.now() }).catch(function () {});
+          }).catch(function () {});
+        });
+        voiceStartLevel(stream);
+        voicePublishMic(); syncChrome();
+        voiceSay('🎙️ Microfone ligado! A turma já te ouve.');
+        if (panel.classList.contains('show')) renderPanel(true);
+      })
+      .catch(function () {
+        voice.starting = false;
+        voiceSay('⚠ Não consegui ligar o microfone. Aceita a permissão do navegador e tenta de novo.', true);
+      });
+  }
+  function voiceMicOff() {
+    voice.on = false;
+    if (voice.stream) voice.stream.getTracks().forEach(function (t) { t.stop(); });
+    voice.stream = null;
+    var silent = voiceSilentTrack();
+    Object.keys(voice.peers).forEach(function (id) {
+      voice.peers[id].sender.replaceTrack(silent).catch(function () {});
+    });
+    if (voice.levelT) { clearInterval(voice.levelT); voice.levelT = null; }
+    micBtn.classList.remove('speaking');
+    voicePublishMic(); syncChrome();
+    if (panel.classList.contains('show') && O.roomId) renderPanel(true);
+  }
+  function voiceStartLevel(stream) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC(), src = ac.createMediaStreamSource(stream);
+      voice.analyser = ac.createAnalyser(); voice.analyser.fftSize = 512;
+      src.connect(voice.analyser);
+      var data = new Uint8Array(voice.analyser.fftSize);
+      if (voice.levelT) clearInterval(voice.levelT);
+      voice.levelT = setInterval(function () {
+        if (!voice.on || !voice.analyser) return;
+        voice.analyser.getByteTimeDomainData(data);
+        var peak = 0;
+        for (var i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
+        micBtn.classList.toggle('speaking', peak > 14);
+      }, 120);
+    } catch (e) {}
+  }
+  function voiceStopAll(keepRoom) {
+    voice.peersSig = '';
+    if (voice.on || voice.stream) voiceMicOff();
+    Object.keys(voice.peers).forEach(voiceDropPeer);
+    if (voice.sigRef) { voice.sigRef.off(); voice.sigRef = null; }
+    voice.roomKey = null; voice.status = '';
+    if (!keepRoom) syncChrome();
+  }
+  document.addEventListener('pointerdown', function () {
+    Object.keys(voice.peers).forEach(function (id) {
+      var a = voice.peers[id].audio;
+      if (a && a.srcObject && a.paused) a.play().catch(function () {});
+    });
+  }, true);
+
+  /* ---------------- teclado e controle no painel/menu ---------------- */
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT');
+    if (panel.classList.contains('show')) {
+      if (e.key === 'Escape') { e.preventDefault(); closePanel(); return; }
+      if (typing && t.tagName !== 'SELECT') return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        movePanelFocus((e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1);
+      }
+      return;
+    }
+    if (typing || e.repeat) return;
+    if ((e.key === 'o' || e.key === 'O') && menuVisible() && !O.roomId) {
+      ensureOnline(function () { openPanel(); });
+    } else if ((e.key === 'm' || e.key === 'M') && O.roomId) {
+      voiceToggle();
+    }
+  });
+  function movePanelFocus(dir) {
+    var els = Array.prototype.slice.call(card.querySelectorAll('button,input,select'))
+      .filter(function (el) { return !el.disabled && el.getClientRects().length; });
+    if (!els.length) return;
+    var i = els.indexOf(document.activeElement);
+    i = (i + dir + els.length) % els.length;
+    try { els[i].focus({ preventScroll: true }); } catch (e) { els[i].focus(); }
+  }
+  var padPrev = {};
+  function pollGamepad() {
+    if (!navigator.getGamepads) return;
+    var pads = navigator.getGamepads();
+    for (var i = 0; i < pads.length; i++) {
+      var gp = pads[i]; if (!gp) continue;
+      var pressed = function (idx) { return !!(gp.buttons[idx] && gp.buttons[idx].pressed); };
+      var edge = function (name, down) {
+        var was = padPrev[name]; padPrev[name] = down; return down && !was;
+      };
+      if (panel.classList.contains('show')) {
+        if (edge('down', pressed(13) || (gp.axes[1] || 0) > 0.6)) movePanelFocus(1);
+        if (edge('up', pressed(12) || (gp.axes[1] || 0) < -0.6)) movePanelFocus(-1);
+        if (edge('right', pressed(14))) movePanelFocus(-1);
+        if (edge('left', pressed(15))) movePanelFocus(1);
+        if (edge('a', pressed(0))) {
+          var el = document.activeElement;
+          if (el && card.contains(el) && el.tagName === 'BUTTON') el.click();
+          else if (el && el.tagName === 'SELECT') {
+            el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+        }
+        if (edge('b', pressed(1))) closePanel();
+      } else if (menuVisible() && !O.roomId) {
+        if (edge('y', pressed(3))) ensureOnline(function () { openPanel(); });
+      }
+      return;
+    }
+  }
+
+  /* ---------------- relógios (celular: envios enxutos) ---------------- */
+  setInterval(function () { pollLocal(); }, 60);
+  setInterval(function () { publishHero(); }, 90);
+  setInterval(function () { publishWorld(); }, 200);
+  setInterval(function () { syncChrome(); pollGamepad(); }, 140);
+
+
+  /* voltou de um reload (criar perfil, refresh): reentra na mesma sala
+     e sincroniza como quem entra atrasado */
+  function restoreSession() {
+    var raw = null;
+    try { raw = sessionStorage.getItem('guardiaoOnlineSession-' + CFG.ns); } catch (e) {}
+    if (!raw) return;
+    var sess = null;
+    try { sess = JSON.parse(raw); } catch (e) {}
+    if (!sess || !sess.roomId || Date.now() - (sess.at || 0) > 10 * 60 * 1000) { clearSession(); return; }
+    ensureOnline(function (ok) {
+      if (!ok) return;
+      O.db.ref(roomPath(sess.roomId) + '/meta').once('value').then(function (snap) {
+        var meta = snap.val();
+        if (!meta) { clearSession(); return; }
+        O.roomId = sess.roomId; O.playerId = sess.playerId; O.isHost = !!sess.isHost;
+        O.lateJoin = meta.status === 'playing';
+        O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId).once('value').then(function (ps) {
+          if (!ps.val()) {
+            return O.db.ref(roomPath(O.roomId) + '/players/' + O.playerId)
+              .set({ name: onlineName(), host: O.isHost, mic: false, joinedAt: serverNow() });
+          }
+        }).then(function () {
+          watchRoom();
+          showSmallToast('🌐 Você voltou para a sala online!');
+          syncChrome();
+        }).catch(function () { clearSession(); });
+      }).catch(function () { clearSession(); });
+    });
+  }
+
+  wrapEngine();
+  syncChrome();
+  restoreSession();
+
+  /* gancho de conferência (invisível para o jogador) */
+  window.__guardiaoOnlineCap = {
+    cfg: CFG,
+    get state() {
+      return { roomId: O.roomId, playerId: O.playerId, isHost: O.isHost, playing: O.playing,
+        epoch: O.epoch, players: Object.keys(O.players || {}).length,
+        remotes: Object.keys(O.remotes).map(function (id) {
+          var r = O.remotes[id];
+          return { id: id, name: r.name, x: Math.round(r.x || 0), y: Math.round(r.y || 0),
+            hp: r.hp, level: r.level, slot: r.slot, seen: !!r.seenAt };
+        }),
+        level: levelVal(), mode: String(modeVal()), checkpoint: checkpointVal(),
+        voicePeers: Object.keys(voice.peers).length, micOn: !!voice.on, lastEvent: O.lastEvent, lastSent: O.lastSent,
+        takenCount: collectGroups().reduce(function (n, g) { return n + g[1].filter(function (c) { return c && c.taken; }).length; }, 0),
+        hero: hero() ? { x: Math.round(hero().x), y: Math.round(hero().y), hp: heroHp() } : null,
+        boss: bossObj() ? { hp: bossObj().hp, x: Math.round(bossObj().x), started: bossStartedVal() } : null,
+        enemiesAlive: enemyGroups().reduce(function (n, g) {
+          return n + g[1].filter(function (e) { return e && !enemyDead(e); }).length;
+        }, 0) };
+    },
+    open: function () { ensureOnline(function () { openPanel(); }); },
+    create: function (pub) { ensureOnline(function () { openPanel(); createRoom(pub !== false); }); },
+    join: function (id) { ensureOnline(function () { openPanel(); joinRoom(id); }); },
+    start: function (level) { return broadcastStart(typeof level === 'number' ? level : ((O.meta && O.meta.level) || 0), 'inicio'); },
+    leave: function () { leaveOnline(true); },
+    setName: function (n) { saveOnlineName(n); },
+    debugHitBoss: function (dmg) {
+      var b = bossObj();
+      if (b && typeof b.hp === 'number') b.hp = Math.max(0, b.hp - (dmg || 1));
+      if (!O.isHost) sendEvent({ kind: 'hitBoss', dmg: dmg || 1 });
+      snapshotPrev();
+    },
+    debugKillEnemy: function () {
+      var groups = enemyGroups();
+      for (var i = 0; i < groups.length; i++) {
+        for (var j = 0; j < groups[i][1].length; j++) {
+          var e = groups[i][1][j];
+          if (e && !enemyDead(e)) {
+            killEnemyLocal(e); countEnemyDefeat(e);
+            if (!O.isHost) sendEvent({ kind: 'hitEnemy', g: groups[i][0], idx: j, kill: 1 });
+            snapshotPrev();
+            return { g: groups[i][0], idx: j };
+          }
+        }
+      }
+      return null;
+    },
+    debugCollect: function () {
+      var groups = collectGroups();
+      for (var i = 0; i < groups.length; i++) {
+        for (var j = 0; j < groups[i][1].length; j++) {
+          var c = groups[i][1][j];
+          if (c && !c.taken) {
+            c.taken = true;
+            if (!O.isHost) sendEvent({ kind: 'collect', g: groups[i][0], idx: j });
+            snapshotPrev();
+            return { g: groups[i][0], idx: j };
+          }
+        }
+      }
+      return null;
+    },
+    debugAttack: function () {
+      var p = hero(); if (!p) return;
+      sendEvent({ kind: 'attack', atk: 'sandal', x: Math.round(p.x + 19), y: Math.round(p.y + 26),
+        dir: (p.dir || p.face || 1) < 0 ? -1 : 1 });
+    },
+    fxCount: function () { return O.fx.length; }
+  };
+})();
+
+</script>
+<!-- GUARDIAO_ONLINE_CAP_V1:END -->
 </body>
 </html>
