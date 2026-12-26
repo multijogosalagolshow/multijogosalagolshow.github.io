@@ -230,6 +230,8 @@
     { width: 40%; max-width: 84px; }
   .racePick[data-focus="tracks"] .card.trackCard canvas { width: 62%; max-width: 130px; }
   .select.page-play .menuBack { display: block; }
+  /* Corredor+Pista (e corredores da copa): sem abas Copas/Online, ja estao na 1a pagina */
+  .select.hideTabs .tabs { display: none !important; }
   .tab {
     font: inherit; font-weight: 900; font-size: clamp(12px, 2.4vw, 16px); cursor: pointer;
     color: #dfe5ff; background: rgba(10,16,38,.55); border: 3px solid rgba(255,255,255,.35);
@@ -6654,10 +6656,11 @@
         e.preventDefault();
         if (focusSection === "bar") exitBar();
         else if (focusSection === "tabs") enterBar();
-        else if (menuTab === "cups") enterTabs();
+        else if (menuTab === "cups" && focusSection === "cups") enterTabs();
         else if (focusSection === "racers" && profile && profile.twoP) setMenuTab("racers2");
+        else if (menuTab === "cups") enterBar();
         else if (focusSection === "racers" || focusSection === "racers2") setMenuTab("tracks");
-        else enterTabs();
+        else enterBar();
       } else if (focusSection === "bar" && delta !== 0) {
         e.preventDefault();
         if (e.key === "ArrowRight") moveBar(1);
@@ -6671,13 +6674,13 @@
         else if (e.key === "ArrowUp") enterBar();
       } else if (delta !== 0) {
         e.preventDefault();
-        if (e.key === "ArrowUp" && menuTab === "cups") enterTabs();
-        else if (e.key === "ArrowUp" && focusSection === "racers" && selectedIdx < cols) enterTabs();
+        if (e.key === "ArrowUp" && menuTab === "cups" && focusSection === "cups") enterTabs();
+        else if (e.key === "ArrowUp" && focusSection === "racers" && selectedIdx < cols) enterBar();
         else if (e.key === "ArrowUp" && focusSection === "tracks" &&
-                 selectedTrackIdx < menuCols("trackCards")) enterTabs();
+                 selectedTrackIdx < menuCols("trackCards")) enterBar();
         else if (e.key === "ArrowUp" && focusSection === "racers2" &&
-                 selected2Idx < menuCols("cards2")) enterTabs();
-        else if (menuTab === "cups")
+                 selected2Idx < menuCols("cards2")) enterBar();
+        else if (menuTab === "cups" && focusSection === "cups")
           selectCup(clamp(selectedCupIdx + (Math.abs(delta) > 1 ? (delta > 0 ? 1 : -1) : delta), 0, CUPS.length - 1));
         else if (focusSection === "tracks")
           selectTrack(((selectedTrackIdx + delta) % TRACKS.length + TRACKS.length) % TRACKS.length);
@@ -6690,6 +6693,10 @@
         if (e.repeat) return;
         if (focusSection === "bar") activateBarButton();
         else if (focusSection === "tabs") exitTabs();   // Enter confirma a aba e entra na grade
+        else if (menuTab === "cups" && focusSection === "cups") chooseCup();
+        else if (menuTab === "cups" && focusSection === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
+        else if (menuTab === "cups" && focusSection === "racers" && profile && profile.twoP) setMenuTab("racers2");
+        else if (menuTab === "cups" && focusSection === "racers2" && !isUnlocked(RACERS[selected2Idx])) selectRacer2(selected2Idx);
         else if (menuTab === "cups") startCup(selectedCupIdx);
         else if (focusSection === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
         else if (focusSection === "racers2" && !isUnlocked(RACERS[selected2Idx])) selectRacer2(selected2Idx);
@@ -6746,20 +6753,31 @@
     var sel = document.getElementById("select");
     sel.classList.toggle("page-home", menuPage === "home");
     sel.classList.toggle("page-play", menuPage !== "home");
+    sel.classList.toggle("hideTabs", menuPage !== "home" &&
+      (menuTab === "race" || focusSection === "racers" || focusSection === "racers2"));
     var homeBtns = document.querySelectorAll("#homeBtns .homeBtn");
     for (var hb = 0; hb < homeBtns.length; hb++)
       homeBtns[hb].classList.toggle("focus", focusSection === "home" && hb === homeFocusIdx);
     document.getElementById("menuSub").textContent = menuPage === "home"
       ? "24 pistas · 5 copas · 12 corredores · 🌐 online com microfone 🎙️"
+      : menuTab === "cups" && focusSection === "cups"
+      ? "Etapa 1 de 2: escolha a copa · depois o corredor · troféu no fim"
       : menuTab === "cups"
-      ? "5 copas · 24 pistas · " + totalRacers + " corredores na " + CUPS[selectedCupIdx].name + " · troféu no fim"
+      ? CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name + " · " +
+        (focusSection === "racers2" ? "Jogador 2: agora é a sua vez de escolher o corredor"
+         : profile && profile.twoP ? "Jogador 1: escolha o seu corredor (o Jogador 2 espera a vez)"
+         : "Etapa 2 de 2: escolha o corredor") + " · " + totalRacers + " corredores"
       : focusSection === "racers" ? (profile && profile.twoP
           ? "Jogador 1: escolha o seu corredor (o Jogador 2 espera a vez)"
           : "Etapa 1 de 2: escolha o corredor")
       : focusSection === "racers2" ? "Jogador 2: agora é a sua vez de escolher o corredor"
       : focusSection === "tracks" ? "Etapa 2 de 2: escolha a pista · " + totalRacers + " corredores · " + diffLaps() + " voltas"
       : "Escolha o corredor e a pista · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
-    document.getElementById("startBtn").textContent = menuTab === "cups"
+    document.getElementById("startBtn").textContent = menuTab === "cups" && focusSection === "cups"
+      ? "🏎 Escolher o corredor ▶"
+      : menuTab === "cups" && focusSection === "racers" && profile && profile.twoP
+      ? "👥 Vez do Jogador 2 ▶"
+      : menuTab === "cups"
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
       : focusSection === "racers" ? (profile && profile.twoP ? "👥 Vez do Jogador 2 ▶" : "🗺 Escolher a pista ▶")
       : focusSection === "racers2" ? "🗺 Escolher a pista ▶"
@@ -6772,18 +6790,21 @@
     document.getElementById("tabOnline").classList.toggle("sel", onlineTabFocus);
     var twoP = !!(profile && profile.twoP);
     if (twoP) ensureP2Meta();
-    document.getElementById("racePick").classList.toggle("hidden", menuTab !== "race");
+    document.getElementById("racePick").classList.toggle("hidden",
+      menuTab === "cups" && focusSection === "cups");
     document.getElementById("racePick").classList.toggle("twoP", twoP);
-    document.getElementById("racePick").classList.toggle("cupsOnly", menuTab === "cups");
+    document.getElementById("racePick").classList.toggle("cupsOnly",
+      menuTab === "cups" && focusSection === "cups");
     document.getElementById("racer2Section").classList.toggle("show", twoP);
     document.querySelector("#racerSection h3").textContent = twoP ? "1 · 🏎 Jogador 1: escolha o corredor (setas ou controle 1)" : "1 · " + t("racer");
     document.querySelector("#trackSection h3").textContent = (twoP ? "3 · " : "2 · ") + t("track");
-    document.getElementById("cupCards").classList.toggle("hidden", menuTab !== "cups");
-    document.getElementById("racePick").dataset.focus = menuTab === "cups" ? "cups"
-      : focusSection === "bar" ? (barReturnSection === "tabs" ? (tabsReturnSection === "racers2" && !(profile && profile.twoP) ? "racers" : tabsReturnSection === "cups" ? "racers" : tabsReturnSection || "racers")
+    document.getElementById("cupCards").classList.toggle("hidden",
+      !(menuTab === "cups" && focusSection === "cups"));
+    document.getElementById("racePick").dataset.focus =
+      focusSection === "bar" ? (barReturnSection === "tabs" ? (tabsReturnSection === "racers2" && !(profile && profile.twoP) ? "racers" : tabsReturnSection || "racers")
           : barReturnSection === "racers2" && !(profile && profile.twoP) ? "racers" : barReturnSection || "racers")
       : focusSection === "tabs" ? (tabsReturnSection === "racers2" && !(profile && profile.twoP) ? "racers"
-          : tabsReturnSection === "cups" ? "racers" : tabsReturnSection || "racers")
+          : tabsReturnSection || "racers")
       : focusSection;
     var barBtns = document.querySelectorAll("#pkgBar button");
     document.getElementById("pkgBar").classList.toggle("focusBar", focusSection === "bar");
@@ -6797,7 +6818,7 @@
     for (var ci = 0; ci < cc.length; ci++) {
       cc[ci].classList.toggle("sel", ci === selectedCupIdx);
       cc[ci].classList.toggle("focus", ci === selectedCupIdx && menuTab === "cups" &&
-        focusSection !== "bar" && focusSection !== "tabs");
+        focusSection === "cups");
     }
     var tc = document.getElementById("trackCards").children;
     for (var i = 0; i < tc.length; i++) {
@@ -6828,10 +6849,19 @@
         (bb ? bb.textContent : "");
     } else if (focusSection === "tabs") {
       summary.textContent = "🎮 Abas: ◀ ▶ troca Corredor+Pista / 🏆 Copas · A/Enter confirma · ▼ entra · ▲ barra superior";
-    } else if (menuTab === "cups") {
+    } else if (menuTab === "cups" && focusSection === "cups") {
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · " + CUPS[selectedCupIdx].tracks.length + " pistas · " + CUP_RACERS[selectedCupIdx] +
         " corredores · chefão na última · pontos por posição";
+    } else if (menuTab === "cups" && (focusSection === "racers" || focusSection === "racers2") &&
+               (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
+               !isUnlocked(focused)) {
+      summary.textContent = "🔒 " + focused.name + " (" + (bossOrderIdx(focused.id) + 1) +
+        "º chefão): vença a " + bossCupName(focused.id) + ", na ordem, p/ desbloquear!";
+    } else if (menuTab === "cups") {
+      summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
+        " · P1 " + playerMeta.name + (twoP ? " × P2 " + p2Meta.name : " — " + playerMeta.desc) +
+        " · " + totalRacers + " corredores · chefão na última pista";
     } else if ((focusSection === "racers" || focusSection === "racers2") &&
                (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
                !isUnlocked(focused)) {
@@ -6937,14 +6967,18 @@
           : r.desc;
         b.appendChild(nm); b.appendChild(ds);
         b.addEventListener("click", function () {
-          if (isP2) { selectRacer2(i); if (isUnlocked(r)) focusSection = "tracks"; }
+          if (menuTab === "cups") {   // copa escolhida: so escolhe o corredor, sem pista
+            if (isP2) selectRacer2(i);
+            else { selectRacer(i); if (isUnlocked(r) && profile && profile.twoP) focusSection = "racers2"; }
+          }
+          else if (isP2) { selectRacer2(i); if (isUnlocked(r)) focusSection = "tracks"; }
           else { selectRacer(i); if (isUnlocked(r)) focusSection = profile && profile.twoP ? "racers2" : "tracks"; }
           syncMenu();
         });
         b.addEventListener("dblclick", function () {
           if (!isUnlocked(r)) return;
           if (isP2) selectRacer2(i); else selectRacer(i);
-          startRace();
+          if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         });
         wrap.appendChild(b);
         drawPortraitTo(cv, r.id);
@@ -6980,8 +7014,8 @@
       bossLine.textContent = (i + 1) + "º chefão: " + cupBoss.name +
         (isUnlocked(cupBoss) ? " 🔓" : " 🔒 vença esta copa");
       b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs); b.appendChild(bossLine);
-      b.addEventListener("click", function () { selectCup(i); });
-      b.addEventListener("dblclick", function () { startCup(i); });
+      b.addEventListener("click", function () { selectedCupIdx = i; chooseCup(); });
+      b.addEventListener("dblclick", function () { selectedCupIdx = i; chooseCup(); });
       wrap.appendChild(b);
     });
   }
@@ -6994,9 +7028,18 @@
   }
   function selectCup(i) {
     selectedCupIdx = i;
+    focusSection = "cups";
     previewCup();
     syncMenu();
     initAudio(); beep(740, 0.1, 0, "square", 0.07);
+  }
+  function chooseCup() {   // copa escolhida -> aparece a escolha dos corredores
+    previewCup();
+    focusSection = "racers";
+    selectedIdx = RACERS.indexOf(playerMeta);
+    ensureP2Meta(); selected2Idx = RACERS.indexOf(p2Meta);
+    syncMenu();
+    initAudio(); beep(880, 0.1, 0, "square", 0.07);
   }
   function gotoCupTrack() {
     var t = trackById(CUPS[cup.idx].tracks[cup.race]);
@@ -7091,6 +7134,8 @@
     if (focusSection === "bar") exitBar();
     else if (focusSection === "tabs") exitTabs();
     else if (menuPage === "home") return;
+    else if (menuTab === "cups" && focusSection === "racers2") setMenuTab("racers");
+    else if (menuTab === "cups" && focusSection === "racers") setMenuTab("cups");
     else if (menuTab === "cups") goHome();
     else if (focusSection === "tracks") setMenuTab(profile && profile.twoP ? "racers2" : "racers");
     else if (focusSection === "racers2") setMenuTab("racers");
@@ -7100,14 +7145,17 @@
     menuPage = "play";
     onlineTabFocus = false;
     if (tab === "bar") { enterBar(); return; }
-    if (tab === "cups") { menuTab = "cups"; focusSection = "racers"; previewCup(); }
+    if (tab === "cups") { menuTab = "cups"; focusSection = "cups"; previewCup(); }
+    else if (tab === "racers" && menuTab === "cups") { focusSection = "racers"; }
+    else if (tab === "racers2" && menuTab === "cups") { focusSection = "racers2"; }
     else { menuTab = "race"; focusSection = tab === "tracks" || tab === "racers2" ? tab : "racers"; }
     syncMenu();
     initAudio(); beep(660, 0.08, 0, "square", 0.06);
   }
-  function enterTabs() {   // abas Corredor+Pista / Copas: o controle USB alcança as copas por aqui
+  function enterTabs() {   // abas so na grade de copas; Corredor+Pista nao tem abas
+    if (menuTab !== "cups" || focusSection === "racers" || focusSection === "racers2") { enterBar(); return; }
     if (focusSection !== "tabs")
-      tabsReturnSection = menuTab === "cups" ? "cups" : focusSection;
+      tabsReturnSection = "cups";
     if (tabsReturnSection === "racers2" && !(profile && profile.twoP)) tabsReturnSection = "racers";
     focusSection = "tabs";
     syncMenu();
@@ -7115,7 +7163,7 @@
   }
   function exitTabs() {   // A/Enter/▼ nas abas: confirma e entra na grade da aba escolhida
     if (onlineTabFocus) { panelOnline(); return; }
-    if (menuTab === "cups") focusSection = "racers";   // grade de copas (menuTab manda)
+    if (menuTab === "cups") focusSection = "cups";   // grade de copas
     else focusSection = tabsReturnSection === "racers2" && !(profile && profile.twoP) ? "racers"
       : tabsReturnSection === "cups" ? "racers" : tabsReturnSection || "racers";
     syncMenu();
@@ -7127,12 +7175,12 @@
     var nxt = ((cur + dx) % 3 + 3) % 3;
     if (order[nxt] === "online") { onlineTabFocus = true; focusSection = "tabs"; syncMenu(); initAudio(); beep(720, 0.08, 0, "square", 0.06); return; }
     setMenuTab(order[nxt]);
-    focusSection = "tabs";
+    focusSection = menuTab === "cups" ? "tabs" : "racers";   // sem abas no Corredor+Pista
     syncMenu();
   }
   function enterBar() {   // barra superior: Idioma, Perfil, Controles, Tela, Galeria...
     if (focusSection !== "bar")
-      barReturnSection = focusSection === "tabs" ? "tabs" : menuTab === "cups" ? "cups" : focusSection;
+      barReturnSection = focusSection === "tabs" ? "tabs" : focusSection;
     if (barReturnSection === "racers2" && !(profile && profile.twoP)) barReturnSection = "racers";
     focusSection = "bar";
     syncMenu();
@@ -7140,12 +7188,15 @@
   }
   function exitBar() {
     if (menuPage === "home") { focusSection = "home"; syncMenu(); initAudio(); beep(560, 0.08, 0, "square", 0.06); return; }
-    if (barReturnSection === "tabs") { focusSection = "tabs"; }   // volta p/ as abas, na aba em que estava
-    else if (barReturnSection === "cups") { menuTab = "cups"; focusSection = "racers"; }
-    else {
+    if (barReturnSection === "tabs" && menuTab === "cups") { focusSection = "tabs"; }
+    else if (menuTab === "cups") {
+      focusSection = barReturnSection === "racers2" && !(profile && profile.twoP)
+        ? "racers" : barReturnSection || "cups";
+    } else {
       menuTab = "race";
       focusSection = barReturnSection === "racers2" && !(profile && profile.twoP)
-        ? "racers" : barReturnSection || "racers";
+        ? "racers" : barReturnSection === "cups" || barReturnSection === "tabs" ? "racers"
+        : barReturnSection || "racers";
     }
     syncMenu();
     initAudio(); beep(560, 0.08, 0, "square", 0.06);
@@ -7188,6 +7239,7 @@
     menuPage = tab === "home" ? "home" : "play";
     menuTab = tab === "cups" ? "cups" : "race";
     focusSection = tab === "home" ? "home"
+      : tab === "cups" ? "cups"
       : tab === "tracks" || tab === "racers2" ? tab : "racers";
     document.getElementById("finish").classList.remove("show");
     stopPodiumFx();
@@ -7238,7 +7290,9 @@
     initAudio(); beep(paused ? 440 : 880, 0.12, 0, "square", 0.08);
   }
   document.getElementById("startBtn").addEventListener("click", function () {
-    if (menuTab === "cups") startCup(selectedCupIdx);
+    if (menuTab === "cups" && focusSection === "cups") chooseCup();
+    else if (menuTab === "cups" && focusSection === "racers" && profile && profile.twoP) setMenuTab("racers2");
+    else if (menuTab === "cups") startCup(selectedCupIdx);
     else if (focusSection === "racers") setMenuTab(profile && profile.twoP ? "racers2" : "tracks");
     else if (focusSection === "racers2") setMenuTab("tracks");
     else startRace();
@@ -7895,7 +7949,9 @@
         else if (a && !prev.a) exitTabs();        // A confirma a aba e entra na grade
         else if (start && !prev.start) {
           initAudio();
-          if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+          if (onlineTabFocus) panelOnline();
+          else if (menuTab === "cups") { exitTabs(); chooseCup(); }
+          else startRace();
         }
       } else if (focusSection === "bar") {   // barra superior
         if (navEdge) {
@@ -7908,23 +7964,24 @@
         else if (a && !prev.a) activateBarButton();
         else if (start && !prev.start) {
           initAudio();
-          if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+          if (menuTab === "cups" && barReturnSection === "cups") { exitBar(); chooseCup(); }
+          else if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         }
       } else {
         if (navEdge) {
           initAudio();
-          if (dy < 0 && !dx && menuTab === "cups") {
+          if (dy < 0 && !dx && menuTab === "cups" && focusSection === "cups") {
             enterTabs();   // Cima na grade de copas sobe p/ as abas
           } else if (dy < 0 && !dx && focusSection === "racers" &&
                      selectedIdx < menuCols("cards")) {
-            enterTabs();   // Cima no topo dos corredores sobe p/ as abas (Copas fica ali)
+            enterBar();   // Cima no topo dos corredores sobe p/ a barra superior
           } else if (dy < 0 && !dx && focusSection === "tracks" &&
                      selectedTrackIdx < menuCols("trackCards")) {
-            enterTabs();   // Cima no topo das pistas sobe p/ as abas
+            enterBar();   // Cima no topo das pistas sobe p/ a barra superior
           } else if (dy < 0 && !dx && focusSection === "racers2" &&
                      selected2Idx < menuCols("cards2")) {
-            enterTabs();   // Cima no topo do Jogador 2 sobe p/ as abas
-          } else if (menuTab === "cups") {
+            enterBar();   // Cima no topo do Jogador 2 sobe p/ a barra superior
+          } else if (menuTab === "cups" && focusSection === "cups") {
             selectCup(clamp(selectedCupIdx + (dx || dy), 0, CUPS.length - 1));
           } else if (focusSection === "tracks") {
             var td = dx || dy * menuCols("trackCards");
@@ -7939,15 +7996,27 @@
           prev.navAt = now;
         }
         if ((lb && !prev.lb) || (rb && !prev.rb)) {
-          // LB/RB troca de aba direto: Corredor+Pista <-> 🏆 Copas (era o que faltava no USB)
+          // LB/RB: na grade de copas troca p/ Corredor+Pista; nas etapas sobe p/ a barra
           initAudio();
-          setMenuTab(menuTab === "cups" ? "racers" : "cups");
+          if (menuTab === "cups" && focusSection === "cups") setMenuTab("racers");
+          else enterBar();
         } else if (bb && !prev.b) {
           menuBack();   // B volta: etapa anterior ou pagina inicial
         }
-        if (a && !prev.a) {   // A confirma e avança: personagem -> pista
+        if (a && !prev.a) {   // A confirma e avança: copa -> corredor -> corrida
           initAudio();
-          if (menuTab === "cups") startCup(selectedCupIdx);
+          if (menuTab === "cups" && focusSection === "cups") chooseCup();
+          else if (menuTab === "cups" && focusSection === "racers") {
+            selectRacer(selectedIdx);
+            if (isUnlocked(RACERS[selectedIdx])) {
+              if (profile && profile.twoP) setMenuTab("racers2"); else startCup(selectedCupIdx);
+            }
+          }
+          else if (menuTab === "cups" && focusSection === "racers2") {
+            selectRacer2(selected2Idx);
+            if (isUnlocked(RACERS[selected2Idx])) startCup(selectedCupIdx);
+          }
+          else if (menuTab === "cups") startCup(selectedCupIdx);
           else if (focusSection === "racers") {
             selectRacer(selectedIdx);
             if (isUnlocked(RACERS[selectedIdx])) setMenuTab(profile && profile.twoP ? "racers2" : "tracks");
@@ -7958,9 +8027,10 @@
           }
           else startRace();
         }
-        if (start && !prev.start) {   // Start começa
+        if (start && !prev.start) {   // Start: na grade de copas avanca p/ corredores
           initAudio();
-          if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+          if (menuTab === "cups" && focusSection === "cups") chooseCup();
+          else if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         }
       }
       padPrev[idx] = { item: false, horn: false, pause: start, start: start,
@@ -8017,7 +8087,7 @@
     document.getElementById("panelClose").addEventListener("click", closePanel);
     document.getElementById("twoPBtn").addEventListener("click", function () {
       profile.twoP = !profile.twoP; if (profile.twoP) ensureP2Meta();
-      if (menuPage !== "home") focusSection = "racers";
+      if (menuPage !== "home" && focusSection !== "cups") focusSection = "racers";
       saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); jingle();
     });
     document.getElementById("diffBtn").addEventListener("click", function () {
@@ -8064,10 +8134,62 @@
   }
   function onlineName() { return (profile && profile.name) || "Guardião"; }
   function onlinePanelHtml(inner) {
+    var guestInRoom = !!(online.roomId && !online.isHost);
     return '<div class="row"><span>👤 Nome:</span><input id="onlineName" maxlength="12" value="' +
       esc(onlineName()) + '" style="flex:1;min-width:90px;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:800" />' +
-      '<button type="button" id="onlineSaveName">Salvar</button></div>' +
-      '<p>🏎 Corredor: <b>' + esc(playerMeta.name) + '</b> · 🗺 Pista: <b>' + esc(currentTrack.name) + '</b></p>' + inner;
+      '<button type="button" id="onlineSaveName">Salvar</button></div>' + inner +
+      '<h3>🏎🗺 Escolher corredor e pista</h3>' +
+      '<div class="row"><span>🏎 Corredor:</span>' +
+      '<button type="button" id="onlineRacerPrev" aria-label="Corredor anterior">◀</button>' +
+      '<b id="onlineRacerName">' + esc(playerMeta.name) + '</b>' +
+      '<button type="button" id="onlineRacerNext" aria-label="Próximo corredor">▶</button></div>' +
+      '<div class="row"><span>🗺 Pista:</span>' +
+      '<button type="button" id="onlineTrackPrev" aria-label="Pista anterior"' + (guestInRoom ? ' disabled' : '') + '>◀</button>' +
+      '<b id="onlineTrackName">' + esc(currentTrack.name) + '</b>' +
+      '<button type="button" id="onlineTrackNext" aria-label="Próxima pista"' + (guestInRoom ? ' disabled' : '') + '>▶</button>' +
+      (guestInRoom ? '<span>(a pista da sala é a do anfitrião 👑)</span>' : '') + '</div>';
+  }
+  function onlineBindPick() {   // embaixo do Online: escolher corredor e pista
+    function cycleRacer(d) {
+      var i = RACERS.indexOf(playerMeta);
+      for (var k = 0; k < RACERS.length; k++) {
+        i = ((i + d) % RACERS.length + RACERS.length) % RACERS.length;
+        if (isUnlocked(RACERS[i])) break;
+      }
+      playerMeta = RACERS[i]; selectedIdx = i;
+      if (profile && profile.twoP) { ensureP2Meta();
+        if (playerMeta.id === p2Meta.id) { p2Meta = RACERS[(i + 1) % RACERS.length];
+          if (!isUnlocked(p2Meta)) p2Meta = RACERS[0];
+          selected2Idx = RACERS.indexOf(p2Meta); profile.p2Racer = p2Meta.id; saveProfile(); } }
+      resetRace(); syncMenu();
+      var el = document.getElementById("onlineRacerName");
+      if (el) el.textContent = playerMeta.name;
+      if (online.db && online.roomId && online.playerId) {
+        var upd = {};
+        upd["players/" + online.playerId + "/racerId"] = playerMeta.id;
+        if (online.isHost) upd["racerId"] = playerMeta.id;
+        online.db.ref("rooms/" + online.roomId).update(upd);
+      }
+      initAudio(); beep(880, 0.08, 0, "square", 0.06);
+    }
+    function cycleTrack(d) {
+      if (online.roomId && !online.isHost) return;   // pista da sala e do anfitriao
+      var i = ((selectedTrackIdx + d) % TRACKS.length + TRACKS.length) % TRACKS.length;
+      selectedTrackIdx = i;
+      buildTrack(TRACKS[i]); loadRecords(); resetRace(); syncMenu();
+      var el = document.getElementById("onlineTrackName");
+      if (el) el.textContent = currentTrack.name;
+      if (online.db && online.roomId && online.isHost)
+        online.db.ref("rooms/" + online.roomId).update(
+          { trackId: currentTrack.id, trackName: currentTrack.name });
+      initAudio(); beep(740, 0.08, 0, "square", 0.06);
+    }
+    var rp = document.getElementById("onlineRacerPrev"), rn = document.getElementById("onlineRacerNext");
+    var tp = document.getElementById("onlineTrackPrev"), tn = document.getElementById("onlineTrackNext");
+    if (rp) rp.addEventListener("click", function () { cycleRacer(-1); });
+    if (rn) rn.addEventListener("click", function () { cycleRacer(1); });
+    if (tp) tp.addEventListener("click", function () { cycleTrack(-1); });
+    if (tn) tn.addEventListener("click", function () { cycleTrack(1); });
   }
   function onlineBindName() {
     var b = document.getElementById("onlineSaveName");
@@ -8084,11 +8206,11 @@
         '<p>😴 O multiplayer online ainda não está ligado neste aparelho.</p>' +
         '<p>Falta colar as chaves do Firebase no <b>FIREBASE_CONFIG</b> (no topo do código do jogo). ' +
         'Enquanto isso, o jogo funciona normalmente offline: copas, 2 jogadores local e tudo mais. 🏁</p>'));
-      onlineBindName(); return;
+      onlineBindName(); onlineBindPick(); return;
     }
     if (!onlineInit()) {
       openPanel("🌐 Online", onlinePanelHtml('<p>⚠ Não consegui conectar ao Firebase. Confira as chaves e a internet.</p>'));
-      onlineBindName(); return;
+      onlineBindName(); onlineBindPick(); return;
     }
     if (online.roomId) { onlineWaiting(); return; }
     openPanel("🌐 Online — Lobby", onlinePanelHtml(
@@ -8100,7 +8222,7 @@
       '<h3>🔑 Entrar com código</h3><div class="row">' +
       '<input id="onlineCode" maxlength="4" placeholder="KART" style="width:90px;text-transform:uppercase;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:900;text-align:center" />' +
       '<button type="button" id="onlineJoinCode">Entrar</button></div><p id="onlineMsg"></p>'));
-    onlineBindName();
+    onlineBindName(); onlineBindPick();
     document.getElementById("onlineCreatePublic").addEventListener("click", function () { onlineCreate(true); });
     document.getElementById("onlineCreatePrivate").addEventListener("click", function () { onlineCreate(false); });
     document.getElementById("onlineJoinCode").addEventListener("click", function () {
@@ -8194,7 +8316,7 @@
       (online.isHost ? '<button type="button" id="onlineStart">🏁 INICIAR CORRIDA ONLINE!</button>' : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
       '<button type="button" id="onlineLeave">🚪 Sair da sala</button></div>';
     openPanel("🌐 Online — Sala de Espera", onlinePanelHtml(html));
-    onlineBindName();
+    onlineBindName(); onlineBindPick();
     var cp = document.getElementById("onlineCopy");
     if (cp) cp.addEventListener("click", function () {
       if (navigator.clipboard) navigator.clipboard.writeText(room.code);
