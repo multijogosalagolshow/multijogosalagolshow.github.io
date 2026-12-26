@@ -277,6 +277,8 @@
   .card .pickBadge { position:absolute; top:2px; left:4px; z-index:2; font-size:clamp(9px,1.8vw,12px); font-weight:900; color:#201400; background:#ffd93b; border-radius:999px; padding:1px 6px; display:none; }
   .card.sel .pickBadge, .card.sel2 .pickBadge { display:block; }
   .card.sel2 .pickBadge { background:#37c8ff; color:#06283a; }
+  .card.confirmed2 { border-color:#37e08b; box-shadow:0 0 0 3px rgba(55,224,139,.8), 0 6px 18px rgba(0,0,0,.4); }
+  .card.confirmed2 .pickBadge { background:#37e08b; color:#05351f; }
   #racer2Section { display:none; }
   #racer2Section.show { display:flex; }
   .racePick.twoP .pickSection { flex:1; }
@@ -574,7 +576,7 @@
             <div class="cards" id="cards"></div>
           </section>
           <section class="pickSection" id="racer2Section">
-            <h3>2 · 👥 Jogador 2: escolha o corredor (WASD ou controle 2)</h3>
+            <h3>2 · 👥 Jogador 2: escolha o corredor (WASD anda · H confirma e trava)</h3>
             <div class="cards" id="cards2"></div>
           </section>
           <section class="pickSection" id="trackSection">
@@ -1303,6 +1305,7 @@
   var totalRacers = 9;
   var countedThisRace = false;
   var playerMeta = RACERS[0], p2Meta = RACERS[1], selectedIdx = 0, selected2Idx = 1, screen = "select", paused = false;
+  var p2Confirmed = false;   // H trava o corredor do Jogador 2; H de novo destrava
   function ensureP2Meta() {
     var chosen = (typeof profile !== "undefined" && profile && profile.p2Racer) ? racerById(profile.p2Racer) : p2Meta;
     if (!chosen || chosen.id === playerMeta.id || !isUnlocked(chosen)) {
@@ -6776,6 +6779,11 @@
       }
       /* Jogador 2 so escolhe na vez dele: etapa do P2 */
       var menuK2 = profile && profile.twoP && focusSection === "racers2" ? keyAction2(e) : null;
+      if (menuK2 === "item") {
+        e.preventDefault();
+        if (!e.repeat) confirmRacer2();   // H confirma e trava o corredor do P2
+        return;
+      }
       if (menuK2 && ["left", "right", "gas", "brake"].indexOf(menuK2) >= 0) {
         e.preventDefault();
         var cols2 = menuCols("cards2");
@@ -6836,7 +6844,7 @@
         else if (focusSection === "racers" && !isUnlocked(RACERS[selectedIdx])) selectRacer(selectedIdx);
         else if (focusSection === "racers2" && !isUnlocked(RACERS[selected2Idx])) selectRacer2(selected2Idx);
         else if (focusSection === "racers") setMenuTab(profile && profile.twoP ? "racers2" : "tracks");
-        else if (focusSection === "racers2") setMenuTab("tracks");
+        else if (focusSection === "racers2") { p2Confirmed = true; setMenuTab("tracks"); }
         else startRace();
       }
       return;
@@ -6935,6 +6943,9 @@
     document.getElementById("racePick").classList.toggle("cupsOnly",
       menuTab === "cups" && focusSection === "cups");
     document.getElementById("racer2Section").classList.toggle("show", twoP);
+    document.querySelector("#racer2Section h3").textContent = p2Confirmed
+      ? "2 · 👥 Jogador 2: ✓ " + p2Meta.name + " confirmado e travado! (H de novo destrava)"
+      : "2 · 👥 Jogador 2: escolha o corredor (WASD anda · H confirma e trava)";
     document.querySelector("#racerSection h3").textContent = twoP ? "1 · 🏎 Jogador 1: escolha o corredor (setas ou controle 1)" : "1 · " + t("racer");
     document.querySelector("#trackSection h3").textContent = (twoP ? "3 · " : "2 · ") + t("track");
     document.getElementById("cupCards").classList.toggle("hidden",
@@ -6973,8 +6984,10 @@
     var rc2 = document.getElementById("cards2").children;
     for (var j2 = 0; j2 < rc2.length; j2++) {
       rc2[j2].classList.toggle("sel2", RACERS[j2].id === p2Meta.id);
+      rc2[j2].classList.toggle("confirmed2", p2Confirmed && RACERS[j2].id === p2Meta.id);
       rc2[j2].classList.toggle("focus", j2 === selected2Idx);
-      var bd2 = rc2[j2].querySelector(".pickBadge"); if (bd2) bd2.textContent = "P2";
+      var bd2 = rc2[j2].querySelector(".pickBadge");
+      if (bd2) bd2.textContent = p2Confirmed && RACERS[j2].id === p2Meta.id ? "P2 ✓" : "P2";
     }
     var focused = RACERS[selectedIdx];
     var summary = document.getElementById("menuSummary");
@@ -6992,6 +7005,9 @@
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · " + CUPS[selectedCupIdx].tracks.length + " pistas · " + CUP_RACERS[selectedCupIdx] +
         " corredores · chefão na última · pontos por posição";
+    } else if (focusSection === "racers2" && p2Confirmed) {
+      summary.textContent = "✓ Jogador 2 travado no " + p2Meta.name +
+        " — WASD não troca mais · H de novo destrava · P1 escolhe a pista e corre!";
     } else if (menuTab === "cups" && (focusSection === "racers" || focusSection === "racers2") &&
                (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
                !isUnlocked(focused)) {
@@ -7107,10 +7123,10 @@
         b.appendChild(nm); b.appendChild(ds);
         b.addEventListener("click", function () {
           if (menuTab === "cups") {   // copa escolhida: so escolhe o corredor, sem pista
-            if (isP2) selectRacer2(i);
+            if (isP2) { selectRacer2(i); p2Confirmed = isUnlocked(r); }
             else { selectRacer(i); if (isUnlocked(r) && profile && profile.twoP) focusSection = "racers2"; }
           }
-          else if (isP2) { selectRacer2(i); if (isUnlocked(r)) focusSection = "tracks"; }
+          else if (isP2) { selectRacer2(i); p2Confirmed = isUnlocked(r); if (isUnlocked(r)) focusSection = "tracks"; }
           else { selectRacer(i); if (isUnlocked(r)) focusSection = profile && profile.twoP ? "racers2" : "tracks"; }
           syncMenu();
         });
@@ -7225,6 +7241,7 @@
       if (profile && profile.twoP) {
         ensureP2Meta();
         if (RACERS[i].id === p2Meta.id) {   // troca com o P2, sem repetir corredor
+          p2Confirmed = false;   // P1 pegou o corredor travado: P2 escolhe de novo
           p2Meta = playerMeta; selected2Idx = RACERS.indexOf(p2Meta);
           profile.p2Racer = p2Meta.id; saveProfile();
         }
@@ -7266,7 +7283,23 @@
     }
     syncMenu();
   }
+  function confirmRacer2() {   // H (item do P2) trava/destrava o corredor escolhido
+    if (!(profile && profile.twoP)) return;
+    ensureP2Meta();
+    if (p2Confirmed) {
+      p2Confirmed = false;
+      initAudio(); beep(520, 0.12, 0, "square", 0.08);
+      syncMenu();
+      return;
+    }
+    if (!isUnlocked(RACERS[selected2Idx])) { selectRacer2(selected2Idx); return; }
+    selectRacer2(selected2Idx);
+    p2Confirmed = true;
+    initAudio(); beep(1180, 0.16, 0, "square", 0.09);
+    syncMenu();
+  }
   function cycleRacer2(delta) {
+    if (p2Confirmed) { syncMenu(); return; }   // travado: WASD/setas/controle não trocam
     ensureP2Meta();
     var i = ((selected2Idx + delta) % RACERS.length + RACERS.length) % RACERS.length;
     selectRacer2(i);   // foco anda na grade; se estiver liberado, já escolhe
@@ -7400,7 +7433,7 @@
     cup = null; beginRace();
   }
   function showSelect(tab) {
-    screen = "select"; paused = false; cup = null;
+    screen = "select"; paused = false; cup = null; p2Confirmed = false;
     menuPage = tab === "home" ? "home" : "play";
     menuTab = tab === "cups" ? "cups" : "race";
     focusSection = tab === "home" ? "home"
@@ -8223,7 +8256,7 @@
           }
           else if (focusSection === "racers2") {
             selectRacer2(selected2Idx);
-            if (isUnlocked(RACERS[selected2Idx])) setMenuTab("tracks");
+            if (isUnlocked(RACERS[selected2Idx])) { p2Confirmed = true; setMenuTab("tracks"); }
           }
           else startRace();
         }
@@ -8289,7 +8322,7 @@
     });
     document.getElementById("panelClose").addEventListener("click", closePanel);
     document.getElementById("twoPBtn").addEventListener("click", function () {
-      profile.twoP = !profile.twoP; if (profile.twoP) ensureP2Meta();
+      profile.twoP = !profile.twoP; p2Confirmed = false; if (profile.twoP) ensureP2Meta();
       if (menuPage !== "home" && focusSection !== "cups") focusSection = "racers";
       saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); jingle();
     });
