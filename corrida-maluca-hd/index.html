@@ -1898,7 +1898,26 @@
 
     /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
     rivals.forEach(function (r) {
-      if (r.onlineId) return;   // jogador online: posição vem da rede (onlineTick)
+      if (r.onlineId) {
+        /* jogador online: posicao vem da rede (onlineTick), mas o CONTATO
+           com ele e daqui: estrela atropelando e encostao tem que pegar */
+        if (r.starHitCd > 0) r.starHitCd -= dt;
+        var odx = player.x - r.x, ody = player.y - r.y, odd = Math.hypot(odx, ody);
+        if (player.starT > 0 && odd > 0.01 && odd < 21 && r.stunT <= 0 && !(r.starHitCd > 0)) {
+          r.starHitCd = 2.2; r.stunT = 1.6; r.speed *= 0.3;
+          spawnSparks(r.x, r.y, r.ang, 1, 10);
+          itemMsg = "ESTRELA ATROPELOU!"; itemMsgColor = "#ffd93b"; itemMsgT = 1.2;
+          thud();
+          if (typeof onlineSendHit === "function") onlineSendHit(r.onlineId, "estrela", 1.6);
+        } else if (odd > 0.01 && odd < 16 && countdown <= 0) {
+          var onx = odx / odd, ony = ody / odd;
+          player.x += onx * (16 - odd) * 0.6;
+          player.y += ony * (16 - odd) * 0.6;
+          player.vx += onx * 9; player.vy += ony * 9;
+          if (player.crashCd <= 0) { player.crashCd = 0.6; spawnSparks(player.x, player.y, player.ang, 1, 5); }
+        }
+        return;
+      }
       var here = pointAt(r.s), ahead = pointAt(r.s + 150);
       var bendSigned = normAng(ahead.ang - here.ang);
       var bend = Math.abs(bendSigned);
@@ -2247,6 +2266,7 @@
       if (pr.owner && pr.owner !== "player") {   // projétil de rival pode acertar o jogador
         var pdx = player.x - pr.x, pdy = player.y - pr.y;
         if (pdx * pdx + pdy * pdy < 20 * 20) {
+          if (pr.visualOnly) { spawnSparks(player.x, player.y, player.ang, 1, 8); return false; }
           if (player.starT > 0) { spawnSparks(player.x, player.y, player.ang, 1, 8); return false; }
           if (player.shield) { player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4; spawnSparks(player.x, player.y, player.ang, 2, 10); shieldBreakSound(); return false; }
           player.stunT = pr.stun; player.vx *= 0.35; player.vy *= 0.35;
@@ -2262,7 +2282,14 @@
         if (pr.owner === r) continue;
         var dx = r.x - pr.x, dy = r.y - pr.y;
         if (dx * dx + dy * dy < 20 * 20) {
+          if (pr.visualOnly) { spawnSparks(r.x, r.y, r.ang, 1, 8); return false; }
           r.stunT = pr.stun; r.speed *= 0.25;
+          /* golpe MEU em jogador online: a vitima precisa saber, senao no
+             aparelho dela nada acontece e a posicao dela apaga o meu acerto.
+             Manda o acerto confirmado; ela aplica no kart dela. */
+          if (pr.owner === "player" && r.onlineId &&
+              typeof onlineSendHit === "function")
+            onlineSendHit(r.onlineId, pr.kind, pr.stun);
           spawnSparks(r.x, r.y, r.ang, 1, 12);
           itemMsg = pr.kind === "coco" ? "COCO NA CABEÇA!" :
                     pr.kind === "concha" ? "CONCHA ACERTOU!" : "ACERTOU A SANDÁLIA!";
@@ -2601,7 +2628,10 @@
   var roadClipProfile = [];
   var mixHexCache = {}, mixHexCacheN = 0;
   function mixHex(a, b, t) {
-    t = clamp(t, 0, 1);
+    /* quantiza ANTES de calcular: a cor guardada no cache e sempre a mesma
+       para o mesmo degrau. Antes, limpar o cache recalculava com o t exato
+       daquele quadro e a pista mudava de tom de repente (tremendo no PC). */
+    t = Math.round(clamp(t, 0, 1) * 40) / 40;
     var key = a + "|" + b + "|" + Math.round(t * 40);
     var hit = mixHexCache[key];
     if (hit) return hit;
@@ -2627,20 +2657,32 @@
     // base do chão até o horizonte
     ctx.fillStyle = theme.ground[0];
     ctx.fillRect(-8, HORIZON - 4, W + 16, TOP - HORIZON + 12);
-    // segmentos em distâncias geométricas (perto = detalhe, longe = barato)
-    var segs = [], dist = 16;
-    while (dist < 980 && segs.length < 260) {
-      var sPos = player.progress + (dist - camBackCur);
-      var pt = pointAt(sPos);
-      var dxS = pt.x - camX, dyS = pt.y - camY;
-      var latS = dxS * rx + dyS * ry;
-      var elevS = hillYAtS(sPos) - hillYAtS(player.progress);
-      segs.push({ d: dist, s: sPos,
-                  sx: W / 2 + latS * focalCur / dist,
-                  sy: HORIZON + (KPERSP - elevS * focalCur) / dist,
-                  scale: focalCur / dist,
-                  bend: normAng(pointAt(sPos + 90).ang - pointAt(sPos - 30).ang) });
-      dist *= 1.027; // fatias densas ~1px na tela
+    /* Fatias ANCORADAS no mundo: cada fronteira fica num s fixo da pista e
+       vem em direcao a camera conforme o kart anda. Antes as fatias eram
+       fixas na TELA (dist geometrico) e so a textura mudava dentro delas:
+       zebra/guias/grao pulavam de fatia em fatia e a pista parecia se
+       mexer/tremendo, principalmente no PC (tela grande, HD 1.5x).
+       Degraus multiplos (1/3/9/27) alinhados: fronteira de longe nunca
+       muda de lugar quando a de perto avanca. */
+    var segs = [];
+    var sStart = Math.floor(player.progress - camBackCur + 14);
+    var sPos = sStart;
+    while (segs.length < 300) {
+      var dist = sPos - player.progress + camBackCur;
+      if (dist > 980) break;
+      if (dist >= 9) {
+        var pt = pointAt(sPos);
+        var dxS = pt.x - camX, dyS = pt.y - camY;
+        var latS = dxS * rx + dyS * ry;
+        var elevS = hillYAtS(sPos) - hillYAtS(player.progress);
+        segs.push({ d: dist, s: sPos,
+                    sx: W / 2 + latS * focalCur / dist,
+                    sy: HORIZON + (KPERSP - elevS * focalCur) / dist,
+                    scale: focalCur / dist,
+                    bend: normAng(pointAt(sPos + 90).ang - pointAt(sPos - 30).ang) });
+      }
+      var stepS = dist < 85 ? 1 : dist < 210 ? 3 : dist < 520 ? 9 : 27;
+      sPos = (Math.floor(sPos / stepS) + 1) * stepS;
     }
     function trap(x1, y1, w1, x2, y2, w2, fill) {
       ctx.beginPath();
@@ -2655,28 +2697,29 @@
       var yTop = Math.min(far.sy, clipY), yBot = Math.min(near.sy, clipY);
       if (yBot <= yTop) { clipY = Math.min(clipY, far.sy); continue; }
       /* pista SUAVE: cores misturadas continuamente, sem traços/faixas artificiais */
-      var phase = smoothPulse(near.s, 184);
+      var midS = (near.s + far.s) / 2;
+      var phase = smoothPulse(midS, 184);
       var fogT = clamp((near.d - 260) / 720, 0, 0.55);
       ctx.fillStyle = mixHex(mixHex(theme.ground[0], theme.ground[1], 0.5 + (phase - 0.5) * 0.35), theme.skyBot, fogT * 0.45);
       ctx.fillRect(-8, yTop, W + 16, yBot - yTop + 1);
       var wFar = ROAD_HALF * far.scale, wNear = ROAD_HALF * near.scale;
       var rFar = (ROAD_HALF + 10) * far.scale, rNear = (ROAD_HALF + 10) * near.scale;
       trap(far.sx + 7 * far.scale, yTop, rFar, near.sx + 7 * near.scale, yBot, rNear, "rgba(0,0,0,.20)");
-      var edgeT = 0.5 + 0.5 * Math.tanh(Math.sin(near.s / 46 * Math.PI) * 2.2); // zebra com transição macia
+      var edgeT = 0.5 + 0.5 * Math.tanh(Math.sin(midS / 46 * Math.PI) * 2.2); // zebra com transição macia
       trap(far.sx, yTop, rFar, near.sx, yBot, rNear, mixHex(theme.edge[1], theme.edge[0], edgeT));
       trap(far.sx, yTop, rFar * 0.94, near.sx, yBot, rNear * 0.94, "rgba(255,255,255,.10)");
       trap(far.sx, yTop, wFar, near.sx, yBot, wNear,
            mixHex(mixHex(mixHex(theme.road, theme.roadLight, 0.42 + phase * 0.10), "#5d3715", theme.horizon === "beach" ? 0.20 : 0.06), theme.skyBot, fogT * 0.22));
       if (shiny) {
-        var shineA = 0.05 + smoothPulse(near.s + 40, 150) * 0.13;
+        var shineA = 0.05 + smoothPulse(midS + 40, 150) * 0.13;
         trap(far.sx, yTop, wFar * 0.58, near.sx, yBot, wNear * 0.58, "rgba(255,255,255," + shineA + ")");
         trap(far.sx - wFar * 0.35, yTop, wFar * 0.16, near.sx - wNear * 0.35, yBot, wNear * 0.16, "rgba(190,240,255," + (shineA * 0.8) + ")");
       }
       /* textura procedural: ondas / gelo / grao / energia */
-      var texPh = Math.sin(near.s * 0.055 + Math.sin(near.s * 0.013) * 2.2);
+      var texPh = Math.sin(midS * 0.055 + Math.sin(midS * 0.013) * 2.2);
       if (jetski) {
         [-0.55, -0.18, 0.22, 0.58].forEach(function (off, oi) {
-          var wob = Math.sin(near.s * 0.04 + oi * 1.7) * 0.06;
+          var wob = Math.sin(midS * 0.04 + oi * 1.7) * 0.06;
           trap(far.sx + (off + wob) * wFar, yTop, Math.max(0.8, 2.6 * far.scale),
                near.sx + (off + wob) * wNear, yBot, Math.max(0.8, 2.6 * near.scale),
                "rgba(255,255,255," + (0.10 + 0.10 * Math.abs(texPh)) + ")");
@@ -2690,7 +2733,7 @@
         trap(far.sx - rFar, yTop, Math.max(1, 5 * far.scale), near.sx - rNear, yBot, Math.max(1, 5 * near.scale), "rgba(255,255,255,.55)");
         trap(far.sx + rFar, yTop, Math.max(1, 5 * far.scale), near.sx + rNear, yBot, Math.max(1, 5 * near.scale), "rgba(255,255,255,.55)");
       } else if (!neon) {
-        var grain = ((Math.floor(near.s / 14) * 2654435761) % 100) / 100;
+        var grain = ((Math.floor(midS / 14) * 2654435761) % 100) / 100;
         if (grain > 0.55) trap(far.sx + (grain - 0.75) * wFar, yTop, Math.max(0.6, 1.6 * far.scale),
                near.sx + (grain - 0.75) * wNear, yBot, Math.max(0.6, 1.6 * near.scale), "rgba(0,0,0,.10)");
       }
@@ -2701,7 +2744,7 @@
         ctx.restore();
       }
       if (!jetski) { // guias centrais com alpha suave, nascem e somem sem corte
-        var guideA = Math.pow(smoothPulse(near.s, 92), 1.35) * 0.88;
+        var guideA = Math.pow(smoothPulse(midS, 92), 1.35) * 0.88;
         if (guideA > 0.03) [-0.48, 0, 0.48].forEach(function (off) {
           ctx.save(); ctx.globalAlpha = guideA;
           trap(far.sx + off * wFar, yTop, Math.max(0.7, 1.7 * far.scale), near.sx + off * wNear, yBot, Math.max(0.7, 1.7 * near.scale),
@@ -2710,7 +2753,7 @@
         });
       }
       if (jetski) {
-        var foamA = 0.25 + smoothPulse(near.s + 25, 110) * 0.55;
+        var foamA = 0.25 + smoothPulse(midS + 25, 110) * 0.55;
         [-0.82, 0.82].forEach(function (off) {
           ctx.save(); ctx.globalAlpha = foamA;
           trap(far.sx + off * wFar, yTop, Math.max(0.8, 2.3 * far.scale), near.sx + off * wNear, yBot, Math.max(0.8, 2.3 * near.scale), "rgba(255,255,255,.8)");
@@ -8173,7 +8216,7 @@
   /* ---------------- Multiplayer Online (Firebase Realtime Database) ---------------- */
   var online = { db:null, roomId:null, playerId:null, isHost:false, racing:false,
                  players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
-                 epoch:"", restartPending:false, restartPendingAt:0,
+                 epoch:"", restartPending:false, restartPendingAt:0, seenHits:{},
                  trackPendingId:"", trackPendingAt:0,
                  serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"" };
   /* relogio comum da sala: hora do servidor do Firebase, para a largada
@@ -8489,26 +8532,39 @@
   function onlineBindEvents() {
     if (online.eventsRef) online.eventsRef.off();
     online.eventsRef = online.db.ref("rooms/" + online.roomId + "/events");
-    online.eventsRef.orderByChild("at").startAt(online.startedAt).on("child_added", function (snap) {
+    /* margem de 1,5s: evento lancado bem na largada nao se perde; o "at"
+       vai no relogio do SERVIDOR (onlineNow), igual nos dois aparelhos —
+       com relogio local, PC e celular fora de sincronia descartavam o
+       evento um do outro (o golpe nunca chegava na vitima). */
+    online.eventsRef.orderByChild("at").startAt(online.startedAt - 1500).on("child_added", function (snap) {
       var ev = snap.val();
       if (!ev || ev.from === online.playerId) return;
       /* evento da corrida anterior ao reinício não entra na nova */
       if (ev.epoch !== undefined && ev.epoch !== online.epoch) return;
+      if (ev.kind === "hit") { onlineApplyHit(ev); return; }
       if (ev.kind === "horn") {
         beep(740, 0.16, 0, "square", 0.10);
         itemMsg = "📯 " + (ev.name || "Jogador") + " BUZINOU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 0.9;
       } else if (ev.kind === "projectile") {
-        var owner = null;
+        var owner = null, tgt = null;
         rivals.forEach(function (r) { if (r.onlineId === ev.from) owner = r; });
+        /* persegue quem o atirador mirou: eu, outro jogador online, ou
+           ninguem (IA/reto). Antes perseguia sempre o jogador da tela,
+           mesmo quando o golpe era p/ outro. Replica e SO VISUAL: quem
+           atordoa a vitima e o acerto confirmado (kind:"hit") do atirador,
+           calculado no aparelho dele, onde o alvo estava de verdade. */
+        if (ev.targetId && ev.targetId === online.playerId) tgt = "player";
+        else if (ev.targetId) rivals.forEach(function (r) { if (r.onlineId === ev.targetId) tgt = r; });
         projectiles.push({ kind: ev.projKind, owner: owner || "online",
           x: ev.x, y: ev.y, ang: ev.ang, speed: ev.speed || 250, life: 3.0,
-          target: (ev.projKind === "coco" ? null : "player"), spin: 0,
+          target: tgt, spin: 0, visualOnly: true,
           stun: ev.projKind === "concha" ? 2.0 : ev.projKind === "coco" ? 1.8 : 1.5, onlineSent: true });
       }
     });
   }
   function onlineBeginSyncedRace(room) {
-    online.racing = true; online.startedAt = Date.now(); online.sendT = 0;
+    online.racing = true; online.startedAt = onlineNow(); online.sendT = 0;
+    online.seenHits = {};
     online.epoch = room.restartId || "";
     online.trackPendingId = "";
     if (room.trackId) online.roomTrackId = room.trackId;
@@ -8641,8 +8697,35 @@
   }
   function onlineSendEvent(ev) {
     if (!online.racing || !online.db || !online.roomId) return;
-    ev.from = online.playerId; ev.name = onlineName(); ev.at = Date.now(); ev.epoch = online.epoch;
+    ev.from = online.playerId; ev.name = onlineName(); ev.at = onlineNow(); ev.epoch = online.epoch;
     online.db.ref("rooms/" + online.roomId + "/events").push(ev);
+  }
+  /* acerto confirmado: meu golpe pegou num jogador online; ele aplica
+     o atordoamento no kart dele (estrela/escudo dele ainda seguram) */
+  function onlineSendHit(toId, kind, stun) {
+    onlineSendEvent({ kind: "hit", to: toId, projKind: kind, stun: stun || 1.5,
+      hitId: online.playerId + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) });
+  }
+  function onlineApplyHit(ev) {
+    if (!ev || ev.to !== online.playerId || !online.racing || screen !== "race") return;
+    if (ev.hitId) {
+      if (online.seenHits[ev.hitId]) return;
+      online.seenHits[ev.hitId] = 1;
+    }
+    if (countdown > 0 || finished || !player) return;
+    if (player.starT > 0) { spawnSparks(player.x, player.y, player.ang, 1, 8); return; }
+    if (player.shield) {
+      player.shield = false; itemMsg = "🛡 ESCUDO SEGUROU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.4;
+      spawnSparks(player.x, player.y, player.ang, 2, 10); shieldBreakSound(); return;
+    }
+    player.stunT = Math.max(player.stunT || 0, ev.stun || 1.5);
+    player.vx *= 0.35; player.vy *= 0.35;
+    spawnSparks(player.x, player.y, player.ang, 1, 12);
+    itemMsg = ev.projKind === "coco" ? "COCO NA SUA CABEÇA!" :
+              ev.projKind === "concha" ? "CONCHA TE PEGOU!" :
+              ev.projKind === "estrela" ? "ESTRELA TE ATROPELOU!" : "SANDÁLIA TE PEGOU!";
+    itemMsgColor = "#ff4757"; itemMsgT = 1.5;
+    thud();
   }
   function onlineSendHorn() { onlineSendEvent({ kind: "horn" }); }
   function onlineTick(dt) {
@@ -8667,7 +8750,8 @@
       if (pr.owner === "player" && !pr.onlineSent) {
         pr.onlineSent = true;
         onlineSendEvent({ kind: "projectile", projKind: pr.kind, x: pr.x, y: pr.y,
-                          ang: pr.ang, speed: pr.speed });
+                          ang: pr.ang, speed: pr.speed,
+                          targetId: (pr.target && pr.target.onlineId) || "" });
       }
     });
     /* interpolação suave dos outros jogadores */
@@ -8682,7 +8766,10 @@
       r.x += (st.x - r.x) * k; r.y += (st.y - r.y) * k;
       r.ang += normAng(st.ang - r.ang) * k;
       r.speed = st.speed; r.progress += (st.progress - r.progress) * k; r.s = r.progress;
-      r.lat = st.lat; r.boostT = st.boostT || 0; r.stunT = st.stunT || 0;
+      r.lat = st.lat; r.boostT = st.boostT || 0;
+      /* meu acerto nele continua visivel aqui ate a rede confirmar o
+         atordoamento dele; sem isso o golpe parecia nao pegar */
+      r.stunT = Math.max(st.stunT || 0, (r.stunT || 0) - dt);
       r.driftT = st.drifting ? 1 : 0; r.net = st;
       r.wheelAng += r.speed * dt / 9; r.bob += dt * 4;
     });
