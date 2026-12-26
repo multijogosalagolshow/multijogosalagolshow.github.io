@@ -6545,9 +6545,7 @@
     ["first", "🏁 Primeira corrida", "Termine uma corrida"],
     ["win", "🥇 Primeira vitória", "Vença uma corrida"],
     ["podium", "🏅 Pódio", "Termine entre os 3 primeiros"],
-    ["cup", "🏆 Campeão de copa", "Vença uma copa"],
-    ["sandalia", "🩴 Sandália de Ouro", "Vença a última copa"],
-    ["blue", "💙 Turbo Azul", "Solte um turbo azul de derrapada"],
+    ["sandalia", "🩴 Sandália de Ouro", "Vença todas as copas"],
     ["star", "⭐ Estrela", "Use a Estrela"],
     ["rich", "🪙 Bolso cheio", "Junte 200 moedas"],
     ["shop", "🛒 Tunado", "Compre um upgrade na loja"],
@@ -6602,7 +6600,29 @@
     ["easy", "normal", "hard"].forEach(function (df) {
       if (!profile.cupWins[df]) profile.cupWins[df] = {};
     });
+    if (!profile.ach) profile.ach = {};
     delete profile.ach.duo;
+    delete profile.ach.cup;    // conquista removida (duplicada das copas)
+    delete profile.ach.blue;   // conquista removida (Turbo Azul)
+    /* reconciliação: copa vencida em qualquer dificuldade abre a conquista
+       daquela copa, mesmo se a vitória foi antes do registro por dificuldade
+       (cupBest guarda o melhor resultado de cada copa neste aparelho) */
+    ["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"].forEach(function (achId, i) {
+      var cid = CUPS[i].id;
+      var won = (cupBest[cid] && cupBest[cid].pos === 1) ||
+        ["easy", "normal", "hard"].some(function (df) {
+          return profile.cupWins[df] && profile.cupWins[df][cid];
+        });
+      if (won) profile.ach[achId] = true;
+    });
+    ["easy", "normal", "hard"].forEach(function (df) {
+      if (CUPS.every(function (c) { return profile.cupWins[df] && profile.cupWins[df][c.id]; }))
+        profile.ach["zerar-" + df] = true;
+    });
+    if (CUPS.every(function (c, i) {
+          return profile.ach[["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][i]];
+        })) profile.ach.sandalia = true;
+    saveProfile();
     if (!profile.galleryV2) {   // galeria nova: tudo com cadeado, abrindo em ordem nas copas
       profile.gallerySeen = []; profile.galleryTracks = []; profile.galleryCupTracks = [];
       profile.galleryV2 = true; saveProfile();
@@ -6638,7 +6658,6 @@
     unlockAch("first");
     if (pos === 1) unlockAch("win");
     if (pos <= 3) unlockAch("podium");
-    if (cupFinal && cupPos === 1) unlockAch("cup");
     if (cupFinal && cupPos === 1 && cup) {
       var cupAch = ["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][cup.idx];
       if (cupAch) unlockAch(cupAch);
@@ -6647,9 +6666,12 @@
       profile.cupWins[profile.diff][CUPS[cup.idx].id] = true; saveProfile();
       if (CUPS.every(function (c) { return profile.cupWins[profile.diff][c.id]; }))
         unlockAch("zerar-" + profile.diff);
+      if (CUPS.every(function (c) {
+            return ["easy", "normal", "hard"].some(function (df) {
+              return profile.cupWins[df] && profile.cupWins[df][c.id];
+            }) || (cupBest[c.id] && cupBest[c.id].pos === 1);
+          })) unlockAch("sandalia");
     }
-    if (cupFinal && cupPos === 1 && cup && cup.idx === CUPS.length - 1) unlockAch("sandalia");
-    if (raceFlags.blueTurbo) unlockAch("blue");
     if (raceFlags.star) unlockAch("star");
     if (profile.coins >= 200) unlockAch("rich");
     if (profile.diff === "hard" && pos === 1) unlockAch("hard");
