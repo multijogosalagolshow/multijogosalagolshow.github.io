@@ -501,7 +501,7 @@
           <button id="resumeBtn" type="button">Continuar</button>
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
-          <button id="pauseRestartBtn" type="button" class="alt">Reiniciar</button>
+          <button id="pauseRestartBtn" type="button" class="alt">↺ Reiniciar Corrida</button>
           <button id="pauseOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
       </div>
@@ -531,7 +531,6 @@
     <div class="mid">
       <div class="midBtns">
         <button class="restart itemBtn" id="btnItem" type="button">☆ Sem item</button>
-        <button class="restart" id="restartBtn" type="button">↺ Reiniciar</button>
         <button class="restart" id="soundBtn" type="button">Som ligado</button>
         <button class="restart" id="pauseBtn" type="button">⏸ Pausa</button>
         <button class="restart" id="btnHorn" type="button">📯 Buzina (B)</button>
@@ -1508,6 +1507,30 @@
   }
 
   var keys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var kbKeys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var touchKeys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var padKeys = { left: false, right: false, gas: false, brake: false, drift: false };
+  var kbKeys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
+  var padKeys2 = { left: false, right: false, gas: false, brake: false, drift: false, item: false };
+  function syncInputKeys() {   // teclado OU toque OU controle: tudo funciona ao mesmo tempo
+    keys.left = kbKeys.left || touchKeys.left || padKeys.left;
+    keys.right = kbKeys.right || touchKeys.right || padKeys.right;
+    keys.gas = kbKeys.gas || touchKeys.gas || padKeys.gas;
+    keys.brake = kbKeys.brake || touchKeys.brake || padKeys.brake;
+    keys.drift = kbKeys.drift || touchKeys.drift || padKeys.drift;
+    if (typeof keys2 !== "undefined") {
+      keys2.left = kbKeys2.left || padKeys2.left;
+      keys2.right = kbKeys2.right || padKeys2.right;
+      keys2.gas = kbKeys2.gas || padKeys2.gas;
+      keys2.brake = kbKeys2.brake || padKeys2.brake;
+      keys2.drift = kbKeys2.drift || padKeys2.drift;
+      keys2.item = kbKeys2.item || padKeys2.item;
+    }
+  }
+  function clearPadKeys() {
+    padKeys.left = padKeys.right = padKeys.gas = padKeys.brake = padKeys.drift = false;
+    padKeys2.left = padKeys2.right = padKeys2.gas = padKeys2.brake = padKeys2.drift = padKeys2.item = false;
+  }
   var driftPressedEdge = false;
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -6412,11 +6435,11 @@
     function on(e) {
       e.preventDefault();
       if (key === "drift" && !keys.drift) driftPressedEdge = true;
-      keys[key] = true; el.classList.add("held");
+      touchKeys[key] = true; syncInputKeys(); el.classList.add("held");
       if (key === "brake") syncItemButton();
     }
     function off(e) {
-      e.preventDefault(); keys[key] = false; el.classList.remove("held");
+      e.preventDefault(); touchKeys[key] = false; syncInputKeys(); el.classList.remove("held");
       if (key === "brake") syncItemButton();
     }
     el.addEventListener("pointerdown", on);
@@ -6477,7 +6500,7 @@
       return;
     }
     var k2 = keyAction2(e);
-    if (k2 && keys2[k2] !== undefined && profile && profile.twoP && screen === "race") keys2[k2] = true;
+    if (k2 && kbKeys2[k2] !== undefined && profile && profile.twoP && screen === "race") { kbKeys2[k2] = true; syncInputKeys(); }
     if (storyOpen) {
       if (e.key === "Escape") { e.preventDefault(); closeStory(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp" ||
@@ -6591,17 +6614,24 @@
     if (k) {
       e.preventDefault();
       if (k === "drift" && !keys.drift) driftPressedEdge = true;
-      keys[k] = true;
+      kbKeys[k] = true; syncInputKeys();
       if (k === "brake") syncItemButton();
     }
   });
+  window.addEventListener("blur", function () {   // sem tecla/controle preso ao trocar de janela
+    kbKeys.left = kbKeys.right = kbKeys.gas = kbKeys.brake = kbKeys.drift = false;
+    touchKeys.left = touchKeys.right = touchKeys.gas = touchKeys.brake = touchKeys.drift = false;
+    kbKeys2.left = kbKeys2.right = kbKeys2.gas = kbKeys2.brake = kbKeys2.drift = kbKeys2.item = false;
+    clearPadKeys(); syncInputKeys();
+  });
   window.addEventListener("keyup", function (e) {
-    var k2 = keyAction2(e); if (k2 && keys2[k2] !== undefined) keys2[k2] = false;
+    var k2 = keyAction2(e); if (k2 && kbKeys2[k2] !== undefined) kbKeys2[k2] = false;
     var k = keyAction(e);
     if (k) {
-      e.preventDefault(); keys[k] = false;
+      e.preventDefault(); kbKeys[k] = false;
       if (k === "brake") syncItemButton();
     }
+    syncInputKeys();
   });
 
   /* ---------------- menu: pistas, corredores, pausa ---------------- */
@@ -7078,7 +7108,11 @@
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseRestartBtn").addEventListener("click", function () {
     paused = false; document.getElementById("pause").classList.remove("show");
-    document.getElementById("pauseBtn").textContent = "⏸ Pausa"; resetRace();
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa";
+    /* online: quem aperta reinicia para todo mundo (ver onlineRequestRestart);
+       offline/2P local: reinicia só aqui, como sempre */
+    if (typeof onlineRequestRestart === "function" && onlineRequestRestart()) return;
+    resetRace();
   });
   document.getElementById("pauseChangeBtn").addEventListener("click", function () { showSelect("racers"); });
   document.getElementById("pauseTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
@@ -7086,15 +7120,14 @@
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
   document.getElementById("btnHorn").addEventListener("click", function () { initAudio(); honk(false); });
   document.getElementById("wideBtn").addEventListener("click", function () { initAudio(); toggleWide(); });
-  document.getElementById("restartBtn").addEventListener("click", function () {
-    if (screen === "race" && !(cup && cupScored)) { paused = false; document.getElementById("pause").classList.remove("show"); resetRace(); }
-  });
   document.getElementById("soundBtn").addEventListener("click", function () {
     soundOn = !soundOn;
     this.textContent = soundOn ? "Som ligado" : "Som desligado";
     if (soundOn) initAudio();
   });
   document.getElementById("againBtn").addEventListener("click", function () {
+    /* online: "Correr de novo" também reinicia para todo mundo na mesma pista */
+    if (typeof onlineRequestRestart === "function" && onlineRequestRestart()) return;
     if (cup && cup.race < CUPS[cup.idx].tracks.length - 1) nextCupRace();
     else if (cup) startCup(cup.idx);
     else startRace();
@@ -7616,6 +7649,7 @@
         }
       });
       storyPadPrev = storyOpen ? padState : null;
+      clearPadKeys(); syncInputKeys();
       return;
     }
     storyPadPrev = null;
@@ -7638,6 +7672,7 @@
           saveProfile(); initAudio(); jingle(); panelControls();
         }
       }
+      clearPadKeys(); syncInputKeys();
       return;
     }
     function read(pad, ks, idx, isP2) {
@@ -7657,7 +7692,7 @@
       ks.gas = mapped("gas", [0, 7]) || (pad.axes[1] || 0) < -0.5;
       ks.brake = mapped("brake", [1, 6]) || (pad.axes[1] || 0) > 0.5;
       var drift = mapped("drift", [2, 4, 5]);
-      if (drift && !ks.drift && !isP2) driftPressedEdge = true;
+      if (drift && !keys.drift && !isP2) driftPressedEdge = true;
       ks.drift = drift;
       var item = mapped("item", [3]);
       if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
@@ -7798,19 +7833,20 @@
                        nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
     }
     if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
-      keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
-      keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
+      clearPadKeys();
       if (pads[0]) readOverlay(pads[0], 0);
       if (pads[1]) readOverlay(pads[1], 1);   // controle 2 também mexe no pause e no pódio
     } else if (screen === "race") {
-      if (pads[0]) read(pads[0], keys, 0, false);
-      if (pads[1]) read(pads[1], keys2, 1, true);   // controle 2 também pausa, igual ao 1
+      if (pads[0]) read(pads[0], padKeys, 0, false);
+      else { padKeys.left = padKeys.right = padKeys.gas = padKeys.brake = padKeys.drift = false; }
+      if (pads[1]) read(pads[1], padKeys2, 1, true);   // controle 2 também pausa, igual ao 1
+      else { padKeys2.left = padKeys2.right = padKeys2.gas = padKeys2.brake = padKeys2.drift = padKeys2.item = false; }
     } else if (screen === "select") {
-      keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
-      keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
+      clearPadKeys();
       if (pads[0]) readMenu(pads[0], 0, false);
       if (pads[1] && screen === "select") readMenu(pads[1], 1, true);   // controle 2 mexe em tudo, igual ao 1
     }
+    syncInputKeys();   // teclado + toque + controle somados, em todo quadro
   }
   function initPackage() {
     loadProfiles();
@@ -7847,7 +7883,8 @@
 
   /* ---------------- Multiplayer Online (Firebase Realtime Database) ---------------- */
   var online = { db:null, roomId:null, playerId:null, isHost:false, racing:false,
-                 players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null };
+                 players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
+                 epoch:"", restartPending:false, restartPendingAt:0 };
   function onlineConfigured() {
     return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "COLE_AQUI" &&
            typeof firebase !== "undefined";
@@ -7936,7 +7973,7 @@
     online.roomId = isPublic ? ref.key : code;
     var room = { public: !!isPublic, code: isPublic ? "" : code, host: online.playerId,
       hostName: onlineName(), trackId: currentTrack.id, trackName: currentTrack.name,
-      racerId: playerMeta.id, status: "waiting", createdAt: Date.now(), players: {} };
+      racerId: playerMeta.id, status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
     room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, joinedAt: Date.now() };
     ref.set(room).then(function () { onlineWatchRoom(); onlineWaiting(); })
       .catch(function () { online.roomId = null; panelOnline(); });
@@ -7965,6 +8002,8 @@
       if (!room) { if (!online.racing) { online.roomId = null; if (panelOpen) panelOnline(); } return; }
       online.players = room.players || {};
       if (room.status === "racing" && !online.racing) onlineStartRace(room);
+      else if (room.status === "racing" && online.racing &&
+               (room.restartId || "") !== (online.epoch || "")) onlineApplyRestart(room);
       else if (panelOpen && online.roomId && !online.racing) onlineWaiting(room);
     });
   }
@@ -7993,7 +8032,7 @@
     });
     var st = document.getElementById("onlineStart");
     if (st) st.addEventListener("click", function () {
-      online.db.ref("rooms/" + online.roomId).update({ status: "racing", startedAt: Date.now() });
+      online.db.ref("rooms/" + online.roomId).update({ status: "racing", startedAt: Date.now(), restartId: "", restartBy: "", restartName: "" });
     });
     document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
   }
@@ -8005,6 +8044,7 @@
     if (online.roomRef) online.roomRef.off();
     if (online.eventsRef) online.eventsRef.off();
     online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
+    online.epoch = ""; online.restartPending = false;
     syncOnlineExitBtns();
     if (screen === "race") showSelect("racers"); else panelOnline();
   }
@@ -8014,31 +8054,25 @@
       if (b) b.style.display = online.roomId ? "" : "none";
     });
   }
-  function onlineStartRace(room) {
-    online.racing = true; online.startedAt = Date.now();
-    closePanel();
-    var ti = TRACKS.indexOf(trackById(room.trackId));
-    if (ti >= 0) selectTrack(ti);
-    cup = null;
-    var wasTwoP = profile && profile.twoP;
-    if (profile) profile.twoP = false;
-    beginRace();
-    if (profile) profile.twoP = wasTwoP;
-    /* jogadores online ocupam os primeiros lugares da grade; IA completa o resto */
+  /* jogadores online ocupam os primeiros lugares da grade; IA completa o resto.
+     Precisa rodar de novo a cada reinício, porque resetRace() recria os rivais. */
+  function onlineAssignRemotes() {
     var remotes = Object.keys(online.players).filter(function (id) { return id !== online.playerId; });
     remotes.forEach(function (id, i) {
       var r = rivals[i]; if (!r) return;
-      var p = online.players[id];
-      r.meta = racerById(p.racerId) || r.meta;
-      r.onlineId = id; r.onlineName = p.name || "Jogador"; r.net = null; r.item = null;
+      var pl = online.players[id];
+      r.meta = racerById(pl.racerId) || r.meta;
+      r.onlineId = id; r.onlineName = pl.name || "Jogador"; r.net = null; r.item = null;
     });
-    syncOnlineExitBtns();
-    itemMsg = "🌐 CORRIDA ONLINE! BOA SORTE!"; itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+  }
+  function onlineBindEvents() {
     if (online.eventsRef) online.eventsRef.off();
     online.eventsRef = online.db.ref("rooms/" + online.roomId + "/events");
     online.eventsRef.orderByChild("at").startAt(online.startedAt).on("child_added", function (snap) {
       var ev = snap.val();
       if (!ev || ev.from === online.playerId) return;
+      /* evento da corrida anterior ao reinício não entra na nova */
+      if (ev.epoch !== undefined && ev.epoch !== online.epoch) return;
       if (ev.kind === "horn") {
         beep(740, 0.16, 0, "square", 0.10);
         itemMsg = "📯 " + (ev.name || "Jogador") + " BUZINOU!"; itemMsgColor = "#7fe3f7"; itemMsgT = 0.9;
@@ -8052,9 +8086,60 @@
       }
     });
   }
+  function onlineBeginSyncedRace(room) {
+    online.racing = true; online.startedAt = Date.now(); online.sendT = 0;
+    online.epoch = room.restartId || "";
+    closePanel();
+    paused = false;
+    document.getElementById("pause").classList.remove("show");
+    document.getElementById("finish").classList.remove("show");
+    document.getElementById("pauseBtn").textContent = "⏸ Pausa";
+    var ti = TRACKS.indexOf(trackById(room.trackId));
+    if (ti >= 0) selectTrack(ti);
+    cup = null;
+    var wasTwoP = profile && profile.twoP;
+    if (profile) profile.twoP = false;
+    beginRace();
+    if (profile) profile.twoP = wasTwoP;
+    onlineAssignRemotes();
+    syncOnlineExitBtns();
+    onlineBindEvents();
+  }
+  function onlineStartRace(room) {
+    online.restartPending = false;
+    onlineBeginSyncedRace(room);
+    itemMsg = "🌐 CORRIDA ONLINE! BOA SORTE!"; itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+  }
+  /* Reiniciar online: quem aperta NÃO reinicia sozinho. Ele avisa a sala no
+     Firebase e todo mundo (inclusive ele) reinicia junto quando o aviso chega,
+     na mesma pista e com a contagem do começo para todos. */
+  function onlineRequestRestart() {
+    if (!online.racing || !online.db || !online.roomId) return false;
+    if (online.restartPending && Date.now() - online.restartPendingAt < 4000) return true;
+    online.restartPending = true; online.restartPendingAt = Date.now();
+    itemMsg = "↺ REINICIANDO PARA TODO MUNDO…"; itemMsgColor = "#7fe3f7"; itemMsgT = 2.2;
+    var restartId = online.playerId + "-" + Date.now().toString(36) +
+                    Math.random().toString(36).slice(2, 8);
+    online.db.ref("rooms/" + online.roomId).update({
+      status: "racing", restartId: restartId,
+      restartBy: online.playerId, restartName: onlineName(), restartAt: Date.now()
+    }).catch(function () {
+      online.restartPending = false;
+      itemMsg = "⚠ NÃO CONSEGUI REINICIAR ONLINE. CONFERE A INTERNET!";
+      itemMsgColor = "#ff8a8a"; itemMsgT = 2.6;
+    });
+    return true;
+  }
+  function onlineApplyRestart(room) {
+    online.restartPending = false;
+    onlineBeginSyncedRace(room);
+    var who = room.restartName || "Alguém";
+    itemMsg = "↺ " + who.toUpperCase() + " REINICIOU A CORRIDA!";
+    itemMsgColor = "#7fe3f7"; itemMsgT = 2.4;
+  }
   function onlineSendEvent(ev) {
     if (!online.racing || !online.db || !online.roomId) return;
-    ev.from = online.playerId; ev.name = onlineName(); ev.at = Date.now();
+    ev.from = online.playerId; ev.name = onlineName(); ev.at = Date.now(); ev.epoch = online.epoch;
     online.db.ref("rooms/" + online.roomId + "/events").push(ev);
   }
   function onlineSendHorn() { onlineSendEvent({ kind: "horn" }); }
@@ -8067,7 +8152,7 @@
         x: player.x, y: player.y, ang: player.ang, speed: player.speed,
         progress: player.progress, lap: player.lap, lat: player.lat,
         drifting: !!player.drifting, boostT: player.boostT || 0,
-        starT: player.starT || 0, stunT: player.stunT || 0, at: Date.now()
+        starT: player.starT || 0, stunT: player.stunT || 0, epoch: online.epoch, at: Date.now()
       });
     }
     /* projéteis que eu lancei vão para todo mundo ver */
@@ -8083,6 +8168,8 @@
       if (!r.onlineId) return;
       var p = online.players[r.onlineId], st = p && p.state;
       if (!st) return;
+      /* posição da corrida anterior ao reinício não puxa o rival de volta */
+      if (st.epoch !== undefined && st.epoch !== online.epoch) return;
       if (!r.net) { r.x = st.x; r.y = st.y; r.progress = st.progress; r.s = st.progress; }
       var k = Math.min(1, dt * 10);
       r.x += (st.x - r.x) * k; r.y += (st.y - r.y) * k;
