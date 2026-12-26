@@ -38,6 +38,17 @@
     box-shadow: 0 10px 34px rgba(0,0,0,.55);
   }
   canvas#game { display: block; width: 100%; height: 100%; image-rendering: auto; }
+  /* microfone do online: botãozinho no topo da corrida, longe dos botões de virar */
+  #micBtn {
+    position: absolute; left: 50%; top: 54px; transform: translateX(-50%); z-index: 4;
+    display: none; font: inherit; font-weight: 900; font-size: 13.5px; cursor: pointer;
+    color: #fff; background: rgba(35,41,70,.88); border: 2px solid rgba(255,255,255,.5);
+    border-radius: 999px; padding: 7px 14px; min-height: 36px; white-space: nowrap;
+    box-shadow: 0 3px 10px rgba(0,0,0,.45);
+  }
+  #micBtn.on { background: #1d9e4b; border-color: #b6ffd2; }
+  #micBtn.speaking { box-shadow: 0 0 0 3px rgba(46,213,115,.85), 0 0 18px rgba(46,213,115,.9); }
+  #voiceAudios { display: none; }
   .deluxeBadge { display:inline-block; vertical-align:middle; margin-left:8px; padding:3px 10px; border-radius:999px; background:linear-gradient(180deg,#ffe97a,#f5b301); color:#4a2c00; font-family:system-ui,sans-serif; font-size:clamp(10px,1.8vw,14px); font-weight:900; letter-spacing:.06em; text-shadow:none; box-shadow:0 2px 0 #9a6a00, 0 0 14px rgba(255,217,59,.65); }
   .finish {
     position: absolute; inset: 0; display: none;
@@ -172,6 +183,53 @@
   }
   .select .sub { margin: 0; font-weight: 700; font-size: clamp(11px, 2vw, 15px); color: #dfe5ff; line-height: 1.2; }
   .tabs { display: flex; gap: 8px; }
+  /* ---------- menu novo HD: primeira pagina so com botoes ---------- */
+  .homeBtns { display: none; }
+  .select.page-home .tabs, .select.page-home #menuSummary, .select.page-home #recordLine,
+  .select.page-home .racePick, .select.page-home .cupCards, .select.page-home .menuBack,
+  .select.page-home .startBtn { display: none !important; }
+  .select.page-home {
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255,217,59,.5), rgba(255,217,59,0) 60%),
+      radial-gradient(ellipse 70% 45% at 85% 110%, rgba(55,200,255,.35), rgba(55,200,255,0) 65%),
+      linear-gradient(180deg, #0b2a5e 0%, #0d5e8a 42%, #0d3b2e 100%);
+  }
+  .select.page-home .homeBtns {
+    flex: 1; min-height: 0; width: min(600px, 96%);
+    display: flex; flex-direction: column; justify-content: center; gap: clamp(8px, 2.2vh, 16px);
+    padding: 6px 0;
+  }
+  .homeBtn {
+    font: inherit; cursor: pointer; color: #fff; text-align: left;
+    display: flex; align-items: center; gap: clamp(12px, 3vw, 22px);
+    border: 3px solid rgba(255,255,255,.55); border-radius: 22px;
+    padding: clamp(10px, 2.4vh, 20px) clamp(16px, 4vw, 30px);
+    box-shadow: 0 7px 0 rgba(0,0,0,.4), 0 14px 30px rgba(0,0,0,.35);
+    transition: transform .08s ease;
+  }
+  .homeBtn .homeIco { font-size: clamp(34px, 7vw, 54px); line-height: 1; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+  .homeBtn .homeTxt { display: flex; flex-direction: column; gap: 2px; }
+  .homeBtn .homeNm { font-weight: 900; font-size: clamp(20px, 4.6vw, 32px); line-height: 1.05;
+    text-shadow: 2px 3px 0 rgba(0,0,0,.4); letter-spacing: .01em; }
+  .homeBtn .homeDs { font-weight: 700; font-size: clamp(12px, 2.6vw, 16px); color: rgba(255,255,255,.92); }
+  #homeRaceBtn { background: linear-gradient(100deg, #f59e0b, #ef4444 75%); }
+  #homeCupsBtn { background: linear-gradient(100deg, #7c3aed, #2563eb 80%); }
+  #homeOnlineBtn { background: linear-gradient(100deg, #059669, #0891b2 80%); }
+  .homeBtn.focus, .homeBtn:hover {
+    outline: 4px solid #fff; outline-offset: 2px; transform: scale(1.035);
+    box-shadow: 0 7px 0 rgba(0,0,0,.4), 0 0 26px rgba(255,255,255,.75);
+  }
+  .homeBtn:active { transform: translateY(3px) scale(1.01); }
+  .select.page-home .pkgBar { padding-bottom: 4px; }
+  /* etapas do Corredor+Pista: so corredores, depois so a pista */
+  .racePick[data-focus="racers"] #trackSection, .racePick[data-focus="racers"] #racer2Section,
+  .racePick[data-focus="racers2"] #racerSection, .racePick[data-focus="racers2"] #trackSection,
+  .racePick[data-focus="tracks"] #racerSection, .racePick[data-focus="tracks"] #racer2Section
+    { display: none !important; }
+  .racePick[data-focus="racers"] .card canvas, .racePick[data-focus="racers2"] .card canvas
+    { width: 40%; max-width: 84px; }
+  .racePick[data-focus="tracks"] .card.trackCard canvas { width: 62%; max-width: 130px; }
+  .select.page-play .menuBack { display: block; }
   .tab {
     font: inherit; font-weight: 900; font-size: clamp(12px, 2.4vw, 16px); cursor: pointer;
     color: #dfe5ff; background: rgba(10,16,38,.55); border: 3px solid rgba(255,255,255,.35);
@@ -248,6 +306,15 @@
   @media (max-width: 640px) {
     .select { gap: 2px; padding: 4px 6px; }
     .select h2 { display: none; }
+    .select.page-home h2 { display: block; font-size: 10px; white-space: normal; line-height: 1.5; }
+    .select.page-home #menuSub { display: none; }
+    .select.page-home .homeBtns { gap: 6px; padding: 2px 0; flex: 0 1 auto; justify-content: flex-start; }
+    .select.page-home .pkgBar { scrollbar-width: none; }
+    .select.page-home .pkgBar::-webkit-scrollbar { display: none; }
+    .homeBtn { border-radius: 16px; padding: 6px 14px; gap: 12px; }
+    .homeBtn .homeIco { font-size: 27px; }
+    .homeBtn .homeNm { font-size: 18px; }
+    .homeBtn .homeDs { font-size: 11px; }
     .select .sub { font-size: 10px; }
     #menuSub { display: none; }
     .racePick { gap: 2px; }
@@ -284,6 +351,7 @@
     .cupTracks { font-size: 9.5px; line-height: 1.4; }
     .cupBest { font-size: 9.5px; }
   }
+  body:has(.select.show) .controls, body:has(.finish.show) .controls { display: none; }
   .controls {
     display: flex; align-items: stretch; justify-content: space-between; gap: 10px;
     padding: 8px 10px 10px; max-width: 980px; width: 100%; margin: 0 auto;
@@ -352,6 +420,9 @@
       line-height: 1.45;
     }
     .tab { min-height: 30px; padding: 3px 14px; font-size: 13px; }
+    .select.page-home .homeBtns { flex-direction: row; width: 98%; align-items: stretch; }
+    .homeBtn { flex: 1; flex-direction: column; justify-content: center; text-align: center; gap: 4px; }
+    .homeBtn .homeTxt { align-items: center; }
     .racePick { flex-direction: row; max-width: none; gap: 8px; }
     .pickSection h3 { font-size: 12.5px; }
     .cards {
@@ -437,6 +508,7 @@
   <div class="stage">
     <div class="frame">
       <canvas id="game" width="960" height="720" aria-label="O Guardião — Corrida Maluca: 24 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 12 corredores jogáveis"></canvas>
+      <button id="micBtn" type="button">🔇 Microfone desligado</button>
       <div class="finish" id="finish">
         <canvas id="podiumFx" aria-hidden="true"></canvas>
         <h2 id="finishTitle">FIM!</h2>
@@ -457,6 +529,23 @@
       <div class="select show" id="select">
         <h2>🏁 O Guardião — Corrida Maluca: 2.5D Arcade HD<span class="deluxeBadge">DELUXE HD</span></h2>
         <p class="sub" id="menuSub">24 pistas · 5 copas · 12 corredores</p>
+        <div class="homeBtns" id="homeBtns">
+          <button class="homeBtn" id="homeRaceBtn" type="button">
+            <span class="homeIco">🏁</span>
+            <span class="homeTxt"><span class="homeNm" id="homeRaceNm">Corredor + Pista</span>
+            <span class="homeDs">Escolha o corredor, depois a pista</span></span>
+          </button>
+          <button class="homeBtn" id="homeCupsBtn" type="button">
+            <span class="homeIco">🏆</span>
+            <span class="homeTxt"><span class="homeNm" id="homeCupsNm">Copas</span>
+            <span class="homeDs">5 copas · pontos por posição · troféu no fim</span></span>
+          </button>
+          <button class="homeBtn" id="homeOnlineBtn" type="button">
+            <span class="homeIco">🌐</span>
+            <span class="homeTxt"><span class="homeNm">Online</span>
+            <span class="homeDs">Salas com a turma · 🎙️ microfone para conversar</span></span>
+          </button>
+        </div>
         <div class="tabs">
           <button class="tab sel" id="tabRace" type="button">🏁 Corredor + Pista</button>
           <button class="tab" id="tabCups" type="button">🏆 Copas</button>
@@ -502,6 +591,7 @@
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="pauseRestartBtn" type="button" class="alt">↺ Reiniciar Corrida</button>
+          <button id="pauseMicBtn" type="button" class="alt" style="display:none">🔇 Microfone desligado</button>
           <button id="pauseOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
       </div>
@@ -523,6 +613,7 @@
       </div>
   </div>
 
+  <div id="voiceAudios" aria-hidden="true"></div>
   <div class="controls">
     <div class="cluster">
       <button class="btn steer" id="btnLeft" type="button" aria-label="Virar para a esquerda"><span class="ico">◀</span>Esquerda</button>
@@ -6531,7 +6622,18 @@
     }
     if (screen === "select") {
       if (panelOpen) return;
-      var menuK2 = profile && profile.twoP ? keyAction2(e) : null;
+      if (menuPage === "home" && focusSection !== "bar") {
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); if (!e.repeat) moveHome(1); }
+        else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); if (!e.repeat) moveHome(-1); }
+        else if (e.key === "Tab") { e.preventDefault(); enterBar(); }
+        else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!e.repeat) activateHome(); }
+        return;
+      }
+      if (e.key === "Escape" && focusSection !== "bar" && focusSection !== "tabs") {
+        e.preventDefault(); if (!e.repeat) menuBack(); return;
+      }
+      /* Jogador 2 so escolhe na vez dele: etapa do P2 */
+      var menuK2 = profile && profile.twoP && focusSection === "racers2" ? keyAction2(e) : null;
       if (menuK2 && ["left", "right", "gas", "brake"].indexOf(menuK2) >= 0) {
         e.preventDefault();
         var cols2 = menuCols("cards2");
@@ -6550,7 +6652,7 @@
         else if (menuTab === "cups") enterTabs();
         else if (focusSection === "racers" && profile && profile.twoP) setMenuTab("racers2");
         else if (focusSection === "racers" || focusSection === "racers2") setMenuTab("tracks");
-        else setMenuTab("cups");
+        else enterTabs();
       } else if (focusSection === "bar" && delta !== 0) {
         e.preventDefault();
         if (e.key === "ArrowRight") moveBar(1);
@@ -6635,17 +6737,34 @@
   });
 
   /* ---------------- menu: pistas, corredores, pausa ---------------- */
-  var menuTab = "race";          // "race" = pista + corredor juntos; "cups" = copas
-  var focusSection = "racers";   // ordem do menu: personagens primeiro, pistas depois; "bar" = barra superior
+  var menuTab = "race";          // "race" = corredor e pista em etapas; "cups" = copas
+  var menuPage = "home";         // "home" = primeira pagina so com botoes; "play" = paginas de escolha
+  var homeFocusIdx = 0;          // 0 Corredor+Pista · 1 Copas · 2 Online
+  var focusSection = "home";     // "home" botoes iniciais; etapas racers/racers2/tracks; "tabs"/"bar" acima
   var barFocusIdx = 0, barReturnSection = "racers";
   var tabsReturnSection = "racers";   // de onde o foco subiu p/ as abas (Corredor+Pista / Copas)
   function syncMenu() {
     refreshRacerCount();
-    document.getElementById("menuSub").textContent = menuTab === "cups"
+    var sel = document.getElementById("select");
+    sel.classList.toggle("page-home", menuPage === "home");
+    sel.classList.toggle("page-play", menuPage !== "home");
+    var homeBtns = document.querySelectorAll("#homeBtns .homeBtn");
+    for (var hb = 0; hb < homeBtns.length; hb++)
+      homeBtns[hb].classList.toggle("focus", focusSection === "home" && hb === homeFocusIdx);
+    document.getElementById("menuSub").textContent = menuPage === "home"
+      ? "24 pistas · 5 copas · 12 corredores · 🌐 online com microfone 🎙️"
+      : menuTab === "cups"
       ? "5 copas · 24 pistas · " + totalRacers + " corredores na " + CUPS[selectedCupIdx].name + " · troféu no fim"
-      : "Escolha a pista e o corredor · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
+      : focusSection === "racers" ? (profile && profile.twoP
+          ? "Jogador 1: escolha o seu corredor (o Jogador 2 espera a vez)"
+          : "Etapa 1 de 2: escolha o corredor")
+      : focusSection === "racers2" ? "Jogador 2: agora é a sua vez de escolher o corredor"
+      : focusSection === "tracks" ? "Etapa 2 de 2: escolha a pista · " + totalRacers + " corredores · " + diffLaps() + " voltas"
+      : "Escolha o corredor e a pista · " + totalRacers + " corredores na pista · " + diffLaps() + " voltas";
     document.getElementById("startBtn").textContent = menuTab === "cups"
       ? "🏆 COMEÇAR COPA! (" + totalRacers + " corredores)"
+      : focusSection === "racers" ? (profile && profile.twoP ? "👥 Vez do Jogador 2 ▶" : "🗺 Escolher a pista ▶")
+      : focusSection === "racers2" ? "🗺 Escolher a pista ▶"
       : "🏁 CORRER! (" + totalRacers + " corredores)";
     document.getElementById("tabRace").classList.toggle("sel", menuTab === "race");
     document.getElementById("tabCups").classList.toggle("sel", menuTab === "cups");
@@ -6655,7 +6774,7 @@
     document.getElementById("tabOnline").classList.toggle("sel", onlineTabFocus);
     var twoP = !!(profile && profile.twoP);
     if (twoP) ensureP2Meta();
-    document.getElementById("racePick").classList.toggle("hidden", menuTab !== "race" && !twoP);
+    document.getElementById("racePick").classList.toggle("hidden", menuTab !== "race");
     document.getElementById("racePick").classList.toggle("twoP", twoP);
     document.getElementById("racePick").classList.toggle("cupsOnly", menuTab === "cups");
     document.getElementById("racer2Section").classList.toggle("show", twoP);
@@ -6701,7 +6820,11 @@
     }
     var focused = RACERS[selectedIdx];
     var summary = document.getElementById("menuSummary");
-    if (focusSection === "bar") {
+    if (menuPage === "home" && focusSection !== "bar") {
+      summary.textContent = ["🏁 Corrida avulsa: primeiro o corredor, depois a pista",
+        "🏆 Copas: 5 copas em ordem, chefão na última pista de cada uma",
+        "🌐 Online: crie ou entre numa sala e fale no microfone 🎙️"][homeFocusIdx] || "";
+    } else if (focusSection === "bar") {
       var bb = document.querySelectorAll("#pkgBar button")[barFocusIdx];
       summary.textContent = "🎮 Barra superior: ◀ ▶ escolhe · A/Enter abre · ▼ volta — " +
         (bb ? bb.textContent : "");
@@ -6951,7 +7074,32 @@
     var i = ((selected2Idx + delta) % RACERS.length + RACERS.length) % RACERS.length;
     selectRacer2(i);   // foco anda na grade; se estiver liberado, já escolhe
   }
+  function goHome() {   // primeira pagina: so os botoes de escolher
+    menuPage = "home"; focusSection = "home"; onlineTabFocus = false;
+    syncMenu(); initAudio(); beep(560, 0.08, 0, "square", 0.06);
+  }
+  function moveHome(dx) {
+    homeFocusIdx = ((homeFocusIdx + dx) % 3 + 3) % 3;
+    focusSection = "home"; syncMenu();
+    initAudio(); beep(720, 0.08, 0, "square", 0.06);
+  }
+  function activateHome() {
+    initAudio();
+    if (homeFocusIdx === 1) setMenuTab("cups");
+    else if (homeFocusIdx === 2) panelOnline();
+    else setMenuTab("racers");
+  }
+  function menuBack() {   // voltar: etapa anterior, ou pagina inicial
+    if (focusSection === "bar") exitBar();
+    else if (focusSection === "tabs") exitTabs();
+    else if (menuPage === "home") return;
+    else if (menuTab === "cups") goHome();
+    else if (focusSection === "tracks") setMenuTab(profile && profile.twoP ? "racers2" : "racers");
+    else if (focusSection === "racers2") setMenuTab("racers");
+    else goHome();
+  }
   function setMenuTab(tab) {
+    menuPage = "play";
     onlineTabFocus = false;
     if (tab === "bar") { enterBar(); return; }
     if (tab === "cups") { menuTab = "cups"; focusSection = "racers"; previewCup(); }
@@ -6993,6 +7141,7 @@
     initAudio(); beep(760, 0.08, 0, "square", 0.06);
   }
   function exitBar() {
+    if (menuPage === "home") { focusSection = "home"; syncMenu(); initAudio(); beep(560, 0.08, 0, "square", 0.06); return; }
     if (barReturnSection === "tabs") { focusSection = "tabs"; }   // volta p/ as abas, na aba em que estava
     else if (barReturnSection === "cups") { menuTab = "cups"; focusSection = "racers"; }
     else {
@@ -7038,8 +7187,10 @@
   function startRace() { cup = null; beginRace(); }   // corrida avulsa
   function showSelect(tab) {
     screen = "select"; paused = false; cup = null;
+    menuPage = tab === "home" ? "home" : "play";
     menuTab = tab === "cups" ? "cups" : "race";
-    focusSection = tab === "tracks" || tab === "racers2" ? tab : "racers";
+    focusSection = tab === "home" ? "home"
+      : tab === "tracks" || tab === "racers2" ? tab : "racers";
     document.getElementById("finish").classList.remove("show");
     stopPodiumFx();
     document.getElementById("pause").classList.remove("show");
@@ -7089,17 +7240,17 @@
     initAudio(); beep(paused ? 440 : 880, 0.12, 0, "square", 0.08);
   }
   document.getElementById("startBtn").addEventListener("click", function () {
-    if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
+    if (menuTab === "cups") startCup(selectedCupIdx);
+    else if (focusSection === "racers") setMenuTab(profile && profile.twoP ? "racers2" : "tracks");
+    else if (focusSection === "racers2") setMenuTab("tracks");
+    else startRace();
   });
+  document.getElementById("homeRaceBtn").addEventListener("click", function () { homeFocusIdx = 0; activateHome(); });
+  document.getElementById("homeCupsBtn").addEventListener("click", function () { homeFocusIdx = 1; activateHome(); });
+  document.getElementById("homeOnlineBtn").addEventListener("click", function () { homeFocusIdx = 2; activateHome(); });
   document.getElementById("tabRace").addEventListener("click", function () { setMenuTab("racers"); });
   document.getElementById("tabCups").addEventListener("click", function () { setMenuTab("cups"); });
-  document.getElementById("menuBackBtn").addEventListener("click", function () {
-    if (focusSection === "bar") exitBar();
-    else if (focusSection === "tabs") exitTabs();
-    else if (menuTab === "cups") setMenuTab("racers");
-    else if (focusSection === "tracks") setMenuTab(profile && profile.twoP ? "racers2" : "racers");
-    else if (focusSection === "racers2") setMenuTab("racers");
-  });
+  document.getElementById("menuBackBtn").addEventListener("click", menuBack);
   document.getElementById("changeBtn").addEventListener("click", function () { showSelect("racers"); });
   document.getElementById("changeTrackBtn").addEventListener("click", function () {
     showSelect(cup ? "cups" : "tracks");
@@ -7311,6 +7462,8 @@
   function applyLang() {
     document.getElementById("tabRace").textContent = t("race");
     document.getElementById("tabCups").textContent = t("cups");
+    document.getElementById("homeRaceNm").textContent = t("race").replace(/^\S+\s/, "");
+    document.getElementById("homeCupsNm").textContent = t("cups").replace(/^\S+\s/, "");
     document.querySelector("#trackSection h3").textContent = t("track");
     document.querySelector("#racerSection h3").textContent = t("racer");
     document.getElementById("panelClose").textContent = t("back");
@@ -7726,7 +7879,13 @@
         }
         if (a && !prev.a) activatePanelFocus();
         else if ((bb && !prev.b) || (start && !prev.start)) closePanel();
-      } else if (focusSection === "tabs") {   // abas Corredor+Pista / Copas
+      } else if (menuPage === "home" && focusSection !== "bar") {   // pagina inicial de botoes
+        if (navEdge) { initAudio(); moveHome(dx || dy); prev.navAt = now; }
+        if ((lb && !prev.lb)) moveHome(-1);
+        else if ((rb && !prev.rb)) moveHome(1);
+        else if (bb && !prev.b) enterBar();
+        else if ((a && !prev.a) || (start && !prev.start)) activateHome();
+      } else if (focusSection === "tabs") {   // abas Corredor+Pista / Copas / Online
         if (navEdge) {
           initAudio();
           if (dx) moveTab(dx);
@@ -7788,7 +7947,7 @@
           initAudio();
           setMenuTab(menuTab === "cups" ? "racers" : "cups");
         } else if (bb && !prev.b) {
-          enterBar();   // B sobe p/ barra superior
+          menuBack();   // B volta: etapa anterior ou pagina inicial
         }
         if (a && !prev.a) {   // A confirma e avança: personagem -> pista
           initAudio();
@@ -7861,7 +8020,9 @@
     });
     document.getElementById("panelClose").addEventListener("click", closePanel);
     document.getElementById("twoPBtn").addEventListener("click", function () {
-      profile.twoP = !profile.twoP; if (profile.twoP) ensureP2Meta(); focusSection = "racers"; saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); jingle();
+      profile.twoP = !profile.twoP; if (profile.twoP) ensureP2Meta();
+      if (menuPage !== "home") focusSection = "racers";
+      saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); jingle();
     });
     document.getElementById("diffBtn").addEventListener("click", function () {
       profile.diff = profile.diff === "easy" ? "normal" : profile.diff === "normal" ? "hard" : "easy";
@@ -7885,6 +8046,13 @@
   var online = { db:null, roomId:null, playerId:null, isHost:false, racing:false,
                  players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
                  epoch:"", restartPending:false, restartPendingAt:0 };
+  /* Voz entre os jogadores da sala (WebRTC): o Firebase só apresenta um
+     jogador ao outro (sinalização em rooms/{sala}/voice); a voz vai direto
+     de aparelho para aparelho. Microfone começa DESLIGADO e só liga quando
+     o jogador aperta o botão e aceita a permissão do navegador. Quem está
+     com o microfone desligado continua OUVINDO quem ligou. */
+  var voice = { on:false, stream:null, peers:{}, sigRef:null, roomKey:null,
+                status:"", starting:false, analyser:null, levelT:null, silent:null };
   function onlineConfigured() {
     return FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey !== "COLE_AQUI" &&
            typeof firebase !== "undefined";
@@ -7928,6 +8096,7 @@
     }
     if (online.roomId) { onlineWaiting(); return; }
     openPanel("🌐 Online — Lobby", onlinePanelHtml(
+      '<p>🎙️ Dentro da sala dá para <b>ligar o microfone</b> e falar com a turma na espera e na corrida!</p>' +
       '<h3>🏁 Salas públicas abertas</h3><div id="onlineLobby"><p>Procurando salas…</p></div>' +
       '<h3>➕ Criar sala</h3><div class="row">' +
       '<button type="button" id="onlineCreatePublic">🌍 Sala Pública</button>' +
@@ -7974,7 +8143,7 @@
     var room = { public: !!isPublic, code: isPublic ? "" : code, host: online.playerId,
       hostName: onlineName(), trackId: currentTrack.id, trackName: currentTrack.name,
       racerId: playerMeta.id, status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
-    room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, joinedAt: Date.now() };
+    room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, mic: false, joinedAt: Date.now() };
     ref.set(room).then(function () { onlineWatchRoom(); onlineWaiting(); })
       .catch(function () { online.roomId = null; panelOnline(); });
   }
@@ -7988,19 +8157,21 @@
       if (n >= 4) { if (msg) msg.textContent = "Sala cheia (4 jogadores)."; return; }
       online.playerId = onlineNewPlayerId(); online.isHost = false; online.roomId = roomId;
       online.db.ref("rooms/" + roomId + "/players/" + online.playerId)
-        .set({ name: onlineName(), racerId: playerMeta.id, host: false, joinedAt: Date.now() })
+        .set({ name: onlineName(), racerId: playerMeta.id, host: false, mic: false, joinedAt: Date.now() })
         .then(function () { onlineWatchRoom(); onlineWaiting(); });
     });
   }
   function onlineWatchRoom() {
     if (online.roomRef) online.roomRef.off();
     online.roomRef = online.db.ref("rooms/" + online.roomId);
+    voiceStart();
     online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId).onDisconnect().remove();
     if (online.isHost) online.roomRef.onDisconnect().remove();
     online.roomRef.on("value", function (snap) {
       var room = snap.val();
-      if (!room) { if (!online.racing) { online.roomId = null; if (panelOpen) panelOnline(); } return; }
+      if (!room) { if (!online.racing) { voiceStopAll(); online.roomId = null; syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
       online.players = room.players || {};
+      voiceSyncPeers();
       if (room.status === "racing" && !online.racing) onlineStartRace(room);
       else if (room.status === "racing" && online.racing &&
                (room.restartId || "") !== (online.epoch || "")) onlineApplyRestart(room);
@@ -8015,11 +8186,14 @@
       ids.map(function (id) {
         var p = players[id];
         return '<div class="row"><span>' + (p.host ? "👑 " : "🏎 ") + esc(p.name || "?") +
-          ' · ' + esc((racerById(p.racerId) || {}).name || "") + (id === online.playerId ? " (você)" : "") + '</span></div>';
+          ' · ' + esc((racerById(p.racerId) || {}).name || "") + (id === online.playerId ? " (você)" : "") +
+          ' · ' + (p.mic ? "🎙️ microfone ligado" : "🔇 sem microfone") + '</span></div>';
       }).join("");
     if (room.code && !room.public)
       html += '<div class="row"><span>🔑 Código da sala: <b style="font-size:20px;letter-spacing:3px">' + esc(room.code) + '</b></span>' +
         '<button type="button" id="onlineCopy">📋 Copiar Código</button></div>';
+    html += '<div class="row"><button type="button" id="onlineMicBtn">' + voiceLabel() + '</button>' +
+      '<span>' + esc(voice.status || "Aperta para falar com a turma. O navegador vai pedir permissão do microfone.") + '</span></div>';
     html += '<div class="row">' +
       (online.isHost ? '<button type="button" id="onlineStart">🏁 INICIAR CORRIDA ONLINE!</button>' : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
       '<button type="button" id="onlineLeave">🚪 Sair da sala</button></div>';
@@ -8035,8 +8209,11 @@
       online.db.ref("rooms/" + online.roomId).update({ status: "racing", startedAt: Date.now(), restartId: "", restartBy: "", restartName: "" });
     });
     document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
+    var mb = document.getElementById("onlineMicBtn");
+    if (mb) mb.addEventListener("click", voiceToggle);
   }
   function onlineLeave() {
+    voiceStopAll();
     if (online.db && online.roomId) {
       if (online.isHost) online.db.ref("rooms/" + online.roomId).remove();
       else if (online.playerId) online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId).remove();
@@ -8046,13 +8223,29 @@
     online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
     online.epoch = ""; online.restartPending = false;
     syncOnlineExitBtns();
-    if (screen === "race") showSelect("racers"); else panelOnline();
+    if (screen === "race") showSelect("home"); else panelOnline();
   }
   function syncOnlineExitBtns() {
     ["pauseOnlineExit", "finishOnlineExit"].forEach(function (id) {
       var b = document.getElementById(id);
       if (b) b.style.display = online.roomId ? "" : "none";
     });
+    voiceSyncUI();
+  }
+  function voiceLabel() {
+    return voice.on ? "🎙️ Microfone ligado (aperta p/ desligar)"
+                    : "🔇 Microfone desligado (aperta p/ ligar e falar)";
+  }
+  function voiceSyncUI() {
+    var show = !!online.roomId;
+    ["micBtn", "pauseMicBtn"].forEach(function (id) {
+      var b = document.getElementById(id); if (!b) return;
+      b.style.display = show ? (id === "micBtn" ? "block" : "") : "none";
+      b.textContent = voiceLabel();
+      b.classList.toggle("on", voice.on);
+    });
+    var wb = document.getElementById("onlineMicBtn");
+    if (wb) wb.textContent = voiceLabel();
   }
   /* jogadores online ocupam os primeiros lugares da grade; IA completa o resto.
      Precisa rodar de novo a cada reinício, porque resetRace() recria os rivais. */
@@ -8167,7 +8360,7 @@
     if (rivals) rivals.forEach(function (r) {
       if (!r.onlineId) return;
       var p = online.players[r.onlineId], st = p && p.state;
-      if (!st) return;
+      if (!st || !isFinite(st.x) || !isFinite(st.y) || !isFinite(st.progress)) return;
       /* posição da corrida anterior ao reinício não puxa o rival de volta */
       if (st.epoch !== undefined && st.epoch !== online.epoch) return;
       if (!r.net) { r.x = st.x; r.y = st.y; r.progress = st.progress; r.s = st.progress; }
@@ -8180,6 +8373,272 @@
       r.wheelAng += r.speed * dt / 9; r.bob += dt * 4;
     });
   }
+
+  /* ---------------- voz da sala (microfone) ---------------- */
+  function voiceSay(msg, bad) {
+    voice.status = msg;
+    if (online.racing) { itemMsg = msg; itemMsgColor = bad ? "#ff8a8a" : "#7fe3f7"; itemMsgT = 2.4; }
+    else if (panelOpen && online.roomId) onlineWaiting();
+  }
+  function voiceStart() {
+    if (!online.db || !online.roomId || !online.playerId) return;
+    var key = online.roomId + "/" + online.playerId;
+    if (voice.roomKey === key) { voiceSyncPeers(); return; }
+    voiceStopAll(true);
+    voice.roomKey = key;
+    voice.sigRef = online.db.ref("rooms/" + online.roomId + "/voice/" + online.playerId);
+    voice.sigRef.onDisconnect().remove();
+    voice.sigRef.on("value", function (snap) {
+      var all = snap.val() || {};
+      Object.keys(all).forEach(function (fromId) { voiceHandleSignal(fromId, all[fromId]); });
+    });
+    voiceSyncPeers(); voiceSyncUI();
+  }
+  function voiceSyncPeers() {
+    if (!voice.roomKey || !online.roomId) return;
+    var ids = Object.keys(online.players || {}).filter(function (id) { return id !== online.playerId; });
+    ids.forEach(function (id) { voicePeer(id); });
+    if (voice.sigRef) voice.sigRef.once("value").then(function (snap) {
+      var all = snap.val() || {};
+      ids.forEach(function (id) { if (all[id]) voiceHandleSignal(id, all[id]); });
+    }).catch(function () {});
+    Object.keys(voice.peers).forEach(function (id) {
+      if (ids.indexOf(id) < 0) voiceDropPeer(id);
+    });
+  }
+  function voiceSilentTrack() {
+    if (voice.silent) return voice.silent;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      var ac = new AC(), dest = ac.createMediaStreamDestination();
+      var osc = ac.createOscillator(), gain = ac.createGain();
+      gain.gain.value = 0; osc.connect(gain); gain.connect(dest); osc.start();
+      voice.silent = dest.stream.getAudioTracks()[0];
+      voice.silentStream = dest.stream;
+      voice.silentCtx = ac;
+    } catch (e) { voice.silent = null; if (window.console) console.warn("voz: silencio falhou", e); }
+    return voice.silent;
+  }
+  function voicePeer(peerId) {
+    var cur = voice.peers[peerId];
+    if (cur) return cur;
+    if (typeof RTCPeerConnection === "undefined") return null;
+    var pc = new RTCPeerConnection({ iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" } ] });
+    /* canal de áudio já nasce pronto, com silêncio ou com a voz; ligar o
+       microfone só troca a trilha, sem precisar reconectar com ninguém.
+       addTrack (com a stream) e nao addTransceiver solto: senao o canal
+       nasce desassociado e a resposta vem so ouvindo, sem mandar voz. */
+    var startStream = (voice.on && voice.stream) ? voice.stream
+      : (voiceSilentTrack(), voice.silentStream);
+    var startTrack = startStream && startStream.getAudioTracks()[0];
+    var sender0 = startTrack ? pc.addTrack(startTrack, startStream) : null;
+    var tr = sender0 ? (pc.getTransceivers().filter(function (t) { return t.sender === sender0; })[0] ||
+                         pc.addTransceiver("audio", { direction: "sendrecv" }))
+                     : pc.addTransceiver("audio", { direction: "sendrecv" });
+    if (tr.direction !== "sendrecv") tr.direction = "sendrecv";
+    var audio = document.createElement("audio");
+    audio.autoplay = true; audio.playsInline = true;
+    document.getElementById("voiceAudios").appendChild(audio);
+    var entry = { pc: pc, sender: tr.sender, transceiver: tr, audio: audio, chain: Promise.resolve(),
+                  seenOffer: 0, seenAnswer: 0, seenRenego: 0, seenIce: {}, iceQueue: [], offered: false };
+    voice.peers[peerId] = entry;
+    pc.ontrack = function (ev) {
+      audio.srcObject = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      audio.play().catch(function () {});
+    };
+    pc.onicecandidate = function (ev) {
+      if (!ev.candidate || !online.db || !online.roomId || !voice.roomKey) return;
+      online.db.ref("rooms/" + online.roomId + "/voice/" + peerId + "/" + online.playerId + "/ice")
+        .push(ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate);
+    };
+    pc.onconnectionstatechange = function () {
+      if (pc.connectionState === "failed" && online.playerId < peerId) voiceOffer(peerId, true);
+    };
+    online.db.ref("rooms/" + online.roomId + "/voice/" + peerId + "/" + online.playerId)
+      .onDisconnect().remove();
+    /* quem tem o id menor chama; o outro atende (sem os dois chamarem juntos) */
+    if (online.playerId < peerId) voiceOffer(peerId, false);
+    return entry;
+  }
+  function voiceOffer(peerId, restart) {
+    var entry = voice.peers[peerId]; if (!entry) return;
+    entry.chain = entry.chain.then(function () {
+      return entry.pc.createOffer(restart ? { iceRestart: true } : undefined)
+        .then(function (offer) { return entry.pc.setLocalDescription(offer); })
+        .then(function () {
+          entry.offered = true;
+          return online.db.ref("rooms/" + online.roomId + "/voice/" + peerId + "/" + online.playerId)
+            .update({ offer: { type: entry.pc.localDescription.type,
+                               sdp: entry.pc.localDescription.sdp, at: Date.now() } });
+        });
+    }).catch(function (e) { if (window.console) console.warn("voz: oferta falhou", e); });
+  }
+  function voiceHandleSignal(fromId, sig) {
+    if (!sig || fromId === online.playerId) return;
+    if (Object.keys(online.players || {}).length && !online.players[fromId]) return;
+    var entry = voicePeer(fromId); if (!entry) return;
+    entry.chain = entry.chain.then(function () {
+      var jobs = Promise.resolve();
+      if (sig.offer && sig.offer.sdp && sig.offer.at && sig.offer.at !== entry.seenOffer) {
+        entry.seenOffer = sig.offer.at;
+        jobs = jobs.then(function () {
+          if (entry.transceiver) entry.transceiver.direction = "sendrecv";
+          var trk = (voice.on && voice.stream && voice.stream.getAudioTracks()[0]) || voiceSilentTrack();
+          var prep = (trk && !entry.sender.track) ? entry.sender.replaceTrack(trk) : Promise.resolve();
+          return prep.then(function () {
+            return entry.pc.setRemoteDescription({ type: sig.offer.type, sdp: sig.offer.sdp });
+          })
+            .then(function () { return entry.pc.createAnswer(); })
+            .then(function (ans) { return entry.pc.setLocalDescription(ans); })
+            .then(function () {
+              return online.db.ref("rooms/" + online.roomId + "/voice/" + fromId + "/" + online.playerId)
+                .update({ answer: { type: entry.pc.localDescription.type,
+                                    sdp: entry.pc.localDescription.sdp, at: Date.now() } });
+            })
+            .then(function () { return voiceFlushIce(entry); })
+            .catch(function (e) { entry.seenOffer = 0; throw e; });
+        });
+      }
+      if (sig.answer && sig.answer.sdp && sig.answer.at && sig.answer.at !== entry.seenAnswer) {
+        entry.seenAnswer = sig.answer.at;
+        jobs = jobs.then(function () {
+          if (entry.pc.signalingState !== "have-local-offer") return null;
+          return entry.pc.setRemoteDescription({ type: sig.answer.type, sdp: sig.answer.sdp })
+            .then(function () { return voiceFlushIce(entry); })
+            .catch(function (e) { entry.seenAnswer = 0; throw e; });
+        });
+      }
+      if (sig.renego && sig.renego !== entry.seenRenego) {
+        entry.seenRenego = sig.renego;
+        if (online.playerId < fromId) voiceOffer(fromId, false);
+      }
+      if (sig.ice) Object.keys(sig.ice).forEach(function (k) {
+        if (entry.seenIce[k]) return;
+        var cand0 = sig.ice[k];
+        /* candidato incompleto nao entra nem fica marcado: tenta no proximo aviso */
+        if (!cand0 || !cand0.candidate ||
+            (cand0.sdpMid == null && cand0.sdpMLineIndex == null)) return;
+        entry.seenIce[k] = true;
+        jobs = jobs.then(function () { return voiceAddIce(entry, sig.ice[k]); });
+      });
+      return jobs;
+    }).catch(function (e) { if (window.console) console.warn("voz: sinal falhou", e); });
+  }
+  /* candidato ICE nao trava a fila de sinalizacao: vai direto, sem esperar */
+  function voiceAddIce(entry, cand) {
+    if (!entry.pc.remoteDescription) { entry.iceQueue.push(cand); return null; }
+    entry.pc.addIceCandidate(cand).catch(function (e) { console.warn("voz ice erro", e && e.message, JSON.stringify(cand).slice(0,160)); });
+    return null;
+  }
+  function voiceFlushIce(entry) {
+    var q = entry.iceQueue; entry.iceQueue = [];
+    q.forEach(function (cand) { entry.pc.addIceCandidate(cand).catch(function (e) { console.warn("voz ice erro", e && e.message, JSON.stringify(cand).slice(0,160)); }); });
+    return null;
+  }
+  function voiceDropPeer(peerId) {
+    var entry = voice.peers[peerId]; if (!entry) return;
+    delete voice.peers[peerId];
+    try { entry.pc.close(); } catch (e) {}
+    if (entry.audio) { entry.audio.srcObject = null; entry.audio.remove(); }
+  }
+  function voicePublishMic() {
+    if (online.db && online.roomId && online.playerId && online.players[online.playerId])
+      online.db.ref("rooms/" + online.roomId + "/players/" + online.playerId)
+        .update({ mic: !!voice.on }).catch(function () {});
+  }
+  function voiceToggle() {
+    if (!online.roomId) { voiceSay("🎙️ Entra numa sala online primeiro para usar o microfone.", true); return; }
+    if (voice.on) { voiceMicOff(); voiceSay("🔇 Microfone desligado. Você continua ouvindo a turma."); return; }
+    if (voice.starting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      voiceSay("⚠ Este navegador não deixou usar o microfone aqui.", true); return;
+    }
+    voice.starting = true;
+    navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then(function (stream) {
+        voice.starting = false;
+        if (!online.roomId) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+        voice.stream = stream; voice.on = true;
+        var track = stream.getAudioTracks()[0];
+        Object.keys(voice.peers).forEach(function (id) {
+          var e2 = voice.peers[id];
+          if (e2.transceiver) e2.transceiver.direction = "sendrecv";
+          e2.sender.replaceTrack(track).then(function () {
+            if (online.playerId < id) voiceOffer(id, false);
+            else if (online.db && online.roomId)
+              online.db.ref("rooms/" + online.roomId + "/voice/" + id + "/" + online.playerId)
+                .update({ renego: Date.now() }).catch(function () {});
+          }).catch(function () {});
+        });
+        voiceStartLevel(stream);
+        voicePublishMic(); voiceSyncUI();
+        voiceSay("🎙️ Microfone ligado! A turma já te ouve.");
+      })
+      .catch(function () {
+        voice.starting = false;
+        voiceSay("⚠ Não consegui ligar o microfone. Aceita a permissão do navegador e tenta de novo.", true);
+      });
+  }
+  function voiceMicOff() {
+    voice.on = false;
+    if (voice.stream) voice.stream.getTracks().forEach(function (t) { t.stop(); });
+    voice.stream = null;
+    var silent = voiceSilentTrack();
+    Object.keys(voice.peers).forEach(function (id) {
+      voice.peers[id].sender.replaceTrack(silent).catch(function () {});
+    });
+    if (voice.levelT) { clearInterval(voice.levelT); voice.levelT = null; }
+    var b = document.getElementById("micBtn"); if (b) b.classList.remove("speaking");
+    voicePublishMic(); voiceSyncUI();
+  }
+  /* botão acende quando a sua voz está saindo */
+  function voiceStartLevel(stream) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+      var ac = new AC(), src = ac.createMediaStreamSource(stream);
+      voice.analyser = ac.createAnalyser(); voice.analyser.fftSize = 512;
+      src.connect(voice.analyser);
+      var data = new Uint8Array(voice.analyser.fftSize);
+      if (voice.levelT) clearInterval(voice.levelT);
+      voice.levelT = setInterval(function () {
+        if (!voice.on || !voice.analyser) return;
+        voice.analyser.getByteTimeDomainData(data);
+        var peak = 0;
+        for (var i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i] - 128));
+        var b = document.getElementById("micBtn");
+        if (b) b.classList.toggle("speaking", peak > 14);
+      }, 120);
+    } catch (e) {}
+  }
+  function voiceStopAll(keepRoom) {
+    if (voice.on || voice.stream) voiceMicOff();
+    Object.keys(voice.peers).forEach(voiceDropPeer);
+    if (voice.sigRef) { voice.sigRef.off(); voice.sigRef = null; }
+    voice.roomKey = null; voice.status = "";
+    if (!keepRoom) voiceSyncUI();
+  }
+  ["micBtn", "pauseMicBtn"].forEach(function (id) {
+    var b = document.getElementById(id);
+    if (b) b.addEventListener("click", function () { initAudio(); voiceToggle(); b.blur(); });
+  });
+  /* tecla M liga/desliga o microfone na sala e na corrida */
+  document.addEventListener("keydown", function (e) {
+    if (!online.roomId || e.repeat) return;
+    if (e.key !== "m" && e.key !== "M") return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+    voiceToggle();
+  });
+  /* se o navegador segurar o som da turma, o primeiro toque libera */
+  document.addEventListener("pointerdown", function () {
+    Object.keys(voice.peers).forEach(function (id) {
+      var a = voice.peers[id].audio;
+      if (a && a.srcObject && a.paused) a.play().catch(function () {});
+    });
+  }, true);
   document.getElementById("tabOnline").addEventListener("click", function () {
     initAudio(); panelOnline();
   });
