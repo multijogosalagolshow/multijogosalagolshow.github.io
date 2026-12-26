@@ -6825,7 +6825,8 @@
       "<p>No menu com o controle: personagens primeiro, pistas depois — analógico/setas do controle andam na grade, " +
       "A confirma e avança, Start começa. Apertando Cima no topo da grade de corredores, ou LB/RB/B, você sobe " +
       "para a barra superior (Idioma, Perfil, Controles, Tela, Galeria, Conquistas, Loja, Ranking, 2 Jogadores e " +
-      "Dificuldade): ◀ ▶ escolhe, A abre e ▼ volta. Dentro dos painéis: direções navegam, A confirma e B/Start fecha.</p>");
+      "Dificuldade): ◀ ▶ escolhe, A abre e ▼ volta. Dentro dos painéis: direções navegam, A confirma e B/Start fecha. " +
+      "O controle 2 faz tudo igual ao controle 1: introdução, menus, copas, barra superior, painéis, pause e pódio.</p>");
     document.querySelectorAll("[data-ctrl]").forEach(function (b) {
       b.addEventListener("click", function () {
         listeningPadAction = null;
@@ -7058,16 +7059,14 @@
       if (storyOpen) {
         if (bb && !prev.b) { initAudio(); closeStory(); }
         else if ((a && !prev.a) || (start && !prev.start)) { initAudio(); storyAdvance(); }
-      } else if (panelOpen) {
-        if (!isP2) {   // painel navega só com o controle 1
-          if (navEdge) {
-            movePanelFocus(dx ? dx : dy);
-            prev.navAt = now;
-          }
-          if (a && !prev.a) activatePanelFocus();
-          else if ((bb && !prev.b) || (start && !prev.start)) closePanel();
+      } else if (panelOpen) {   // painel navega com o controle 1 e com o controle 2, igual
+        if (navEdge) {
+          movePanelFocus(dx ? dx : dy);
+          prev.navAt = now;
         }
-      } else if (!isP2 && focusSection === "tabs") {   // abas Corredor+Pista / Copas
+        if (a && !prev.a) activatePanelFocus();
+        else if ((bb && !prev.b) || (start && !prev.start)) closePanel();
+      } else if (focusSection === "tabs") {   // abas Corredor+Pista / Copas
         if (navEdge) {
           initAudio();
           if (dx) moveTab(dx);
@@ -7083,7 +7082,7 @@
           initAudio();
           if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         }
-      } else if (!isP2 && focusSection === "bar") {   // barra superior
+      } else if (focusSection === "bar") {   // barra superior
         if (navEdge) {
           initAudio();
           if (dx) moveBar(dx);
@@ -7099,9 +7098,7 @@
       } else {
         if (navEdge) {
           initAudio();
-          if (isP2) {
-            cycleRacer2(dx || dy * menuCols("cards2"));
-          } else if (dy < 0 && !dx && menuTab === "cups") {
+          if (dy < 0 && !dx && menuTab === "cups") {
             enterTabs();   // Cima na grade de copas sobe p/ as abas
           } else if (dy < 0 && !dx && focusSection === "racers" &&
                      selectedIdx < menuCols("cards")) {
@@ -7126,22 +7123,24 @@
           }
           prev.navAt = now;
         }
-        if (!isP2 && ((lb && !prev.lb) || (rb && !prev.rb))) {
+        if ((lb && !prev.lb) || (rb && !prev.rb)) {
           // LB/RB troca de aba direto: Corredor+Pista <-> 🏆 Copas (era o que faltava no USB)
           initAudio();
           setMenuTab(menuTab === "cups" ? "racers" : "cups");
-        } else if (!isP2 && (bb && !prev.b)) {
+        } else if (bb && !prev.b) {
           enterBar();   // B sobe p/ barra superior
         }
         if (a && !prev.a) {   // A confirma e avança: personagem -> pista
           initAudio();
-          if (isP2) { selectRacer2(selected2Idx); if (isUnlocked(RACERS[selected2Idx])) setMenuTab("tracks"); }
-          else if (menuTab === "cups") startCup(selectedCupIdx);
+          if (menuTab === "cups") startCup(selectedCupIdx);
           else if (focusSection === "racers") {
             selectRacer(selectedIdx);
             if (isUnlocked(RACERS[selectedIdx])) setMenuTab(profile && profile.twoP ? "racers2" : "tracks");
           }
-          else if (focusSection === "racers2") setMenuTab("tracks");
+          else if (focusSection === "racers2") {
+            selectRacer2(selected2Idx);
+            if (isUnlocked(RACERS[selected2Idx])) setMenuTab("tracks");
+          }
           else startRace();
         }
         if (start && !prev.start) {   // Start começa
@@ -7177,15 +7176,15 @@
       keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
       keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
       if (pads[0]) readOverlay(pads[0], 0);
-      if (pads[1] && profile && profile.twoP) readOverlay(pads[1], 1);
+      if (pads[1]) readOverlay(pads[1], 1);   // controle 2 também mexe no pause e no pódio
     } else if (screen === "race") {
       if (pads[0]) read(pads[0], keys, 0, false);
-      if (pads[1] && profile && profile.twoP) read(pads[1], keys2, 1, true);
+      if (pads[1]) read(pads[1], keys2, 1, true);   // controle 2 também pausa, igual ao 1
     } else if (screen === "select") {
       keys.left = keys.right = keys.gas = keys.brake = keys.drift = false;
       keys2.left = keys2.right = keys2.gas = keys2.brake = keys2.drift = keys2.item = false;
       if (pads[0]) readMenu(pads[0], 0, false);
-      if (pads[1] && profile && profile.twoP && screen === "select") readMenu(pads[1], 1, true);
+      if (pads[1] && screen === "select") readMenu(pads[1], 1, true);   // controle 2 mexe em tudo, igual ao 1
     }
   }
   function initPackage() {
