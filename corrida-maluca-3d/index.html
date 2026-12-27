@@ -713,6 +713,108 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   .controls .btn { min-width: 0; min-height: 0; }
 }
 </style>
+
+<style id="sem-esticar-v1">
+/* Correção "ficou esticado" (27/12/2026): o quadro do jogo é medido pela
+   área real disponível (.stage), nunca pela janela inteira. Assim a
+   proporção 4/3 fica exata no PC e no celular, sem cortar o HUD em cima
+   ou embaixo quando os botões de baixo ocupam mais altura. */
+html, body { height: 100dvh; max-height: 100dvh; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+.stage {
+  flex: 1 1 auto; min-height: 0; width: 100%;
+  display: flex; align-items: center; justify-content: center;
+  padding: 6px; container-type: size;
+}
+.frame {
+  flex: 0 1 auto;
+  width: min(100%, calc((100dvh - 176px) * 4 / 3), 1100px);
+  width: min(100cqw, calc(100cqh * 4 / 3), 1100px);
+  height: auto; max-width: 100%; max-height: 100%;
+  aspect-ratio: 4 / 3;
+}
+canvas#game { width: 100%; height: 100%; }
+.controls { flex: 0 0 auto; }
+@media (min-width: 641px) {
+  .controls { padding: 6px 10px 8px; }
+  .controls .btn { min-height: 58px; }
+  .mid .hint { font-size: 11.5px; line-height: 1.25; }
+}
+/* Menu de escolher corredor: palco e cards com altura normal, sem
+   esticar para preencher uma janela alta. O espaço que sobra fica
+   como respiro centralizado, não dentro dos cards. */
+.select { min-height: 0; overflow: hidden; }
+.racePick { flex: 1 1 auto; min-height: 0; width: min(920px, 100%); }
+.pickSection { min-height: 0; justify-content: center; }
+#racerSection, #racer2Section {
+  display: grid;
+  grid-template-columns: minmax(190px, 260px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, auto);
+  align-content: center; column-gap: 10px;
+}
+#menu3dStageWrap {
+  width: min(260px, 100%); height: auto; max-height: 100%;
+  aspect-ratio: 520 / 284; align-self: center; justify-self: center;
+  margin: 2px auto;
+}
+#menu3dPreview { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#racerSection .cards, #racer2Section .cards {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(76px, 112px));
+  align-content: center; min-width: 0; min-height: 0;
+}
+#trackCards {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(76px, 112px));
+  align-content: center;
+}
+.cards.cupCards { grid-template-rows: minmax(120px, 190px); align-content: center; }
+.card { min-width: 0; min-height: 0; overflow: hidden; }
+.card canvas { max-height: 56%; object-fit: contain; }
+.card .nm, .card .ds { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-height: 720px) and (min-width: 641px) {
+  #racerSection .cards, #racer2Section .cards, #trackCards {
+    grid-template-rows: repeat(3, minmax(62px, 88px));
+  }
+  .card .ds { display: none; }
+  #recordLine { display: none; }
+}
+@media (max-width: 640px) {
+  .stage { align-items: flex-start; padding: 8px 4px 4px; }
+  .frame { width: min(100cqw, calc(100cqh * 4 / 3)); }
+  #racerSection, #racer2Section {
+    grid-template-columns: minmax(104px, 132px) minmax(0, 1fr);
+    column-gap: 5px;
+  }
+  #menu3dStageWrap { width: min(132px, 100%); height: auto; }
+  #racerSection .cards, #racer2Section .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(27px, 34px));
+    gap: 2px;
+  }
+  #trackCards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(34px, 48px));
+  }
+  .card canvas { max-height: 17px; }
+  .card .nm { white-space: nowrap; font-size: 8px; }
+  .pickSection h3 { font-size: 10px; line-height: 1.05; }
+  #menuSummary { display: none; }
+}
+/* Celular deitado continua em tela cheia; o desenho interno acompanha
+   a proporção real da tela (fitScreen), então não distorce. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .stage { padding: 0; }
+  .frame { width: 100dvw; height: 100dvh; aspect-ratio: auto; max-width: none; max-height: none; }
+  #racerSection, #racer2Section { grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); }
+  #menu3dStageWrap { width: min(200px, 100%); height: auto; }
+  #racerSection .cards, #racer2Section .cards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(3, minmax(48px, 68px));
+  }
+  #trackCards { grid-template-rows: repeat(4, minmax(42px, 60px)); }
+}
+</style>
 </head>
 <body>
   <div class="stage">
@@ -896,7 +998,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     var newW = 640, newTop = 348;
     if (wide) {
       var aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      newW = Math.round(Math.max(760, Math.min(1120, 480 * aspect)));
+      newW = Math.round(Math.max(640, Math.min(1600, 480 * aspect)));
       newTop = 480;
     }
     HD_SCALE = Math.min(PERF_MOBILE ? 1.0 : 1.5, 1440 / newW);
