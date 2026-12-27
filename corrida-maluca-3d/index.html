@@ -814,6 +814,57 @@ canvas#game { width: 100%; height: 100%; }
   }
   #trackCards { grid-template-rows: repeat(4, minmax(42px, 60px)); }
 }
+
+/* Palco 3D da pista em miniatura (bloco enviado por Alair): palco à
+   esquerda, cards à direita, sem esticar e sem empurrar nada para fora. */
+#trackSection {
+  display: grid;
+  grid-template-columns: minmax(250px, 330px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, auto);
+  align-content: center; column-gap: 10px; min-height: 0;
+}
+#trackSection h3 { grid-column: 1 / -1; }
+#track3dStageWrap {
+  width: min(330px, 100%); height: auto; max-height: 100%;
+  aspect-ratio: 560 / 360; margin: 2px auto;
+  position: relative; cursor: grab; flex: 0 0 auto;
+  align-self: center; justify-self: center; overflow: hidden;
+  border-radius: 14px;
+  background: radial-gradient(circle, rgba(55,200,255,.20), rgba(8,14,32,.45));
+  border: 2px solid rgba(255,255,255,.22);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#track3dStageWrap:active { cursor: grabbing; }
+#track3dPreview { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#trackSection #trackCards {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(72px, 104px));
+  align-content: center; min-width: 0; min-height: 0;
+}
+#trackSection .card.trackCard canvas { width: 52%; max-width: 76px; }
+@media (max-height: 720px) and (min-width: 641px) {
+  #trackSection { grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); }
+  #trackSection #trackCards { grid-template-rows: repeat(4, minmax(52px, 72px)); }
+}
+@media (max-width: 640px) {
+  .racePick[data-focus="tracks"] #trackSection { display: grid !important; }
+  #trackSection {
+    grid-template-columns: minmax(104px, 132px) minmax(0, 1fr);
+    column-gap: 5px;
+  }
+  #track3dStageWrap { width: min(132px, 100%); }
+  #trackSection #trackCards {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(27px, 34px));
+    gap: 2px;
+  }
+  #trackSection .card.trackCard .nm { font-size: 8px; line-height: 1.05; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #trackSection { grid-template-columns: minmax(170px, 220px) minmax(0, 1fr); }
+  #track3dStageWrap { width: min(220px, 100%); }
+  #trackSection #trackCards { grid-template-rows: repeat(4, minmax(42px, 56px)); }
+}
 </style>
 </head>
 <body>
@@ -895,6 +946,11 @@ canvas#game { width: 100%; height: 100%; }
           </section>
           <section class="pickSection" id="trackSection">
             <h3>2 · 🗺 Escolha a pista</h3>
+            <!-- Palco 3D da Pista em Miniatura girando -->
+            <div id="track3dStageWrap" aria-label="Prévia 3D da pista">
+              <canvas id="track3dPreview" width="560" height="360" style="width:100%;height:100%;display:block;"></canvas>
+              <span style="position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;">↻ Arraste para girar 360°</span>
+            </div>
             <div class="cards" id="trackCards"></div>
           </section>
         </div>
@@ -10445,6 +10501,7 @@ canvas#game { width: 100%; height: 100%; }
       " · " + totalRacers + " corredores (Fácil 6 · Normal 9 · Difícil 12)";
     /* palco 3D acompanha na hora qualquer troca de corredor/pista/copa */
     if (typeof updateMenu3DPreview === "function") updateMenu3DPreview();
+    if (typeof updateTrack3DPreview === "function") updateTrack3DPreview();
   }
   function drawTrackThumb(cv, track) {
     var c = cv.getContext("2d");
@@ -12931,6 +12988,275 @@ canvas#game { width: 100%; height: 100%; }
     menu3D.stage.add(mini);
   }
   initMenu3D();
+
+  /* === PALCO 3D DA PISTA EM MINIATURA GIRANDO ===
+     Miniatura da pista escolhida, com o traçado real (splinePoints do
+     ctrl), cores do tema, largada, decorações do tema e o veículo do
+     corredor escolhido na largada. Gira sozinha; arrastar gira na mão. */
+  var track3D = { renderer: null, scene: null, cam: null, stage: null,
+                  model: null, key: "", rotY: 0.35, drag: false,
+                  lastX: 0, vel: 0, failed: false };
+
+  function track3dMat(color, rough, metal) {
+    return new THREE.MeshStandardMaterial({ color: color,
+      roughness: rough == null ? 0.55 : rough,
+      metalness: metal == null ? 0.08 : metal });
+  }
+  function track3dMesh(parent, geo, mat, x, y, z) {
+    var m = new THREE.Mesh(geo, mat);
+    m.position.set(x || 0, y || 0, z || 0);
+    m.userData.ownGeo = true; m.userData.ownMat = true;
+    parent.add(m);
+    return m;
+  }
+  function track3dRibbon(pts, halfW, yOff, mat) {
+    var n = pts.length, pos = [], idx = [], i;
+    for (i = 0; i < n; i++) {
+      var a = pts[i], b = pts[(i + 1) % n], c = pts[(i - 1 + n) % n];
+      var tx = b.x - c.x, tz = b.z - c.z, tl = Math.hypot(tx, tz) || 1;
+      var nx = -tz / tl, nz = tx / tl;
+      pos.push(a.x + nx * halfW, a.y + yOff, a.z + nz * halfW,
+               a.x - nx * halfW, a.y + yOff, a.z - nz * halfW);
+    }
+    for (i = 0; i < n; i++) {
+      var j = (i + 1) % n, a2 = i * 2, b2 = j * 2;
+      idx.push(a2, b2, a2 + 1, b2, b2 + 1, a2 + 1);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.userData.ownGeo = true; mesh.userData.ownMat = true;
+    return mesh;
+  }
+  function track3dDeco(parent, kind, x, y, z, theme, seed) {
+    var g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = seed * 1.37;
+    var s = 0.8 + (seed % 3) * 0.18;
+    g.scale.set(s, s, s);
+    if (kind === "palm" || kind === "tree" || kind === "pine") {
+      track3dMesh(g, new THREE.CylinderGeometry(0.09, 0.14, 1.1, 7),
+        track3dMat("#7a4a21", 0.8), 0, 0.55, 0);
+      var top = kind === "pine"
+        ? track3dMesh(g, new THREE.ConeGeometry(0.62, 1.7, 9),
+            track3dMat("#0f766e", 0.7), 0, 1.75, 0)
+        : track3dMesh(g, new THREE.SphereGeometry(0.72, 12, 10),
+            track3dMat(kind === "palm" ? "#16a34a" : theme.hill, 0.7), 0, 1.45, 0);
+      if (kind === "palm") top.scale.set(1.25, 0.55, 1.25);
+    } else if (kind === "cactus" || kind === "reed") {
+      track3dMesh(g, new THREE.CylinderGeometry(0.16, 0.2, 1.5, 8),
+        track3dMat("#15803d", 0.65), 0, 0.75, 0);
+      if (kind === "cactus")
+        track3dMesh(g, new THREE.CylinderGeometry(0.1, 0.12, 0.7, 7),
+          track3dMat("#16a34a", 0.65), 0.34, 0.95, 0);
+    } else if (kind === "crystal") {
+      var cry = track3dMesh(g, new THREE.ConeGeometry(0.42, 1.7, 6),
+        new THREE.MeshStandardMaterial({ color: "#37c8ff", roughness: 0.2,
+          metalness: 0.25, emissive: "#0e7490", emissiveIntensity: 0.55 }),
+        0, 0.85, 0);
+      cry.rotation.z = 0.18;
+    } else if (kind === "snowman") {
+      track3dMesh(g, new THREE.SphereGeometry(0.5, 12, 10),
+        track3dMat("#ffffff", 0.45), 0, 0.45, 0);
+      track3dMesh(g, new THREE.SphereGeometry(0.34, 12, 10),
+        track3dMat("#ffffff", 0.45), 0, 1.15, 0);
+    } else if (kind === "umbrella") {
+      track3dMesh(g, new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6),
+        track3dMat("#f8fafc", 0.5), 0, 0.6, 0);
+      track3dMesh(g, new THREE.ConeGeometry(0.85, 0.45, 10),
+        track3dMat(theme.edge[0], 0.55), 0, 1.3, 0);
+    } else if (kind === "stall" || kind === "flag") {
+      track3dMesh(g, new THREE.BoxGeometry(1.0, 0.75, 0.8),
+        track3dMat("#b45309", 0.75), 0, 0.38, 0);
+      track3dMesh(g, new THREE.BoxGeometry(1.15, 0.14, 0.95),
+        track3dMat(theme.edge[0], 0.55), 0, 0.95, 0);
+    } else if (kind === "lamp") {
+      track3dMesh(g, new THREE.CylinderGeometry(0.06, 0.08, 1.5, 7),
+        track3dMat("#334155", 0.45, 0.5), 0, 0.75, 0);
+      track3dMesh(g, new THREE.SphereGeometry(0.24, 10, 8),
+        new THREE.MeshBasicMaterial({ color: "#ffd93b" }), 0, 1.6, 0);
+    } else if (kind === "alien") {
+      track3dMesh(g, new THREE.SphereGeometry(0.55, 12, 10),
+        new THREE.MeshStandardMaterial({ color: "#8a3ffc", roughness: 0.35,
+          emissive: "#4a1278", emissiveIntensity: 0.6 }), 0, 0.9, 0);
+      track3dMesh(g, new THREE.TorusGeometry(0.85, 0.09, 8, 24),
+        track3dMat("#37c8ff", 0.3, 0.4), 0, 0.9, 0).rotation.x = Math.PI / 2.4;
+    } else if (kind === "tires") {
+      track3dMesh(g, new THREE.TorusGeometry(0.42, 0.18, 8, 18),
+        track3dMat("#1e293b", 0.8), 0, 0.22, 0).rotation.x = Math.PI / 2;
+      track3dMesh(g, new THREE.TorusGeometry(0.42, 0.18, 8, 18),
+        track3dMat(theme.edge[0], 0.7), 0, 0.58, 0).rotation.x = Math.PI / 2;
+    } else if (kind === "barrel") {
+      track3dMesh(g, new THREE.CylinderGeometry(0.38, 0.38, 0.85, 12),
+        track3dMat("#92400e", 0.7), 0, 0.43, 0);
+    } else { /* rock e qualquer outro */
+      var rock = track3dMesh(g, new THREE.DodecahedronGeometry(0.55, 0),
+        track3dMat("#64748b", 0.85), 0, 0.4, 0);
+      rock.rotation.set(seed, seed * 2.1, 0);
+    }
+    parent.add(g);
+    return g;
+  }
+  function buildTrack3DModel(track) {
+    var theme = track.theme, veh = vehicleOf(track);
+    var raw = splinePoints(track.ctrl, 8);
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    raw.forEach(function (pt) {
+      minX = Math.min(minX, pt[0]); maxX = Math.max(maxX, pt[0]);
+      minY = Math.min(minY, pt[1]); maxY = Math.max(maxY, pt[1]);
+    });
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var sc = 21 / Math.max(maxX - minX, maxY - minY, 1);
+    var isColinas = track.cap.indexOf("Cap. 2") >= 0;
+    var pts = raw.map(function (pt, i) {
+      var u = i / raw.length, y = 0.12;
+      if (veh !== "jetski") {
+        y += 0.35 + 0.3 * Math.sin(u * Math.PI * 6 + selectedTrackIdx);
+        if (isColinas) /* ladeiras e as 2 pontes das Colinas, em miniatura */
+          y += Math.exp(-Math.pow((u - 0.28) / 0.085, 2)) * 1.5 +
+               Math.exp(-Math.pow((u - 0.72) / 0.095, 2)) * 1.7;
+      }
+      return { x: (pt[0] - cx) * sc, y: y, z: (pt[1] - cy) * sc };
+    });
+    var model = new THREE.Group();
+
+    /* base redonda com a cor do chão do tema */
+    var base = track3dMesh(model, new THREE.CylinderGeometry(14.6, 15.2, 0.8, 40),
+      track3dMat(theme.mapBg, 0.6, 0.2), 0, -0.42, 0);
+    var topDisc = track3dMesh(model, new THREE.CircleGeometry(14.6, 40),
+      track3dMat(theme.ground[0], veh === "jetski" ? 0.25 : 0.75,
+        veh === "jetski" ? 0.35 : 0.02), 0, -0.01, 0);
+    topDisc.rotation.x = -Math.PI / 2;
+    var ring = track3dMesh(model, new THREE.TorusGeometry(14.65, 0.14, 8, 48),
+      new THREE.MeshBasicMaterial({ color: "#ffd93b" }), 0, 0.02, 0);
+    ring.rotation.x = Math.PI / 2;
+
+    /* zebra/borda larga por baixo e a pista por cima, nas cores do tema */
+    model.add(track3dRibbon(pts, 1.28, 0,
+      track3dMat(theme.edge[0], 0.6)));
+    model.add(track3dRibbon(pts, 1.08, 0.05,
+      track3dMat(theme.road, veh === "jetski" ? 0.22 : 0.5,
+        veh === "jetski" ? 0.35 : 0.08)));
+
+    /* guias tracejadas no meio */
+    var dashMat = new THREE.MeshBasicMaterial({ color: "#ffffff",
+      transparent: true, opacity: 0.9 });
+    for (var di = 0; di < pts.length; di += 5) {
+      var dp = pts[di], dn = pts[(di + 1) % pts.length];
+      var dash = track3dMesh(model, new THREE.BoxGeometry(0.16, 0.04, 0.62),
+        dashMat, dp.x, dp.y + 0.1, dp.z);
+      dash.rotation.y = Math.atan2(dn.x - dp.x, dn.z - dp.z);
+    }
+
+    /* largada quadriculada + portal */
+    var p0 = pts[0], p1 = pts[1];
+    var ang0 = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+    var nx0 = Math.cos(ang0), nz0 = -Math.sin(ang0);
+    for (var si = 0; si < 6; si++) {
+      var off = -1.0 + si * 0.4;
+      var sq = track3dMesh(model, new THREE.BoxGeometry(0.4, 0.06, 0.55),
+        track3dMat(si % 2 ? "#111827" : "#ffffff", 0.5),
+        p0.x + nx0 * off, p0.y + 0.11, p0.z + nz0 * off);
+      sq.rotation.y = ang0;
+    }
+    [-1.55, 1.55].forEach(function (off) {
+      track3dMesh(model, new THREE.CylinderGeometry(0.16, 0.2, 3.4, 10),
+        track3dMat("#f8fafc", 0.4, 0.35),
+        p0.x + nx0 * off, p0.y + 1.7, p0.z + nz0 * off);
+    });
+    var beam = track3dMesh(model, new THREE.BoxGeometry(3.7, 0.55, 0.35),
+      track3dMat(theme.edge[0], 0.45),
+      p0.x, p0.y + 3.45, p0.z);
+    beam.rotation.y = ang0 + Math.PI / 2;
+
+    /* decorações do tema ao redor, sempre para fora do traçado */
+    var deco = theme.deco && theme.deco.length ? theme.deco : ["tree"];
+    for (var k = 0; k < 16; k++) {
+      var pi = Math.floor((k / 16 + 0.03) * pts.length) % pts.length;
+      var pp = pts[pi], pn = pts[(pi + 1) % pts.length], pv = pts[(pi - 1 + pts.length) % pts.length];
+      var tx = pn.x - pv.x, tz = pn.z - pv.z, tl = Math.hypot(tx, tz) || 1;
+      var ox = -tz / tl, oz = tx / tl;
+      if (ox * pp.x + oz * pp.z < 0) { ox = -ox; oz = -oz; }
+      var dx = pp.x + ox * 2.35, dz = pp.z + oz * 2.35;
+      if (Math.hypot(dx, dz) > 13.6) { dx *= 13.6 / Math.hypot(dx, dz); dz *= 13.6 / Math.hypot(dx, dz); }
+      track3dDeco(model, deco[k % deco.length], dx, 0, dz, theme, k + 1);
+    }
+
+    /* veículo do corredor escolhido esperando na largada */
+    try {
+      var mini = g3VehicleMesh(playerMeta, veh);
+      if (mini.userData.g3 && mini.userData.g3.foam) mini.userData.g3.foam.visible = false;
+      if (mini.userData.g3 && mini.userData.g3.waterJet) mini.userData.g3.waterJet.visible = false;
+      mini.scale.set(0.13, 0.13, 0.13);
+      mini.position.set(p0.x, p0.y + 0.12, p0.z);
+      mini.rotation.y = ang0;
+      model.add(mini);
+    } catch (e) {}
+    return model;
+  }
+  function initTrack3D() {
+    if (typeof track3D === "undefined" || !track3D) return;
+    var cv = document.getElementById("track3dPreview");
+    if (!cv || track3D.renderer || track3D.failed || typeof THREE === "undefined") return;
+    try {
+      track3D.renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+      track3D.renderer.setSize(cv.width, cv.height, false);
+      track3D.renderer.setClearColor(0x000000, 0);
+      track3D.scene = new THREE.Scene();
+      track3D.cam = new THREE.PerspectiveCamera(36, cv.width / cv.height, 0.1, 160);
+      track3D.cam.position.set(0, 24, 31);
+      track3D.cam.lookAt(0, 0.4, 0);
+      track3D.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.3));
+      var dir = new THREE.DirectionalLight(0xffffff, 1.25);
+      dir.position.set(14, 26, 18);
+      track3D.scene.add(dir);
+      track3D.stage = new THREE.Group();
+      track3D.scene.add(track3D.stage);
+
+      var wrap = document.getElementById("track3dStageWrap") || cv;
+      wrap.addEventListener("pointerdown", function (e) {
+        track3D.drag = true; track3D.vel = 0; track3D.lastX = e.clientX;
+        try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+      });
+      window.addEventListener("pointerup", function () { track3D.drag = false; });
+      window.addEventListener("pointermove", function (e) {
+        if (!track3D.drag) return;
+        var dx = e.clientX - track3D.lastX;
+        track3D.rotY += dx * 0.016;
+        track3D.vel = dx * 0.016;
+        track3D.lastX = e.clientX;
+      });
+
+      (function loopTrack() {
+        requestAnimationFrame(loopTrack);
+        var wrap2 = document.getElementById("track3dStageWrap");
+        var sel = document.getElementById("select");
+        if (screen !== "select" || menuPage === "home" || !sel ||
+            !sel.classList.contains("show") || !wrap2 || !wrap2.offsetParent) return;
+        updateTrack3DPreview();
+        if (!track3D.drag) { track3D.rotY += 0.008 + track3D.vel; track3D.vel *= 0.94; }
+        if (track3D.stage) track3D.stage.rotation.y = track3D.rotY;
+        track3D.renderer.render(track3D.scene, track3D.cam);
+      })();
+    } catch (e) { track3D.failed = true; }
+  }
+  function updateTrack3DPreview() {
+    if (typeof track3D === "undefined" || !track3D) return;
+    initTrack3D();
+    if (!track3D.stage || !currentTrack) return;
+    var k = currentTrack.id + "|" + (playerMeta ? playerMeta.id : "");
+    if (k === track3D.key) return;
+    track3D.key = k;
+    if (track3D.model) g3DisposeGroup(track3D.model);
+    track3D.model = buildTrack3DModel(currentTrack);
+    track3D.stage.add(track3D.model);
+    var wrap = document.getElementById("track3dStageWrap");
+    if (wrap) wrap.title = currentTrack.name + " · " + currentTrack.cap;
+  }
+  initTrack3D();
 
   buildTrackCards();
   buildRacerCards();
