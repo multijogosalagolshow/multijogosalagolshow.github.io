@@ -563,6 +563,151 @@
   #racerSection .card .nm, #racer2Section .card .nm { font-size: 9.5px; line-height: 1.05; }
 }
 </style>
+
+<style id="polimento-responsivo">
+/* === POLIMENTO RESPONSIVO CELULAR + PC === */
+/* Bloco enviado por Alair, com os seletores adaptados aos nomes reais deste jogo:
+   #wrap/.game-frame -> .stage/.frame; .touch-controls -> .controls;
+   .touch-btn/.ctrl-btn -> .controls .btn; .touch-left/.touch-right -> botões dos cantos. */
+* {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  touch-action: none; /* Evita arrastar/zoom da página no celular */
+  background: #0b1020;
+}
+
+/* No PC: ocupa a tela inteira com proporção ampla em vez de ficar preso numa caixinha */
+@media (min-width: 900px) and (pointer: fine) {
+  #wrap, .game-frame {
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
+    max-height: none !important;
+    border-radius: 0 !important;
+    border: none !important;
+  }
+  /* Oculta botões virtuais de toque no PC quando usar teclado */
+  .touch-controls {
+    opacity: 0.25;
+    transition: opacity 0.25s;
+  }
+  .touch-controls:hover {
+    opacity: 0.95;
+  }
+}
+
+/* Botões Touch no Celular: área de toque ampliada e resposta visual instantânea */
+.touch-btn, .ctrl-btn {
+  min-width: 58px;
+  min-height: 58px;
+  border-radius: 16px;
+  font-weight: 800;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.4);
+  transition: transform 0.06s ease, filter 0.06s ease;
+  backdrop-filter: blur(6px);
+}
+
+.touch-btn:active, .ctrl-btn:active, .touch-btn.pressed {
+  transform: translateY(4px) scale(0.95);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  filter: brightness(1.2);
+}
+
+/* Barra superior do HUD mais limpa e sem sobrepor a pista */
+.hud-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(8px, env(safe-area-inset-top)) 12px 6px;
+  pointer-events: none;
+  z-index: 20;
+}
+.hud-top-bar button {
+  pointer-events: auto;
+}
+
+/* Suporte ao entalhe (notch) de celulares modernos em modo deitado */
+@media (orientation: landscape) and (max-height: 540px) {
+  .touch-left {
+    left: max(12px, env(safe-area-inset-left)) !important;
+    bottom: 12px !important;
+  }
+  .touch-right {
+    right: max(12px, env(safe-area-inset-right)) !important;
+    bottom: 12px !important;
+  }
+}
+
+/* --- Adaptação aos elementos reais do Corrida Maluca 3D Deluxe --- */
+/* Campos de texto (nome no Ranking, código da sala) continuam editáveis/selecionáveis. */
+input, textarea { user-select: text; -webkit-user-select: text; }
+/* Painéis e menu continuam rolando com o dedo; a corrida em si não arrasta a página. */
+.panelBody, .select { touch-action: pan-y; }
+.frame, .controls { touch-action: none; }
+
+@media (min-width: 900px) and (pointer: fine) {
+  .stage { padding: 0; }
+  /* Tela ampla no PC sem distorcer o canvas 4/3 nem esconder os controles:
+     cresce além do limite antigo de 980px até encostar nas bordas da janela. */
+  .frame {
+    width: min(100vw, calc((100dvh - 132px) * 4 / 3));
+    max-width: none;
+    max-height: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .controls {
+    max-width: min(1240px, 100vw);
+    opacity: 0.25;
+    transition: opacity 0.25s;
+  }
+  .controls:hover, .controls:focus-within { opacity: 0.95; }
+}
+
+.controls .btn {
+  min-width: 58px;
+  min-height: 58px;
+  border-radius: 16px;
+  font-weight: 800;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), 0 8px 16px rgba(0, 0, 0, 0.4);
+  transition: transform 0.06s ease, filter 0.06s ease;
+  backdrop-filter: blur(6px);
+}
+.controls .btn:active, .controls .btn.held, .controls .btn.pressed {
+  transform: translateY(4px) scale(0.95);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  filter: brightness(1.2);
+}
+/* Celular em pé mantém os botões bem grandes que já existiam. */
+@media (max-width: 640px) {
+  .controls .btn { min-width: 0; min-height: 92px; }
+}
+
+/* HUD do topo respeitando o entalhe, sem cobrir a pista. */
+.hud-btn {
+  top: max(56px, calc(env(safe-area-inset-top, 0px) + 8px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+}
+#micBtn { top: max(54px, calc(env(safe-area-inset-top, 0px) + 8px)); }
+
+/* Deitado com entalhe: botões dos cantos fora da área do notch. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .controls {
+    --padL: max(12px, env(safe-area-inset-left, 0px));
+    --padR: max(12px, env(safe-area-inset-right, 0px));
+    --padB: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .controls .btn { min-width: 0; min-height: 0; }
+}
+</style>
 </head>
 <body>
   <div class="stage">
@@ -721,7 +866,10 @@
   var wide = false;                         // celular deitado: corrida na tela toda
   var FOCAL = 380, focalCur = 380, KPERSP = 7600;  // perspectiva Mode 7 (focalCur afasta no turbo)
   var CAM_BACK = 64;                        // câmera atrás do kart
-  var ROAD_HALF = 78;            // pista bem larga (156 de largura)                       // metade da largura da pista (mundo)
+  /* === ESCALA AMPLIADA DAS PISTAS (2.3x MAIS LONGAS E LARGAS) ===
+     Bloco enviado por Alair, adaptado às estruturas do jogo. */
+  var TRACK_SCALE = 2.3;
+  var ROAD_HALF = 86; // pista mais larga para comportar ultrapassagens em 3D
   var KART_W = 17;                          // largura do kart (mundo) — igual para os 3
   var TOTAL_LAPS = 4;   // muda pela dificuldade: Fácil 3, Normal 4, Difícil 5
 
@@ -1046,12 +1194,14 @@
     return pts;
   }
   var CENTER = [], SEG_LEN = [], TRACK_LEN = 0, NPTS = 0, CUM = [0];
-  function buildCenter(ctrl) {
-    var tIdx = (typeof TRACKS !== "undefined" && typeof currentTrack !== "undefined") ? TRACKS.indexOf(currentTrack) : 0;
-    if (tIdx >= 4) ctrl = ctrl.map(function (pt) { // copas 2-5: perimetro +35%
-      return [512 + (pt[0] - 512) * 1.35, 512 + (pt[1] - 512) * 1.35];
+  function buildCenter(pts) {
+    // Multiplica os pontos originais para deixar todas as pistas longas
+    // (em volta do centro do mundo, 512,512, para o cenário continuar no lugar)
+    var scaled = pts.map(function (p) {
+      return [512 + (p[0] - 512) * TRACK_SCALE, 512 + (p[1] - 512) * TRACK_SCALE];
     });
-    CENTER = splinePoints(ctrl, 44);
+    var sub = 28; // Mais subdivisões para curvas super suaves
+    CENTER = splinePoints(scaled, sub);
     NPTS = CENTER.length;
     SEG_LEN = []; TRACK_LEN = 0;
     for (var i = 0; i < NPTS; i++) {
@@ -1091,21 +1241,24 @@
     var theme = currentTrack.theme, jetski = currentTrack.vehicle === "jetski";
     var c = texCanvas.getContext("2d");
     var i, j;
+    // mundo ampliado (TRACK_SCALE) cabendo no canvas: centro 512,512 no meio
+    var W0 = 512 - 512 * TRACK_SCALE, W1 = 512 + 512 * TRACK_SCALE, WS = W1 - W0;
+    c.setTransform(TEX / WS, 0, 0, TEX / WS, TEX / 2 - 512 * TEX / WS, TEX / 2 - 512 * TEX / WS);
     var seed = 987654321;
     function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
     // chão xadrez do tema (grama, areia, água, neve, lua...)
-    for (i = 0; i < TEX / 64; i++) for (j = 0; j < TEX / 64; j++) {
+    for (i = 0; i < WS / 64; i++) for (j = 0; j < WS / 64; j++) {
       c.fillStyle = theme.ground[(i + j) % 2];
-      c.fillRect(i * 64, j * 64, 64, 64);
+      c.fillRect(W0 + i * 64, W0 + j * 64, 64, 64);
     }
     // textura do chão: respingos, crateras, cristais ou brilho de neve
     for (i = 0; i < 800; i++) {
       c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.13)" : "rgba(0,0,0,.10)";
-      c.fillRect(rnd() * TEX, rnd() * TEX, 3 + rnd() * 6, 2 + rnd() * 4);
+      c.fillRect(W0 + rnd() * WS, W0 + rnd() * WS, 3 + rnd() * 6, 2 + rnd() * 4);
     }
     if (theme.horizon === "moon" || theme.horizon === "alien") {
       for (i = 0; i < 30; i++) {
-        var cxr = rnd() * TEX, cyr = rnd() * TEX, cr = 12 + rnd() * 34;
+        var cxr = W0 + rnd() * WS, cyr = W0 + rnd() * WS, cr = 12 + rnd() * 34;
         c.beginPath(); c.ellipse(cxr, cyr, cr, cr * 0.72, 0, 0, Math.PI * 2);
         c.fillStyle = "rgba(0,0,0,.16)"; c.fill();
         c.lineWidth = 4; c.strokeStyle = "rgba(255,255,255,.20)"; c.stroke();
@@ -1115,7 +1268,7 @@
       var glow = ["#37c8ff", "#ff7eb6", "#b197fc", "#7be495"];
       for (i = 0; i < 110; i++) {
         c.fillStyle = glow[i % 4];
-        var gx = rnd() * TEX, gy = rnd() * TEX, gs = 3 + rnd() * 6;
+        var gx = W0 + rnd() * WS, gy = W0 + rnd() * WS, gs = 3 + rnd() * 6;
         c.beginPath();
         c.moveTo(gx, gy - gs); c.lineTo(gx + gs * 0.6, gy); c.lineTo(gx, gy + gs); c.lineTo(gx - gs * 0.6, gy);
         c.closePath(); c.fill();
@@ -1124,7 +1277,7 @@
     if (jetski) { // ondinhas na água
       c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = 3; c.lineCap = "round";
       for (i = 0; i < 170; i++) {
-        var wx = rnd() * TEX, wy = rnd() * TEX, wl = 16 + rnd() * 30;
+        var wx = W0 + rnd() * WS, wy = W0 + rnd() * WS, wl = 16 + rnd() * 30;
         c.beginPath(); c.arc(wx, wy, wl / 2, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
       }
     }
@@ -1203,6 +1356,7 @@
       c.save(); c.translate(cxp, cyp); c.rotate(sp.ang);
       c.fillRect(-6.5, -6.5, 13, 13); c.restore();
     }
+    c.setTransform(1, 0, 0, 1, 0, 0);
     texData = c.getImageData(0, 0, TEX, TEX).data;
   }
 
@@ -3450,15 +3604,32 @@
     ctx.beginPath(); ctx.moveTo(cx - half, y); ctx.lineTo(cx, y - h); ctx.lineTo(cx + half, y); ctx.closePath(); ctx.fill();
   }
 
-  /* perfil de altitude 2.5D: derivado do índice da pista, periódico na volta */
+  /* Relevo 3D com ladeiras fortes e pontes altas no Capítulo 2 (Colinas Verdes)
+     Bloco enviado por Alair: a fórmula usa sNorm (0..1 na volta); aqui sPos
+     continua sendo a distância ao longo da pista, como todo o jogo já chama. */
   function hillYAtS(sPos) {
     if (!TRACK_LEN) return 0;
-    var idx = Math.max(0, TRACKS.indexOf(currentTrack));
-    var amp = currentTrack.vehicle === "jetski" ? 0.35 : 1; // água quase plana
-    var u = (((sPos % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) / TRACK_LEN * Math.PI * 2;
-    var ph = idx * 1.37;
-    return amp * (7.5 * Math.sin(u * 3 + ph) + 4.5 * Math.sin(u * 5 - ph * 1.7) +
-                  2.6 * Math.sin(u * 9 + ph * 2.3));
+    var sNorm = (((sPos % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) / TRACK_LEN;
+    var tr = currentTrack || TRACKS[0];
+    var chap = tr.cap && tr.cap.indexOf("Cap. 2") === 0 ? 2 :
+               tr.cap && tr.cap.indexOf("Cap. 1") === 0 ? 1 :
+               tr.cap && tr.cap.indexOf("Cap. 3") === 0 ? 3 :
+               tr.cap && tr.cap.indexOf("Cap. 4") === 0 ? 4 : 5;
+    var theme = (tr.theme && tr.theme.horizon || "").toLowerCase();
+
+    // Pistas de água (Jet Ski) permanecem no nível do mar
+    if (vehicleOf(tr) === "jetski") return 0;
+
+    // CAPÍTULO 2 (Colinas Verdes): Ladeiras íngremes e 2 grandes pontes elevadas
+    if (chap === 2 || theme.indexOf("colina") >= 0 || theme.indexOf("hill") >= 0 || theme.indexOf("verde") >= 0) {
+      var wave1 = Math.sin(sNorm * Math.PI * 4) * 28;        // Ladeiras contínuas
+      var bridge1 = Math.exp(-Math.pow((sNorm - 0.28) / 0.085, 2)) * 54; // Ponte 1 (alta)
+      var bridge2 = Math.exp(-Math.pow((sNorm - 0.72) / 0.095, 2)) * 62; // Ponte 2 (mais longa)
+      return Math.max(0, wave1 + 22 + bridge1 + bridge2);
+    }
+
+    // Demais capítulos: ondas de relevo suaves e rampas naturais
+    return Math.max(0, Math.sin(sNorm * Math.PI * 6) * 16 + Math.cos(sNorm * Math.PI * 2) * 12 + 14);
   }
   function project(x, y, camX, camY, fx, fy, rx, ry, sHint) {
     var dx = x - camX, dy = y - camY;
@@ -6334,7 +6505,7 @@
     waterTex: null, skyGroup: null, fov: [62, 62], w: 0, h: 0,
     matCache: {}, geoCache: {}
   };
-  var G3_ELEV = 1.7; // escala do relevo hillYAtS no mundo 3D
+  var G3_ELEV = 1; // hillYAtS já devolve a altura em unidades do mundo 3D
 
   function g3Elev(sPos) { return hillYAtS(sPos) * G3_ELEV; }
   function g3Yaw(ang) { return Math.PI / 2 - ang; }
@@ -6879,15 +7050,16 @@
     // ombro dos dois lados da pista (faixa de acostamento clara junto à
     // zebra, depois o barranco até o chão) — sem atravessar a pista
     [-1, 1].forEach(function (sideS) {
-      var offs = [89, 104, 150, 230].map(function (o) { return o * sideS; });
+      var offs = [ROAD_HALF + 11, ROAD_HALF + 26, ROAD_HALF + 72, ROAD_HALF + 152]
+        .map(function (o) { return o * sideS; });
       if (sideS < 0) offs.reverse();
       var shGeo = g3Ribbon(offs, function (sPos, off) {
         var e = g3Elev(sPos), a = Math.abs(off);
-        if (a <= 104) return e - 0.9;
-        if (a <= 150) return e * 0.55 - 7;
+        if (a <= ROAD_HALF + 26) return e - 0.9;
+        if (a <= ROAD_HALF + 72) return e * 0.55 - 7;
         return jetski ? -2.4 : -26;
       }, function (sPos, off, cj, ri) {
-        if (Math.abs(off) <= 104) // acostamento: areia/cascalho claro (espuma no canal)
+        if (Math.abs(off) <= ROAD_HALF + 26) // acostamento: areia/cascalho claro (espuma no canal)
           return new THREE.Color(jetski ? "#bdf3ff" : ice ? "#ffffff" :
                                  neon ? "#2c3157" : "#e8dcc0");
         var base = new THREE.Color(theme.ground[(ri + cj) % 2]);
@@ -7029,8 +7201,15 @@
       var mesh = g3DecoMesh(d);
       var cp = pointAt(d.s);
       var lat = Math.hypot(d.x - cp.x, d.y - cp.y);
-      var bank = clamp(1 - Math.max(0, lat - 96) / 240, 0.18, 1);
-      var y = d.kind === "buoy" ? -1 : g3Elev(d.s) * bank - 2;
+      var elevD = g3Elev(d.s), y;
+      if (d.kind === "buoy") y = -1;
+      else if (jetski) y = -2;
+      else if (lat <= ROAD_HALF + 26) y = elevD - 2;
+      else if (lat <= ROAD_HALF + 72)
+        y = elevD - 2 + ((elevD * 0.55 - 9) - (elevD - 2)) * (lat - ROAD_HALF - 26) / 46;
+      else if (lat <= ROAD_HALF + 152)
+        y = (elevD * 0.55 - 9) + (-28 - (elevD * 0.55 - 9)) * (lat - ROAD_HALF - 72) / 80;
+      else y = -28;
       mesh.position.set(d.x, y, d.y);
       g3.trackGroup.add(mesh);
     });
