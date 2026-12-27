@@ -7920,7 +7920,7 @@
       var wakeCanvas = document.createElement("canvas");
       wakeCanvas.width = 128; wakeCanvas.height = 128;
       var wctx = wakeCanvas.getContext("2d");
-      var wGrad = wctx.createRadialGradient(64, 18, 4, 64, 68, 62);
+      var wGrad = wctx.createRadialGradient(64, 16, 4, 64, 68, 62);
       wGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
       wGrad.addColorStop(0.45, "rgba(220, 248, 255, 0.45)");
       wGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
@@ -8084,12 +8084,30 @@
       var ph2 = new THREE.Group();
       g3.dynGroup.add(ph2); g3.projs.push(ph2);
     }
-    // partículas (faíscas, fumaça, espuma, rastro arco-íris)
+    // partículas redondas e suaves (faíscas, fumaça, neve, espuma e arco-íris)
+    var ptCan = document.createElement("canvas");
+    ptCan.width = 64; ptCan.height = 64;
+    var pctx = ptCan.getContext("2d");
+    var pGrad = pctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    pGrad.addColorStop(0, "rgba(255,255,255,1)");
+    pGrad.addColorStop(0.45, "rgba(255,255,255,0.55)");
+    pGrad.addColorStop(1, "rgba(255,255,255,0)");
+    pctx.fillStyle = pGrad;
+    pctx.fillRect(0, 0, 64, 64);
+    var ptTex = new THREE.CanvasTexture(ptCan);
+
     var pGeo = new THREE.BufferGeometry();
     pGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(700 * 3), 3));
     pGeo.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(700 * 3), 3));
-    g3.points = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 3.4,
-      vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false }));
+    g3.points = new THREE.Points(pGeo, new THREE.PointsMaterial({
+      size: 9.5,
+      map: ptTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      alphaTest: 0.01,
+      depthWrite: false
+    }));
     g3.points.frustumCulled = false;
     g3.points.userData.ownGeo = true; g3.points.userData.ownMat = true;
     g3.dynGroup.add(g3.points);
