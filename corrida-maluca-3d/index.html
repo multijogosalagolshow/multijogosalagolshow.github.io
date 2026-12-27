@@ -544,15 +544,17 @@
 #racerSection .card .nm, #racer2Section .card .nm {
   font-size: clamp(10px, 1.35vw, 13px);
 }
-#menuPreviewWrap {
-  height: 100% !important; width: auto !important; aspect-ratio: 6 / 7;
-  max-width: 252px; margin: 0 !important; align-self: stretch; justify-self: start;
+#menu3dStageWrap {
+  width: min(260px, 72vw); height: 142px; margin: 2px auto;
+  position: relative; cursor: grab; flex: 0 0 auto; align-self: center;
+  border-radius: 14px; background: radial-gradient(circle, rgba(255,217,59,.18), rgba(8,14,32,.45));
+  border: 2px solid rgba(255,255,255,.22);
   touch-action: none; user-select: none; -webkit-user-select: none;
 }
 #racerSection .card .ds, #racer2Section .card .ds { font-size: clamp(8.5px, 1.15vw, 11px); line-height: 1.12; }
-#menuPreviewWrap:active { cursor: grabbing !important; }
-@media (max-width: 700px) {
-  #menuPreviewWrap { max-width: 150px; }
+#menu3dStageWrap:active { cursor: grabbing; }
+@media (max-width: 640px) {
+  #menu3dStageWrap { height: 104px; width: 210px; }
   .racePick[data-focus="racers"] #racerSection,
   .racePick[data-focus="racers2"] #racer2Section { display: grid !important; }
   #racerSection .cards, #racer2Section .cards {
@@ -561,6 +563,9 @@
   }
   #racerSection .card .ds, #racer2Section .card .ds { display: none; }
   #racerSection .card .nm, #racer2Section .card .nm { font-size: 9.5px; line-height: 1.05; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #menu3dStageWrap { height: 96px; width: 200px; }
 }
 </style>
 
@@ -775,12 +780,10 @@ input, textarea { user-select: text; -webkit-user-select: text; }
         <div class="racePick" id="racePick">
           <section class="pickSection focusSection" id="racerSection">
             <h3>1 · 🏎 Escolha o corredor</h3>
-            <!-- Palco 3D do Corredor em Pé no Menu -->
-            <div id="menuPreviewWrap" style="width:180px;height:210px;margin:0 auto;position:relative;cursor:grab;">
-              <canvas id="menu3dPreview" width="360" height="420" style="width:100%;height:100%;display:block;"></canvas>
-              <div style="position:absolute;bottom:4px;width:100%;text-align:center;font-size:11px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;">
-                ↻ Arraste para girar
-              </div>
+            <!-- Palco 3D do Menu: corredor em pé + veículo miniatura -->
+            <div id="menu3dStageWrap" aria-label="Prévia 3D do corredor e veículo">
+              <canvas id="menu3dPreview" width="520" height="284" style="width:100%;height:100%;display:block;"></canvas>
+              <span style="position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;">↻ Arraste para girar 360°</span>
             </div>
             <div class="cards" id="cards"></div>
           </section>
@@ -866,9 +869,9 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   var wide = false;                         // celular deitado: corrida na tela toda
   var FOCAL = 380, focalCur = 380, KPERSP = 7600;  // perspectiva Mode 7 (focalCur afasta no turbo)
   var CAM_BACK = 64;                        // câmera atrás do kart
-  /* === ESCALA AMPLIADA DAS PISTAS (2.3x MAIS LONGAS E LARGAS) ===
+  /* === PISTAS 2.1x MAIS LONGAS + LADEIRAS E PONTES NO CAPÍTULO 2 ===
      Bloco enviado por Alair, adaptado às estruturas do jogo. */
-  var TRACK_SCALE = 2.3;
+  var TRACK_SCALE = 2.1;
   var ROAD_HALF = 86; // pista mais larga para comportar ultrapassagens em 3D
   var KART_W = 17;                          // largura do kart (mundo) — igual para os 3
   var TOTAL_LAPS = 4;   // muda pela dificuldade: Fácil 3, Normal 4, Difícil 5
@@ -1194,14 +1197,11 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     return pts;
   }
   var CENTER = [], SEG_LEN = [], TRACK_LEN = 0, NPTS = 0, CUM = [0];
-  function buildCenter(pts) {
-    // Multiplica os pontos originais para deixar todas as pistas longas
-    // (em volta do centro do mundo, 512,512, para o cenário continuar no lugar)
-    var scaled = pts.map(function (p) {
-      return [512 + (p[0] - 512) * TRACK_SCALE, 512 + (p[1] - 512) * TRACK_SCALE];
+  function buildCenter(ctrl) {
+    ctrl = ctrl.map(function (pt) {
+      return [512 + (pt[0] - 512) * TRACK_SCALE, 512 + (pt[1] - 512) * TRACK_SCALE];
     });
-    var sub = 28; // Mais subdivisões para curvas super suaves
-    CENTER = splinePoints(scaled, sub);
+    CENTER = splinePoints(ctrl, 48);
     NPTS = CENTER.length;
     SEG_LEN = []; TRACK_LEN = 0;
     for (var i = 0; i < NPTS; i++) {
@@ -3604,32 +3604,25 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     ctx.beginPath(); ctx.moveTo(cx - half, y); ctx.lineTo(cx, y - h); ctx.lineTo(cx + half, y); ctx.closePath(); ctx.fill();
   }
 
-  /* Relevo 3D com ladeiras fortes e pontes altas no Capítulo 2 (Colinas Verdes)
-     Bloco enviado por Alair: a fórmula usa sNorm (0..1 na volta); aqui sPos
-     continua sendo a distância ao longo da pista, como todo o jogo já chama. */
+  /* === PISTAS 2.1x MAIS LONGAS + LADEIRAS E PONTES NO CAPÍTULO 2 ===
+     Bloco enviado por Alair (hillYAtS), adaptado: sPos continua sendo a
+     distância ao longo da pista, como todo o jogo já chama. */
   function hillYAtS(sPos) {
     if (!TRACK_LEN) return 0;
-    var sNorm = (((sPos % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) / TRACK_LEN;
-    var tr = currentTrack || TRACKS[0];
-    var chap = tr.cap && tr.cap.indexOf("Cap. 2") === 0 ? 2 :
-               tr.cap && tr.cap.indexOf("Cap. 1") === 0 ? 1 :
-               tr.cap && tr.cap.indexOf("Cap. 3") === 0 ? 3 :
-               tr.cap && tr.cap.indexOf("Cap. 4") === 0 ? 4 : 5;
-    var theme = (tr.theme && tr.theme.horizon || "").toLowerCase();
+    var idx = Math.max(0, TRACKS.indexOf(currentTrack));
+    if (currentTrack.vehicle === "jetski") return 0;
+    var u = (((sPos % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) / TRACK_LEN;
+    var rad = u * Math.PI * 2;
+    var ph = idx * 1.37;
 
-    // Pistas de água (Jet Ski) permanecem no nível do mar
-    if (vehicleOf(tr) === "jetski") return 0;
-
-    // CAPÍTULO 2 (Colinas Verdes): Ladeiras íngremes e 2 grandes pontes elevadas
-    if (chap === 2 || theme.indexOf("colina") >= 0 || theme.indexOf("hill") >= 0 || theme.indexOf("verde") >= 0) {
-      var wave1 = Math.sin(sNorm * Math.PI * 4) * 28;        // Ladeiras contínuas
-      var bridge1 = Math.exp(-Math.pow((sNorm - 0.28) / 0.085, 2)) * 54; // Ponte 1 (alta)
-      var bridge2 = Math.exp(-Math.pow((sNorm - 0.72) / 0.095, 2)) * 62; // Ponte 2 (mais longa)
-      return Math.max(0, wave1 + 22 + bridge1 + bridge2);
+    // Capítulo 2 (Colinas Verdes): ladeiras fortes + 2 grandes pontes elevadas
+    if (currentTrack.cap && currentTrack.cap.indexOf("Cap. 2") >= 0) {
+      var hills = 15 * Math.sin(rad * 3 + ph) + 16;
+      var bridge1 = Math.exp(-Math.pow((u - 0.28) / 0.085, 2)) * 32;
+      var bridge2 = Math.exp(-Math.pow((u - 0.72) / 0.095, 2)) * 36;
+      return Math.max(0, hills + bridge1 + bridge2);
     }
-
-    // Demais capítulos: ondas de relevo suaves e rampas naturais
-    return Math.max(0, Math.sin(sNorm * Math.PI * 6) * 16 + Math.cos(sNorm * Math.PI * 2) * 12 + 14);
+    return Math.max(0, 9.5 * Math.sin(rad * 3 + ph) + 5.5 * Math.sin(rad * 5 - ph * 1.7) + 11);
   }
   function project(x, y, camX, camY, fx, fy, rx, ry, sHint) {
     var dx = x - camX, dy = y - camY;
@@ -6502,7 +6495,8 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     sun: null, hemi: null, head: null, headTarget: null,
     vehicles: new Map(), items: [], coins: [], pads: [], hazards: [],
     projs: [], points: null, skids: null, lights: [],
-    waterTex: null, skyGroup: null, fov: [62, 62], w: 0, h: 0,
+    waterTex: null, waterAnim: null, seagulls: [],
+    balloons: [], windmills: [], snowSystem: null, skyGroup: null, fov: [62, 62], w: 0, h: 0,
     matCache: {}, geoCache: {}
   };
   var G3_ELEV = 1; // hillYAtS já devolve a altura em unidades do mundo 3D
@@ -6929,6 +6923,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     var neon = theme.horizon === "moon" || theme.horizon === "alien" || theme.horizon === "cave";
     var dark = neon;
     g3DisposeGroup(g3.trackGroup);
+    g3.waterAnim = null;
     g3.trackGroup = new THREE.Group();
     g3.scene.add(g3.trackGroup);
     g3.lights = [];
@@ -7152,6 +7147,67 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     road.userData.ownGeo = true; road.userData.ownMat = true;
     g3.trackGroup.add(road);
 
+    /* === SUPERFÍCIE DA ÁGUA COM ONDULAÇÕES ANIMADAS (PISTAS DE JET SKI) ===
+       Bloco enviado por Alair, adaptado às estruturas do jogo:
+       veh -> vehicle/jetski, g3TrackGroup -> g3.trackGroup,
+       roadMesh -> road; o mar é centrado em 512,512 (centro do mundo). */
+    g3.waterAnim = null;
+    if (jetski) {
+      // 1. Textura procedural de ondas marítimas e cáusticas de sol
+      var wCan = document.createElement("canvas");
+      wCan.width = 256; wCan.height = 256;
+      var wctx = wCan.getContext("2d");
+      wctx.fillStyle = "#0284c7";
+      wctx.fillRect(0, 0, 256, 256);
+      for (var wy = 0; wy < 256; wy += 16) {
+        wctx.strokeStyle = "rgba(186, 230, 253, 0.24)";
+        wctx.lineWidth = 3;
+        wctx.beginPath();
+        for (var wx = 0; wx <= 256; wx += 16) {
+          var waveOffset = Math.sin((wx / 256) * Math.PI * 4 + wy * 0.15) * 4;
+          if (wx === 0) wctx.moveTo(wx, wy + waveOffset);
+          else wctx.lineTo(wx, wy + waveOffset);
+        }
+        wctx.stroke();
+      }
+      var waterTex = new THREE.CanvasTexture(wCan);
+      waterTex.wrapS = THREE.RepeatWrapping;
+      waterTex.wrapT = THREE.RepeatWrapping;
+      waterTex.repeat.set(60, 60);
+      waterTex.colorSpace = THREE.SRGBColorSpace;
+
+      // 2. Malha do oceano subdividida ao redor para ondulação 3D suave
+      var seaGeo = new THREE.PlaneGeometry(14000, 14000, 48, 48);
+      var seaMat = new THREE.MeshStandardMaterial({
+        map: waterTex, color: 0x0ea5e9, roughness: 0.18, metalness: 0.45
+      });
+      var seaMesh = new THREE.Mesh(seaGeo, seaMat);
+      seaMesh.rotation.x = -Math.PI / 2;
+      seaMesh.position.set(512, -1.2, 512);
+      seaMesh.receiveShadow = true;
+      seaMesh.userData.ownGeo = true; seaMesh.userData.ownMat = true;
+      g3.trackGroup.add(seaMesh);
+
+      // Mesma textura animada na faixa da pista aquática. O UV da pista
+      // já corre 0..56 ao longo da volta, então repeat.y = 95/56 ~= 1.7
+      // dá as ~95 repetições do bloco sem deixar a onda microscópica.
+      if (road && road.material) {
+        var trackWaterTex = waterTex.clone();
+        trackWaterTex.needsUpdate = true;
+        trackWaterTex.repeat.set(3, 1.7);
+        if (road.material.map) road.material.map.dispose();
+        road.material.map = trackWaterTex;
+        road.material.roughness = 0.15;
+        road.material.metalness = 0.4;
+        road.material.needsUpdate = true;
+        g3.waterAnim = {
+          seaTex: waterTex, trackTex: trackWaterTex, seaGeo: seaGeo,
+          baseZ: Float32Array.from(seaGeo.attributes.position.array), last: 0
+        };
+        g3.waterTex = null; // quem anima agora é o waterAnim (mar + canal)
+      }
+    }
+
     // malha das zebras 3D
     var curbGeo = new THREE.BufferGeometry();
     curbGeo.setAttribute("position", new THREE.Float32BufferAttribute(curbPos, 3));
@@ -7213,6 +7269,222 @@ input, textarea { user-select: text; -webkit-user-select: text; }
       mesh.position.set(d.x, y, d.y);
       g3.trackGroup.add(mesh);
     });
+
+    /* === GAIVOTAS 3D VOANDO SOBRE O MAR ===
+       Bloco enviado por Alair, adaptado às estruturas do jogo:
+       veh -> vehicle/jetski, chap 1 -> cap "Cap. 1", theme praia ->
+       horizon beach/sea, pointAtS(t) -> pointAt(t * TRACK_LEN),
+       roadHalfW = ROAD_HALF, g3TrackGroup -> g3.trackGroup. */
+    g3.seagulls = [];
+    if (jetski || (currentTrack.cap && currentTrack.cap.indexOf("Cap. 1") >= 0) ||
+        theme.horizon === "beach" || theme.horizon === "sea") {
+      var gullBodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+      var gullTipMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+      var gullBeakMat = new THREE.MeshBasicMaterial({ color: 0xff9f1c });
+
+      var totalGulls = 18;
+      for (var gi2 = 0; gi2 < totalGulls; gi2++) {
+        var gt2 = (gi2 / totalGulls + 0.05) % 1;
+        var gPt = pointAt(gt2 * TRACK_LEN);
+
+        var gull = new THREE.Group();
+        // Corpo fusiforme
+        var gBody = new THREE.Mesh(new THREE.ConeGeometry(0.9, 4.2, 8), gullBodyMat);
+        gBody.rotation.x = Math.PI / 2;
+        gBody.userData.ownGeo = true;
+        gull.add(gBody);
+
+        // Bico laranja
+        var gBeak = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.3, 6), gullBeakMat);
+        gBeak.rotation.x = Math.PI / 2;
+        gBeak.position.z = 2.6;
+        gBeak.userData.ownGeo = true;
+        gull.add(gBeak);
+
+        // Asa esquerda articulada
+        var wingL = new THREE.Group();
+        var innerL = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.2), gullBodyMat);
+        innerL.position.x = -1.6;
+        innerL.userData.ownGeo = true;
+        wingL.add(innerL);
+        var tipL = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.6, 4), gullTipMat);
+        tipL.rotation.z = Math.PI / 2;
+        tipL.position.x = -4.2;
+        tipL.userData.ownGeo = true;
+        wingL.add(tipL);
+        gull.add(wingL);
+
+        // Asa direita articulada
+        var wingR = new THREE.Group();
+        var innerR = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.16, 1.2), gullBodyMat);
+        innerR.position.x = 1.6;
+        innerR.userData.ownGeo = true;
+        wingR.add(innerR);
+        var tipR = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.6, 4), gullTipMat);
+        tipR.rotation.z = -Math.PI / 2;
+        tipR.position.x = 4.2;
+        tipR.userData.ownGeo = true;
+        wingR.add(tipR);
+        gull.add(wingR);
+
+        var scaleG = 1.15 + (gi2 % 3) * 0.25;
+        gull.scale.set(scaleG, scaleG, scaleG);
+
+        gull.userData = {
+          cx: gPt.x + ((gi2 % 2 === 0 ? 1 : -1) * (roadHalfW + 45)),
+          cz: gPt.y + ((gi2 % 3 - 1) * 60),
+          baseY: 36 + (gi2 % 5) * 14,
+          radius: 55 + (gi2 % 4) * 28,
+          speed: (0.45 + (gi2 % 4) * 0.12) * (gi2 % 2 === 0 ? 1 : -1),
+          phase: gi2 * 1.1,
+          wingL: wingL,
+          wingR: wingR
+        };
+        g3.trackGroup.add(gull);
+        g3.seagulls.push(gull);
+      }
+    }
+
+
+    /* === CENÁRIOS ANIMADOS: BALÕES (CAP. 2), MOINHOS (CAP. 3) E NEVASCA (CAP. 4) ===
+       Bloco enviado por Alair, adaptado às estruturas do jogo:
+       chap/theme -> currentTrack.cap/theme.horizon, pointAtS(t) ->
+       pointAt(t * TRACK_LEN) (tangente pelo ang), hillYAtS(t) ->
+       g3Elev(t * TRACK_LEN), roadHalfW = ROAD_HALF,
+       g3TrackGroup -> g3.trackGroup, isMobile -> PERF_MOBILE,
+       veh 'sled' -> vehicle === "sled". Balões fora da Caverna (sem céu). */
+    g3.balloons = [];
+    g3.windmills = [];
+    g3.snowSystem = null;
+    var capTxt = currentTrack.cap || "";
+
+    // 1. CAPÍTULO 2 (Colinas Verdes): Balões de ar quente coloridos flutuando no céu
+    if (capTxt.indexOf("Cap. 2") >= 0 && theme.horizon !== "cave") {
+      var balColors = [0xef4444, 0xfacc15, 0x3b82f6, 0xec4899, 0x10b981, 0xf97316];
+      var basketMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+
+      for (var bi3 = 0; bi3 < 8; bi3++) {
+        var bt3 = (bi3 / 8 + 0.08) % 1;
+        var bPt3 = pointAt(bt3 * TRACK_LEN);
+        var bSide = bi3 % 2 === 0 ? 1 : -1;
+        var bDist = roadHalfW + 130 + (bi3 % 3) * 85;
+
+        var balGrp = new THREE.Group();
+        var envMat = new THREE.MeshStandardMaterial({
+          color: balColors[bi3 % balColors.length],
+          roughness: 0.45
+        });
+
+        // Balão principal
+        var envelope = new THREE.Mesh(new THREE.SphereGeometry(22, 18, 16), envMat);
+        envelope.scale.set(1, 1.25, 1);
+        envelope.position.y = 28;
+        envelope.userData.ownGeo = true; envelope.userData.ownMat = true;
+        balGrp.add(envelope);
+
+        // Faixa branca central do balão
+        var band = new THREE.Mesh(
+          new THREE.CylinderGeometry(22.3, 21.8, 7.5, 18, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide })
+        );
+        band.position.y = 28;
+        band.userData.ownGeo = true; band.userData.ownMat = true;
+        balGrp.add(band);
+
+        // Cesto de vime pendurado
+        var basket = new THREE.Mesh(new THREE.BoxGeometry(6.5, 5.5, 6.5), basketMat);
+        basket.position.y = 0;
+        basket.userData.ownGeo = true;
+        balGrp.add(basket);
+
+        var bx3 = bPt3.x + (-Math.sin(bPt3.ang)) * bSide * bDist;
+        var bz3 = bPt3.y + (Math.cos(bPt3.ang)) * bSide * bDist;
+        var baseY3 = 95 + (bi3 % 4) * 32;
+
+        balGrp.position.set(bx3, baseY3, bz3);
+        balGrp.userData = { baseX: bx3, baseY: baseY3, baseZ: bz3, phase: bi3 * 1.4 };
+        g3.trackGroup.add(balGrp);
+        g3.balloons.push(balGrp);
+      }
+    }
+
+    // 2. CAPÍTULO 3 (Sertão): Moinhos de vento rústicos com hélices girando
+    if (capTxt.indexOf("Cap. 3") >= 0) {
+      var towerMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 });
+      var bladeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
+
+      for (var wi3 = 0; wi3 < 10; wi3++) {
+        var wt3 = (wi3 / 10 + 0.04) % 1;
+        var wPt3 = pointAt(wt3 * TRACK_LEN);
+        var wSide = wi3 % 2 === 0 ? 1 : -1;
+        var wDist = roadHalfW + 75 + (wi3 % 3) * 45;
+
+        var millGrp = new THREE.Group();
+        var wx3 = wPt3.x + (-Math.sin(wPt3.ang)) * wSide * wDist;
+        var wz3 = wPt3.y + (Math.cos(wPt3.ang)) * wSide * wDist;
+        // base assentada no barranco/chão naquela distância da pista
+        // (mesma conta dos objetos laterais, para não flutuar nem afundar)
+        var elevW = g3Elev(wt3 * TRACK_LEN), wy3;
+        if (jetski) wy3 = -2;
+        else if (wDist <= ROAD_HALF + 72)
+          wy3 = elevW - 2 + ((elevW * 0.55 - 9) - (elevW - 2)) * (wDist - ROAD_HALF - 26) / 46;
+        else if (wDist <= ROAD_HALF + 152)
+          wy3 = (elevW * 0.55 - 9) + (-28 - (elevW * 0.55 - 9)) * (wDist - ROAD_HALF - 72) / 80;
+        else wy3 = -28;
+        millGrp.position.set(wx3, wy3, wz3);
+        millGrp.rotation.y = Math.atan2(wPt3.x - wx3, wPt3.y - wz3);
+
+        // Torre cônica do moinho
+        var tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 6.8, 36, 10), towerMat);
+        tower.position.y = 18;
+        tower.castShadow = true;
+        tower.userData.ownGeo = true;
+        millGrp.add(tower);
+
+        // Rotor com 4 pás
+        var rotor = new THREE.Group();
+        rotor.position.set(0, 33, 3.6);
+        for (var p3 = 0; p3 < 4; p3++) {
+          var blade = new THREE.Mesh(new THREE.BoxGeometry(2.6, 17, 0.35), bladeMat);
+          var angP = (p3 * Math.PI) / 2;
+          blade.position.set(Math.cos(angP) * 8.5, Math.sin(angP) * 8.5, 0);
+          blade.rotation.z = angP + Math.PI / 2;
+          blade.userData.ownGeo = true;
+          rotor.add(blade);
+        }
+        millGrp.add(rotor);
+        g3.trackGroup.add(millGrp);
+        g3.windmills.push({ rotor: rotor, speed: 1.4 + (wi3 % 3) * 0.45, phase: wi3 * 0.9 });
+      }
+    }
+
+    // 3. CAPÍTULO 4 (Neve): Flocos de neve caindo suavemente ao redor do jogador
+    if (capTxt.indexOf("Cap. 4") >= 0 || vehicle === "sled") {
+      var snowCount = PERF_MOBILE ? 320 : 600;
+      var snowPos = new Float32Array(snowCount * 3);
+      for (var si3 = 0; si3 < snowCount; si3++) {
+        snowPos[si3 * 3]     = (Math.random() - 0.5) * 900;
+        snowPos[si3 * 3 + 1] = Math.random() * 220;
+        snowPos[si3 * 3 + 2] = (Math.random() - 0.5) * 900;
+      }
+      var snowGeo = new THREE.BufferGeometry();
+      snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+
+      var snowMat = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 3.6,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false
+      });
+      var snowPts = new THREE.Points(snowGeo, snowMat);
+      snowPts.frustumCulled = false;
+      snowPts.position.set(512, 0, 512); // depois acompanha o jogador
+      snowPts.userData.ownGeo = true; snowPts.userData.ownMat = true;
+      snowPts.userData.last = 0;
+      g3.trackGroup.add(snowPts);
+      g3.snowSystem = snowPts;
+    }
 
     // farol do jogador (acende mais nos temas escuros)
     if (g3.head) { g3.scene.remove(g3.head); g3.scene.remove(g3.headTarget); }
@@ -8023,7 +8295,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     var darkM = g3Mat("#23242e", 0.7);
     var brakeMat = new THREE.MeshStandardMaterial({ color: 0xd91f30,
       emissive: 0xff1626, emissiveIntensity: 0.55, roughness: 0.4 });
-    var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null, steering: null,
+    var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null, waterJet: null, steering: null,
                metaId: meta.id, vehicle: vehicle, name: null, nameSpr: null };
     gr.userData.g3 = ud;
     function brake(x, y, z, w) {
@@ -8191,6 +8463,38 @@ input, textarea { user-select: text; -webkit-user-select: text; }
       foam.userData.ownMat = true;
       gr.add(foam);
       ud.foam = foam;
+      // Jato d'água pressurizado saindo do fundo/turbina do jet ski (trecho de Alair)
+      var jetGrp = new THREE.Group();
+      jetGrp.position.set(0, 2.8, -14.2); // Exatamente na saída da turbina traseira
+      jetGrp.rotation.x = 0.22; // Levemente inclinado para cima e para trás
+
+      var outerJetMat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.58,
+        depthWrite: false
+      });
+      var outerJet = new THREE.Mesh(new THREE.ConeGeometry(2.4, 16, 14, 1, true), outerJetMat);
+      outerJet.rotation.x = -Math.PI / 2;
+      outerJet.position.z = -8.0;
+      outerJet.userData.ownGeo = true; outerJet.userData.ownMat = true;
+      jetGrp.add(outerJet);
+
+      var coreJetMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false
+      });
+      var coreJet = new THREE.Mesh(new THREE.ConeGeometry(1.1, 13, 12), coreJetMat);
+      coreJet.rotation.x = -Math.PI / 2;
+      coreJet.position.z = -6.5;
+      coreJet.userData.ownGeo = true; coreJet.userData.ownMat = true;
+      jetGrp.add(coreJet);
+
+      jetGrp.visible = false; // aparece andando, cresce com a velocidade
+      gr.add(jetGrp);
+      ud.waterJet = jetGrp;
       bust.position.set(0, 7.4, -2.6);
     } else if (vehicle === "sled") {
       [-6.4, 6.4].forEach(function (off) {                                 // lâminas de aço
@@ -8435,20 +8739,38 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     if (ent.hopT > 0 && ent.hopDur)
       hop = Math.sin((ent.hopDur - ent.hopT) / ent.hopDur * Math.PI) *
             (currentTrack.theme.horizon === "moon" ? 15 : 10);
-    var hover = vehicle === "ship" ? 4.6 + Math.sin(now / 320 + (ent.bobPhase || ent.bob || 0)) * 1.1 :
-                vehicle === "jetski" ? 0.7 + Math.sin(now / 210 + (ent.phase || 0)) * 0.45 : 0;
-    mesh.position.copy(g3World(ent.x, ent.y, ent.progress, hop + hover));
+    var steer = isPlayer ? (ent.steerVis || 0)
+                         : clamp((ent.latVel || 0) / 62, -1, 1);
+    var baseY = g3Elev(ent.progress);
+    if (vehicle === "ship" || vehicle === "nave" || vehicle === "space") {
+      // Levitação constante da nave, com flutuação lenta e elegante.
+      // ent.phase é a fase fixa de cada rival (o jogador usa 0); ent.idx aqui
+      // é o índice do traçado e mudaria a onda a cada trecho da pista.
+      var hoverWave = Math.sin(now * 0.0028 + (ent.phase || 0)) * 1.15;
+      mesh.position.set(ent.x, baseY + 6.5 + hoverWave + hop, ent.y);
+    } else {
+      // Kart, jet ski e trenó continuam assentados no relevo da pista.
+      var hover = vehicle === "jetski"
+        ? 0.7 + Math.sin(now / 210 + (ent.phase || 0)) * 0.45 : 0;
+      mesh.position.copy(g3World(ent.x, ent.y, ent.progress, hop + hover));
+    }
     var lean = isPlayer ? (ent.steerVis || 0) * (ent.drifting ? 0.34 : 0.2) -
                           (ent.slideVis || 0) * 0.14
                         : clamp((ent.lean || 0) * 0.5 + (ent.latVel || 0) / 300, -0.4, 0.4);
     mesh.rotation.y = g3Yaw(ent.ang) +
       (ent.stunT > 0 ? Math.sin(now / 85) * 0.85 * Math.min(1, ent.stunT) : 0) +
       clamp(ent.yawVis || 0, -0.5, 0.5) * 0.55;
-    mesh.rotation.x = g3Pitch(ent.progress) -
-      (vehicle === "ship" ? clamp(ent.speed / 900, 0, 0.16) : 0);
-    mesh.rotation.z = lean;
-    var steer = isPlayer ? (ent.steerVis || 0)
-                         : clamp((ent.latVel || 0) / 62, -1, 1);
+    if (vehicle === "ship" || vehicle === "nave" || vehicle === "space") {
+      // Inclinação aerodinâmica suave nas curvas e na aceleração,
+      // somada ao pitch do relevo para a nave acompanhar ladeiras.
+      var spdNorm = clamp((ent.speed || 0) / 140, 0, 1);
+      mesh.rotation.z = -steer * 0.32;
+      mesh.rotation.x = g3Pitch(ent.progress) - spdNorm * 0.08 +
+        Math.cos(now * 0.0028) * 0.03;
+    } else {
+      mesh.rotation.x = g3Pitch(ent.progress);
+      mesh.rotation.z = lean;
+    }
     ud.wheels.forEach(function (w) { w.rotation.x = (ent.wheelAng || 0); });
     ud.front.forEach(function (p) { p.rotation.y = -steer * 0.48; });
     if (ud.steering) ud.steering.rotation.z = -steer * 0.9; // volante acompanha as rodas
@@ -8476,6 +8798,18 @@ input, textarea { user-select: text; -webkit-user-select: text; }
       // plano da espuma em "V" já nasce 24x38: escala relativa (largura/comprimento)
       ud.foam.scale.set((15 + spd * 7) / 24, (20 + spd * 26) / 38, 1);
       ud.foam.position.z = -18 - spd * 13;
+    }
+    if (ud.waterJet) {
+      var jspd = clamp(Math.abs(ent.speed) / 130, 0, 1);
+      ud.waterJet.visible = jspd > 0.05;
+      if (ud.waterJet.visible) {
+        var jpulse = 1 + Math.sin(now / 70 + (ent.phase || 0)) * 0.08;
+        ud.waterJet.scale.set((0.7 + jspd * 0.5) * jpulse,
+                              (0.7 + jspd * 0.5) * jpulse,
+                              (0.55 + jspd * 0.85) * jpulse);
+        ud.waterJet.children[0].material.opacity = 0.30 + jspd * 0.35;
+        ud.waterJet.children[1].material.opacity = 0.55 + jspd * 0.40;
+      }
     }
     ud.star.visible = (ent.starT || 0) > 0;
     if (ud.star.visible) {
@@ -8610,6 +8944,79 @@ input, textarea { user-select: text; -webkit-user-select: text; }
     if (g3.waterTex) {
       g3.waterTex.offset.x = (now / 26000) % 1;
       g3.waterTex.offset.y = (now / 34000) % 1;
+    }
+    if (g3.waterAnim) {
+      // água animada: textura do mar e do canal correndo + ondulação 3D
+      var wa = g3.waterAnim;
+      wa.seaTex.offset.x = (now / 42000) % 1;
+      wa.seaTex.offset.y = (now / 31000) % 1;
+      wa.trackTex.offset.y = (-now / 9000) % 1;
+      if (now - wa.last > 50) {
+        wa.last = now;
+        var wp = wa.seaGeo.attributes.position, warr = wp.array, wbase = wa.baseZ;
+        for (var wi = 0; wi < wp.count; wi++) {
+          var wlx = wbase[wi * 3], wly = wbase[wi * 3 + 1];
+          warr[wi * 3 + 2] = Math.sin(wlx * 0.004 + now * 0.0011) * 0.55 +
+                             Math.cos(wly * 0.005 - now * 0.0009) * 0.45;
+        }
+        wp.needsUpdate = true;
+      }
+    }
+    if (g3.seagulls && g3.seagulls.length) {
+      // gaivotas: voo circular sobre o mar, asas batendo e planando
+      var gSec = now * 0.001;
+      for (var gk2 = 0; gk2 < g3.seagulls.length; gk2++) {
+        var gu = g3.seagulls[gk2], gud = gu.userData;
+        var ga = gud.phase + gSec * gud.speed;
+        gu.position.set(gud.cx + Math.cos(ga) * gud.radius,
+                        gud.baseY + Math.sin(gSec * 0.9 + gud.phase) * 3.5,
+                        gud.cz + Math.sin(ga) * gud.radius);
+        // bico (+Z local) apontando para a direção do voo
+        var gvx = -Math.sin(ga) * Math.sign(gud.speed);
+        var gvz = Math.cos(ga) * Math.sign(gud.speed);
+        gu.rotation.order = "YXZ";
+        gu.rotation.y = Math.atan2(gvx, gvz);
+        gu.rotation.z = -Math.sign(gud.speed) * 0.28; // inclina na curva
+        // bate as asas um tempo e plana outro (envelope suave)
+        var glide = 0.35 + 0.65 * Math.max(0, Math.sin(gSec * 0.45 + gud.phase * 2.3));
+        var flap = Math.sin(gSec * 7 + gud.phase * 3.1) * 0.55 * glide;
+        gud.wingL.rotation.z = -flap;
+        gud.wingR.rotation.z = flap;
+      }
+    }
+
+    if (g3.balloons && g3.balloons.length) {
+      // balões do Cap. 2: sobem/descem e derivam devagar no céu
+      for (var bk = 0; bk < g3.balloons.length; bk++) {
+        var bal = g3.balloons[bk], bud = bal.userData;
+        bal.position.set(
+          bud.baseX + Math.sin(now * 0.00016 + bud.phase) * 14,
+          bud.baseY + Math.sin(now * 0.00045 + bud.phase) * 6,
+          bud.baseZ + Math.cos(now * 0.00013 + bud.phase) * 14);
+        bal.rotation.y = Math.sin(now * 0.0002 + bud.phase) * 0.3;
+      }
+    }
+    if (g3.windmills && g3.windmills.length) {
+      // moinhos do Cap. 3: hélices girando sem parar
+      for (var mk = 0; mk < g3.windmills.length; mk++)
+        g3.windmills[mk].rotor.rotation.z =
+          g3.windmills[mk].phase + now * 0.001 * g3.windmills[mk].speed;
+    }
+    if (g3.snowSystem && player) {
+      // nevasca do Cap. 4: flocos caindo ao redor do jogador, com volta
+      var snow = g3.snowSystem;
+      snow.position.set(player.x, g3Elev(player.progress) - 8, player.y);
+      var sdt = snow.userData.last ? Math.min(0.05, (now - snow.userData.last) / 1000) : 0.016;
+      snow.userData.last = now;
+      var spAttr = snow.geometry.getAttribute("position"), spArr = spAttr.array;
+      for (var sk = 0; sk < spAttr.count; sk++) {
+        spArr[sk * 3 + 1] -= (16 + (sk % 5) * 3.5) * sdt;
+        spArr[sk * 3] += Math.sin(now * 0.001 + sk) * 6 * sdt;
+        if (spArr[sk * 3 + 1] < 0) spArr[sk * 3 + 1] += 220;
+        if (spArr[sk * 3] > 450) spArr[sk * 3] -= 900;
+        else if (spArr[sk * 3] < -450) spArr[sk * 3] += 900;
+      }
+      spAttr.needsUpdate = true;
     }
     if (g3.skyGroup) g3.skyGroup.rotation.y = now / 240000;
     // sol acompanha o jogador (sombra sempre perto da ação)
@@ -12111,121 +12518,187 @@ input, textarea { user-select: text; -webkit-user-select: text; }
   showStory(STORY_OPEN, "🏁 A Corrida Maluca");
 
 
-  /* ===== Palco 3D do Corredor em Pé no Menu (bloco enviado por Alair) =====
-     Mostra a escultura 3D do corredor escolhido, em pé num pódio,
-     girando sozinha; arrastar com mouse/toque gira na mão.
-     Troca junto com a seleção (Jogador 1, Jogador 2 e copas). */
-  var menuPreview = { renderer: null, scene: null, camera: null, group: null,
-    racer: null, idx: -1, locked: null, rotY: -0.35, rotX: 0, vel: 0,
-    dragging: false, lastX: 0, lastY: 0, failed: false };
-  function menuPreviewDispose(obj) {
-    obj.traverse(function (o) {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) (Array.isArray(o.material) ? o.material : [o.material])
-        .forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
-    });
+  /* === PALCO 3D DO MENU: CORREDOR EM PÉ + VEÍCULO MINIATURA ===
+     Bloco enviado por Alair, adaptado aos nomes reais do jogo: o palco
+     acompanha a seleção (Jogador 1, Jogador 2 e copas), chefão trancado
+     aparece escurecido e o veículo muda com a pista escolhida. */
+  function g3BuildFullBody(meta) {
+    var full = new THREE.Group();
+    var id = (meta && meta.id) || "guardiao";
+    var upper = id === "tartaruga" ? g3TurtleBust(meta) : (g3SculptBust(meta) || g3Bust(meta));
+    upper.position.set(0, 4.2, 0);
+    full.add(upper);
+
+    var mainCol = new THREE.Color(meta.color || "#1d6fe0");
+    var dotCol = new THREE.Color(meta.dot || "#ffd93b");
+    var matPants = new THREE.MeshStandardMaterial({ color: mainCol, roughness: 0.45 });
+    var matBelt = new THREE.MeshStandardMaterial({ color: dotCol, roughness: 0.35 });
+
+    if (id === "sereia") {
+      var tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 4.4, 0),
+        new THREE.Vector3(0, 2.2, 0.3),
+        new THREE.Vector3(0.4, 0.6, 1.4),
+        new THREE.Vector3(0.9, 0.3, 3.0)
+      ]);
+      var tailGeo = new THREE.TubeGeometry(tailCurve, 18, 1.35, 12, false);
+      var tail = new THREE.Mesh(tailGeo, matPants);
+      tail.userData.ownGeo = true; tail.userData.ownMat = true;
+      full.add(tail);
+      var fin = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.6, 4),
+        new THREE.MeshStandardMaterial({ color: dotCol, roughness: 0.35 }));
+      fin.scale.set(1.3, 1.0, 0.25);
+      fin.rotation.set(Math.PI / 2, 0.3, 0);
+      fin.position.set(1.1, 0.35, 3.8);
+      fin.userData.ownGeo = true; fin.userData.ownMat = true;
+      full.add(fin);
+    } else {
+      var belt = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.9, 14), matBelt);
+      belt.position.set(0, 4.2, 0);
+      belt.userData.ownGeo = true; belt.userData.ownMat = true;
+      full.add(belt);
+
+      var legCol = id === "tartaruga" ? "#f6c453" : id === "pinguim" ? "#1e3a5f"
+                 : id === "alien" ? "#70e000" : id === "macaco" ? "#7f4f24" : meta.color;
+      var matLeg = new THREE.MeshStandardMaterial({ color: legCol, roughness: 0.5 });
+      var matShoe = new THREE.MeshStandardMaterial({
+        color: (id === "pinguim" || id === "gaivota") ? 0xff9f1c : 0x1e293b, roughness: 0.35
+      });
+
+      [-0.95, 0.95].forEach(function (lx) {
+        var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.58, 3.2, 10), matLeg);
+        leg.position.set(lx, 2.3, 0);
+        leg.userData.ownGeo = true; leg.userData.ownMat = true;
+        full.add(leg);
+
+        var shoe = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.95, 2.35), matShoe);
+        shoe.position.set(lx, 0.5, 0.45);
+        shoe.userData.ownGeo = true; shoe.userData.ownMat = true;
+        full.add(shoe);
+
+        var toe = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), matShoe);
+        toe.scale.set(1.0, 0.72, 1.1);
+        toe.position.set(lx, 0.48, 1.45);
+        toe.userData.ownGeo = true; toe.userData.ownMat = true;
+        full.add(toe);
+      });
+    }
+    return full;
   }
-  function menuPreviewBuild(meta, isLocked) {
-    var mp = menuPreview;
-    if (mp.racer) { mp.group.remove(mp.racer); menuPreviewDispose(mp.racer); mp.racer = null; }
-    var bust = meta.id === "tartaruga" ? g3TurtleBust(meta)
-      : (g3SculptBust(meta) || g3Bust(meta));
-    var standing = new THREE.Group();
-    standing.add(bust);
-    /* perninhas e tênis para o corredor ficar em pé no pódio */
-    var legMat = new THREE.MeshStandardMaterial({ color: meta.color, roughness: 0.45 });
-    var shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
-    [-1.7, 1.7].forEach(function (lx) {
-      var leg = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.9, 6.4, 12), legMat);
-      leg.position.set(lx, -2.6, 0); standing.add(leg);
-      var shoe = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 4.4), shoeMat);
-      shoe.position.set(lx, -5.7, 0.9); standing.add(shoe);
+
+  var menu3D = { renderer: null, scene: null, cam: null, stage: null,
+                 charM: null, vehM: null, key: "", rotY: 0.32, drag: false,
+                 lastX: 0, vel: 0, failed: false };
+
+  function initMenu3D() {
+    var cv = document.getElementById("menu3dPreview");
+    if (!cv || menu3D.renderer || menu3D.failed || typeof THREE === "undefined") return;
+    try {
+    menu3D.renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+    menu3D.renderer.setSize(cv.width, cv.height, false);
+    menu3D.renderer.setClearColor(0x000000, 0);
+    menu3D.scene = new THREE.Scene();
+    menu3D.cam = new THREE.PerspectiveCamera(34, cv.width / cv.height, 0.1, 120);
+    /* câmera um pouco mais longe que o bloco: a escultura em pé tem ~21
+       de altura e precisa caber inteira no palco largo e baixo */
+    menu3D.cam.position.set(0, 10.5, 41);
+    menu3D.cam.lookAt(0, 8.2, 0);
+
+    menu3D.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.25));
+    var dir = new THREE.DirectionalLight(0xffffff, 1.15);
+    dir.position.set(10, 22, 16);
+    menu3D.scene.add(dir);
+
+    menu3D.stage = new THREE.Group();
+    var pod = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.2, 7.8, 0.8, 32),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.65 })
+    );
+    pod.position.y = -0.4;
+    menu3D.stage.add(pod);
+
+    var ring = new THREE.Mesh(
+      new THREE.TorusGeometry(7.35, 0.16, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffd93b })
+    );
+    ring.rotation.x = Math.PI / 2;
+    menu3D.stage.add(ring);
+    menu3D.scene.add(menu3D.stage);
+
+    var wrap = document.getElementById("menu3dStageWrap") || cv;
+    wrap.addEventListener("pointerdown", function (e) {
+      menu3D.drag = true; menu3D.vel = 0; menu3D.lastX = e.clientX;
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
     });
-    if (isLocked) standing.traverse(function (o) {
+    window.addEventListener("pointerup", function () { menu3D.drag = false; });
+    window.addEventListener("pointermove", function (e) {
+      if (!menu3D.drag) return;
+      var dx = e.clientX - menu3D.lastX;
+      menu3D.rotY += dx * 0.016;
+      menu3D.vel = dx * 0.016;
+      menu3D.lastX = e.clientX;
+    });
+
+    (function loopMenu(t) {
+      requestAnimationFrame(loopMenu);
+      var wrap2 = document.getElementById("menu3dStageWrap");
+      var sel = document.getElementById("select");
+      if (screen !== "select" || menuPage === "home" || !sel ||
+          !sel.classList.contains("show") || !wrap2 || !wrap2.offsetParent) return;
+      /* palco acompanha a vez: Jogador 1 ou Jogador 2 */
+      var targetId = focusSection === "racers2" ? "racer2Section" : "racerSection";
+      var target = document.getElementById(targetId);
+      if (target && wrap2.parentNode !== target)
+        target.insertBefore(wrap2, target.querySelector(".cards"));
+      updateMenu3DPreview();
+      if (!menu3D.drag) { menu3D.rotY += 0.011 + menu3D.vel; menu3D.vel *= 0.94; }
+      menu3D.stage.rotation.y = menu3D.rotY;
+      if (menu3D.charM) menu3D.charM.position.y = Math.abs(Math.sin(t * 0.0035)) * 0.22;
+      menu3D.renderer.render(menu3D.scene, menu3D.cam);
+    })(0);
+    } catch (e) { menu3D.failed = true; }
+  }
+
+  function updateMenu3DPreview() {
+    initMenu3D();
+    if (!menu3D.stage) return;
+    var idx = focusSection === "racers2" ? selected2Idx : selectedIdx;
+    var meta = RACERS[idx] || playerMeta;
+    if (!meta) return;
+    var veh = vehicleOf(currentTrack);
+    var locked = !isUnlocked(meta);
+    var k = meta.id + "|" + veh + "|" + (locked ? "lock" : "open");
+    if (k === menu3D.key) return;
+    menu3D.key = k;
+
+    if (menu3D.charM) g3DisposeGroup(menu3D.charM);
+    if (menu3D.vehM) g3DisposeGroup(menu3D.vehM);
+
+    menu3D.charM = g3BuildFullBody(meta);
+    menu3D.charM.position.set(-3.4, 0, 0.5);
+    menu3D.charM.rotation.y = 0.22;
+    if (locked) menu3D.charM.traverse(function (o) {
       if (o.material && o.material.color) o.material.color.multiplyScalar(0.32);
     });
-    mp.racer = standing;
-    mp.group.add(standing);
-    var wrap = document.getElementById("menuPreviewWrap");
-    if (wrap) wrap.title = meta.name + (isLocked ? " 🔒" : "");
+    menu3D.stage.add(menu3D.charM);
+    var wrap = document.getElementById("menu3dStageWrap");
+    if (wrap) wrap.title = meta.name + (locked ? " 🔒" : "");
+
+    // Miniatura do veículo ao lado do piloto (oculta o piloto de dentro do assento)
+    var mini = g3VehicleMesh(meta, veh);
+    mini.children.forEach(function (ch) {
+      if (ch.userData && ch.userData.headGroup) ch.visible = false;
+    });
+    if (mini.userData.g3 && mini.userData.g3.foam) mini.userData.g3.foam.visible = false;
+    if (mini.userData.g3 && mini.userData.g3.waterJet) mini.userData.g3.waterJet.visible = false;
+    mini.scale.set(0.38, 0.38, 0.38);
+    mini.position.set(3.3, 0.1, -0.3);
+    mini.rotation.y = -0.35;
+    menu3D.vehM = mini;
+    menu3D.stage.add(mini);
   }
-  function menuPreviewInit() {
-    var mp = menuPreview;
-    if (mp.renderer || mp.failed) return;
-    try {
-      if (typeof THREE === "undefined" || !THREE.WebGLRenderer) throw new Error("sem three");
-      var canvas = document.getElementById("menu3dPreview");
-      if (!canvas) throw new Error("sem canvas");
-      mp.renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-      mp.renderer.setSize(360, 420, false);
-      mp.renderer.setClearColor(0x000000, 0);
-      mp.scene = new THREE.Scene();
-      mp.camera = new THREE.PerspectiveCamera(38, 360 / 420, 0.1, 200);
-      mp.camera.position.set(0, 6.5, 40);
-      mp.camera.lookAt(0, 4.2, 0);
-      mp.scene.add(new THREE.HemisphereLight(0xffffff, 0x1d4e3a, 1.05));
-      var sun = new THREE.DirectionalLight(0xffffff, 1.9);
-      sun.position.set(14, 26, 22); mp.scene.add(sun);
-      var fill = new THREE.DirectionalLight(0xbfe8ff, 0.55);
-      fill.position.set(-16, 10, 14); mp.scene.add(fill);
-      mp.group = new THREE.Group();
-      mp.scene.add(mp.group);
-      /* pódio dourado com anel turquesa e sombra suave */
-      var podium = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 13, 2.2, 36),
-        new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.32, metalness: 0.45 }));
-      podium.position.y = -7.4; mp.group.add(podium);
-      var ring = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.55, 10, 44),
-        new THREE.MeshBasicMaterial({ color: 0x37c8ff }));
-      ring.rotation.x = Math.PI / 2; ring.position.y = -6.3; mp.group.add(ring);
-      var blob = new THREE.Mesh(new THREE.CircleGeometry(8.5, 32),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false }));
-      blob.rotation.x = -Math.PI / 2; blob.position.y = -6.25; mp.group.add(blob);
-      /* arrastar para girar (mouse e toque) */
-      var wrap = document.getElementById("menuPreviewWrap");
-      wrap.addEventListener("pointerdown", function (e) {
-        mp.dragging = true; mp.vel = 0; mp.lastX = e.clientX; mp.lastY = e.clientY;
-        try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
-        e.preventDefault();
-      });
-      wrap.addEventListener("pointermove", function (e) {
-        if (!mp.dragging) return;
-        var dx = e.clientX - mp.lastX, dy = e.clientY - mp.lastY;
-        mp.lastX = e.clientX; mp.lastY = e.clientY;
-        mp.rotY += dx * 0.022; mp.vel = dx * 0.022;
-        mp.rotX = Math.max(-0.32, Math.min(0.32, mp.rotX + dy * 0.006));
-      });
-      ["pointerup", "pointercancel"].forEach(function (ev) {
-        wrap.addEventListener(ev, function () { mp.dragging = false; });
-      });
-    } catch (e) { mp.failed = true; }
-  }
-  function menuPreviewTick(now) {
-    requestAnimationFrame(menuPreviewTick);
-    var mp = menuPreview;
-    menuPreviewInit();
-    if (!mp.renderer) return;
-    var wrap = document.getElementById("menuPreviewWrap");
-    var sel = document.getElementById("select");
-    if (!wrap || !sel || !sel.classList.contains("show") || !wrap.offsetParent) return;
-    /* palco acompanha a vez: Jogador 1 ou Jogador 2 */
-    var targetId = focusSection === "racers2" ? "racer2Section" : "racerSection";
-    var target = document.getElementById(targetId);
-    if (target && wrap.parentNode !== target)
-      target.insertBefore(wrap, target.querySelector(".cards"));
-    var idx = focusSection === "racers2" ? selected2Idx : selectedIdx;
-    var meta = RACERS[idx] || RACERS[0];
-    var isLocked = !isUnlocked(meta);
-    if (idx !== mp.idx || isLocked !== mp.locked) {
-      mp.idx = idx; mp.locked = isLocked;
-      menuPreviewBuild(meta, isLocked);
-    }
-    if (!mp.dragging) { mp.rotY += 0.009 + mp.vel; mp.vel *= 0.94; mp.rotX *= 0.96; }
-    mp.group.rotation.y = mp.rotY;
-    mp.group.rotation.x = mp.rotX;
-    if (mp.racer) mp.racer.position.y = Math.sin((now || 0) / 480) * 0.28;
-    mp.renderer.render(mp.scene, mp.camera);
-  }
-  requestAnimationFrame(menuPreviewTick);
+  initMenu3D();
 
   buildTrackCards();
   buildRacerCards();
