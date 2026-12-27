@@ -56,12 +56,12 @@
   #micBtn.speaking { box-shadow: 0 0 0 3px rgba(46,213,115,.85), 0 0 18px rgba(46,213,115,.9); }
   /* botão de câmera frontal/traseira no HUD da corrida */
   .hud-btn {
-    position: absolute; right: 10px; top: 56px; z-index: 4;
-    font: inherit; font-size: 13px; font-weight: 900; letter-spacing: .04em;
+    position: absolute; right: 10px; top: 98px; z-index: 5;
+    font: inherit; font-size: 15px; font-weight: 900; letter-spacing: .04em;
     line-height: 1; cursor: pointer; color: #fff;
-    background: rgba(35,41,70,.88); border: 2px solid rgba(255,255,255,.5);
-    border-radius: 999px; padding: 8px 12px; min-height: 36px;
-    box-shadow: 0 3px 10px rgba(0,0,0,.45);
+    background: rgba(35,41,70,.94); border: 2.5px solid #ffd93b;
+    border-radius: 999px; padding: 10px 15px; min-height: 42px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.55);
   }
   .hud-btn.on { background: #1d6fe0; border-color: #bfe3ff; }
   body:has(.select.show) #camToggleBtn,
@@ -698,7 +698,7 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* HUD do topo respeitando o entalhe, sem cobrir a pista. */
 .hud-btn {
-  top: max(56px, calc(env(safe-area-inset-top, 0px) + 8px));
+  top: max(98px, calc(env(safe-area-inset-top, 0px) + 48px));
   right: max(10px, env(safe-area-inset-right, 0px));
 }
 #micBtn { top: max(54px, calc(env(safe-area-inset-top, 0px) + 8px)); }
@@ -822,7 +822,7 @@ canvas#game { width: 100%; height: 100%; }
       <canvas id="game3d" aria-hidden="true"></canvas>
       <canvas id="game" width="960" height="720" aria-label="O Guardião — Corrida Maluca: 24 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 16 corredores jogáveis"></canvas>
       <button id="micBtn" type="button" aria-label="Microfone desligado (aperta p/ ligar e falar)" title="Microfone">🔇</button>
-      <button id="camToggleBtn" class="hud-btn" onclick="toggleFrontCam()" title="Câmera Frontal / Traseira">👁️ FRENTE</button>
+      <button id="camToggleBtn" type="button" class="hud-btn" onclick="toggleFrontCam()" aria-pressed="false" title="Câmera Frontal / Traseira (tecla C)">👁️ FRENTE</button>
       <div class="finish" id="finish">
         <canvas id="podiumFx" aria-hidden="true"></canvas>
         <h2 id="finishTitle">FIM!</h2>
@@ -910,6 +910,7 @@ canvas#game { width: 100%; height: 100%; }
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="pauseRestartBtn" type="button" class="alt">↺ Reiniciar Corrida</button>
+          <button id="pauseConfigBtn" type="button" class="alt">⚙️ Configurações</button>
           <button id="pauseMicBtn" type="button" class="alt" style="display:none">🔇 Microfone desligado</button>
           <button id="pauseOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
@@ -7257,20 +7258,54 @@ canvas#game { width: 100%; height: 100%; }
     if (jetski) {
       // 1. Textura procedural de ondas marítimas e cáusticas de sol
       var wCan = document.createElement("canvas");
-      wCan.width = 256; wCan.height = 256;
+      wCan.width = 512; wCan.height = 512;
       var wctx = wCan.getContext("2d");
-      wctx.fillStyle = "#0284c7";
-      wctx.fillRect(0, 0, 256, 256);
-      for (var wy = 0; wy < 256; wy += 16) {
-        wctx.strokeStyle = "rgba(186, 230, 253, 0.24)";
-        wctx.lineWidth = 3;
+      var wSeed = 1234567;
+      var wrnd = function () { wSeed = (wSeed * 1103515245 + 12345) % 2147483648; return wSeed / 2147483648; };
+      // profundidade: azul profundo -> turquesa vivo -> brilho de superficie
+      var wGrad = wctx.createLinearGradient(0, 0, 512, 512);
+      wGrad.addColorStop(0, "#0369a1"); wGrad.addColorStop(0.35, "#0284c7");
+      wGrad.addColorStop(0.7, "#0ea5e9"); wGrad.addColorStop(1, "#22d3ee");
+      wctx.fillStyle = wGrad;
+      wctx.fillRect(0, 0, 512, 512);
+      // manchas de profundidade (azul escuro) e bancos rasos (turquesa claro)
+      for (var wb = 0; wb < 90; wb++) {
+        var bx = wrnd() * 512, by = wrnd() * 512, br = 30 + wrnd() * 110;
+        var bg = wctx.createRadialGradient(bx, by, 0, bx, by, br);
+        var deep = wb % 2 === 0;
+        bg.addColorStop(0, deep ? "rgba(3,60,110,0.34)" : "rgba(103,232,249,0.30)");
+        bg.addColorStop(1, "rgba(0,0,0,0)");
+        wctx.fillStyle = bg;
+        wctx.beginPath(); wctx.arc(bx, by, br, 0, Math.PI * 2); wctx.fill();
+      }
+      // causticas: arcos de luz do sol dancando na agua
+      wctx.lineCap = "round";
+      for (var wc = 0; wc < 240; wc++) {
+        var cx2 = wrnd() * 512, cy2 = wrnd() * 512, cr = 8 + wrnd() * 34;
+        var a0 = wrnd() * Math.PI * 2;
+        wctx.strokeStyle = "rgba(224,242,254," + (0.10 + wrnd() * 0.30).toFixed(2) + ")";
+        wctx.lineWidth = 1.4 + wrnd() * 2.6;
+        wctx.beginPath(); wctx.arc(cx2, cy2, cr, a0, a0 + 0.7 + wrnd() * 1.4); wctx.stroke();
+      }
+      // cristas de onda com espuma branca
+      for (var wy = 0; wy < 512; wy += 13) {
+        var crest = wy % 39 === 0;
+        wctx.strokeStyle = crest ? "rgba(255,255,255,0.42)" : "rgba(186,230,253,0.20)";
+        wctx.lineWidth = crest ? 3.4 : 2;
         wctx.beginPath();
-        for (var wx = 0; wx <= 256; wx += 16) {
-          var waveOffset = Math.sin((wx / 256) * Math.PI * 4 + wy * 0.15) * 4;
+        for (var wx = 0; wx <= 512; wx += 14) {
+          var waveOffset = Math.sin((wx / 512) * Math.PI * 5 + wy * 0.16) * 4.5 +
+                           Math.sin((wx / 512) * Math.PI * 11 + wy * 0.05) * 1.8;
           if (wx === 0) wctx.moveTo(wx, wy + waveOffset);
           else wctx.lineTo(wx, wy + waveOffset);
         }
         wctx.stroke();
+      }
+      // faiscas de sol na superficie
+      for (var ws = 0; ws < 420; ws++) {
+        wctx.fillStyle = "rgba(255,255,255," + (0.25 + wrnd() * 0.65).toFixed(2) + ")";
+        var sx2 = wrnd() * 512, sy2 = wrnd() * 512, sl = 2 + wrnd() * 7;
+        wctx.fillRect(sx2, sy2, sl, 1.6);
       }
       var waterTex = new THREE.CanvasTexture(wCan);
       waterTex.wrapS = THREE.RepeatWrapping;
@@ -7281,7 +7316,9 @@ canvas#game { width: 100%; height: 100%; }
       // 2. Malha do oceano subdividida ao redor para ondulação 3D suave
       var seaGeo = new THREE.PlaneGeometry(14000, 14000, 48, 48);
       var seaMat = new THREE.MeshStandardMaterial({
-        map: waterTex, color: 0x0ea5e9, roughness: 0.18, metalness: 0.45
+        map: waterTex, color: 0xeaf7ff, roughness: 0.08, metalness: 0.05,
+        bumpMap: waterTex, bumpScale: 1.6,
+        emissive: 0x0b5f8a, emissiveMap: waterTex, emissiveIntensity: 0.28
       });
       var seaMesh = new THREE.Mesh(seaGeo, seaMat);
       seaMesh.rotation.x = -Math.PI / 2;
@@ -7299,11 +7336,43 @@ canvas#game { width: 100%; height: 100%; }
         trackWaterTex.repeat.set(3, 1.7);
         if (road.material.map) road.material.map.dispose();
         road.material.map = trackWaterTex;
-        road.material.roughness = 0.15;
-        road.material.metalness = 0.4;
+        road.material.color = new THREE.Color(0xf2fbff);
+        road.material.roughness = 0.07;
+        road.material.metalness = 0.05;
+        road.material.bumpMap = trackWaterTex;
+        road.material.bumpScale = 1.1;
+        road.material.emissive = new THREE.Color(0x0b6b96);
+        road.material.emissiveMap = trackWaterTex;
+        road.material.emissiveIntensity = 0.32;
         road.material.needsUpdate = true;
+        // espuma branca batendo nas bordas do canal (faixas animadas)
+        var fCan = document.createElement("canvas");
+        fCan.width = 128; fCan.height = 128;
+        var fctx = fCan.getContext("2d");
+        var fSeed = 987654;
+        var frnd = function () { fSeed = (fSeed * 1103515245 + 12345) % 2147483648; return fSeed / 2147483648; };
+        for (var fb = 0; fb < 260; fb++) {
+          var fx = frnd() * 128, fy = frnd() * 128, fr = 2 + frnd() * 9;
+          var edge = Math.min(fx, 128 - fx) / 64; // espuma mais forte nas beiradas
+          fctx.fillStyle = "rgba(255,255,255," + (0.16 + (1 - edge) * 0.55).toFixed(2) + ")";
+          fctx.beginPath(); fctx.arc(fx, fy, fr, 0, Math.PI * 2); fctx.fill();
+        }
+        var foamTex = new THREE.CanvasTexture(fCan);
+        foamTex.wrapS = foamTex.wrapT = THREE.RepeatWrapping;
+        foamTex.colorSpace = THREE.SRGBColorSpace;
+        [-1, 1].forEach(function (fSide) {
+          var fOffs = [ROAD_HALF - 15, ROAD_HALF + 3].map(function (o) { return o * fSide; });
+          if (fSide < 0) fOffs.reverse();
+          var foam = new THREE.Mesh(
+            g3Ribbon(fOffs, function (sPos) { return g3Elev(sPos) + 0.55; }, null, 46),
+            new THREE.MeshBasicMaterial({ map: foamTex, transparent: true, opacity: 0.85,
+              depthWrite: false, side: THREE.DoubleSide,
+              polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+          foam.userData.ownGeo = true; foam.userData.ownMat = true;
+          g3.trackGroup.add(foam);
+        });
         g3.waterAnim = {
-          seaTex: waterTex, trackTex: trackWaterTex, seaGeo: seaGeo,
+          seaTex: waterTex, trackTex: trackWaterTex, foamTex: foamTex, seaGeo: seaGeo,
           baseZ: Float32Array.from(seaGeo.attributes.position.array), last: 0
         };
         g3.waterTex = null; // quem anima agora é o waterAnim (mar + canal)
@@ -9053,6 +9122,8 @@ canvas#game { width: 100%; height: 100%; }
       wa.seaTex.offset.x = (now / 42000) % 1;
       wa.seaTex.offset.y = (now / 31000) % 1;
       wa.trackTex.offset.y = (-now / 9000) % 1;
+      wa.trackTex.offset.x = Math.sin(now / 5200) * 0.05;
+      if (wa.foamTex) wa.foamTex.offset.y = (-now / 2600) % 1;
       if (now - wa.last > 50) {
         wa.last = now;
         var wp = wa.seaGeo.attributes.position, warr = wp.array, wbase = wa.baseZ;
@@ -10186,6 +10257,11 @@ canvas#game { width: 100%; height: 100%; }
       e.preventDefault(); togglePause(); return;
     }
     if (paused) return;
+    if (!e.repeat && screen === "race" &&
+        ((srcUsesKey(1) && keyAction(e) === "camera") ||
+         (profile && profile.twoP && srcUsesKey(2) && keyAction2(e) === "camera"))) {
+      e.preventDefault(); initAudio(); toggleFrontCam(); return;
+    }
     if (srcUsesKey(1) && (keyAction(e) === "item" || e.key === "Enter") && !e.repeat) {
       e.preventDefault(); initAudio(); useItem(); return;
     }
@@ -10848,6 +10924,13 @@ canvas#game { width: 100%; height: 100%; }
   });
   document.getElementById("pauseChangeBtn").addEventListener("click", function () { showSelect("racers"); });
   document.getElementById("pauseTrackBtn").addEventListener("click", function () { showSelect("tracks"); });
+  document.getElementById("pauseConfigBtn").addEventListener("click", function () {
+    /* abre Configuracoes (Controle/Tela) por cima do pause: a corrida continua
+       pausada e, ao fechar o painel, volta para esta tela de pause */
+    initAudio(); beep(660, 0.08, 0, "square", 0.06);
+    if (typeof window.__guardiaoAbrirConfiguracoes === "function") window.__guardiaoAbrirConfiguracoes();
+    else { var b = document.querySelector(".guardiao-config-open"); if (b) b.click(); }
+  });
 
   document.getElementById("btnItem").addEventListener("click", function () { initAudio(); useItem(); });
   document.getElementById("wideBtn").addEventListener("click", function () { initAudio(); toggleWide(); });
@@ -10947,11 +11030,11 @@ canvas#game { width: 100%; height: 100%; }
              upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {}, cupWins: { easy: {}, normal: {}, hard: {} },
              gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true,
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
-                         drift: "Numpad5", item: "Numpad4", pause: "p" },
-             padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
+                         drift: "Numpad5", item: "Numpad4", pause: "p", camera: "c" },
+             padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 },
              controls2: { left: "a", right: "d", gas: "w", brake: "s",
-                         drift: "j", item: "h", pause: "p" },
-             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
+                         drift: "j", item: "h", pause: "p", camera: "v" },
+             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 },
              inputSrc: { mode: "both", pad: 1 }, inputSrc2: { mode: "both", pad: 2 } };
   }
   function loadProfiles() {
@@ -11145,6 +11228,7 @@ canvas#game { width: 100%; height: 100%; }
     panelOpen = false; listeningKey = null; listeningPadAction = null;
     document.getElementById("panel").classList.remove("show");
     syncPkgBar(); syncMenu();
+    if (paused) syncOverlayFocus();   // voltou p/ o pause: foco no botao de onde saiu
   }
   function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function panelLang() {
@@ -11183,8 +11267,8 @@ canvas#game { width: 100%; height: 100%; }
   }
   var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
                       brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item",
-                      pause: "⏸ Pausa" };
-  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
+                      pause: "⏸ Pausa", camera: "👁️ Câmera" };
+  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 };
   var PAD_NAMES = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT",
                     8: "Back", 9: "Start", 10: "L3", 11: "R3",
                     12: "D-Pad ▲", 13: "D-Pad ▼", 14: "D-Pad ◀", 15: "D-Pad ▶", 16: "Home" };
@@ -11292,8 +11376,8 @@ canvas#game { width: 100%; height: 100%; }
     document.querySelectorAll("[data-pad-reset]").forEach(function (b) {
       b.addEventListener("click", function () {
         var player = b.getAttribute("data-pad-reset");
-        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
-        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
+        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 };
+        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 };
         listeningPadAction = null; saveProfile(); panelControls(); jingle();
       });
     });
@@ -11495,11 +11579,15 @@ canvas#game { width: 100%; height: 100%; }
       if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
       if (isP2) ks.item = item;
       var horn = false;
+      var cameraBtn = mapped("camera");
+      if (cameraBtn && !(padPrev[idx] && padPrev[idx].camera) && screen === "race" && !paused) {
+        initAudio(); toggleFrontCam();
+      }
             var pause = mapped("pause", [9]);
       if (pause && !padPrev[idx].pause && screen === "race") {
         initAudio(); togglePause();
       }
-      padPrev[idx] = { item: item, horn: horn, pause: pause, start: b(9),
+      padPrev[idx] = { item: item, horn: horn, pause: pause, start: b(9), camera: cameraBtn,
                        nav: "", navAt: 0, a: b(0), b: b(1), lb: b(4), rb: b(5) };
     }
     function readMenu(pad, idx, isP2) {
@@ -11650,7 +11738,45 @@ canvas#game { width: 100%; height: 100%; }
       padPrev[idx] = { item: false, horn: false, pause: b(pauseBtn), start: start,
                        nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
     }
-    if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
+    function readConfigOverlay(pad, idx) {
+      if (!pad) return;
+      var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+      var prev = padPrev[idx] || {}, now = performance.now();
+      var dx = (b(15) || (pad.axes[0] || 0) > 0.45) ? 1 : (b(14) || (pad.axes[0] || 0) < -0.45) ? -1 : 0;
+      var dy = (b(13) || (pad.axes[1] || 0) > 0.45) ? 1 : (b(12) || (pad.axes[1] || 0) < -0.45) ? -1 : 0;
+      var nav = dx ? (dx > 0 ? "right" : "left") : dy ? (dy > 0 ? "down" : "up") : "";
+      var a = b(0), bb = b(1), start = b(9);
+      var ov = document.getElementById("guardiaoConfigOverlay");
+      var els = ov ? Array.prototype.filter.call(ov.querySelectorAll("button"), function (el) {
+        return el.getClientRects().length > 0;
+      }) : [];
+      if (els.length && nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280)) {
+        var i = els.indexOf(document.activeElement);
+        els[((i + (dx || dy)) % els.length + els.length) % els.length].focus();
+        prev.navAt = now; initAudio(); beep(700, 0.06, 0, "square", 0.05);
+      }
+      if (a && !prev.a) {
+        var cur = els.indexOf(document.activeElement) >= 0 ? document.activeElement : els[0];
+        if (cur) { initAudio(); cur.click(); }
+      } else if ((bb && !prev.b) || (start && !prev.start)) {
+        var back = document.getElementById("guardiaoConfigBack");
+        if (back) { initAudio(); back.click(); }
+      }
+      padPrev[idx] = { item: false, horn: false, pause: start, start: start,
+                       nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
+    }
+    var cfgOv = document.getElementById("guardiaoConfigOverlay");
+    if (cfgOv && cfgOv.classList.contains("show")) {
+      /* Configuracoes aberto (do menu ou do pause): controle mexe so nele */
+      clearPadKeys();
+      if (pads[0]) readConfigOverlay(pads[0], 0);
+      if (pads[1]) readConfigOverlay(pads[1], 1);
+    } else if (screen === "race" && panelOpen) {
+      /* Controle/Tela aberto a partir do pause: navega no painel, corrida pausada */
+      clearPadKeys();
+      if (pads[0]) readMenu(pads[0], 0, false);
+      if (pads[1]) readMenu(pads[1], 1, true);
+    } else if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
       clearPadKeys();
       if (pads[0]) readOverlay(pads[0], 0);
       if (pads[1]) readOverlay(pads[1], 1);   // controle 2 também mexe no pause e no pódio
@@ -12844,7 +12970,12 @@ canvas#game { width: 100%; height: 100%; }
   var sub=overlay.querySelector('#guardiaoConfigSub');
   var back=overlay.querySelector('#guardiaoConfigBack');
   function open(){sub.hidden=true;sub.innerHTML='';btns.hidden=false;overlay.classList.add('show');var b=btns.querySelector('button');if(b)b.focus();}
-  function close(){overlay.classList.remove('show');}
+  function close(){overlay.classList.remove('show');
+   var p=document.getElementById('pauseConfigBtn'),pause=document.getElementById('pause');
+   if(p&&pause&&pause.classList.contains('show'))setTimeout(function(){
+    var panel=document.getElementById('panel');
+    if(!panel||!panel.classList.contains('show'))p.focus();
+   },0);}
   window.__guardiaoAbrirConfiguracoes=open;
   back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var b=btns.querySelector('button');if(b)b.focus();}else close();});
   overlay.addEventListener('pointerdown',function(e){if(e.target===overlay)close();});
@@ -12854,8 +12985,14 @@ canvas#game { width: 100%; height: 100%; }
   },true);
   document.addEventListener('keydown',function(e){
    if(!overlay.classList.contains('show'))return;
-   if(e.code==='Escape'){e.preventDefault();e.stopPropagation();back.click();}
-   else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].indexOf(e.code)>=0){e.stopPropagation();}
+   e.preventDefault();e.stopPropagation();
+   if(e.code==='Escape'){back.click();return;}
+   var els=Array.prototype.filter.call(overlay.querySelectorAll('button'),function(el){return el.getClientRects().length>0;});
+   if(!els.length)return;
+   var i=els.indexOf(document.activeElement);
+   if(['ArrowLeft','ArrowUp','KeyA','KeyW'].indexOf(e.code)>=0||(e.code==='Tab'&&e.shiftKey))els[((i-1)%els.length+els.length)%els.length].focus();
+   else if(['ArrowRight','ArrowDown','KeyD','KeyS','Tab'].indexOf(e.code)>=0)els[(i+1)%els.length].focus();
+   else if(e.code==='Enter'||e.code==='Space'){if(!e.repeat)(i>=0?els[i]:els[0]).click();}
   },true);
   function makeOpenBtn(cls){
    var b=document.createElement('button');b.type='button';b.className=('guardiao-config-open '+(cls||'')).trim();
