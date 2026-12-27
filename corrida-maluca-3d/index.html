@@ -6166,8 +6166,8 @@
     ctx.translate(cx, cy);
     if (kind === "turbo") {
       ctx.beginPath();
-      ctx.moveTo(8 * u, -42 * u); ctx.lineTo(-26 * u, 8 * u); ctx.lineTo(-4 * u, 8 * u);
-      ctx.lineTo(-12 * u, 42 * u); ctx.lineTo(28 * u, -10 * u); ctx.lineTo(4 * u, -10 * u);
+      ctx.moveTo(-8 * u, -42 * u); ctx.lineTo(26 * u, 8 * u); ctx.lineTo(4 * u, 8 * u);
+      ctx.lineTo(12 * u, 42 * u); ctx.lineTo(-28 * u, -10 * u); ctx.lineTo(-4 * u, -10 * u);
       ctx.closePath();
       ctx.fillStyle = gradY(-42 * u, 42 * u, "#ffe66d", "#ff9f1a"); ctx.fill();
       ctx.lineWidth = 6 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
@@ -6335,87 +6335,116 @@
     return t;
   }
   function g3RoadTexture(theme, vehicle) {
+    /* Pista remodelada (pedido de Alair nas fotos): a faixa onde os carros
+       andam tem que se destacar do chão — asfalto escuro de kart, canal de
+       água claro no jet ski, gelo azulado e pista neon escura no espaço,
+       sempre com linhas de borda brancas e guias tracejadas bem visíveis. */
     var jetski = vehicle === "jetski";
+    var ice = vehicle === "sled" || theme.horizon === "ice" || theme.horizon === "snow";
     var neon = theme.horizon === "moon" || theme.horizon === "alien" || theme.horizon === "cave";
-    var ice = theme.horizon === "ice" || theme.horizon === "snow";
     return g3CanvasTex(512, 512, function (c, W2, H2) {
-      var grad = c.createLinearGradient(0, 0, W2, 0);
-      grad.addColorStop(0, theme.road); grad.addColorStop(0.5, theme.roadLight);
-      grad.addColorStop(1, theme.road);
-      c.fillStyle = grad; c.fillRect(0, 0, W2, H2);
       var seed = 1234567;
       function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
       var i;
-      if (jetski) { // ondas com reflexo dourado no meio do canal
-        c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 4; c.lineCap = "round";
-        for (i = 0; i < 90; i++) {
-          var wx = rnd() * W2, wy = rnd() * H2, wl = 26 + rnd() * 60;
+      // base da superfície (bem diferente do chão ao redor)
+      var base = jetski ? ["#0e8fc4", "#25b6e8", "#0e8fc4"]
+               : ice ? ["#a8d8f2", "#dff3ff", "#a8d8f2"]
+               : neon ? ["#1b1e33", "#262b47", "#1b1e33"]
+               : ["#33363f", "#454a55", "#33363f"]; // asfalto de kart
+      var grad = c.createLinearGradient(0, 0, W2, 0);
+      grad.addColorStop(0, base[0]); grad.addColorStop(0.5, base[1]); grad.addColorStop(1, base[2]);
+      c.fillStyle = grad; c.fillRect(0, 0, W2, H2);
+      if (jetski) { // ondas + reflexo dourado no meio do canal
+        c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = 5; c.lineCap = "round";
+        for (i = 0; i < 110; i++) {
+          var wx = rnd() * W2, wy = rnd() * H2, wl = 26 + rnd() * 64;
           c.beginPath(); c.arc(wx, wy, wl / 2, Math.PI * 1.12, Math.PI * 1.88); c.stroke();
         }
-        var gold = c.createLinearGradient(W2 * 0.32, 0, W2 * 0.68, 0);
-        gold.addColorStop(0, "rgba(255,215,120,0)"); gold.addColorStop(0.5, "rgba(255,215,120,.22)");
+        var gold = c.createLinearGradient(W2 * 0.3, 0, W2 * 0.7, 0);
+        gold.addColorStop(0, "rgba(255,215,120,0)"); gold.addColorStop(0.5, "rgba(255,215,120,.28)");
         gold.addColorStop(1, "rgba(255,215,120,0)");
-        c.fillStyle = gold; c.fillRect(W2 * 0.32, 0, W2 * 0.36, H2);
-      } else if (ice) { // ranhuras e bancos de neve no gelo
-        c.strokeStyle = "rgba(255,255,255,.55)"; c.lineWidth = 3;
-        for (i = 0; i < 46; i++) {
+        c.fillStyle = gold; c.fillRect(W2 * 0.3, 0, W2 * 0.4, H2);
+      } else if (ice) { // gelo com ranhuras de trenó e brilho
+        c.strokeStyle = "rgba(90,160,220,.35)"; c.lineWidth = 4;
+        for (i = 0; i < 60; i++) {
           var ix = rnd() * W2, iy = rnd() * H2;
           c.beginPath(); c.moveTo(ix, iy);
-          c.lineTo(ix + (rnd() - 0.5) * 130, iy + 40 + rnd() * 90); c.stroke();
+          c.lineTo(ix + (rnd() - 0.5) * 90, iy + 60 + rnd() * 110); c.stroke();
         }
-        c.fillStyle = "rgba(255,255,255,.35)";
-        for (i = 0; i < 26; i++) {
+        c.fillStyle = "rgba(255,255,255,.5)";
+        for (i = 0; i < 30; i++) {
           c.beginPath();
-          c.ellipse(rnd() * W2, rnd() * H2, 22 + rnd() * 55, 7 + rnd() * 13, 0, 0, Math.PI * 2);
+          c.ellipse(rnd() * W2, rnd() * H2, 20 + rnd() * 52, 6 + rnd() * 12, 0, 0, Math.PI * 2);
           c.fill();
         }
-      } else { // granulação de asfalto / areia / terra
-        for (i = 0; i < 2600; i++) {
-          c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.10)" : "rgba(0,0,0,.13)";
+      } else { // asfalto granulado + manchas + marcas de pneu
+        for (i = 0; i < 5200; i++) {
+          c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.13)" : "rgba(0,0,0,.20)";
           c.fillRect(rnd() * W2, rnd() * H2, 2 + rnd() * 4, 2 + rnd() * 4);
         }
+        for (i = 0; i < 26; i++) {
+          c.fillStyle = "rgba(0,0,0,.10)";
+          c.beginPath();
+          c.ellipse(rnd() * W2, rnd() * H2, 26 + rnd() * 70, 14 + rnd() * 34, rnd(), 0, Math.PI * 2);
+          c.fill();
+        }
+        [0.30, 0.70].forEach(function (u) { // trilhas escuras dos pneus
+          var tg = c.createLinearGradient(W2 * (u - 0.09), 0, W2 * (u + 0.09), 0);
+          tg.addColorStop(0, "rgba(0,0,0,0)"); tg.addColorStop(0.5, "rgba(0,0,0,.28)");
+          tg.addColorStop(1, "rgba(0,0,0,0)");
+          c.fillStyle = tg; c.fillRect(W2 * (u - 0.09), 0, W2 * 0.18, H2);
+        });
       }
-      // zebras em relevo visual nas bordas (alternam a cada meia textura)
-      for (var half = 0; half < 2; half++) {
-        c.fillStyle = theme.edge[half % 2];
-        c.fillRect(0, half * H2 / 2, 30, H2 / 2);
-        c.fillRect(W2 - 30, half * H2 / 2, 30, H2 / 2);
-        c.fillStyle = theme.edge[(half + 1) % 2];
-        c.fillRect(0, (half + 0.5) * H2 / 2, 30, H2 / 4);
-        c.fillRect(W2 - 30, (half + 0.5) * H2 / 2, 30, H2 / 4);
+      // linhas de borda contínuas (brancas; espuma no canal; neon no espaço)
+      if (neon) {
+        c.save(); c.shadowBlur = 18;
+        [theme.edge[0], theme.edge[1]].forEach(function (col, bi) {
+          c.shadowColor = col; c.fillStyle = col;
+          c.fillRect(bi ? W2 - 20 : 8, 0, 12, H2);
+        });
+        c.restore();
+      } else {
+        c.fillStyle = jetski ? "rgba(255,255,255,.92)" : "#ffffff";
+        c.fillRect(10, 0, 13, H2); c.fillRect(W2 - 23, 0, 13, H2);
+        c.fillStyle = ice ? "rgba(40,110,190,.85)" : "rgba(230,57,70,.9)";
+        c.fillRect(27, 0, 6, H2); c.fillRect(W2 - 33, 0, 6, H2);
       }
-      c.fillStyle = "rgba(255,255,255,.20)";
-      c.fillRect(30, 0, 5, H2); c.fillRect(W2 - 35, 0, 5, H2);
-      // guias tracejadas (ou trilhos neon contínuos no espaço/caverna)
+      // guias tracejadas das faixas (centro amarelo, laterais brancas)
       [0.26, 0.5, 0.74].forEach(function (u, gi) {
         if (neon) {
           c.save(); c.shadowColor = gi === 1 ? theme.edge[1] : theme.edge[0]; c.shadowBlur = 16;
           c.fillStyle = gi === 1 ? theme.edge[1] : theme.edge[0];
           c.fillRect(W2 * u - 4, 0, 8, H2); c.restore();
         } else if (!jetski) {
-          c.fillStyle = gi === 1 ? "rgba(255,240,150,.92)" : "rgba(255,255,255,.78)";
-          c.fillRect(W2 * u - 4, 26, 8, 150);
-          c.fillRect(W2 * u - 4, 282, 8, 150);
+          c.fillStyle = gi === 1 ? "#ffd93b" : "rgba(255,255,255,.92)";
+          c.fillRect(W2 * u - 5, 22, 10, 150);
+          c.fillRect(W2 * u - 5, 278, 10, 150);
         }
       });
-      if (jetski) { // espuma nas beiras do canal
-        c.fillStyle = "rgba(255,255,255,.75)";
-        for (i = 0; i < 70; i++) {
-          var fx2 = (i % 2 ? W2 - 52 - rnd() * 26 : 26 + rnd() * 26);
-          c.beginPath(); c.ellipse(fx2, rnd() * H2, 9 + rnd() * 15, 4 + rnd() * 6, 0, 0, Math.PI * 2); c.fill();
+      if (jetski) { // espuma grossa nas beiras do canal
+        c.fillStyle = "rgba(255,255,255,.85)";
+        for (i = 0; i < 110; i++) {
+          var fx2 = (i % 2 ? W2 - 34 - rnd() * 30 : 4 + rnd() * 30);
+          c.beginPath(); c.ellipse(fx2, rnd() * H2, 10 + rnd() * 17, 5 + rnd() * 7, 0, 0, Math.PI * 2); c.fill();
         }
       }
     });
   }
   function g3GroundTexture(theme, vehicle) {
     return g3CanvasTex(256, 256, function (c, W2, H2) {
-      for (var i = 0; i < 4; i++) for (var j = 0; j < 4; j++) {
-        c.fillStyle = theme.ground[(i + j) % 2];
-        c.fillRect(i * 64, j * 64, 64, 64);
-      }
+      // chão macio e manchado (sem quadriculado), para a pista se destacar
+      c.fillStyle = theme.ground[0]; c.fillRect(0, 0, W2, H2);
       var seed = 987123;
       function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-      for (var k = 0; k < 700; k++) {
+      for (var i = 0; i < 90; i++) {
+        c.fillStyle = i % 2 ? theme.ground[1] : theme.ground[0];
+        c.globalAlpha = 0.35 + rnd() * 0.3;
+        c.beginPath();
+        c.ellipse(rnd() * W2, rnd() * H2, 24 + rnd() * 62, 14 + rnd() * 36, rnd() * 3, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+      for (var k = 0; k < 1500; k++) {
         c.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,.10)" : "rgba(0,0,0,.10)";
         c.fillRect(rnd() * W2, rnd() * H2, 3 + rnd() * 6, 2 + rnd() * 4);
       }
@@ -6661,6 +6690,7 @@
   function g3BuildTrack() {
     var theme = currentTrack.theme, vehicle = vehicleOf(currentTrack);
     var jetski = vehicle === "jetski";
+    var ice = vehicle === "sled" || theme.horizon === "ice" || theme.horizon === "snow";
     var neon = theme.horizon === "moon" || theme.horizon === "alien" || theme.horizon === "cave";
     var dark = neon;
     g3DisposeGroup(g3.trackGroup);
@@ -6782,20 +6812,30 @@
     g3.trackGroup.add(ground);
 
     // barranco/ombro seguindo o relevo até a pista
-    var shoulderGeo = g3Ribbon([-230, -150, -96, 96, 150, 230], function (sPos, off) {
-      var e = g3Elev(sPos), a = Math.abs(off);
-      if (a <= 96) return e - 2.6;
-      if (a <= 150) return e * 0.55 - 7;
-      return jetski ? -2.4 : -26;
-    }, function (sPos, off, cj, ri) {
-      var base = new THREE.Color(theme.ground[(ri + cj) % 2]);
-      return base.multiplyScalar(0.92 + ((ri * 7 + cj * 3) % 5) * 0.035);
-    }, 150);
-    var shoulder = new THREE.Mesh(shoulderGeo, new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: jetski ? 0.2 : 0.95, metalness: jetski ? 0.15 : 0 }));
-    shoulder.receiveShadow = true;
-    shoulder.userData.ownGeo = true; shoulder.userData.ownMat = true;
-    g3.trackGroup.add(shoulder);
+    // ombro dos dois lados da pista (faixa de acostamento clara junto à
+    // zebra, depois o barranco até o chão) — sem atravessar a pista
+    [-1, 1].forEach(function (sideS) {
+      var offs = [89, 104, 150, 230].map(function (o) { return o * sideS; });
+      if (sideS < 0) offs.reverse();
+      var shGeo = g3Ribbon(offs, function (sPos, off) {
+        var e = g3Elev(sPos), a = Math.abs(off);
+        if (a <= 104) return e - 0.9;
+        if (a <= 150) return e * 0.55 - 7;
+        return jetski ? -2.4 : -26;
+      }, function (sPos, off, cj, ri) {
+        if (Math.abs(off) <= 104) // acostamento: areia/cascalho claro (espuma no canal)
+          return new THREE.Color(jetski ? "#bdf3ff" : ice ? "#ffffff" :
+                                 neon ? "#2c3157" : "#e8dcc0");
+        var base = new THREE.Color(theme.ground[(ri + cj) % 2]);
+        return base.multiplyScalar(0.92 + ((ri * 7 + cj * 3) % 5) * 0.035);
+      }, 150);
+      var shoulder = new THREE.Mesh(shGeo, new THREE.MeshStandardMaterial({
+        vertexColors: true, roughness: jetski ? 0.2 : 0.95, metalness: jetski ? 0.15 : 0,
+        side: THREE.DoubleSide }));
+      shoulder.receiveShadow = true;
+      shoulder.userData.ownGeo = true; shoulder.userData.ownMat = true;
+      g3.trackGroup.add(shoulder);
+    });
 
     /* Malha da pista da g3BuildTrack do Alair: 360 amostras ao longo do
        traçado, asfalto elevado +0.35 com polygonOffset, zebras laterais
@@ -6803,10 +6843,10 @@
        de 4.5 de altura. */
     var samples = 360;
     var roadHalfW = ROAD_HALF;
-    var curbW = 8; // largura das zebras laterais
+    var curbW = 11; // largura das zebras laterais
     var roadPos = [], roadUV = [], roadIdx = [];
     var curbPos = [], curbCol = [], curbIdx = [];
-    var wallPos = [], wallIdx = [];
+    var wallPos = [], wallIdx = [], wallCol = [];
     var curbColA = new THREE.Color(theme.edge[0]);
     var curbColB = new THREE.Color(theme.edge[1]);
     for (var gi = 0; gi <= samples; gi++) {
@@ -6822,7 +6862,7 @@
       var rx2 = pt.x - nx * roadHalfW;
       var rz = pt.y - nz * roadHalfW;
       roadPos.push(lx, yBase, lz, rx2, yBase, rz);
-      roadUV.push(0, gt * 40, 1, gt * 40);
+      roadUV.push(0, gt * 56, 1, gt * 56);
       // zebras levemente mais altas (+0.06)
       var lCurbX = pt.x + nx * (roadHalfW + curbW);
       var lCurbZ = pt.y + nz * (roadHalfW + curbW);
@@ -6845,9 +6885,11 @@
         rCurbX, yBase, rCurbZ,
         rCurbX, yBase + wallH, rCurbZ
       );
+      var wc = Math.floor(gi / 6) % 2 === 0 ? curbColA : curbColB;
+      for (var wk = 0; wk < 4; wk++) wallCol.push(wc.r, wc.g, wc.b);
       if (gi < samples) {
         var rBase = gi * 2;
-        roadIdx.push(rBase, rBase + 1, rBase + 2, rBase + 1, rBase + 3, rBase + 2);
+        roadIdx.push(rBase, rBase + 2, rBase + 1, rBase + 1, rBase + 2, rBase + 3);
         var cBase = gi * 4;
         curbIdx.push(cBase, cBase + 1, cBase + 4, cBase + 1, cBase + 5, cBase + 4);
         curbIdx.push(cBase + 2, cBase + 6, cBase + 3, cBase + 3, cBase + 6, cBase + 7);
@@ -6857,45 +6899,15 @@
     }
     // textura procedural da pista com faixa central tracejada, na cor do tema
     // (água/gelo/neon mantêm o brilho próprio de cada superfície)
-    var ice = theme.horizon === "ice" || theme.horizon === "snow";
-    var roadTex = g3CanvasTex(256, 256, function (c, W2, H2) {
-      c.fillStyle = theme.road; c.fillRect(0, 0, W2, H2);
-      var grad2 = c.createLinearGradient(0, 0, W2, 0);
-      grad2.addColorStop(0, "rgba(0,0,0,.18)");
-      grad2.addColorStop(0.5, theme.roadLight);
-      grad2.addColorStop(1, "rgba(0,0,0,.18)");
-      c.globalAlpha = 0.55; c.fillStyle = grad2; c.fillRect(0, 0, W2, H2);
-      c.globalAlpha = 1;
-      c.fillStyle = "rgba(255,255,255,.05)";
-      var seed2 = 1234567;
-      for (var n2 = 0; n2 < 400; n2++) {
-        seed2 = (seed2 * 1103515245 + 12345) % 2147483648;
-        var px2 = seed2 / 2147483648 * W2;
-        seed2 = (seed2 * 1103515245 + 12345) % 2147483648;
-        c.fillRect(px2, seed2 / 2147483648 * H2, 3, 3);
-      }
-      if (jetski) { // ondas no canal
-        c.strokeStyle = "rgba(255,255,255,.40)"; c.lineWidth = 4; c.lineCap = "round";
-        for (var wi = 0; wi < 26; wi++) {
-          var wx2 = (wi * 97) % W2, wy2 = (wi * 61) % H2;
-          c.beginPath(); c.arc(wx2, wy2, 22 + (wi % 4) * 9,
-                               Math.PI * 1.12, Math.PI * 1.88); c.stroke();
-        }
-      }
-      // faixa tracejada central (contínua e luminosa no neon)
-      c.fillStyle = neon ? theme.edge[1] : "rgba(255,255,255,.55)";
-      if (neon) { c.shadowColor = theme.edge[1]; c.shadowBlur = 14; }
-      c.fillRect(124, neon ? 0 : 20, 8, neon ? H2 : 90);
-      if (!neon) c.fillRect(124, 148, 8, 90);
-    });
+    var roadTex = g3RoadTexture(theme, vehicle);
     var roadGeo = new THREE.BufferGeometry();
     roadGeo.setAttribute("position", new THREE.Float32BufferAttribute(roadPos, 3));
     roadGeo.setAttribute("uv", new THREE.Float32BufferAttribute(roadUV, 2));
     roadGeo.setIndex(roadIdx);
     roadGeo.computeVertexNormals();
     var roadMat = new THREE.MeshStandardMaterial({ map: roadTex,
-      roughness: jetski ? 0.10 : ice ? 0.16 : 0.82,
-      metalness: jetski ? 0.30 : ice ? 0.12 : 0.08,
+      roughness: jetski ? 0.10 : ice ? 0.16 : 0.78,
+      metalness: jetski ? 0.30 : ice ? 0.12 : 0.05, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     if (neon) { roadMat.emissive = new THREE.Color(0xffffff);
                 roadMat.emissiveMap = roadTex; roadMat.emissiveIntensity = 0.34; }
@@ -6920,11 +6932,11 @@
     // malha das muretas laterais
     var wallGeo = new THREE.BufferGeometry();
     wallGeo.setAttribute("position", new THREE.Float32BufferAttribute(wallPos, 3));
+    wallGeo.setAttribute("color", new THREE.Float32BufferAttribute(wallCol, 3));
     wallGeo.setIndex(wallIdx);
     wallGeo.computeVertexNormals();
     var wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({
-      color: neon ? new THREE.Color(theme.edge[0]) : 0xd9e2ec,
-      roughness: 0.5, side: THREE.DoubleSide }));
+      vertexColors: true, roughness: 0.5, side: THREE.DoubleSide }));
     wallMesh.castShadow = true;
     wallMesh.receiveShadow = true;
     wallMesh.userData.ownGeo = true; wallMesh.userData.ownMat = true;
@@ -7148,64 +7160,106 @@
     var bust = g3Bust(meta);
 
     if (vehicle === "kart") {
-      g3Part(gr, "box", 15.5, 3.6, 23, 0, 3.4, 0, body, true);            // chassi
-      var nose = g3Part(gr, "box", 11, 3, 9, 0, 4.4, 13.5, accent, true); // bico
-      nose.rotation.x = 0.16;
-      g3Part(gr, "box", 17.5, 1.7, 4.6, 0, 2.5, 16.5, darkM);             // para-choque
+      /* Kart remodelado estilo Mario Kart 3D (pedido de Alair nas fotos):
+         carroceria colorida e arredondada bem visível de costas, rodas
+         traseiras grandes com calota colorida, aerofólio na cor do
+         corredor, placa traseira, escapamento duplo cromado e piloto
+         maior segurando o volante. */
+      var white = g3Mat("#ffffff", 0.4);
+      // assoalho + carroceria principal arredondada
+      g3Part(gr, "box", 16.5, 2.2, 25, 0, 2.6, 0, darkM, true);
+      var bodyMain = g3Part(gr, "sph", 9.6, 4.6, 14.5, 0, 5.2, 0.5, body, true);
+      bodyMain.scale.y = 4.6;
+      // bico dianteiro afunilado + para-choque colorido + faróis
+      var nose = g3Part(gr, "sph", 7.4, 3.6, 8.5, 0, 5.0, 13.8, accent, true);
+      nose.rotation.x = 0.14;
+      g3Part(gr, "box", 13.5, 2.6, 3.2, 0, 3.4, 18.2, body, true);
       [-1, 1].forEach(function (side) {
-        g3Part(gr, "box", 3.4, 4.6, 13, side * 8.2, 4.6, -1, accent, true); // laterais
-        g3Part(gr, "sph", 1.9, 1.9, 1.2, side * 4.6, 5.6, 17.6,
-               g3Mat("#fff3b0", 0.25, 0, "glow"));                        // faróis
-        brake(side * 5.4, 5.2, -11.8);                                    // lanternas
-        var sup = g3Part(gr, "box", 1.4, 8.5, 3.2, side * 6.4, 9.4, -10.6, darkM);
-        sup.rotation.x = -0.18;
+        g3Part(gr, "sph", 2.2, 2.2, 1.4, side * 4.8, 6.0, 18.6,
+               g3Mat("#fff3b0", 0.2, 0, "glow"));                        // faróis
+        // caixas de roda laterais (sidepods) com faixa branca
+        var pod = g3Part(gr, "sph", 3.6, 4.0, 10.5, side * 8.8, 5.2, 0.5, accent, true);
+        g3Part(gr, "box", 1.2, 1.6, 13, side * 11.6, 6.4, 0.5, white);
+        // para-lamas sobre as rodas traseiras grandes
+        var fender = g3Part(gr, "sph", 3.4, 2.6, 7.2, side * 10.2, 10.6, -9.2, body, true);
+        brake(side * 6.2, 7.4, -13.9, 4.2);                              // lanternas
+        var sup = g3Part(gr, "box", 1.7, 7.5, 3.4, side * 6.8, 11.2, -11.4, body);
+        sup.rotation.x = -0.16;
       });
-      var wing = g3Part(gr, "box", 21, 1.6, 6.8, 0, 13.8, -11.6, darkM, true); // aerofólio
-      wing.rotation.x = 0.22;
-      g3Part(gr, "box", 20.4, 4.6, 1.1, 0, 12.2, -14.2, accent);          // aba traseira
-      g3Part(gr, "box", 9.5, 5.4, 6.5, 0, 6.8, -8.6, chrome, true);       // motor cromado
-      [-2.6, 2.6].forEach(function (ex) {
-        var pipe = g3Part(gr, "cyl", 1.35, 6.5, 1.35, ex, 6.4, -13.4, chrome);
+      // painel traseiro colorido com faixa e placa (é o que a câmera vê)
+      g3Part(gr, "box", 17.5, 6.4, 2.6, 0, 6.2, -13.2, body, true);
+      g3Part(gr, "box", 17.7, 1.7, 2.8, 0, 8.6, -13.2, accent);
+      g3Part(gr, "box", 7.6, 4.6, 0.9, 0, 5.6, -14.7, white);            // placa
+      g3Part(gr, "box", 5.6, 1.1, 1.0, 0, 6.6, -14.8, accent);
+      g3Part(gr, "box", 5.6, 1.1, 1.0, 0, 4.7, -14.8, darkM);
+      // aerofólio na cor do corredor com aba da cor de destaque
+      var wing = g3Part(gr, "box", 23, 1.7, 7.2, 0, 15.4, -12.4, body, true);
+      wing.rotation.x = 0.20;
+      g3Part(gr, "box", 23.2, 3.6, 1.2, 0, 14.2, -15.6, accent);
+      [-1, 1].forEach(function (side) {
+        g3Part(gr, "box", 1.4, 5.2, 7.4, side * 11.4, 15.2, -12.4, accent); // pontas do aerofólio
+      });
+      // motor cromado + escapamento duplo bem visível
+      g3Part(gr, "box", 8.6, 5.0, 5.6, 0, 8.2, -9.4, chrome, true);
+      [-3.1, 3.1].forEach(function (ex) {
+        var pipe = g3Part(gr, "cyl", 1.65, 7.5, 1.65, ex, 4.6, -15.6, chrome, true);
         pipe.rotation.x = Math.PI / 2;
-        flame(ex, 6.4, -19.5, 1);
+        var mouth = g3Part(gr, "cyl", 1.25, 0.9, 1.25, ex, 4.6, -19.2, darkM);
+        mouth.rotation.x = Math.PI / 2;
+        flame(ex, 4.6, -24.5, 1.05);
       });
-      g3Part(gr, "box", 11.5, 6.8, 2.2, 0, 7.6, -5.4, darkM);             // encosto
-      var wheelGeoPos = [[-8.6, 9.5, true], [8.6, 9.5, true],
-                         [-9.2, -8.8, false], [9.2, -8.8, false]];
+      // banco concha mais baixo/estreito (piloto aparece inteiro)
+      var seat = g3Part(gr, "box", 9.6, 7.6, 2.0, 0, 8.0, -6.2, darkM, true);
+      seat.rotation.x = -0.18;
+      g3Part(gr, "box", 8.2, 5.6, 1.2, 0, 8.4, -7.4, accent);
+      // rodas grandes estilo kart: traseiras bem maiores, calota colorida
+      var wheelGeoPos = [[-9.4, 10.2, true], [9.4, 10.2, true],
+                         [-10.2, -9.2, false], [10.2, -9.2, false]];
       wheelGeoPos.forEach(function (wp) {
+        var R = wp[2] ? 4.4 : 5.6, Wd = wp[2] ? 4.0 : 5.0;
         var pivot = new THREE.Group();
-        pivot.position.set(wp[0], wp[2] ? 3.6 : 4.3, wp[1]);
+        pivot.position.set(wp[0], R, wp[1]);
         var spin = new THREE.Group();
-        var tire = g3Part(spin, "cyl", wp[2] ? 3.6 : 4.3, 3.6, wp[2] ? 3.6 : 4.3,
-                          0, 0, 0, darkM, true);
+        var tire = g3Part(spin, "cyl", R, Wd, R, 0, 0, 0, darkM, true);
         tire.rotation.z = Math.PI / 2;
-        var hub = g3Part(spin, "cyl", 1.9, 3.9, 1.9, 0, 0, 0, chrome);
+        var sidewall = g3Part(spin, "tor", R * 0.82, R * 0.82, R * 0.82, 0, 0, 0,
+                              g3Mat("#3a3f4a", 0.8));
+        sidewall.rotation.y = Math.PI / 2; sidewall.scale.z = 0.55;
+        var hub = g3Part(spin, "cyl", R * 0.52, Wd + 0.5, R * 0.52, 0, 0, 0, accent, true);
         hub.rotation.z = Math.PI / 2;
-        g3Part(spin, "box", 4.2, (wp[2] ? 6.4 : 7.8), 1.15, 0, 0, 0, accent);
+        var capW = g3Part(spin, "cyl", R * 0.24, Wd + 0.9, R * 0.24, 0, 0, 0, chrome);
+        capW.rotation.z = Math.PI / 2;
+        for (var sp2 = 0; sp2 < 3; sp2++) { // raios da calota (giro visível)
+          var spoke = g3Part(spin, "box", Wd + 0.7, R * 0.92, R * 0.20, 0, 0, 0, white);
+          spoke.rotation.x = sp2 * Math.PI / 3;
+        }
         pivot.add(spin); gr.add(pivot);
         ud.wheels.push(spin);
         if (wp[2]) ud.front.push(pivot);
       });
       // volante 3D na frente do corredor, girando com a direção
-      var steerCol = g3Part(gr, "cyl", 0.8, 7, 0.8, 0, 8.2, 5.2, darkM);
+      var steerCol = g3Part(gr, "cyl", 0.85, 7.5, 0.85, 0, 8.8, 5.6, darkM);
       steerCol.rotation.x = 0.62;
       var steering = new THREE.Group();
-      steering.position.set(0, 10.6, 3.4);
+      steering.position.set(0, 11.4, 3.8);
       steering.rotation.x = -0.62;
-      var rimW = g3Part(steering, "tor", 4.4, 4.4, 4.4, 0, 0, 0, darkM, true);
+      var rimW = g3Part(steering, "tor", 4.6, 4.6, 4.6, 0, 0, 0, darkM, true);
       rimW.scale.z = 0.28;
-      g3Part(steering, "box", 8.2, 1.1, 0.9, 0, 0, 0, accent);
-      g3Part(steering, "box", 1.1, 4.4, 0.9, 0, -2.1, 0, accent);
-      g3Part(steering, "cyl", 1.5, 1.2, 1.5, 0, 0, 0, chrome).rotation.x = Math.PI / 2;
+      g3Part(steering, "box", 8.6, 1.15, 0.9, 0, 0, 0, accent);
+      g3Part(steering, "box", 1.15, 4.6, 0.9, 0, -2.2, 0, accent);
+      g3Part(steering, "cyl", 1.6, 1.3, 1.6, 0, 0, 0, chrome).rotation.x = Math.PI / 2;
       gr.add(steering);
       ud.steering = steering;
-      bust.position.set(0, 5.2, -2.2);
+      bust.position.set(0, 6.0, -2.4);
+      bust.scale.set(1.14, 1.14, 1.14);
     } else if (vehicle === "jetski") {
       var hull = g3Part(gr, "sph", 8.2, 4.6, 15.5, 0, 2.6, 0, body, true); // casco
       hull.scale.y = 4.6;
       var deck = g3Part(gr, "sph", 6.6, 3.4, 11.5, 0, 5.6, 2.5, accent, true);
       deck.rotation.x = 0.10;
       g3Part(gr, "box", 10.5, 2.6, 9, 0, 6.4, -6.5, darkM);               // assento
+      g3Part(gr, "box", 13.5, 4.6, 2.4, 0, 4.8, -14.2, accent, true);     // painel traseiro
+      g3Part(gr, "box", 13.7, 1.4, 2.6, 0, 6.8, -14.2, body);
       var cowl = g3Part(gr, "box", 8.6, 4.6, 7.5, 0, 8.2, 8.6, body, true); // carenagem
       cowl.rotation.x = -0.28;
       g3Part(gr, "box", 5.6, 1.6, 3.4, 0, 10.2, 10.6, darkM);             // entrada de ar
@@ -7243,6 +7297,8 @@
       fair.rotation.x = 0.22;
       g3Part(gr, "box", 12.5, 1.6, 5.5, 0, 10.6, 13.8, accent);           // para-brisa
       g3Part(gr, "box", 11.5, 5.6, 2.2, 0, 8.8, -7.6, darkM);
+      g3Part(gr, "box", 15.5, 4.8, 2.4, 0, 6.8, -13.0, body, true);       // painel traseiro
+      g3Part(gr, "box", 15.7, 1.5, 2.6, 0, 8.9, -13.0, accent);
       [-1, 1].forEach(function (side) { brake(side * 5.2, 6.6, -13.4); });
       flame(-3, 5.4, -17.5, 0.85); flame(3, 5.4, -17.5, 0.85);
       bust.position.set(0, 6.2, -2.4);
@@ -7333,7 +7389,8 @@
       c.strokeStyle = "#a0f5ff"; c.lineWidth = 7; c.strokeRect(5, 5, 118, 246);
       c.strokeStyle = "#fff078"; c.lineWidth = 15; c.lineCap = "round"; c.lineJoin = "round";
       [62, 150].forEach(function (yy) {
-        c.beginPath(); c.moveTo(24, yy + 42); c.lineTo(64, yy); c.lineTo(104, yy + 42); c.stroke();
+        // ponta para baixo no canvas = para frente na pista (o plano é virado)
+        c.beginPath(); c.moveTo(24, yy); c.lineTo(64, yy + 42); c.lineTo(104, yy); c.stroke();
       });
     });
     g3.pads = [];
