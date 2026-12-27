@@ -7275,10 +7275,37 @@
       var nozzle = g3Part(gr, "cyl", 2.7, 4.6, 2.7, 0, 3.6, -15.2, chrome, true); // turbina
       nozzle.rotation.x = Math.PI / 2;
       flame(0, 3.6, -21, 0.9);
-      var foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true,
-        opacity: 0.55, roughness: 0.35, depthWrite: false });
-      var foam = g3Part(gr, "box", 15, 0.8, 30, 0, 0.5, -27, foamMat);
+      // Textura procedural de espuma em "V" com bordas suaves (sem quadrado sólido)
+      var wakeCanvas = document.createElement("canvas");
+      wakeCanvas.width = 128; wakeCanvas.height = 128;
+      var wctx = wakeCanvas.getContext("2d");
+      var wGrad = wctx.createRadialGradient(64, 18, 4, 64, 68, 62);
+      wGrad.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      wGrad.addColorStop(0.45, "rgba(220, 248, 255, 0.45)");
+      wGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
+      wctx.fillStyle = wGrad;
+      wctx.beginPath();
+      wctx.moveTo(64, 6);
+      wctx.lineTo(122, 124);
+      wctx.quadraticCurveTo(64, 102, 6, 124);
+      wctx.closePath();
+      wctx.fill();
+
+      var wakeTex = new THREE.CanvasTexture(wakeCanvas);
+      var foamMat = new THREE.MeshBasicMaterial({
+        map: wakeTex,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      var foam = new THREE.Mesh(new THREE.PlaneGeometry(24, 38), foamMat);
+      foam.rotation.x = -Math.PI / 2;
+      foam.rotation.z = Math.PI; // ponta do "V" no jet ski, abrindo para trás
+      foam.position.set(0, 0.45, -26);
+      foam.userData.ownGeo = true;
       foam.userData.ownMat = true;
+      gr.add(foam);
       ud.foam = foam;
       bust.position.set(0, 7.4, -2.6);
     } else if (vehicle === "sled") {
@@ -7540,7 +7567,8 @@
     if (ud.foam) {
       var spd = clamp(Math.abs(ent.speed) / 130, 0, 1);
       ud.foam.material.opacity = 0.16 + spd * 0.5;
-      ud.foam.scale.set(15 + spd * 7, 0.8, 20 + spd * 26);
+      // plano da espuma em "V" já nasce 24x38: escala relativa (largura/comprimento)
+      ud.foam.scale.set((15 + spd * 7) / 24, (20 + spd * 26) / 38, 1);
       ud.foam.position.z = -18 - spd * 13;
     }
     ud.star.visible = (ent.starT || 0) > 0;
