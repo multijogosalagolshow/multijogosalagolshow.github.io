@@ -14708,5 +14708,110 @@ window.__cap3Etapa2Test={
 
 </script>
 <!-- GUARDIAO_ONLINE_CAP_V1:END -->
+
+<!-- CONFIGURACOES_V1: botao Configuracoes em todos os jogos; dentro dele, Controle e Tela. -->
+<style>
+#guardiaoConfigOverlay{position:fixed;inset:0;z-index:100000;display:none;align-items:center;justify-content:center;background:rgba(4,18,36,.72);padding:14px;box-sizing:border-box}
+#guardiaoConfigOverlay.show{display:flex}
+.guardiao-config-card{background:linear-gradient(180deg,#0b5fa5,#073763);border:3px solid #ffd93b;border-radius:22px;padding:18px 20px;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.55);width:min(94vw,460px);max-height:92dvh;overflow-y:auto;box-sizing:border-box;font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+.guardiao-config-card h2{margin:0 0 14px;font-size:30px;color:#ffd93b;text-shadow:0 2px 0 #7c4a00}
+#guardiaoConfigBtns{display:flex;flex-direction:column;gap:10px;align-items:stretch}
+#guardiaoConfigBtns button,.guardiao-config-back{border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:19px;padding:11px 18px;cursor:pointer;min-height:52px}
+#guardiaoConfigBtns button:hover,#guardiaoConfigBtns button:focus-visible,.guardiao-config-back:hover,.guardiao-config-back:focus-visible{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
+.guardiao-config-back{margin-top:12px;background:#3457c9;font-size:16px;min-height:46px;width:100%}
+.guardiao-config-info{font-weight:800;font-size:16px;line-height:1.55;text-align:left;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.45);border-radius:16px;padding:12px 14px}
+.guardiao-config-open{cursor:pointer}
+#cfgRow{position:relative;z-index:30}
+#controlsScreen,#screenSizeScreen,#cap2ControlsOverlay{z-index:100001!important}
+</style>
+<script>
+(function(){
+ "use strict";
+ if(window.__guardiaoConfiguracoesV1)return;window.__guardiaoConfiguracoesV1=true;
+ var ANCHOR="", INFO="";
+ function ready(){
+  if(document.getElementById('guardiaoConfigOverlay'))return;
+  var overlay=document.createElement('div');overlay.id='guardiaoConfigOverlay';
+  overlay.innerHTML='<div class="guardiao-config-card" role="dialog" aria-modal="true" aria-label="Configurações"><h2>⚙️ Configurações</h2><div id="guardiaoConfigBtns"></div><div id="guardiaoConfigSub" hidden></div><button type="button" class="guardiao-config-back" id="guardiaoConfigBack">↩ Voltar</button></div>';
+  document.body.appendChild(overlay);
+  var btns=overlay.querySelector('#guardiaoConfigBtns');
+  var sub=overlay.querySelector('#guardiaoConfigSub');
+  var back=overlay.querySelector('#guardiaoConfigBack');
+  function open(){sub.hidden=true;sub.innerHTML='';btns.hidden=false;overlay.classList.add('show');var b=btns.querySelector('button');if(b)b.focus();}
+  function close(){overlay.classList.remove('show');}
+  window.__guardiaoAbrirConfiguracoes=open;
+  back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var b=btns.querySelector('button');if(b)b.focus();}else close();});
+  overlay.addEventListener('pointerdown',function(e){if(e.target===overlay)close();});
+  window.addEventListener('click',function(e){
+   var b=e.target&&e.target.closest?e.target.closest('#controlsBtn,#screenBtn,[data-pkg="controls"],[data-pkg="screen"]'):null;
+   if(b&&overlay.contains(b))close();
+  },true);
+  document.addEventListener('keydown',function(e){
+   if(!overlay.classList.contains('show'))return;
+   if(e.code==='Escape'){e.preventDefault();e.stopPropagation();back.click();}
+   else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].indexOf(e.code)>=0){e.stopPropagation();}
+  },true);
+  function makeOpenBtn(cls){
+   var b=document.createElement('button');b.type='button';b.className=('guardiao-config-open '+(cls||'')).trim();
+   b.textContent='⚙️ Configurações';b.setAttribute('aria-label','Configurações: controle e tela');
+   b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();});
+   return b;
+  }
+  var ctrl=document.getElementById('controlsBtn')||document.querySelector('[data-pkg="controls"]');
+  var tela=document.getElementById('screenBtn')||document.querySelector('[data-pkg="screen"]');
+  if(ctrl&&tela&&ctrl.parentNode){
+   var openBtn=makeOpenBtn(ctrl.className);
+   ctrl.parentNode.insertBefore(openBtn,ctrl);
+   [ctrl,tela].forEach(function(b){
+    b.classList.add('guardiao-config-item');
+    b.addEventListener('click',function(){close();},true);
+    btns.appendChild(b);
+   });
+   /* pausa dos capítulos: mesmo agrupamento, sem Controle/Tela soltos */
+   var pc=document.getElementById('pauseControlsBtn'),ps=document.getElementById('pauseScreenBtn');
+   if(pc&&ps&&pc.parentNode){
+    var pOpen=makeOpenBtn(pc.className);
+    pc.parentNode.insertBefore(pOpen,pc);
+    pc.style.display='none';ps.style.display='none';
+   }
+  }else{
+   var parts=ANCHOR.split('|'),host=document.querySelector(parts[0]);
+   var openBtn2=makeOpenBtn(host&&host.id==='rankingBtn'?'ranking-menu-btn':'jd-pill jogar-deitado-btn');
+   if(host&&parts[1]==='after'&&host.after)host.after(openBtn2);
+   else if(host)host.appendChild(openBtn2);
+   else{document.body.appendChild(openBtn2);openBtn2.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9999;border:3px solid #083763;background:#ffd93b;color:#083763;border-radius:999px;font:inherit;font-weight:900;padding:10px 16px';}
+   function showSub(html){btns.hidden=true;sub.innerHTML=html;sub.hidden=false;back.focus();}
+   var bCtrl=document.createElement('button');bCtrl.type='button';bCtrl.textContent='🎮 Controle';
+   bCtrl.addEventListener('click',function(){showSub('<div class="guardiao-config-info">'+INFO+'</div>');});
+   var bTela=document.createElement('button');bTela.type='button';bTela.textContent='🖥️ Tela';
+   bTela.addEventListener('click',function(){
+    showSub('<div id="guardiaoConfigBtns2" style="display:flex;flex-direction:column;gap:10px"><button type="button" id="guardiaoCfgDeitado" style="border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 18px;cursor:pointer;min-height:52px">↔ Jogar deitado</button><button type="button" id="guardiaoCfgFull" style="border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 18px;cursor:pointer;min-height:52px">⛶ Tela cheia</button></div>');
+    document.getElementById('guardiaoCfgDeitado').addEventListener('click',function(){
+     close();var d=document.querySelector('.jogar-deitado-btn');if(d)d.click();
+    });
+    document.getElementById('guardiaoCfgFull').addEventListener('click',function(){
+     close();try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}catch(e){}
+    });
+   });
+   btns.appendChild(bCtrl);btns.appendChild(bTela);
+  }
+  /* Capítulo 2: Controle tem que abrir mesmo se a renderização falhar com save antigo */
+  if(typeof window.__cap2OpenControls==='function'&&!window.__cap2OpenControls.__cfgWrap){
+   var orig=window.__cap2OpenControls;
+   var wrapped=function(){
+    try{orig();}
+    catch(e){
+     var ov=document.getElementById('cap2ControlsOverlay');
+     if(ov){ov.classList.add('show');var m=document.getElementById('cap2CtrlMsg');if(m)m.textContent='⚙️ Controles';}
+    }
+   };
+   wrapped.__cfgWrap=true;window.__cap2OpenControls=wrapped;
+  }
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready);else ready();
+ setTimeout(ready,350);
+})();
+</script>
+
 </body>
 </html>
