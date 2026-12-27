@@ -8710,66 +8710,82 @@ canvas#game { width: 100%; height: 100%; }
       foam.userData.ownMat = true;
       gr.add(foam);
       ud.foam = foam;
-      // Jato d'água pressurizado saindo do fundo/turbina do jet ski (trecho de Alair,
-      // reforçado: leque branco/azul bem visível para trás e para cima + respingos)
+      // Jato d'água pressurizado fino e fluido saindo da turbina traseira
       var jetGrp = new THREE.Group();
-      jetGrp.position.set(0, 3.2, -15.6); // Exatamente na saída da turbina traseira
-      jetGrp.rotation.x = 0.30; // jato sobe para trás (rabo de galo do jet ski)
+      jetGrp.position.set(0, 3.0, -15.4);
+      jetGrp.rotation.x = 0.24;
 
       function jetCone(radius, len, color, opacity, tiltY, tiltX) {
         var m = new THREE.Mesh(
-          new THREE.ConeGeometry(radius, len, 14, 1, true),
-          new THREE.MeshBasicMaterial({ color: color, transparent: true,
-            opacity: opacity, depthWrite: false, side: THREE.DoubleSide }));
+          new THREE.ConeGeometry(radius, len, 16, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: color,
+            transparent: true,
+            opacity: opacity,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          })
+        );
         m.rotation.x = -Math.PI / 2 + (tiltX || 0);
         m.rotation.y = tiltY || 0;
-        m.position.set(Math.sin(tiltY || 0) * len * 0.42,
-                       Math.sin(tiltX || 0) * len * 0.42, -len / 2);
-        m.userData.ownGeo = true; m.userData.ownMat = true;
+        m.position.set(
+          Math.sin(tiltY || 0) * len * 0.45,
+          Math.sin(tiltX || 0) * len * 0.45,
+          -len / 2
+        );
+        m.userData.ownGeo = true;
+        m.userData.ownMat = true;
         m.userData.baseOp = opacity;
         jetGrp.add(m);
         return m;
       }
-      // leque principal: cone azul largo por fora, núcleo branco forte por dentro
-      jetCone(4.6, 32, 0x7dd3fc, 0.62, 0, 0);
-      jetCone(2.5, 28, 0xffffff, 0.95, 0, 0);
-      // leques laterais e um mais alto, abrindo o spray
-      jetCone(2.2, 26, 0xbfeaff, 0.55, 0.34, 0.10);
-      jetCone(2.2, 26, 0xbfeaff, 0.55, -0.34, 0.10);
-      jetCone(1.9, 27, 0xe8f9ff, 0.60, 0, 0.38);
 
-      // respingos: gotas brancas voando no arco do jato (1 Points por jet ski)
+      // Feixe central fino de alta pressão + leque lateral translúcido
+      jetCone(3.4, 34, 0x38bdf8, 0.38, 0, 0);
+      jetCone(1.5, 29, 0xe0f7ff, 0.72, 0, 0);
+      jetCone(1.8, 26, 0xbae6fd, 0.32, 0.28, 0.08);
+      jetCone(1.8, 26, 0xbae6fd, 0.32, -0.28, 0.08);
+
+      // Gotículas finas (substitui as bolas grandes por spray pulverizado)
       if (!g3.dropTex) {
         var dCan = document.createElement("canvas");
-        dCan.width = dCan.height = 64;
+        dCan.width = dCan.height = 32;
         var dctx = dCan.getContext("2d");
-        var dGrad = dctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-        dGrad.addColorStop(0, "rgba(255,255,255,1)");
-        dGrad.addColorStop(0.55, "rgba(220,248,255,0.85)");
+        var dGrad = dctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+        dGrad.addColorStop(0, "rgba(255,255,255,0.95)");
+        dGrad.addColorStop(0.45, "rgba(186,230,253,0.4)");
         dGrad.addColorStop(1, "rgba(255,255,255,0)");
         dctx.fillStyle = dGrad;
-        dctx.fillRect(0, 0, 64, 64);
+        dctx.fillRect(0, 0, 32, 32);
         g3.dropTex = new THREE.CanvasTexture(dCan);
       }
-      var dropCount = 46, dropPos = new Float32Array(dropCount * 3);
+      var dropCount = 75, dropPos = new Float32Array(dropCount * 3);
       for (var di = 0; di < dropCount; di++) {
-        var dt2 = ((di * 37) % 100) / 100;              // 0 perto da turbina, 1 no fim
-        var dsp = (((di * 53) % 100) / 100 - 0.5) * 2; // espalha para os lados
-        dropPos[di * 3] = dsp * (1.2 + dt2 * 6.5);
-        dropPos[di * 3 + 1] = dt2 * 11 - dt2 * dt2 * 7 + ((di * 29) % 10) / 6;
-        dropPos[di * 3 + 2] = -3 - dt2 * 31;
+        var dt2 = Math.pow(((di * 37) % 100) / 100, 0.85);
+        var dsp = (((di * 53) % 100) / 100 - 0.5) * 2;
+        dropPos[di * 3] = dsp * (0.6 + dt2 * 5.2);
+        dropPos[di * 3 + 1] = dt2 * 7.5 - dt2 * dt2 * 5.5 + (((di * 29) % 10) - 5) * 0.18;
+        dropPos[di * 3 + 2] = -2 - dt2 * 33;
       }
       var dropGeo = new THREE.BufferGeometry();
       dropGeo.setAttribute("position", new THREE.BufferAttribute(dropPos, 3));
       var drops = new THREE.Points(dropGeo, new THREE.PointsMaterial({
-        map: g3.dropTex, color: 0xffffff, size: 4.4, transparent: true,
-        opacity: 0.95, depthWrite: false }));
-      drops.userData.ownGeo = true; drops.userData.ownMat = true;
-      drops.userData.baseOp = 0.95;
+        map: g3.dropTex,
+        color: 0xe0f7ff,
+        size: 1.75,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      drops.userData.ownGeo = true;
+      drops.userData.ownMat = true;
+      drops.userData.baseOp = 0.72;
       drops.frustumCulled = false;
       jetGrp.add(drops);
 
-      jetGrp.visible = false; // aparece andando, cresce com a velocidade
+      jetGrp.visible = false;
       gr.add(jetGrp);
       ud.waterJet = jetGrp;
       bust.position.set(0, 7.4, -2.6);
