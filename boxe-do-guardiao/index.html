@@ -3620,5 +3620,1010 @@ MP.init({
 })();
 </script>
 
+<!-- IDIOMAS_V1: botao Idiomas (8 idiomas, igual as corridas) com painel de bandeirinhas.
+     Traduz a interface (DOM) guardando o texto original em portugues; voltar
+     para Portugues restaura tudo. Nao mexe em regras, online nem configuracoes. -->
+<style>
+#idiomasOverlay{position:fixed;inset:0;z-index:100002;display:none;align-items:center;justify-content:center;background:rgba(4,18,36,.72);padding:14px;box-sizing:border-box}
+#idiomasOverlay.show{display:flex}
+.idiomas-card{background:linear-gradient(180deg,#0b5fa5,#073763);border:3px solid #ffd93b;border-radius:22px;padding:18px 20px;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.55);width:min(94vw,460px);max-height:92dvh;overflow-y:auto;box-sizing:border-box;font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+.idiomas-card h2{margin:0 0 14px;font-size:30px;color:#ffd93b;text-shadow:0 2px 0 #7c4a00}
+#idiomasGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#idiomasGrid button{border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 12px;cursor:pointer;min-height:52px}
+#idiomasGrid button:hover,#idiomasGrid button:focus-visible{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
+#idiomasGrid button.on{background:#ffd93b;color:#713f00;border-color:#713f00}
+#idiomasBack{margin-top:12px;border:2.5px solid #fff;background:#3457c9;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:16px;padding:11px 18px;cursor:pointer;min-height:46px;width:100%}
+#idiomasBack:hover,#idiomasBack:focus-visible{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__IDIOMAS_V1__)return;
+var LANGS=[
+ {code:"pt",flag:"🇧🇷",name:"Português",btn:"🌐 Idiomas",title:"🌐 Idiomas",back:"↩ Voltar"},
+ {code:"en",flag:"🇺🇸",name:"English",btn:"🌐 Languages",title:"🌐 Languages",back:"↩ Back"},
+ {code:"es",flag:"🇪🇸",name:"Español",btn:"🌐 Idiomas",title:"🌐 Idiomas",back:"↩ Volver"},
+ {code:"it",flag:"🇮🇹",name:"Italiano",btn:"🌐 Lingue",title:"🌐 Lingue",back:"↩ Indietro"},
+ {code:"de",flag:"🇩🇪",name:"Deutsch",btn:"🌐 Sprachen",title:"🌐 Sprachen",back:"↩ Zurück"},
+ {code:"fr",flag:"🇫🇷",name:"Français",btn:"🌐 Langues",title:"🌐 Langues",back:"↩ Retour"},
+ {code:"ja",flag:"🇯🇵",name:"日本語",btn:"🌐 言語",title:"🌐 言語",back:"↩ 戻る"},
+ {code:"zh",flag:"🇨🇳",name:"中文",btn:"🌐 语言",title:"🌐 语言",back:"↩ 返回"}
+];
+var KEY="o-guardiao-idioma-v1";
+var lang="pt";
+try{
+  var saved=localStorage.getItem(KEY);
+  if(saved&&LANGS.some(function(l){return l.code===saved}))lang=saved;
+  /* idioma fora dos 8 (ex.: dos capitulos): cai para pt sem apagar a chave */
+}catch(e){}
+function li(){for(var i=0;i<LANGS.length;i++)if(LANGS[i].code===lang)return i-1;return -1}
+
+/* Dicionario: texto em portugues -> [en, es, it, de, fr, ja, zh] */
+var D={};
+function E(pt,en,es,it,de,fr,ja,zh){D[pt]=[en,es,it,de,fr,ja,zh]}
+
+/* nomes e estilos dos 12 lutadores */
+var NAMES={};
+function N(pt,en,es,it,de,fr,ja,zh){NAMES[pt]=[en,es,it,de,fr,ja,zh];E(pt,en,es,it,de,fr,ja,zh)}
+N("Guardião","Guardian","Guardián","Guardiano","Wächter","Gardien","ガーディアン","守护者");
+N("Caranguejo","Crab","Cangrejo","Granchio","Krabbe","Crabe","カニ","螃蟹");
+N("Tartaruga","Turtle","Tortuga","Tartaruga","Schildkröte","Tortue","カメ","乌龟");
+N("Gaivota","Seagull","Gaviota","Gabbiano","Möwe","Mouette","カモメ","海鸥");
+N("Cachorrinho","Puppy","Perrito","Cagnolino","Hündchen","Petit chien","子犬","小狗");
+N("Macaco","Monkey","Mono","Scimmia","Affe","Singe","サル","猴子");
+N("Tubarão","Shark","Tiburón","Squalo","Hai","Requin","サメ","鲨鱼");
+N("Ciclope","Cyclops","Cíclope","Ciclope","Zyklop","Cyclope","サイクロプス","独眼巨人");
+N("Rei do Sol","Sun King","Rey del Sol","Re del Sole","Sonnenkönig","Roi du Soleil","太陽の王","太阳王");
+N("Rei do Gelo","Ice King","Rey del Hielo","Re del Ghiaccio","Eiskönig","Roi de la Glace","氷の王","冰雪王");
+N("Imperador","Emperor","Emperador","Imperatore","Kaiser","Empereur","皇帝","皇帝");
+N("Pinguim","Penguin","Pingüino","Pinguino","Pinguin","Pingouin","ペンギン","企鹅");
+var STYLES={};
+function S(pt,en,es,it,de,fr,ja,zh){STYLES[pt]=[en,es,it,de,fr,ja,zh];E(pt,en,es,it,de,fr,ja,zh)}
+S("Equilibrado","Balanced","Equilibrado","Equilibrato","Ausgeglichen","Équilibré","バランス型","均衡型");
+S("Pinça forte","Strong claw","Pinza fuerte","Chela forte","Starke Schere","Pince forte","強いハサミ","强力钳子");
+S("Tanque de casco","Shell tank","Tanque de caparazón","Guscio corazzato","Panzer-Tank","Tank à carapace","甲羅タンク","龟壳坦克");
+S("Voa e belisca","Flies and pecks","Vuela y picotea","Vola e becca","Fliegt und pickt","Vole et picore","飛んでつつく","飞翔啄击");
+S("Ágil e animado","Agile and lively","Ágil y animado","Agile e vivace","Flink und munter","Agile et joyeux","機敏で元気","灵活活泼");
+S("Rápido e esperto","Fast and clever","Rápido y listo","Veloce e furbo","Schnell und clever","Rapide et malin","速くて賢い","快速聪明");
+S("Mordida pesada","Heavy bite","Mordida pesada","Morso pesante","Kräftiger Biss","Morsure puissante","重い噛みつき","强力咬击");
+S("Força bruta","Brute force","Fuerza bruta","Forza bruta","Rohe Kraft","Force brute","腕力","蛮力");
+S("Calor do sertão","Backlands heat","Calor del interior","Calore del sertão","Hitze des Hinterlands","Chaleur du sertão","セルタンの暑さ","内陆的炎热");
+S("Defesa congelante","Freezing defense","Defensa congelante","Difesa congelante","Frostige Verteidigung","Défense glaciale","凍える防御","冰冻防御");
+S("Chefão do espaço","Space boss","Jefe del espacio","Boss dello spazio","Weltraum-Boss","Boss de l'espace","宇宙のボス","太空首领");
+S("Escorregadio","Slippery","Resbaladizo","Scivoloso","Rutschig","Glissant","滑りやすい","滑溜溜");
+/* variantes: nome em maiusculas (placar) e estilo em minusculas (frases) */
+Object.keys(NAMES).forEach(function(k){
+  D[k.toUpperCase()]=NAMES[k].map(function(v){return v.toUpperCase()});
+});
+Object.keys(STYLES).forEach(function(k){
+  var low=k.charAt(0).toLowerCase()+k.slice(1);
+  D[low]=STYLES[k].map(function(v,i){
+    if(i===3||i===5||i===6)return v; /* de/ja/zh mantem */
+    return v.charAt(0).toLowerCase()+v.slice(1);
+  });
+  STYLES[low]=D[low];
+});
+
+/* titulo, menu e escolha */
+E("O Guardião — Boxe","The Guardian — Boxing","El Guardián — Boxeo","Il Guardiano — Boxe","Der Wächter — Boxen","Le Gardien — Boxe","ガーディアン — ボクシング","守护者 — 拳击");
+E("Boxe do Guardião","Guardian Boxing","Boxeo del Guardián","Boxe del Guardiano","Boxen des Wächters","Boxe du Gardien","ガーディアンのボクシング","守护者拳击");
+E("🥊 LUTA LIVRE","🥊 FREE FIGHT","🥊 LUCHA LIBRE","🥊 INCONTRO LIBERO","🥊 FREIER KAMPF","🥊 COMBAT LIBRE","🥊 フリーファイト","🥊 自由对战");
+E("Escolha você e o oponente","Choose you and your opponent","Elige tú y tu oponente","Scegli te e il tuo avversario","Wähle dich und deinen Gegner","Choisis ton boxeur et ton adversaire","自分と相手を選ぼう","选择你和对手");
+E("🏆 CAMPEONATO","🏆 CHAMPIONSHIP","🏆 CAMPEONATO","🏆 CAMPIONATO","🏆 MEISTERSCHAFT","🏆 CHAMPIONNAT","🏆 チャンピオンシップ","🏆 锦标赛");
+E("12 lutas até o cinturão","12 fights to the belt","12 luchas hasta el cinturón","12 incontri fino alla cintura","12 Kämpfe bis zum Gürtel","12 combats jusqu'à la ceinture","ベルトまで12試合","12场比赛争夺腰带");
+E("⭐ VOCÊ","⭐ YOU","⭐ TÚ","⭐ TU","⭐ DU","⭐ TOI","⭐ あなた","⭐ 你");
+E("👊 OPONENTE","👊 OPPONENT","👊 OPONENTE","👊 AVVERSARIO","👊 GEGNER","👊 ADVERSAIRE","👊 相手","👊 对手");
+E("VOCÊ","YOU","TÚ","TU","DU","TOI","あなた","你");
+E("RIVAL","RIVAL","RIVAL","RIVALE","GEGNER","RIVAL","ライバル","对手");
+E("Escolha o seu lutador:","Choose your fighter:","Elige tu luchador:","Scegli il tuo lottatore:","Wähle deinen Kämpfer:","Choisis ton boxeur :","あなたのファイターを選ぼう：","选择你的拳手：");
+E("Escolha o oponente:","Choose your opponent:","Elige tu oponente:","Scegli il tuo avversario:","Wähle deinen Gegner:","Choisis ton adversaire :","相手を選ぼう：","选择你的对手：");
+E("todos os 12 liberados!","all 12 unlocked!","¡los 12 desbloqueados!","tutti e 12 sbloccati!","alle 12 freigeschaltet!","les 12 sont débloqués !","12人全員解放！","12名全部解锁！");
+E("todos os 12 liberados, sem cadeado!","all 12 unlocked, no locks!","¡los 12 desbloqueados, sin candado!","tutti e 12 sbloccati, senza lucchetto!","alle 12 freigeschaltet, ohne Schloss!","les 12 débloqués, sans cadenas !","12人全員解放、鍵なし！","12名全部解锁，没有锁！");
+E("no campeonato o oponente vem na ordem das 12 lutas","in the championship, opponents come in the order of the 12 fights","en el campeonato, el oponente viene en el orden de las 12 luchas","nel campionato l'avversario arriva nell'ordine dei 12 incontri","in der Meisterschaft kommen die Gegner in der Reihenfolge der 12 Kämpfe","dans le championnat, l'adversaire suit l'ordre des 12 combats","チャンピオンシップでは12試合の順番に相手が登場","锦标赛中对手按12场比赛的顺序出现");
+E("No campeonato o oponente vem na ordem das 12 lutas 🏆","In the championship, opponents come in the order of the 12 fights 🏆","En el campeonato, el oponente viene en el orden de las 12 luchas 🏆","Nel campionato l'avversario arriva nell'ordine dei 12 incontri 🏆","In der Meisterschaft kommen die Gegner in der Reihenfolge der 12 Kämpfe 🏆","Dans le championnat, l'adversaire suit l'ordre des 12 combats 🏆","チャンピオンシップでは12試合の順番に相手が登場 🏆","锦标赛中对手按12场比赛的顺序出现 🏆");
+E("Para escolher o oponente na mão, toque em LUTA LIVRE aí em cima.","To pick your opponent yourself, tap FREE FIGHT above.","Para elegir el oponente tú mismo, toca LUCHA LIBRE arriba.","Per scegliere tu l'avversario, tocca INCONTRO LIBERO qui sopra.","Um den Gegner selbst zu wählen, tippe oben auf FREIER KAMPF.","Pour choisir ton adversaire toi-même, touche COMBAT LIBRE ci-dessus.","相手を自分で選ぶには、上のフリーファイトをタップ。","想自己选对手，就点上面的自由对战。");
+E("Campeonato: 12 lutas","Championship: 12 fights","Campeonato: 12 luchas","Campionato: 12 incontri","Meisterschaft: 12 Kämpfe","Championnat : 12 combats","チャンピオンシップ：12試合","锦标赛：12场比赛");
+E("🏆 CAMPEÃO! Você venceu as 12 lutas e levantou o cinturão!","🏆 CHAMPION! You won all 12 fights and lifted the belt!","🏆 ¡CAMPEÓN! ¡Ganaste las 12 luchas y levantaste el cinturón!","🏆 CAMPIONE! Hai vinto i 12 incontri e alzato la cintura!","🏆 MEISTER! Du hast alle 12 Kämpfe gewonnen und den Gürtel geholt!","🏆 CHAMPION ! Tu as gagné les 12 combats et soulevé la ceinture !","🏆 チャンピオン！12試合すべてに勝ってベルトを手に入れた！","🏆 冠军！你赢下了全部12场比赛，举起了腰带！");
+E("VEL","SPD","VEL","VEL","GES","VIT","速さ","速度");
+E("FOR","POW","FUE","FOR","KRA","FOR","力","力量");
+
+/* botoes da luta */
+E("LUTAR!","FIGHT!","¡A LUCHAR!","COMBATTI!","KÄMPFEN!","COMBATTRE !","ファイト！","开打！");
+E("LUTAR DE NOVO","FIGHT AGAIN","LUCHAR OTRA VEZ","COMBATTI ANCORA","NOCHMAL KÄMPFEN","RECOMBATTRE","もう一度戦う","再打一场");
+E("NOVO CAMPEONATO","NEW CHAMPIONSHIP","NUEVO CAMPEONATO","NUOVO CAMPIONATO","NEUE MEISTERSCHAFT","NOUVEAU CHAMPIONNAT","新しいチャンピオンシップ","新的锦标赛");
+E("PRÓXIMA LUTA ▶","NEXT FIGHT ▶","PRÓXIMA LUCHA ▶","PROSSIMO INCONTRO ▶","NÄCHSTER KAMPF ▶","PROCHAIN COMBAT ▶","次の試合 ▶","下一场比赛 ▶");
+E("REVANCHE!","REMATCH!","¡REVANCHA!","RIVINCITA!","REVANCHE!","REVANCHE !","リベンジ！","复仇战！");
+E("Trocar lutadores","Change fighters","Cambiar luchadores","Cambia lottatori","Kämpfer wechseln","Changer de boxeurs","ファイターを変える","更换拳手");
+E("Mover","Move","Mover","Muovi","Bewegen","Bouger","移動","移动");
+E("Defender","Block","Defender","Difendi","Blocken","Bloquer","ガード","防御");
+E("Esquivar","Dodge","Esquivar","Schiva","Ausweichen","Esquiver","回避","躲闪");
+E("Soco","Punch","Golpe","Pugno","Schlag","Coup de poing","パンチ","出拳");
+E("esquerdo","left","izquierdo","sinistro","links","gauche","左","左");
+E("direito","right","derecho","destro","rechts","droit","右","右");
+E("GANCHO!","HOOK!","¡GANCHO!","GANCIO!","HAKEN!","CROCHET !","フック！","勾拳！");
+E("SETA ◀","ARROW ◀","FLECHA ◀","FRECCIA ◀","PFEIL ◀","FLÈCHE ◀","矢印 ◀","方向键 ◀");
+E("SETA ▶","ARROW ▶","FLECHA ▶","FRECCIA ▶","PFEIL ▶","FLÈCHE ▶","矢印 ▶","方向键 ▶");
+E("SETA ↑","ARROW ↑","FLECHA ↑","FRECCIA ↑","PFEIL ↑","FLÈCHE ↑","矢印 ↑","方向键 ↑");
+E("SEGURA ↓","HOLD ↓","MANTÉN ↓","TIENI ↓","HALTEN ↓","MAINTIENS ↓","長押し ↓","按住 ↓");
+E("TECLA Z","KEY Z","TECLA Z","TASTO Z","TASTE Z","TOUCHE Z","Zキー","Z键");
+E("TECLA X","KEY X","TECLA X","TASTO X","TASTE X","TOUCHE X","Xキー","X键");
+E("TECLA C","KEY C","TECLA C","TASTO C","TASTE C","TOUCHE C","Cキー","C键");
+E("No teclado: Z soco esquerdo · X soco direito · C gancho · ← → mover · ↓ defender (segura) · ↑ esquivar",
+  "On the keyboard: Z left punch · X right punch · C hook · ← → move · ↓ block (hold) · ↑ dodge",
+  "En el teclado: Z golpe izquierdo · X golpe derecho · C gancho · ← → mover · ↓ defender (mantén) · ↑ esquivar",
+  "Sulla tastiera: Z pugno sinistro · X pugno destro · C gancio · ← → muovi · ↓ difendi (tieni) · ↑ schiva",
+  "Auf der Tastatur: Z linker Schlag · X rechter Schlag · C Haken · ← → bewegen · ↓ blocken (halten) · ↑ ausweichen",
+  "Au clavier : Z coup gauche · X coup droit · C crochet · ← → bouger · ↓ bloquer (maintenir) · ↑ esquiver",
+  "キーボード：Z 左パンチ · X 右パンチ · C フック · ← → 移動 · ↓ ガード（長押し） · ↑ 回避",
+  "键盘：Z 左拳 · X 右拳 · C 勾拳 · ← → 移动 · ↓ 防御（按住） · ↑ 躲闪");
+
+/* anuncios e status */
+E("LUTEM!","FIGHT!","¡A LUCHAR!","COMBATTETE!","KÄMPFT!","COMBATTEZ !","ファイト！","开打！");
+E("NOCAUTE!","KNOCKOUT!","¡NOCAUT!","K.O.!","K.O.!","K.-O. !","ノックアウト！","击倒！");
+E("CAMPEÃO! 🏆","CHAMPION! 🏆","¡CAMPEÓN! 🏆","CAMPIONE! 🏆","MEISTER! 🏆","CHAMPION ! 🏆","チャンピオン！🏆","冠军！🏆");
+E("Descanso no banquinho…","Resting on the stool…","Descanso en el banquito…","Riposo sullo sgabello…","Pause auf dem Hocker…","Repos sur le tabouret…","スツールで休憩…","在凳子上休息…");
+E("12 lutas vencidas e o cinturão é seu, herói! Quer defender o título num novo campeonato?",
+  "12 fights won and the belt is yours, hero! Want to defend the title in a new championship?",
+  "12 luchas ganadas y el cinturón es tuyo, ¡héroe! ¿Quieres defender el título en un nuevo campeonato?",
+  "12 incontri vinti e la cintura è tua, eroe! Vuoi difendere il titolo in un nuovo campionato?",
+  "12 Kämpfe gewonnen und der Gürtel gehört dir, Held! Willst du den Titel in einer neuen Meisterschaft verteidigen?",
+  "12 combats gagnés et la ceinture est à toi, héros ! Tu veux défendre le titre dans un nouveau championnat ?",
+  "12試合に勝ってベルトは君のものだ、ヒーロー！新しいチャンピオンシップでタイトルを守る？",
+  "赢下12场比赛，腰带是你的了，英雄！想在新的锦标赛中卫冕吗？");
+E("Vença os 11 oponentes e depois a grande final contra o campeão espelho. 3 rounds de 1 minuto por luta.",
+  "Beat the 11 opponents and then the grand final against the mirror champion. 3 rounds of 1 minute per fight.",
+  "Vence a los 11 oponentes y luego la gran final contra el campeón espejo. 3 rounds de 1 minuto por lucha.",
+  "Batti gli 11 avversari e poi la grande finale contro il campione specchio. 3 round da 1 minuto per incontro.",
+  "Besiege die 11 Gegner und dann das große Finale gegen den Spiegelmeister. 3 Runden à 1 Minute pro Kampf.",
+  "Bats les 11 adversaires puis la grande finale contre le champion miroir. 3 manches d'1 minute par combat.",
+  "11人の相手に勝って、最後はミラーチャンピオンとの大決勝。1試合3ラウンド、各1分。",
+  "打败11名对手，然后与镜像冠军进行大决战。每场3回合，每回合1分钟。");
+E("Luta teste no ringue das Colinas Verdes! 🥊","Test fight in the Green Hills ring! 🥊","¡Lucha de prueba en el ring de las Colinas Verdes! 🥊","Incontro di prova sul ring delle Colline Verdi! 🥊","Testkampf im Ring der Grünen Hügel! 🥊","Combat d'essai sur le ring des Collines Vertes ! 🥊","緑の丘のリングでテスト試合！🥊","在绿丘陵拳击台试打一场！🥊");
+E("3 rounds de 1 minuto. Vença por nocaute ou nos pontos. Gancho gasta mais fôlego, mas acerta forte!",
+  "3 rounds of 1 minute. Win by knockout or on points. The hook uses more stamina, but hits hard!",
+  "3 rounds de 1 minuto. Gana por nocaut o por puntos. El gancho gasta más energía, ¡pero pega fuerte!",
+  "3 round da 1 minuto. Vinci per K.O. o ai punti. Il gancio consuma più fiato, ma colpisce forte!",
+  "3 Runden à 1 Minute. Gewinne durch K.O. oder nach Punkten. Der Haken kostet mehr Ausdauer, trifft aber hart!",
+  "3 manches d'1 minute. Gagne par K.-O. ou aux points. Le crochet fatigue plus, mais frappe fort !",
+  "1分×3ラウンド。ノックアウトか判定で勝とう。フックはスタミナを使うけど強力！",
+  "3回合，每回合1分钟。以击倒或点数获胜。勾拳更耗体力，但打得很重！");
+E("3 rounds de 1 minuto. Vença por nocaute ou nos pontos!",
+  "3 rounds of 1 minute. Win by knockout or on points!",
+  "3 rounds de 1 minuto. ¡Gana por nocaut o por puntos!",
+  "3 round da 1 minuto. Vinci per K.O. o ai punti!",
+  "3 Runden à 1 Minute. Gewinne durch K.O. oder nach Punkten!",
+  "3 manches d'1 minute. Gagne par K.-O. ou aux points !",
+  "1分×3ラウンド。ノックアウトか判定で勝とう！",
+  "3回合，每回合1分钟。以击倒或点数获胜！");
+E("por nocaute","by knockout","por nocaut","per K.O.","durch K.O.","par K.-O.","ノックアウトで","以击倒");
+E("nos pontos","on points","por puntos","ai punti","nach Punkten","aux points","判定で","以点数");
+E("Revanche com a mesma dupla? Aperta LUTAR DE NOVO!",
+  "Rematch with the same pair? Tap FIGHT AGAIN!",
+  "¿Revancha con la misma dupla? ¡Toca LUCHAR OTRA VEZ!",
+  "Rivincita con la stessa coppia? Tocca COMBATTI ANCORA!",
+  "Revanche mit demselben Duo? Tippe auf NOCHMAL KÄMPFEN!",
+  "Revanche avec le même duo ? Touche RECOMBATTRE !",
+  "同じペアでリベンジ？「もう一度戦う」をタップ！",
+  "同一对选手再打一场？点“再打一场”！");
+E("Você está assistindo e na fila da revanche. Liga o microfone e torce! 🎙️",
+  "You are watching and in the rematch queue. Turn on the mic and cheer! 🎙️",
+  "Estás mirando y en la fila de la revancha. ¡Enciende el micrófono y anima! 🎙️",
+  "Stai guardando e sei in fila per la rivincita. Accendi il microfono e tifa! 🎙️",
+  "Du schaust zu und bist in der Revanche-Warteschlange. Mikro an und anfeuern! 🎙️",
+  "Tu regardes et tu es dans la file de la revanche. Allume le micro et encourage ! 🎙️",
+  "観戦中、リベンジの順番待ちだよ。マイクをオンにして応援しよう！🎙️",
+  "你正在观战并排队等待复仇战。打开麦克风加油吧！🎙️");
+
+/* aria-labels */
+E("Escolha dos lutadores","Fighter selection","Elección de luchadores","Scelta dei lottatori","Kämpferauswahl","Choix des boxeurs","ファイター選択","选择拳手");
+E("Modo de jogo","Game mode","Modo de juego","Modalità di gioco","Spielmodus","Mode de jeu","ゲームモード","游戏模式");
+E("Escolher o seu lutador","Choose your fighter","Elegir tu luchador","Scegli il tuo lottatore","Deinen Kämpfer wählen","Choisir ton boxeur","あなたのファイターを選ぶ","选择你的拳手");
+E("Escolher o oponente","Choose your opponent","Elegir tu oponente","Scegli il tuo avversario","Deinen Gegner wählen","Choisir ton adversaire","相手を選ぶ","选择你的对手");
+E("Placar da luta","Fight scoreboard","Marcador de la lucha","Tabellone dell'incontro","Kampfanzeige","Tableau du combat","試合のスコア","比赛记分牌");
+E("Ringue de boxe nas Colinas Verdes","Boxing ring in the Green Hills","Ring de boxeo en las Colinas Verdes","Ring di boxe nelle Colline Verdi","Boxring in den Grünen Hügeln","Ring de boxe dans les Collines Vertes","緑の丘のボクシングリング","绿丘陵的拳击台");
+E("Ligar ou desligar o som","Turn sound on or off","Activar o desactivar el sonido","Attiva o disattiva l'audio","Ton an- oder ausschalten","Activer ou couper le son","サウンドのオン・オフ","打开或关闭声音");
+E("Pausar ou continuar","Pause or resume","Pausar o continuar","Pausa o continua","Pausieren oder weiter","Pause ou reprendre","一時停止・再開","暂停或继续");
+E("Botões da luta","Fight buttons","Botones de la lucha","Pulsanti dell'incontro","Kampftasten","Boutons du combat","試合のボタン","比赛按钮");
+
+/* configuracoes, controle, tela, jogar deitado */
+E("⚙️ Configurações","⚙️ Settings","⚙️ Configuración","⚙️ Impostazioni","⚙️ Einstellungen","⚙️ Réglages","⚙️ 設定","⚙️ 设置");
+E("Configurações","Settings","Configuración","Impostazioni","Einstellungen","Réglages","設定","设置");
+E("⚙️ Controles","⚙️ Controls","⚙️ Controles","⚙️ Controlli","⚙️ Steuerung","⚙️ Commandes","⚙️ 操作","⚙️ 操作");
+E("Configurações: controle e tela","Settings: controls and screen","Configuración: control y pantalla","Impostazioni: controlli e schermo","Einstellungen: Steuerung und Bildschirm","Réglages : commandes et écran","設定：操作と画面","设置：操作和屏幕");
+E("↩ Voltar","↩ Back","↩ Volver","↩ Indietro","↩ Zurück","↩ Retour","↩ 戻る","↩ 返回");
+E("🎮 Controle","🎮 Controls","🎮 Control","🎮 Controlli","🎮 Steuerung","🎮 Commandes","🎮 操作","🎮 操作");
+E("🖥️ Tela","🖥️ Screen","🖥️ Pantalla","🖥️ Schermo","🖥️ Bildschirm","🖥️ Écran","🖥️ 画面","🖥️ 屏幕");
+E("↔ Jogar deitado","↔ Play sideways","↔ Jugar acostado","↔ Gioca sdraiato","↔ Quer spielen","↔ Jouer en paysage","↔ 横向きでプレイ","↔ 横屏玩");
+E("Jogar deitado: tela cheia na horizontal","Play sideways: fullscreen in landscape","Jugar acostado: pantalla completa en horizontal","Gioca sdraiato: schermo intero in orizzontale","Quer spielen: Vollbild im Querformat","Jouer en paysage : plein écran horizontal","横向きでプレイ：横画面フルスクリーン","横屏玩：横向全屏");
+E("⇵ Em pé","⇵ Upright","⇵ De pie","⇵ In piedi","⇵ Hochkant","⇵ Portrait","⇵ 縦向き","⇵ 竖屏");
+E("Vire o celular ↔","Turn your phone ↔","Gira el celular ↔","Ruota il telefono ↔","Drehe dein Handy ↔","Tourne ton téléphone ↔","スマホを回して ↔","把手机转过来 ↔");
+E("Vire o celular ⇵","Turn your phone ⇵","Gira el celular ⇵","Ruota il telefono ⇵","Drehe dein Handy ⇵","Tourne ton téléphone ⇵","スマホを回して ⇵","把手机转过来 ⇵");
+E("⛶ Tela cheia","⛶ Fullscreen","⛶ Pantalla completa","⛶ Schermo intero","⛶ Vollbild","⛶ Plein écran","⛶ 全画面","⛶ 全屏");
+E("⌨️ Teclado: Z soco esquerdo · X soco direito · C gancho · ← → mover · ↓ defender (segura) · ↑ esquivar",
+  "⌨️ Keyboard: Z left punch · X right punch · C hook · ← → move · ↓ block (hold) · ↑ dodge",
+  "⌨️ Teclado: Z golpe izquierdo · X golpe derecho · C gancho · ← → mover · ↓ defender (mantén) · ↑ esquivar",
+  "⌨️ Tastiera: Z pugno sinistro · X pugno destro · C gancio · ← → muovi · ↓ difendi (tieni) · ↑ schiva",
+  "⌨️ Tastatur: Z linker Schlag · X rechter Schlag · C Haken · ← → bewegen · ↓ blocken (halten) · ↑ ausweichen",
+  "⌨️ Clavier : Z coup gauche · X coup droit · C crochet · ← → bouger · ↓ bloquer (maintenir) · ↑ esquiver",
+  "⌨️ キーボード：Z 左パンチ · X 右パンチ · C フック · ← → 移動 · ↓ ガード（長押し） · ↑ 回避",
+  "⌨️ 键盘：Z 左拳 · X 右拳 · C 勾拳 · ← → 移动 · ↓ 防御（按住） · ↑ 躲闪");
+E("📱 Celular: botões na tela","📱 Phone: on-screen buttons","📱 Celular: botones en pantalla","📱 Telefono: pulsanti sullo schermo","📱 Handy: Tasten auf dem Bildschirm","📱 Téléphone : boutons à l'écran","📱 スマホ：画面のボタン","📱 手机：屏幕按钮");
+
+/* online (textos visiveis principais; nao mexe na logica/Firebase) */
+E("🌐 Online","🌐 Online","🌐 Online","🌐 Online","🌐 Online","🌐 En ligne","🌐 オンライン","🌐 在线");
+E("Multiplayer online","Online multiplayer","Multijugador online","Multigiocatore online","Online-Mehrspieler","Multijoueur en ligne","オンラインマルチプレイ","在线多人游戏");
+E("Multiplayer online: lobby, salas públicas e privadas com código",
+  "Online multiplayer: lobby, public and private rooms with a code",
+  "Multijugador online: lobby, salas públicas y privadas con código",
+  "Multigiocatore online: lobby, stanze pubbliche e private con codice",
+  "Online-Mehrspieler: Lobby, öffentliche und private Räume mit Code",
+  "Multijoueur en ligne : salon, salles publiques et privées avec code",
+  "オンラインマルチプレイ：ロビー、コード付き公開・非公開ルーム",
+  "在线多人游戏：大厅、带代码的公开和私人房间");
+E("Microfone do online","Online microphone","Micrófono online","Microfono online","Online-Mikrofon","Micro en ligne","オンラインのマイク","在线麦克风");
+E("👤 Nome:","👤 Name:","👤 Nombre:","👤 Nome:","👤 Name:","👤 Nom :","👤 名前：","👤 名字：");
+E("Salvar","Save","Guardar","Salva","Speichern","Enregistrer","保存","保存");
+E("Seu nome no online","Your online name","Tu nombre online","Il tuo nome online","Dein Online-Name","Ton nom en ligne","オンラインでの名前","你的在线名字");
+E("Versus online no ringue: cada um controla seu lutador!",
+  "Online versus in the ring: each player controls their fighter!",
+  "¡Versus online en el ring: cada uno controla su luchador!",
+  "Versus online sul ring: ognuno controlla il suo lottatore!",
+  "Online-Versus im Ring: Jeder steuert seinen Kämpfer!",
+  "Versus en ligne sur le ring : chacun contrôle son boxeur !",
+  "リングでオンライン対戦：各自が自分のファイターを操作！",
+  "在拳击台在线对战：每人控制自己的拳手！");
+E("2 lutam, os outros assistem e entram na fila",
+  "2 fight, the others watch and join the queue",
+  "2 luchan, los demás miran y entran en la fila",
+  "2 combattono, gli altri guardano ed entrano in fila",
+  "2 kämpfen, die anderen schauen zu und warten in der Schlange",
+  "2 combattent, les autres regardent et font la queue",
+  "2人が戦い、他は観戦して順番待ち",
+  "2人对战，其他人观战排队");
+E("luta versus","versus fight","lucha versus","incontro versus","Versus-Kampf","combat versus","対戦","对战");
+E("🥊 Seu lutador no online","🥊 Your online fighter","🥊 Tu luchador online","🥊 Il tuo lottatore online","🥊 Dein Online-Kämpfer","🥊 Ton boxeur en ligne","🥊 オンラインのあなたのファイター","🥊 你的在线拳手");
+E("Lutador anterior","Previous fighter","Luchador anterior","Lottatore precedente","Voriger Kämpfer","Boxeur précédent","前のファイター","上一名拳手");
+E("Próximo lutador","Next fighter","Próximo luchador","Prossimo lottatore","Nächster Kämpfer","Boxeur suivant","次のファイター","下一名拳手");
+E("🔁 Revanche para todo mundo","🔁 Rematch for everyone","🔁 Revancha para todos","🔁 Rivincita per tutti","🔁 Revanche für alle","🔁 Revanche pour tout le monde","🔁 みんなでリベンジ","🔁 大家再打一场");
+E("lutador da esquerda 🥊","left fighter 🥊","luchador de la izquierda 🥊","lottatore di sinistra 🥊","linker Kämpfer 🥊","boxeur de gauche 🥊","左のファイター 🥊","左边的拳手 🥊");
+E("lutador da direita 🥊","right fighter 🥊","luchador de la derecha 🥊","lottatore di destra 🥊","rechter Kämpfer 🥊","boxeur de droite 🥊","右のファイター 🥊","右边的拳手 🥊");
+E("🎙️ Dentro da sala dá para","🎙️ Inside the room you can","🎙️ Dentro de la sala puedes","🎙️ Nella stanza puoi","🎙️ Im Raum kannst du","🎙️ Dans la salle, tu peux","🎙️ ルーム内では","🎙️ 在房间里可以");
+E("ligar o microfone","turn on the microphone","encender el micrófono","accendere il microfono","das Mikrofon einschalten","allumer le micro","マイクをオンにして","打开麦克风");
+E("e falar com a turma. Quem não ligar continua ouvindo.","and talk with the gang. Whoever doesn't turn it on keeps listening.","y hablar con la turma. Quien no lo encienda sigue escuchando.","e parlare con la compagnia. Chi non lo accende continua ad ascoltare.","und mit der Truppe sprechen. Wer es nicht einschaltet, hört weiter zu.","et parler avec la bande. Ceux qui ne l'allument pas continuent d'écouter.","みんなと話せるよ。オンにしなくても聞こえるよ。","和大家说话。不打开也能继续听。");
+E("🏁 Salas públicas abertas","🏁 Open public rooms","🏁 Salas públicas abiertas","🏁 Stanze pubbliche aperte","🏁 Offene öffentliche Räume","🏁 Salles publiques ouvertes","🏁 公開ルーム","🏁 开放的公开房间");
+E("Procurando salas…","Looking for rooms…","Buscando salas…","Cerco stanze…","Suche Räume…","Recherche de salles…","ルームを探しています…","正在寻找房间…");
+E("➕ Criar sala","➕ Create room","➕ Crear sala","➕ Crea stanza","➕ Raum erstellen","➕ Créer une salle","➕ ルームを作る","➕ 创建房间");
+E("🌍 Sala Pública","🌍 Public Room","🌍 Sala Pública","🌍 Stanza Pubblica","🌍 Öffentlicher Raum","🌍 Salle Publique","🌍 公開ルーム","🌍 公开房间");
+E("🔒 Sala Privada (código)","🔒 Private Room (code)","🔒 Sala Privada (código)","🔒 Stanza Privata (codice)","🔒 Privater Raum (Code)","🔒 Salle Privée (code)","🔒 非公開ルーム（コード）","🔒 私人房间（代码）");
+E("🔑 Entrar com código","🔑 Join with code","🔑 Entrar con código","🔑 Entra con codice","🔑 Mit Code beitreten","🔑 Entrer avec un code","🔑 コードで入る","🔑 用代码加入");
+E("Entrar","Join","Entrar","Entra","Beitreten","Entrer","入る","加入");
+E("Fechar","Close","Cerrar","Chiudi","Schließen","Fermer","閉じる","关闭");
+E("Código da sala, 4 letras","Room code, 4 letters","Código de la sala, 4 letras","Codice della stanza, 4 lettere","Raumcode, 4 Buchstaben","Code de la salle, 4 lettres","ルームコード、4文字","房间代码，4个字母");
+E("O código tem 4 letras 😉","The code has 4 letters 😉","El código tiene 4 letras 😉","Il codice ha 4 lettere 😉","Der Code hat 4 Buchstaben 😉","Le code a 4 lettres 😉","コードは4文字だよ 😉","代码是4个字母 😉");
+E("⚠ Não consegui conectar. Confira a internet.","⚠ Couldn't connect. Check your internet.","⚠ No pude conectar. Revisa internet.","⚠ Non riesco a connettermi. Controlla internet.","⚠ Verbindung fehlgeschlagen. Prüfe dein Internet.","⚠ Connexion impossible. Vérifie ton internet.","⚠ 接続できなかった。インターネットを確認して。","⚠ 连接失败。请检查网络。");
+E("⚠ Não consegui criar a sala. Tenta de novo.","⚠ Couldn't create the room. Try again.","⚠ No pude crear la sala. Inténtalo de nuevo.","⚠ Non riesco a creare la stanza. Riprova.","⚠ Raum konnte nicht erstellt werden. Versuch es noch einmal.","⚠ Impossible de créer la salle. Réessaie.","⚠ ルームを作れなかった。もう一度試して。","⚠ 无法创建房间。请重试。");
+E("Sala não encontrada. Confere o código 😉","Room not found. Check the code 😉","Sala no encontrada. Revisa el código 😉","Stanza non trovata. Controlla il codice 😉","Raum nicht gefunden. Prüfe den Code 😉","Salle introuvable. Vérifie le code 😉","ルームが見つからない。コードを確認して 😉","找不到房间。请检查代码 😉");
+E("Essa partida já começou! Espera a próxima sala.","That match already started! Wait for the next room.","¡Esa partida ya empezó! Espera la próxima sala.","Quella partita è già iniziata! Aspetta la prossima stanza.","Dieses Spiel hat schon begonnen! Warte auf den nächsten Raum.","Cette partie a déjà commencé ! Attends la prochaine salle.","その試合はもう始まっている！次のルームを待って。","那场比赛已经开始了！等下一个房间吧。");
+E("Sala cheia (4 jogadores).","Room full (4 players).","Sala llena (4 jugadores).","Stanza piena (4 giocatori).","Raum voll (4 Spieler).","Salle pleine (4 joueurs).","ルームは満員（4人）。","房间已满（4名玩家）。");
+E("⚠ Não consegui entrar. Tenta de novo.","⚠ Couldn't join. Try again.","⚠ No pude entrar. Inténtalo de nuevo.","⚠ Non riesco a entrare. Riprova.","⚠ Beitritt fehlgeschlagen. Versuch es noch einmal.","⚠ Impossible d'entrer. Réessaie.","⚠ 入れなかった。もう一度試して。","⚠ 无法加入。请重试。");
+E("Nenhuma sala pública aberta. Cria uma! 🏁","No public room open. Create one! 🏁","Ninguna sala pública abierta. ¡Crea una! 🏁","Nessuna stanza pubblica aperta. Creane una! 🏁","Kein öffentlicher Raum offen. Erstelle einen! 🏁","Aucune salle publique ouverte. Crées-en une ! 🏁","公開ルームはないよ。作ってみよう！🏁","没有开放的公开房间。创建一个吧！🏁");
+E("Sala de Espera","Waiting Room","Sala de Espera","Sala d'Attesa","Warteraum","Salle d'Attente","待機ルーム","等候室");
+E("Partida","Match","Partida","Partita","Spiel","Partie","試合","比赛");
+E("🔑 Código da sala:","🔑 Room code:","🔑 Código de la sala:","🔑 Codice della stanza:","🔑 Raumcode:","🔑 Code de la salle :","🔑 ルームコード：","🔑 房间代码：");
+E("📋 Copiar Código","📋 Copy Code","📋 Copiar Código","📋 Copia Codice","📋 Code kopieren","📋 Copier le Code","📋 コードをコピー","📋 复制代码");
+E("✅ Copiado!","✅ Copied!","✅ ¡Copiado!","✅ Copiato!","✅ Kopiert!","✅ Copié !","✅ コピーした！","✅ 已复制！");
+E("Aperta para falar com a turma. O navegador vai pedir permissão do microfone.",
+  "Tap to talk with the gang. The browser will ask for microphone permission.",
+  "Toca para hablar con la turma. El navegador pedirá permiso del micrófono.",
+  "Tocca per parlare con la compagnia. Il browser chiederà il permesso del microfono.",
+  "Tippe, um mit der Truppe zu sprechen. Der Browser fragt nach Mikrofon-Erlaubnis.",
+  "Touche pour parler avec la bande. Le navigateur demandera l'autorisation du micro.",
+  "タップしてみんなと話そう。ブラウザがマイクの許可を求めるよ。",
+  "点一下和大家说话。浏览器会请求麦克风权限。");
+E("▶ INICIAR ONLINE!","▶ START ONLINE!","▶ ¡INICIAR ONLINE!","▶ AVVIA ONLINE!","▶ ONLINE STARTEN!","▶ LANCER EN LIGNE !","▶ オンライン開始！","▶ 开始在线比赛！");
+E("⏳ Esperando o anfitrião iniciar…","⏳ Waiting for the host to start…","⏳ Esperando que el anfitrión inicie…","⏳ Aspettando che l'ospite avvii…","⏳ Warte, bis der Gastgeber startet…","⏳ En attente du lancement par l'hôte…","⏳ ホストの開始を待っています…","⏳ 等待房主开始…");
+E("🚪 Sair da sala","🚪 Leave the room","🚪 Salir de la sala","🚪 Esci dalla stanza","🚪 Raum verlassen","🚪 Quitter la salle","🚪 ルームを出る","🚪 离开房间");
+E("🚪 Sair do online","🚪 Leave online","🚪 Salir del online","🚪 Esci dall'online","🚪 Online verlassen","🚪 Quitter le mode en ligne","🚪 オンラインを出る","🚪 离开在线模式");
+E("Voltar ao jogo","Back to the game","Volver al juego","Torna al gioco","Zurück zum Spiel","Retour au jeu","ゲームに戻る","回到游戏");
+E("Chama pelo menos mais um jogador para começar 😉","Call at least one more player to start 😉","Llama al menos a un jugador más para empezar 😉","Chiama almeno un altro giocatore per iniziare 😉","Rufe mindestens einen weiteren Spieler, um zu starten 😉","Appelle au moins un joueur de plus pour commencer 😉","始めるにはもう1人呼んでね 😉","至少再叫一名玩家才能开始 😉");
+E("🎙️ Microfone ligado (aperta p/ desligar)","🎙️ Microphone on (tap to turn off)","🎙️ Micrófono encendido (toca para apagar)","🎙️ Microfono acceso (tocca per spegnere)","🎙️ Mikrofon an (tippen zum Ausschalten)","🎙️ Micro allumé (touche pour éteindre)","🎙️ マイクオン（タップでオフ）","🎙️ 麦克风已开（点按关闭）");
+E("🔇 Microfone desligado (aperta p/ ligar e falar)","🔇 Microphone off (tap to turn on and talk)","🔇 Micrófono apagado (toca para encender y hablar)","🔇 Microfono spento (tocca per accendere e parlare)","🔇 Mikrofon aus (tippen zum Einschalten und Sprechen)","🔇 Micro éteint (touche pour allumer et parler)","🔇 マイクオフ（タップでオンにして話す）","🔇 麦克风已关（点按打开说话）");
+E("🚪 A sala foi fechada pelo anfitrião.","🚪 The room was closed by the host.","🚪 La sala fue cerrada por el anfitrión.","🚪 La stanza è stata chiusa dall'ospite.","🚪 Der Raum wurde vom Gastgeber geschlossen.","🚪 La salle a été fermée par l'hôte.","🚪 ルームはホストによって閉じられた。","🚪 房间已被房主关闭。");
+E("🌐 Partida online! Boa sorte, herói!","🌐 Online match! Good luck, hero!","🌐 ¡Partida online! ¡Buena suerte, héroe!","🌐 Partita online! Buona fortuna, eroe!","🌐 Online-Spiel! Viel Glück, Held!","🌐 Partie en ligne ! Bonne chance, héros !","🌐 オンライン試合！がんばれ、ヒーロー！","🌐 在线比赛！祝你好运，英雄！");
+E("⚠ Não consegui iniciar. Confere a internet!","⚠ Couldn't start. Check your internet!","⚠ No pude iniciar. ¡Revisa internet!","⚠ Non riesco ad avviare. Controlla internet!","⚠ Start fehlgeschlagen. Prüfe dein Internet!","⚠ Impossible de lancer. Vérifie ton internet !","⚠ 開始できなかった。インターネットを確認して！","⚠ 无法开始。请检查网络！");
+E("⚠ Não consegui reiniciar online. Confere a internet!","⚠ Couldn't restart online. Check your internet!","⚠ No pude reiniciar online. ¡Revisa internet!","⚠ Non riesco a riavviare online. Controlla internet!","⚠ Online-Neustart fehlgeschlagen. Prüfe dein Internet!","⚠ Impossible de relancer en ligne. Vérifie ton internet !","⚠ オンラインで再開できなかった。インターネットを確認して！","⚠ 无法在线重启。请检查网络！");
+E("↺ Reiniciando para todo mundo…","↺ Restarting for everyone…","↺ Reiniciando para todos…","↺ Riavvio per tutti…","↺ Neustart für alle…","↺ Redémarrage pour tout le monde…","↺ みんなで再開中…","↺ 正在为大家重新开始…");
+E("🚪 Você saiu do online.","🚪 You left online.","🚪 Saliste del online.","🚪 Sei uscito dall'online.","🚪 Du hast den Online-Modus verlassen.","🚪 Tu as quitté le mode en ligne.","🚪 オンラインを出たよ。","🚪 你已离开在线模式。");
+E("🎙️ Entra numa sala online primeiro para usar o microfone.","🎙️ Join an online room first to use the microphone.","🎙️ Entra primero en una sala online para usar el micrófono.","🎙️ Entra prima in una stanza online per usare il microfono.","🎙️ Betritt zuerst einen Online-Raum, um das Mikrofon zu nutzen.","🎙️ Entre d'abord dans une salle en ligne pour utiliser le micro.","🎙️ マイクを使うにはまずオンラインルームに入って。","🎙️ 先加入在线房间才能使用麦克风。");
+E("🔇 Microfone desligado. Você continua ouvindo a turma.","🔇 Microphone off. You keep hearing the gang.","🔇 Micrófono apagado. Sigues escuchando a la turma.","🔇 Microfono spento. Continui ad ascoltare la compagnia.","🔇 Mikrofon aus. Du hörst die Truppe weiter.","🔇 Micro éteint. Tu continues d'entendre la bande.","🔇 マイクオフ。みんなの声は聞こえるよ。","🔇 麦克风已关。你仍能听到大家。");
+E("⚠ Este navegador não deixou usar o microfone aqui.","⚠ This browser didn't allow the microphone here.","⚠ Este navegador no dejó usar el micrófono aquí.","⚠ Questo browser non ha permesso il microfono qui.","⚠ Dieser Browser hat das Mikrofon hier nicht erlaubt.","⚠ Ce navigateur n'a pas autorisé le micro ici.","⚠ このブラウザではマイクを使えなかった。","⚠ 此浏览器不允许在这里使用麦克风。");
+E("🎙️ Microfone ligado! A turma já te ouve.","🎙️ Microphone on! The gang can hear you now.","🎙️ ¡Micrófono encendido! La turma ya te escucha.","🎙️ Microfono acceso! La compagnia ti sente già.","🎙️ Mikrofon an! Die Truppe hört dich schon.","🎙️ Micro allumé ! La bande t'entend déjà.","🎙️ マイクオン！みんなに聞こえているよ。","🎙️ 麦克风已开！大家能听到你了。");
+E("⚠ Microfone não liberado. Você continua ouvindo a turma.","⚠ Microphone not allowed. You keep hearing the gang.","⚠ Micrófono no permitido. Sigues escuchando a la turma.","⚠ Microfono non permesso. Continui ad ascoltare la compagnia.","⚠ Mikrofon nicht erlaubt. Du hörst die Truppe weiter.","⚠ Micro non autorisé. Tu continues d'entendre la bande.","⚠ マイクが許可されなかった。みんなの声は聞こえるよ。","⚠ 麦克风未获许可。你仍能听到大家。");
+E("(você)","(you)","(tú)","(tu)","(du)","(toi)","（あなた）","（你）");
+E("🎙️ microfone ligado","🎙️ microphone on","🎙️ micrófono encendido","🎙️ microfono acceso","🎙️ Mikrofon an","🎙️ micro allumé","🎙️ マイクオン","🎙️ 麦克风开");
+E("🔇 sem microfone","🔇 no microphone","🔇 sin micrófono","🔇 senza microfono","🔇 ohne Mikrofon","🔇 sans micro","🔇 マイクなし","🔇 无麦克风");
+
+/* textos dinamicos com numeros/nomes: padroes com {1},{2}...
+   tipos de captura: n=nome de lutador, s=estilo, x=dicionario, -=cru */
+var PATTERNS=[];
+function P(re,types,tpls){PATTERNS.push({re:re,types:types,tpls:tpls})}
+P(/^ROUND (\d+)\/(\d+)$/,"--",["ROUND {1}/{2}","RONDA {1}/{2}","ROUND {1}/{2}","RUNDE {1}/{2}","MANCHE {1}/{2}","ラウンド {1}/{2}","第{1}/{2}回合"]);
+P(/^ROUND (\d+)$/,"-",["ROUND {1}","RONDA {1}","ROUND {1}","RUNDE {1}","MANCHE {1}","ラウンド {1}","第{1}回合"]);
+P(/^FIM DO ROUND (\d+)$/,"-",["END OF ROUND {1}","FIN DE LA RONDA {1}","FINE DEL ROUND {1}","ENDE VON RUNDE {1}","FIN DE LA MANCHE {1}","ラウンド {1} 終了","第{1}回合结束"]);
+P(/^LUTA (\d+)\/12 — LUTAR!$/,"-",["FIGHT {1}/12 — FIGHT!","LUCHA {1}/12 — ¡A LUCHAR!","INCONTRO {1}/12 — COMBATTI!","KAMPF {1}/12 — KÄMPFEN!","COMBAT {1}/12 — COMBATTRE !","試合 {1}/12 — ファイト！","比赛 {1}/12 — 开打！"]);
+P(/^(.+) VENCE!$/,"n",["{1} WINS!","¡{1} GANA!","{1} VINCE!","{1} GEWINNT!","{1} GAGNE !","{1} の勝ち！","{1} 获胜！"]);
+P(/^🏆 (.+) venceu (por nocaute|nos pontos)!$/,"nx",
+  ["🏆 {1} won {2}!","🏆 ¡{1} ganó {2}!","🏆 {1} ha vinto {2}!","🏆 {1} hat {2} gewonnen!","🏆 {1} a gagné {2} !","🏆 {1} が{2}勝った！","🏆 {1} {2}获胜！"]);
+P(/^🏆 Vitória na luta (\d+) de 12 (por nocaute|nos pontos)!$/,"-x",
+  ["🏆 Victory in fight {1} of 12 {2}!","🏆 ¡Victoria en la lucha {1} de 12 {2}!","🏆 Vittoria nell'incontro {1} di 12 {2}!","🏆 Sieg in Kampf {1} von 12 {2}!","🏆 Victoire dans le combat {1} sur 12 {2} !","🏆 12試合中{1}試合目に{2}勝利！","🏆 第{1}/12场比赛{2}获胜！"]);
+P(/^(.+) venceu a luta (\d+) de 12 (por nocaute|nos pontos)…$/,"n-x",
+  ["{1} won fight {2} of 12 {3}…","{1} ganó la lucha {2} de 12 {3}…","{1} ha vinto l'incontro {2} di 12 {3}…","{1} hat Kampf {2} von 12 {3} gewonnen…","{1} a gagné le combat {2} sur 12 {3}…","{1} が12試合中{2}試合目に{3}勝った…","{1} 在第{2}/12场比赛中{3}获胜…"]);
+P(/^Próximo oponente: (.+) \((.+)\) — a grande final contra o campeão espelho, mais forte!$/,"ns",
+  ["Next opponent: {1} ({2}) — the grand final against the stronger mirror champion!",
+   "Próximo oponente: {1} ({2}) — ¡la gran final contra el campeón espejo, más fuerte!",
+   "Prossimo avversario: {1} ({2}) — la grande finale contro il campione specchio, più forte!",
+   "Nächster Gegner: {1} ({2}) — das große Finale gegen den stärkeren Spiegelmeister!",
+   "Prochain adversaire : {1} ({2}) — la grande finale contre le champion miroir, plus fort !",
+   "次の相手：{1}（{2}）— より強いミラーチャンピオンとの大決勝！",
+   "下一位对手：{1}（{2}）— 与更强的镜像冠军的大决战！"]);
+P(/^Próximo oponente: (.+) \((.+)\)\.$/,"ns",
+  ["Next opponent: {1} ({2}).","Próximo oponente: {1} ({2}).","Prossimo avversario: {1} ({2}).",
+   "Nächster Gegner: {1} ({2}).","Prochain adversaire : {1} ({2}).","次の相手：{1}（{2}）。","下一位对手：{1}（{2}）。"]);
+P(/^Levanta, herói! Na revanche contra (.+) você passa de fase\.$/,"n",
+  ["Get up, hero! In the rematch against {1} you will move on.",
+   "¡Levántate, héroe! En la revancha contra {1} pasas de fase.",
+   "Alzati, eroe! Nella rivincita contro {1} passi il turno.",
+   "Steh auf, Held! In der Revanche gegen {1} kommst du weiter.",
+   "Relève-toi, héros ! Dans la revanche contre {1}, tu passeras.",
+   "起き上がれ、ヒーロー！{1}とのリベンジで勝ち進もう。",
+   "站起来，英雄！在与{1}的复仇战中你会过关。"]);
+P(/^Golpes acertados — (.+): (\d+) · (.+): (\d+)\. Revanche ou escolha outros lutadores aí em cima!$/,"n-n-",
+  ["Punches landed — {1}: {2} · {3}: {4}. Rematch or pick other fighters up there!",
+   "Golpes acertados — {1}: {2} · {3}: {4}. ¡Revancha o elige otros luchadores arriba!",
+   "Colpi a segno — {1}: {2} · {3}: {4}. Rivincita o scegli altri lottatori qui sopra!",
+   "Treffer — {1}: {2} · {3}: {4}. Revanche oder wähle oben andere Kämpfer!",
+   "Coups touchés — {1} : {2} · {3} : {4}. Revanche ou choisis d'autres boxeurs là-haut !",
+   "当たったパンチ — {1}：{2} · {3}：{4}。リベンジするか、上で別のファイターを選ぼう！",
+   "命中拳数 — {1}：{2} · {3}：{4}。再打一场，或在上面选其他拳手！"]);
+P(/^🏆 (.+) é o CAMPEÃO de O Guardião — Boxe!$/,"n",
+  ["🏆 {1} is the CHAMPION of The Guardian — Boxing!","🏆 ¡{1} es el CAMPEÓN de El Guardián — Boxeo!",
+   "🏆 {1} è il CAMPIONE di Il Guardiano — Boxe!","🏆 {1} ist der MEISTER von Der Wächter — Boxen!",
+   "🏆 {1} est le CHAMPION de Le Gardien — Boxe !","🏆 {1} はガーディアン — ボクシングのチャンピオンだ！",
+   "🏆 {1} 是守护者 — 拳击的冠军！"]);
+P(/^Luta (\d+)\/12 · (.+) × (.+) — round (\d+) de (\d+), valendo!$/,"-nn--",
+  ["Fight {1}/12 · {2} × {3} — round {4} of {5}, let's go!",
+   "Lucha {1}/12 · {2} × {3} — ronda {4} de {5}, ¡vamos!",
+   "Incontro {1}/12 · {2} × {3} — round {4} di {5}, via!",
+   "Kampf {1}/12 · {2} × {3} — Runde {4} von {5}, los geht's!",
+   "Combat {1}/12 · {2} × {3} — manche {4} sur {5}, c'est parti !",
+   "試合 {1}/12 · {2} × {3} — ラウンド {4}/{5}、スタート！",
+   "比赛 {1}/12 · {2} × {3} — 第{4}/{5}回合，开始！"]);
+P(/^(.+) × (.+) — round (\d+) de (\d+), valendo!$/,"nn--",
+  ["{1} × {2} — round {3} of {4}, let's go!","{1} × {2} — ronda {3} de {4}, ¡vamos!",
+   "{1} × {2} — round {3} di {4}, via!","{1} × {2} — Runde {3} von {4}, los geht's!",
+   "{1} × {2} — manche {3} sur {4}, c'est parti !","{1} × {2} — ラウンド {3}/{4}、スタート！",
+   "{1} × {2} — 第{3}/{4}回合，开始！"]);
+P(/^(.+): (.+)\. Chegue perto e solte o soco; defender e esquivar economizam sua vida\.$/,"ns",
+  ["{1}: {2}. Get close and throw your punch; blocking and dodging save your health.",
+   "{1}: {2}. Acércate y suelta el golpe; defender y esquivar cuidan tu vida.",
+   "{1}: {2}. Avvicinati e tira il pugno; difendere e schivare salvano la tua vita.",
+   "{1}: {2}. Geh nah ran und schlag zu; Blocken und Ausweichen sparen deine Gesundheit.",
+   "{1} : {2}. Approche-toi et frappe ; bloquer et esquiver protègent ta vie.",
+   "{1}：{2}。近づいてパンチしよう。ガードと回避で体力を守って。",
+   "{1}：{2}。靠近后出拳；防御和躲闪能保住体力。"]);
+P(/^Fôlego cheio e um pouquinho de vida de volta\. Respira, (.+)!$/,"n",
+  ["Stamina full and a little health back. Breathe, {1}!",
+   "Energía llena y un poco de vida de vuelta. ¡Respira, {1}!",
+   "Fiato pieno e un po' di vita recuperata. Respira, {1}!",
+   "Ausdauer voll und ein bisschen Gesundheit zurück. Atme, {1}!",
+   "Souffle plein et un peu de vie récupérée. Respire, {1} !",
+   "スタミナ全回復、体力も少し戻った。深呼吸して、{1}！",
+   "体力回满，生命也恢复了一点。呼吸吧，{1}！"]);
+P(/^🏆 Campeonato — luta (\d+) de 12: (.+) × (.+)!$/,"-nn",
+  ["🏆 Championship — fight {1} of 12: {2} × {3}!",
+   "🏆 Campeonato — lucha {1} de 12: {2} × {3}!",
+   "🏆 Campionato — incontro {1} di 12: {2} × {3}!",
+   "🏆 Meisterschaft — Kampf {1} von 12: {2} × {3}!",
+   "🏆 Championnat — combat {1} sur 12 : {2} × {3} !",
+   "🏆 チャンピオンシップ — 試合 {1}/12：{2} × {3}！",
+   "🏆 锦标赛 — 第{1}/12场比赛：{2} × {3}！"]);
+P(/^(.+) × (.+) no ringue das Colinas Verdes! 🥊$/,"nn",
+  ["{1} × {2} in the Green Hills ring! 🥊","¡{1} × {2} en el ring de las Colinas Verdes! 🥊",
+   "{1} × {2} sul ring delle Colline Verdi! 🥊","{1} × {2} im Ring der Grünen Hügel! 🥊",
+   "{1} × {2} sur le ring des Collines Vertes ! 🥊","緑の丘のリングで{1} × {2}！🥊",
+   "{1} × {2} 在绿丘陵拳击台！🥊"]);
+P(/^(.+): (.+) · (.+): (.+)\. 3 rounds de 1 minuto; vença por nocaute ou nos pontos\. Gancho gasta mais fôlego, mas acerta forte!$/,"nsns",
+  ["{1}: {2} · {3}: {4}. 3 rounds of 1 minute; win by knockout or on points. The hook uses more stamina, but hits hard!",
+   "{1}: {2} · {3}: {4}. 3 rounds de 1 minuto; gana por nocaut o por puntos. El gancho gasta más energía, ¡pero pega fuerte!",
+   "{1}: {2} · {3}: {4}. 3 round da 1 minuto; vinci per K.O. o ai punti. Il gancio consuma più fiato, ma colpisce forte!",
+   "{1}: {2} · {3}: {4}. 3 Runden à 1 Minute; gewinne durch K.O. oder nach Punkten. Der Haken kostet mehr Ausdauer, trifft aber hart!",
+   "{1} : {2} · {3} : {4}. 3 manches d'1 minute ; gagne par K.-O. ou aux points. Le crochet fatigue plus, mais frappe fort !",
+   "{1}：{2} · {3}：{4}。1分×3ラウンド。ノックアウトか判定で勝とう。フックはスタミナを使うけど強力！",
+   "{1}：{2} · {3}：{4}。3回合，每回合1分钟；以击倒或点数获胜。勾拳更耗体力，但打得很重！"]);
+P(/^🏆 Campeonato: luta (\d+)\/12 · vitórias: (\d+) · próximo: (.+) \(grande final!\)$/,"--n",
+  ["🏆 Championship: fight {1}/12 · wins: {2} · next: {3} (grand final!)",
+   "🏆 Campeonato: lucha {1}/12 · victorias: {2} · próximo: {3} (¡gran final!)",
+   "🏆 Campionato: incontro {1}/12 · vittorie: {2} · prossimo: {3} (grande finale!)",
+   "🏆 Meisterschaft: Kampf {1}/12 · Siege: {2} · nächster: {3} (großes Finale!)",
+   "🏆 Championnat : combat {1}/12 · victoires : {2} · prochain : {3} (grande finale !)",
+   "🏆 チャンピオンシップ：試合 {1}/12 · 勝利：{2} · 次：{3}（大決勝！）",
+   "🏆 锦标赛：比赛 {1}/12 · 胜场：{2} · 下一位：{3}（大决战！）"]);
+P(/^🏆 Campeonato: luta (\d+)\/12 · vitórias: (\d+) · (próximo|oponente): (.+)$/,"--xn",
+  ["🏆 Championship: fight {1}/12 · wins: {2} · {3}: {4}",
+   "🏆 Campeonato: lucha {1}/12 · victorias: {2} · {3}: {4}",
+   "🏆 Campionato: incontro {1}/12 · vittorie: {2} · {3}: {4}",
+   "🏆 Meisterschaft: Kampf {1}/12 · Siege: {2} · {3}: {4}",
+   "🏆 Championnat : combat {1}/12 · victoires : {2} · {3} : {4}",
+   "🏆 チャンピオンシップ：試合 {1}/12 · 勝利：{2} · {3}：{4}",
+   "🏆 锦标赛：比赛 {1}/12 · 胜场：{2} · {3}：{4}"]);
+E("próximo","next","próximo","prossimo","nächster","prochain","次","下一位");
+E("oponente","opponent","oponente","avversario","Gegner","adversaire","相手","对手");
+P(/^Escolher (.+) — (.+)$/,"ns",
+  ["Choose {1} — {2}","Elegir {1} — {2}","Scegli {1} — {2}","{1} wählen — {2}",
+   "Choisir {1} — {2}","{1} を選ぶ — {2}","选择{1} — {2}"]);
+P(/^Vida do (.+)$/,"n",["{1}'s health","Vida de {1}","Vita di {1}","Gesundheit von {1}","Vie de {1}","{1}の体力","{1}的生命"]);
+P(/^Fôlego do (.+)$/,"n",["{1}'s stamina","Energía de {1}","Fiato di {1}","Ausdauer von {1}","Souffle de {1}","{1}のスタミナ","{1}的体力"]);
+P(/^Nome salvo: (.+)$/,"-",["Name saved: {1}","Nombre guardado: {1}","Nome salvato: {1}","Name gespeichert: {1}","Nom enregistré : {1}","名前を保存した：{1}","名字已保存：{1}"]);
+P(/^👥 (\d+)\/4 jogadores · 2 lutam, os outros assistem e entram na fila$/,"-",
+  ["👥 {1}/4 players · 2 fight, the others watch and join the queue",
+   "👥 {1}/4 jugadores · 2 luchan, los demás miran y entran en la fila",
+   "👥 {1}/4 giocatori · 2 combattono, gli altri guardano ed entrano in fila",
+   "👥 {1}/4 Spieler · 2 kämpfen, die anderen schauen zu und warten in der Schlange",
+   "👥 {1}/4 joueurs · 2 combattent, les autres regardent et font la queue",
+   "👥 {1}/4人 · 2人が戦い、他は観戦して順番待ち",
+   "👥 {1}/4名玩家 · 2人对战，其他人观战排队"]);
+P(/^👥 (\d+)\/4 jogadores$/,"-",["👥 {1}/4 players","👥 {1}/4 jugadores","👥 {1}/4 giocatori","👥 {1}/4 Spieler","👥 {1}/4 joueurs","👥 {1}/4人","👥 {1}/4名玩家"]);
+P(/^assistindo 👀 \(fila (\d+)\)$/,"-",["watching 👀 (queue {1})","mirando 👀 (fila {1})","guardando 👀 (fila {1})","zuschauend 👀 (Warteschlange {1})","regarde 👀 (file {1})","観戦中 👀（順番 {1}）","观战 👀（排队第{1}位）"]);
+P(/^🌐 Online — (.+)$/,"x",["🌐 Online — {1}","🌐 Online — {1}","🌐 Online — {1}","🌐 Online — {1}","🌐 En ligne — {1}","🌐 オンライン — {1}","🌐 在线 — {1}"]);
+P(/^🌐 Luta online: (.+) \((.+)\) × (.+) \((.+)\)!$/,"-n-n",
+  ["🌐 Online fight: {1} ({2}) × {3} ({4})!","🌐 ¡Lucha online: {1} ({2}) × {3} ({4})!",
+   "🌐 Incontro online: {1} ({2}) × {3} ({4})!","🌐 Online-Kampf: {1} ({2}) × {3} ({4})!",
+   "🌐 Combat en ligne : {1} ({2}) × {3} ({4}) !","🌐 オンライン試合：{1}（{2}）× {3}（{4}）！",
+   "🌐 在线比赛：{1}（{2}）× {3}（{4}）！"]);
+P(/^🏆 (.+) \((.+)\) venceu a luta online!$/,"-n",
+  ["🏆 {1} ({2}) won the online fight!","🏆 ¡{1} ({2}) ganó la lucha online!",
+   "🏆 {1} ({2}) ha vinto l'incontro online!","🏆 {1} ({2}) hat den Online-Kampf gewonnen!",
+   "🏆 {1} ({2}) a gagné le combat en ligne !","🏆 {1}（{2}）がオンライン試合に勝った！",
+   "🏆 {1}（{2}）赢下了在线比赛！"]);
+P(/^Na revanche, (.+) entra no lugar de quem perdeu\. Fila andando! 🔁$/,"-",
+  ["In the rematch, {1} takes the loser's place. Queue moving! 🔁",
+   "En la revancha, {1} entra en lugar de quien perdió. ¡La fila avanza! 🔁",
+   "Nella rivincita, {1} prende il posto di chi ha perso. La fila avanza! 🔁",
+   "In der Revanche nimmt {1} den Platz des Verlierers. Schlange bewegt sich! 🔁",
+   "Dans la revanche, {1} prend la place du perdant. La file avance ! 🔁",
+   "リベンジでは{1}が負けた人の代わりに入るよ。順番が進む！🔁",
+   "复仇战中，{1}将代替输家上场。队列前进！🔁"]);
+P(/^Microfone do online: ligado\. Aperta para desligar$/,"-",
+  ["Online microphone: on. Tap to turn off","Micrófono online: encendido. Toca para apagar",
+   "Microfono online: acceso. Tocca per spegnere","Online-Mikrofon: an. Tippen zum Ausschalten",
+   "Micro en ligne : allumé. Touche pour éteindre","オンラインのマイク：オン。タップでオフ",
+   "在线麦克风：开。点按关闭"]);
+P(/^Microfone do online: desligado\. Aperta para ligar e falar$/,"-",
+  ["Online microphone: off. Tap to turn on and talk","Micrófono online: apagado. Toca para encender y hablar",
+   "Microfono online: spento. Tocca per accendere e parlare","Online-Mikrofon: aus. Tippen zum Einschalten und Sprechen",
+   "Micro en ligne : éteint. Touche pour allumer et parler","オンラインのマイク：オフ。タップでオンにして話す",
+   "在线麦克风：关。点按打开说话"]);
+
+/* fragmentos soltos dentro de textos compostos (ex.: linha do jogador online) */
+var FRAGS=[
+ [" Campeão",[" Champion"," Campeón"," Campione"," Meister"," Champion"," チャンピオン"," 冠军"]],
+ [" CAMPEÃO",[" CHAMPION"," CAMPEÓN"," CAMPIONE"," MEISTER"," CHAMPION"," チャンピオン"," 冠军"]],
+ [" (você)",[" (you)"," (tú)"," (tu)"," (du)"," (toi)","（あなた）","（你）"]],
+ ["🎙️ microfone ligado",["🎙️ microphone on","🎙️ micrófono encendido","🎙️ microfono acceso","🎙️ Mikrofon an","🎙️ micro allumé","🎙️ マイクオン","🎙️ 麦克风开"]],
+ ["🔇 sem microfone",["🔇 no microphone","🔇 sin micrófono","🔇 senza microfono","🔇 ohne Mikrofon","🔇 sans micro","🔇 マイクなし","🔇 无麦克风"]]
+];
+
+function trName(s){
+  var i=li(); if(i<0)return s;
+  var suffix="";
+  if(/ Campeão$/.test(s)){suffix=FRAGS[0][1][i];s=s.replace(/ Campeão$/,"")}
+  else if(/ CAMPEÃO$/.test(s)){suffix=FRAGS[1][1][i];s=s.replace(/ CAMPEÃO$/,"")}
+  if(NAMES[s])return NAMES[s][i]+suffix;
+  var up=Object.keys(NAMES).filter(function(k){return k.toUpperCase()===s})[0];
+  if(up)return NAMES[up][i].toUpperCase()+suffix;
+  return s+suffix;
+}
+function trStyle(s){
+  var i=li(); if(i<0)return s;
+  return STYLES[s]?STYLES[s][i]:s;
+}
+function trCapture(s,type){
+  var i=li(); if(i<0||type==="-")return s;
+  if(type==="n")return trName(s);
+  if(type==="s")return trStyle(s);
+  if(D[s])return D[s][i];
+  var n=trName(s); if(n!==s)return n;
+  return trStyle(s);
+}
+var cache=new Map();
+function translateText(orig){
+  if(lang==="pt")return orig;
+  var key=lang+"\u0000"+orig;
+  if(cache.has(key))return cache.get(key);
+  var m=orig.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  var lead=m[1],core=m[2],tail=m[3],out=core,i=li();
+  if(core){
+    if(D[core])out=D[core][i];
+    else{
+      var done=false;
+      for(var p=0;p<PATTERNS.length;p++){
+        var pat=PATTERNS[p],mm=core.match(pat.re);
+        if(mm){
+          out=pat.tpls[i].replace(/\{(\d+)\}/g,function(_,n){
+            var idx=+n;
+            return trCapture(mm[idx]==null?"":mm[idx],pat.types.charAt(idx-1)||"-");
+          });
+          done=true;break;
+        }
+      }
+      if(!done){
+        out=core;
+        FRAGS.forEach(function(f){
+          if(out.indexOf(f[0])>=0)out=out.split(f[0]).join(f[1][i]);
+        });
+        /* nome/estilo soltos dentro de frase nao mapeada */
+        Object.keys(NAMES).sort(function(a,b){return b.length-a.length}).forEach(function(k){
+          if(out.indexOf(k)>=0)out=out.split(k).join(NAMES[k][i]);
+          var up=k.toUpperCase();
+          if(out.indexOf(up)>=0)out=out.split(up).join(NAMES[k][i].toUpperCase());
+        });
+      }
+    }
+  }
+  var result=lead+out+tail;
+  if(cache.size>600)cache.clear();
+  cache.set(key,result);
+  return result;
+}
+
+/* guarda o original (pt) de cada no/atributo; texto novo do jogo
+   (diferente do que aplicamos) vira o novo original */
+var textRec=new WeakMap(),attrRec=new WeakMap();
+function skipped(node){
+  var el=node.nodeType===1?node:node.parentElement;
+  while(el){
+    if(el.hasAttribute&&el.hasAttribute("data-idiomas-skip"))return true;
+    var tag=el.tagName;
+    if(tag==="SCRIPT"||tag==="STYLE"||tag==="TEXTAREA")return true;
+    el=el.parentElement;
+  }
+  return false;
+}
+function applyTextNode(node){
+  if(!node||node.nodeType!==3||skipped(node))return;
+  var rec=textRec.get(node);
+  var orig=(rec&&node.nodeValue===rec.applied)?rec.orig:node.nodeValue;
+  var applied=translateText(orig);
+  textRec.set(node,{orig:orig,applied:applied});
+  if(node.nodeValue!==applied)node.nodeValue=applied;
+}
+var ATTRS=["aria-label","title","placeholder","alt"];
+function applyAttrs(el){
+  if(!el||el.nodeType!==1||skipped(el))return;
+  var recs=attrRec.get(el)||{};
+  ATTRS.forEach(function(a){
+    if(!el.hasAttribute(a))return;
+    var cur=el.getAttribute(a),rec=recs[a];
+    var orig=(rec&&cur===rec.applied)?rec.orig:cur;
+    var applied=translateText(orig);
+    recs[a]={orig:orig,applied:applied};
+    if(cur!==applied)el.setAttribute(a,applied);
+  });
+  attrRec.set(el,recs);
+}
+function walk(root){
+  if(!root)return;
+  if(root.nodeType===3){applyTextNode(root);return}
+  if(root.nodeType!==1&&root.nodeType!==9)return;
+  if(root.nodeType===1)applyAttrs(root);
+  var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  var n;
+  while((n=walker.nextNode())){
+    if(n.nodeType===3)applyTextNode(n);else applyAttrs(n);
+  }
+}
+function applyAll(){walk(document.documentElement)}
+
+/* ---------- botao + painel ---------- */
+var btn=document.createElement("button");
+btn.type="button";btn.id="idiomasBtn";
+btn.className="jd-pill jogar-deitado-btn idiomas-btn";
+btn.setAttribute("data-idiomas-skip","");
+var overlay=document.createElement("div");
+overlay.id="idiomasOverlay";overlay.setAttribute("data-idiomas-skip","");
+overlay.innerHTML='<div class="idiomas-card" role="dialog" aria-modal="true"><h2 id="idiomasTitle"></h2><div id="idiomasGrid"></div><button type="button" id="idiomasBack"></button></div>';
+document.body.appendChild(overlay);
+var grid=overlay.querySelector("#idiomasGrid");
+var titleEl=overlay.querySelector("#idiomasTitle");
+var backBtn=overlay.querySelector("#idiomasBack");
+var langBtns=LANGS.map(function(l){
+  var b=document.createElement("button");
+  b.type="button";b.textContent=l.flag+" "+l.name;
+  b.setAttribute("data-lang",l.code);
+  b.addEventListener("click",function(){setLang(l.code)});
+  grid.appendChild(b);
+  return b;
+});
+function refreshUI(){
+  var meta=LANGS.filter(function(l){return l.code===lang})[0]||LANGS[0];
+  btn.textContent=meta.btn;
+  btn.setAttribute("aria-label",meta.title.replace(/^🌐 /,""));
+  titleEl.textContent=meta.title;
+  backBtn.textContent=meta.back;
+  langBtns.forEach(function(b){
+    var on=b.getAttribute("data-lang")===lang;
+    b.classList.toggle("on",on);
+    b.setAttribute("aria-pressed",on?"true":"false");
+    if(on&&b.textContent.indexOf("✓")<0)b.textContent+=" ✓";
+    if(!on)b.textContent=b.textContent.replace(/ ✓$/,"");
+  });
+  document.documentElement.lang=lang==="pt"?"pt-BR":lang;
+}
+function openPanel(){
+  overlay.classList.add("show");
+  var on=grid.querySelector("button.on")||grid.querySelector("button");
+  if(on)on.focus();
+}
+function closePanel(){
+  overlay.classList.remove("show");
+  btn.focus();
+}
+btn.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();openPanel()});
+backBtn.addEventListener("click",closePanel);
+overlay.addEventListener("pointerdown",function(e){if(e.target===overlay)closePanel()});
+document.addEventListener("keydown",function(e){
+  if(!overlay.classList.contains("show"))return;
+  if(e.key==="Escape"||e.code==="Escape"){
+    e.preventDefault();e.stopPropagation();closePanel();
+  }else if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","KeyA","KeyD","KeyW","KeyS"].indexOf(e.code)>=0){
+    e.stopPropagation(); /* setas nao movem o lutador com o painel aberto */
+  }
+},true);
+function setLang(code){
+  if(!LANGS.some(function(l){return l.code===code}))code="pt";
+  lang=code;
+  try{localStorage.setItem(KEY,code)}catch(e){}
+  refreshUI();
+  applyAll();
+}
+var row=document.querySelector(".mode-row");
+if(row){
+  row.appendChild(btn); /* perto de Configuracoes, no menu principal */
+  /* Configuracoes entra no DOMContentLoaded, depois deste modulo:
+     recoloca Idiomas logo depois dele para ficarem juntinhos */
+  setTimeout(function(){if(btn.parentNode===row)row.appendChild(btn)},700);
+}
+else{
+  document.body.appendChild(btn);
+  btn.style.cssText="position:fixed;left:12px;bottom:64px;z-index:9999;border:3px solid #083763;background:#ffd93b;color:#083763;border-radius:999px;font:inherit;font-weight:900;padding:10px 16px";
+}
+refreshUI();
+applyAll();
+
+/* textos dinamicos: anuncios, status, placar, paineis que abrem depois */
+var observer=new MutationObserver(function(muts){
+  muts.forEach(function(mu){
+    if(mu.type==="characterData")applyTextNode(mu.target);
+    else if(mu.type==="attributes")applyAttrs(mu.target);
+    else if(mu.type==="childList"){
+      mu.addedNodes.forEach(function(n){walk(n)});
+    }
+  });
+});
+observer.observe(document.documentElement,{
+  subtree:true,childList:true,characterData:true,
+  attributes:true,attributeFilter:ATTRS
+});
+window.__IDIOMAS_V1__={
+  get lang(){return lang},
+  setLang:setLang,open:openPanel,close:closePanel
+};
+})();
+</script>
+
+<!-- CONTROLES_CONFIG_V1: controles configuraveis (teclado e controle) no estilo da Corrida HD -->
+<style>
+#ctrlCfgOverlay{position:fixed;inset:0;z-index:100002;display:none;background:#070b1d;overflow-y:auto;padding:18px 12px 28px;box-sizing:border-box;font-family:"Baloo 2","Nunito",system-ui,sans-serif;color:#fff}
+#ctrlCfgOverlay.show{display:block}
+.ctrlcfg-wrap{max-width:760px;margin:0 auto}
+.ctrlcfg-wrap h2{text-align:center;color:#ffd93b;font-size:clamp(28px,6vw,42px);margin:4px 0 14px;text-shadow:2px 2px 0 #b3541e;letter-spacing:1px}
+.ctrlcfg-sub{font-weight:900;margin:0 4px 8px;font-size:17px}
+.ctrlcfg-box{background:#171c33;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.ctrlcfg-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctrlcfg-row+.ctrlcfg-row{margin-top:10px}
+.ctrlcfg-label{min-width:118px;font-weight:900;font-size:16px}
+.ctrlcfg-pill{border:0;background:#ffd93b;color:#3a2a00;border-radius:999px;font:inherit;font-weight:900;font-size:16px;padding:10px 20px;cursor:pointer;min-height:46px;box-shadow:0 3px 0 #b8860b}
+.ctrlcfg-pill:hover,.ctrlcfg-pill:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.ctrlcfg-pill.sel{background:#2ee66b;color:#06330f;box-shadow:0 3px 0 #159947}
+.ctrlcfg-pill.wait{background:#ff8a3d;color:#fff;animation:ctrlcfgPulse .7s infinite alternate}
+@keyframes ctrlcfgPulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+.ctrlcfg-back{display:block;margin:18px auto 0}
+.ctrlcfg-hint{text-align:center;font-weight:800;opacity:.85;margin-top:12px;font-size:14px}
+@media(max-width:560px){.ctrlcfg-label{min-width:96px;font-size:15px}.ctrlcfg-pill{padding:9px 13px;font-size:15px}}
+</style>
+<script>
+(function(){
+ "use strict";
+ if(window.__controlesConfigV1)return;window.__controlesConfigV1=true;
+ var CFG={"id": "boxe-do-guardiao", "actions": [{"id": "left", "label": "◀ Mover esquerda", "code": "ArrowLeft", "pad": 14, "alts": ["KeyA"]}, {"id": "right", "label": "▶ Mover direita", "code": "ArrowRight", "pad": 15, "alts": ["KeyD"]}, {"id": "block", "label": "🛡 Defender", "code": "ArrowDown", "pad": 13, "alts": ["KeyS"]}, {"id": "dodge", "label": "💨 Esquivar", "code": "ArrowUp", "pad": 12, "alts": ["KeyW"]}, {"id": "jab", "label": "👊 Soco esquerdo", "code": "KeyZ", "pad": 2}, {"id": "cross", "label": "👊 Soco direito", "code": "KeyX", "pad": 1}, {"id": "hook", "label": "🥊 Gancho", "code": "KeyC", "pad": 3}, {"id": "pause", "label": "⏸ Pausa", "code": "KeyP", "pad": 9}]};
+ var LS="controlesConfigV1:"+CFG.id;
+ function defaults(){var d={mode:"both",pad:1,keys:{},pads:{}};
+  CFG.actions.forEach(function(a){d.keys[a.id]=a.code;d.pads[a.id]=a.pad;});return d;}
+ var cfg=defaults();
+ try{var raw=localStorage.getItem(LS);if(raw){var p=JSON.parse(raw);
+  if(p&&(p.mode==="kb"||p.mode==="pad"||p.mode==="both"))cfg.mode=p.mode;
+  if(p&&(p.pad===1||p.pad===2))cfg.pad=p.pad;
+  CFG.actions.forEach(function(a){
+   if(p&&p.keys&&typeof p.keys[a.id]==="string"&&p.keys[a.id])cfg.keys[a.id]=p.keys[a.id];
+   if(p&&p.pads&&typeof p.pads[a.id]==="number")cfg.pads[a.id]=p.pads[a.id];});
+ }}catch(e){}
+ function save(){try{localStorage.setItem(LS,JSON.stringify(cfg));}catch(e){}}
+ function act(id){for(var i=0;i<CFG.actions.length;i++)if(CFG.actions[i].id===id)return CFG.actions[i];return null;}
+ var KEYNAME={ArrowLeft:"SETA ◀",ArrowRight:"SETA ▶",ArrowUp:"SETA ▲",ArrowDown:"SETA ▼",Space:"ESPAÇO",Enter:"ENTER",Escape:"ESC",ShiftLeft:"SHIFT ESQ.",ShiftRight:"SHIFT DIR.",ControlLeft:"CTRL ESQ.",ControlRight:"CTRL DIR.",AltLeft:"ALT ESQ.",AltRight:"ALT DIR.",Tab:"TAB",Backspace:"BACKSPACE",CapsLock:"CAPS LOCK"};
+ function keyName(code){
+  if(KEYNAME[code])return KEYNAME[code];
+  var m;
+  if(m=code.match(/^Key([A-Z])$/))return m[1];
+  if(m=code.match(/^Digit([0-9])$/))return m[1];
+  if(m=code.match(/^Numpad([0-9])$/))return "NUMÉRICO "+m[1];
+  if(m=code.match(/^F([0-9]+)$/))return "F"+m[1];
+  return code.toUpperCase();
+ }
+ function keyValue(code){
+  var m;
+  if(code==="Space")return " ";
+  if(m=code.match(/^Key([A-Z])$/))return m[1].toLowerCase();
+  if(m=code.match(/^Digit([0-9])$/))return m[1];
+  if(m=code.match(/^Numpad([0-9])$/))return m[1];
+  return code;
+ }
+ var PADNAME=["A","B","X","Y","LB","RB","LT","RT","Select","Start","L3","R3","D-Pad ▲","D-Pad ▼","D-Pad ◀","D-Pad ▶","Home"];
+ function padName(i){return "🎮 "+(PADNAME[i]||("Botão "+i))+" / Botão "+i;}
+
+ /* ---------- traducao do teclado ---------- */
+ var synthetic=false;
+ function dispatchKey(type,a,orig){
+  synthetic=true;
+  try{document.dispatchEvent(new KeyboardEvent(type,{code:a.code,key:keyValue(a.code),bubbles:true,cancelable:true,repeat:!!(orig&&orig.repeat)}));}
+  finally{synthetic=false;}
+ }
+ function chosenAction(code){
+  for(var i=0;i<CFG.actions.length;i++)if(cfg.keys[CFG.actions[i].id]===code)return CFG.actions[i];
+  return null;
+ }
+ function isDefaultOrAlt(code){
+  for(var i=0;i<CFG.actions.length;i++){var a=CFG.actions[i];
+   if(a.code===code)return a;
+   if(a.alts&&a.alts.indexOf(code)>=0)return a;}
+  return null;
+ }
+ function overlayOpen(){
+  var o=document.getElementById("ctrlCfgOverlay");
+  if(o&&o.classList.contains("show"))return true;
+  var c=document.getElementById("guardiaoConfigOverlay");
+  return !!(c&&c.classList.contains("show"));
+ }
+ var capture=null; /* {kind:'key'|'pad',id,btn,ignore:{}} */
+ function onKey(e){
+  if(synthetic)return;
+  var t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+  if(capture&&capture.kind==="key"){
+   e.preventDefault();e.stopPropagation();
+   if(e.type==="keydown"){
+    if(e.code!=="Escape"){
+     /* troca com quem ja usava essa tecla, para nao duplicar */
+     CFG.actions.forEach(function(a){if(a.id!==capture.id&&cfg.keys[a.id]===e.code)cfg.keys[a.id]=cfg.keys[capture.id];});
+     cfg.keys[capture.id]=e.code;save();
+    }
+    endCapture();render();
+   }
+   return;
+  }
+  var chosen=chosenAction(e.code);
+  var def=isDefaultOrAlt(e.code);
+  if(overlayOpen()){
+   if(chosen||def){e.stopPropagation();}
+   return;
+  }
+  if(cfg.mode==="pad"){
+   if(chosen||def){e.preventDefault();e.stopPropagation();}
+   return;
+  }
+  if(chosen){
+   if(cfg.keys[chosen.id]!==chosen.code){
+    e.preventDefault();e.stopPropagation();dispatchKey(e.type,chosen,e);
+   }
+   return; /* tecla padrao: deixa passar */
+  }
+  if(def&&cfg.keys[def.id]!==def.code){
+   /* tecla antiga de uma funcao que foi mudada: nao funciona mais */
+   e.preventDefault();e.stopPropagation();
+  }
+ }
+ window.addEventListener("keydown",onKey,true);
+ window.addEventListener("keyup",onKey,true);
+
+ /* ---------- traducao do controle ---------- */
+ var rawGetGamepads=null;
+ try{rawGetGamepads=navigator.getGamepads?navigator.getGamepads.bind(navigator):null;}catch(e){}
+ function rawPads(){try{return rawGetGamepads?rawGetGamepads():[];}catch(e){return[];}}
+ function connectedPads(){
+  var out=[],pads=rawPads();
+  for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected)out.push(pads[i]);
+  return out;
+ }
+ if(rawGetGamepads){
+  var mappedGetGamepads=function(){
+   var pads=rawPads(),out=[];
+   for(var i=0;i<pads.length;i++)out.push(null);
+   if(cfg.mode==="kb")return out;
+   var conn=connectedPads();
+   var src=conn[cfg.pad-1]||null;
+   if(!src)return out;
+   var btns=[];
+   for(var b=0;b<Math.max(17,src.buttons?src.buttons.length:0);b++)
+    btns.push({pressed:false,value:0,touched:false});
+   CFG.actions.forEach(function(a){
+    var chosenBtn=cfg.pads[a.id];
+    var sb=src.buttons&&src.buttons[chosenBtn];
+    if(sb)btns[a.pad]={pressed:!!sb.pressed,value:sb.value||0,touched:!!sb.touched};
+    if(a.extraPads&&chosenBtn!==a.pad)a.extraPads.forEach(function(x){btns[x]={pressed:false,value:0,touched:false};});
+   });
+   /* botoes que nao sao funcao do jogo (menu etc.) passam como estao */
+   var used={};CFG.actions.forEach(function(a){used[a.pad]=true;
+    if(a.extraPads)a.extraPads.forEach(function(x){used[x]=true;});});
+   for(var b2=0;b2<btns.length;b2++){
+    if(used[b2])continue;
+    var ob=src.buttons&&src.buttons[b2];
+    if(ob)btns[b2]={pressed:!!ob.pressed,value:ob.value||0,touched:!!ob.touched};
+   }
+   /* botao escolhido para uma funcao nao dispara outra junto */
+   var defUsed={};CFG.actions.forEach(function(a){defUsed[a.pad]=true;});
+   CFG.actions.forEach(function(a){
+    if(!defUsed[cfg.pads[a.id]])btns[cfg.pads[a.id]]={pressed:false,value:0,touched:false};
+   });
+   var mapped={id:src.id,index:src.index,connected:true,mapping:src.mapping||"standard",
+    timestamp:src.timestamp||0,axes:src.axes?Array.prototype.slice.call(src.axes):[],buttons:btns};
+   out[src.index]=mapped;
+   return out;
+  };
+  try{Object.defineProperty(navigator,"getGamepads",{value:mappedGetGamepads,configurable:true,writable:true});}
+  catch(e){try{navigator.getGamepads=mappedGetGamepads;}catch(e2){}}
+ }
+
+ /* ---------- painel no estilo da foto ---------- */
+ var overlay=null,wrap=null,padPollTimer=null,prevPadBtns={},captureDeadline=0;
+ function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+ function pill(text,sel,fn){var b=el("button","ctrlcfg-pill"+(sel?" sel":""),text);b.type="button";
+  b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();fn(b);});return b;}
+ function build(){
+  if(overlay)return;
+  overlay=el("div");overlay.id="ctrlCfgOverlay";
+  overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Controles");
+  wrap=el("div","ctrlcfg-wrap");overlay.appendChild(wrap);
+  document.body.appendChild(overlay);
+ }
+ function endCapture(){
+  capture=null;
+  if(padPollTimer){clearInterval(padPollTimer);padPollTimer=null;}
+ }
+ function startKeyCapture(a,btn){
+  endCapture();capture={kind:"key",id:a.id,btn:btn};
+  btn.textContent="Aperte uma tecla…";btn.classList.add("wait");btn.focus();
+ }
+ function startPadCapture(a,btn){
+  endCapture();
+  var ignore={},conn=connectedPads(),src=conn[cfg.pad-1];
+  if(src&&src.buttons)src.buttons.forEach(function(b,i){if(b&&(b.pressed||b.value>0.45))ignore[i]=true;});
+  capture={kind:"pad",id:a.id,btn:btn,ignore:ignore};
+  captureDeadline=Date.now()+10000;
+  btn.textContent="Aperte um botão do controle…";btn.classList.add("wait");btn.focus();
+  padPollTimer=setInterval(function(){
+   if(!capture||capture.kind!=="pad"){endCapture();return;}
+   if(Date.now()>captureDeadline){endCapture();render();return;}
+   var c=connectedPads(),s=c[cfg.pad-1];
+   if(!s||!s.buttons)return;
+   for(var i=0;i<s.buttons.length;i++){
+    var b=s.buttons[i],down=!!(b&&(b.pressed||b.value>0.45));
+    if(down&&!capture.ignore[i]){
+     CFG.actions.forEach(function(x){if(x.id!==capture.id&&cfg.pads[x.id]===i)cfg.pads[x.id]=cfg.pads[capture.id];});
+     cfg.pads[capture.id]=i;save();endCapture();render();return;
+    }
+    if(!down)delete capture.ignore[i];
+   }
+  },50);
+ }
+ function render(){
+  build();wrap.innerHTML="";
+  wrap.appendChild(el("h2",null,"🛠 Controles"));
+  wrap.appendChild(el("p","ctrlcfg-sub","Jogador 1 — teclado e controle "+cfg.pad));
+  var box=el("div","ctrlcfg-box");
+  var r1=el("div","ctrlcfg-row");
+  r1.appendChild(el("span","ctrlcfg-label","Joga com:"));
+  [["kb","⌨ Teclado"],["pad","🎮 Controle"],["both","⌨+🎮 Os dois"]].forEach(function(m){
+   r1.appendChild(pill(m[1],cfg.mode===m[0],function(){cfg.mode=m[0];save();render();}));
+  });
+  box.appendChild(r1);
+  if(cfg.mode!=="kb"){
+   var r2=el("div","ctrlcfg-row");
+   r2.appendChild(el("span","ctrlcfg-label",""));
+   [1,2].forEach(function(n){
+    r2.appendChild(pill("🎮 Controle "+n,cfg.pad===n,function(){cfg.pad=n;save();render();}));
+   });
+   box.appendChild(r2);
+  }
+  wrap.appendChild(box);
+  CFG.actions.forEach(function(a){
+   var rowBox=el("div","ctrlcfg-box");
+   var row=el("div","ctrlcfg-row");
+   row.appendChild(el("span","ctrlcfg-label",a.label));
+   row.appendChild(pill(keyName(cfg.keys[a.id]),false,function(b){startKeyCapture(a,b);}));
+   row.appendChild(pill(padName(cfg.pads[a.id]),false,function(b){startPadCapture(a,b);}));
+   rowBox.appendChild(row);wrap.appendChild(rowBox);
+  });
+  var rb=el("div","ctrlcfg-box");var rr=el("div","ctrlcfg-row");
+  rr.appendChild(el("span","ctrlcfg-label","🎮 Controle "+cfg.pad));
+  rr.appendChild(pill("Restaurar padrão do Jogador 1",false,function(){
+   var d=defaults();cfg.keys=d.keys;cfg.pads=d.pads;save();render();
+  }));
+  rb.appendChild(rr);wrap.appendChild(rb);
+  var back=pill("← Voltar",false,function(){close();});
+  back.classList.add("ctrlcfg-back");wrap.appendChild(back);
+  wrap.appendChild(el("p","ctrlcfg-hint","Toque numa tecla ou num botão do controle para mudar. Fica salvo neste aparelho."));
+ }
+ function open(){build();render();overlay.classList.add("show");startPadNav();
+  var b=wrap.querySelector(".ctrlcfg-pill");if(b)b.focus();}
+ function close(){endCapture();stopPadNav();if(overlay)overlay.classList.remove("show");}
+ window.__abrirControlesConfig=open;
+ document.addEventListener("keydown",function(e){
+  if(!overlay||!overlay.classList.contains("show"))return;
+  if(capture)return;
+  if(e.code==="Escape"){e.preventDefault();e.stopPropagation();close();}
+  else if(e.code.indexOf("Arrow")===0){
+   e.preventDefault();e.stopPropagation();
+   var btns=Array.prototype.slice.call(wrap.querySelectorAll(".ctrlcfg-pill"));
+   var i=btns.indexOf(document.activeElement);
+   var d=(e.code==="ArrowDown"||e.code==="ArrowRight")?1:-1;
+   var n=btns[(i+d+btns.length)%btns.length];if(n)n.focus();
+  }
+ },true);
+ /* controle navega no painel: direcional anda, A confirma, B volta */
+ var navTimer=null;
+ function startPadNav(){
+  stopPadNav();prevPadBtns={};
+  navTimer=setInterval(function(){
+   if(!overlay||!overlay.classList.contains("show")||capture)return;
+   var conn=connectedPads(),src=conn[cfg.pad-1];if(!src)return;
+   function down(i){var b=src.buttons&&src.buttons[i];return !!(b&&(b.pressed||b.value>0.45));}
+   function edge(i){var d=down(i),was=!!prevPadBtns[i];prevPadBtns[i]=d;return d&&!was;}
+   var ax=src.axes&&src.axes.length?src.axes[0]:0,ay=src.axes&&src.axes.length>1?src.axes[1]:0;
+   var dir=0;
+   if(edge(13)||edge(15))dir=1;else if(edge(12)||edge(14))dir=-1;
+   if(dir){
+    var btns=Array.prototype.slice.call(wrap.querySelectorAll(".ctrlcfg-pill"));
+    var i=btns.indexOf(document.activeElement);
+    var n=btns[(i+dir+btns.length)%btns.length];if(n)n.focus();
+   }
+   if(edge(0)){var f=document.activeElement;if(f&&f.classList.contains("ctrlcfg-pill"))f.click();}
+   if(edge(1))close();
+  },60);
+ }
+ function stopPadNav(){if(navTimer){clearInterval(navTimer);navTimer=null;}}
+ /* Configuracoes > Controle abre este painel (no lugar do texto fixo) */
+ document.addEventListener("click",function(e){
+  var t=e.target;
+  var btn=t&&t.closest?t.closest("button"):null;
+  if(!btn)return;
+  var cfgOv=document.getElementById("guardiaoConfigOverlay");
+  if(cfgOv&&cfgOv.contains(btn)&&/controle/i.test(btn.textContent||"")){
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   cfgOv.classList.remove("show");
+   open();
+  }
+ },true);
+})();
+</script>
+<!-- /CONTROLES_CONFIG_V1 -->
 </body>
 </html>

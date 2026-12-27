@@ -2434,5 +2434,753 @@ MP.init({
 })();
 </script>
 
+
+<!-- IDIOMAS_V1: botao Idiomas (8 idiomas, igual as corridas) no Futebol de Areia.
+     Traduz os textos da interface guardando o original em portugues;
+     voltar para Portugues restaura tudo. Escolha salva na mesma chave
+     dos capitulos: o-guardiao-idioma-v1. Nao mexe no jogo, no online
+     nem nas configuracoes: so troca texto visivel (DOM + atributos). -->
+<style>
+#guardiaoIdiomasBtn{pointer-events:auto;cursor:pointer;white-space:nowrap;border:2.5px solid #083763;
+  background:linear-gradient(180deg,#bdeffd,#7fd8f2);color:#083763;border-radius:999px;font:inherit;
+  font-weight:900;font-size:14px;min-height:38px;padding:6px 14px;box-shadow:0 3px 0 #083763}
+#guardiaoIdiomasBtn:active{transform:translateY(2px);box-shadow:0 1px 0 #083763}
+@media (max-width:600px){#guardiaoIdiomasBtn{font-size:13px;min-height:34px;padding:5px 11px}}
+#guardiaoIdiomasOverlay{position:fixed;inset:0;z-index:100002;display:none;align-items:center;justify-content:center;
+  background:rgba(4,18,36,.72);padding:14px;box-sizing:border-box}
+#guardiaoIdiomasOverlay.show{display:flex}
+.guardiao-idiomas-card{background:linear-gradient(180deg,#0b5fa5,#073763);border:3px solid #ffd93b;border-radius:22px;
+  padding:18px 20px;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.55);width:min(94vw,460px);
+  max-height:92dvh;overflow-y:auto;box-sizing:border-box;font-family:"Baloo 2","Nunito",system-ui,sans-serif}
+.guardiao-idiomas-card h2{margin:0 0 14px;font-size:30px;color:#ffd93b;text-shadow:0 2px 0 #7c4a00}
+#guardiaoIdiomasGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#guardiaoIdiomasGrid button{border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;
+  font-weight:900;font-size:17px;padding:11px 10px;cursor:pointer;min-height:52px}
+#guardiaoIdiomasGrid button:hover,#guardiaoIdiomasGrid button:focus-visible{background:#ffd93b;color:#713f00;
+  outline:3px solid rgba(255,255,255,.7)}
+#guardiaoIdiomasGrid button.sel{background:#ffd93b;color:#713f00;border-color:#fff;box-shadow:0 0 0 3px rgba(255,217,59,.55)}
+.guardiao-idiomas-back{margin-top:12px;width:100%;border:2.5px solid #fff;background:#3457c9;color:#fff;
+  border-radius:999px;font:inherit;font-weight:900;font-size:16px;padding:11px 18px;cursor:pointer;min-height:46px}
+.guardiao-idiomas-back:hover,.guardiao-idiomas-back:focus-visible{background:#ffd93b;color:#713f00;
+  outline:3px solid rgba(255,255,255,.7)}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__guardiaoIdiomasV1)return;window.__guardiaoIdiomasV1=true;
+var KEY="o-guardiao-idioma-v1";
+var LANGS=[
+ {code:"pt",flag:"🇧🇷",name:"Português"},
+ {code:"en",flag:"🇺🇸",name:"English"},
+ {code:"es",flag:"🇪🇸",name:"Español"},
+ {code:"it",flag:"🇮🇹",name:"Italiano"},
+ {code:"de",flag:"🇩🇪",name:"Deutsch"},
+ {code:"fr",flag:"🇫🇷",name:"Français"},
+ {code:"ja",flag:"🇯🇵",name:"日本語"},
+ {code:"zh",flag:"🇨🇳",name:"中文"}
+];
+var IDX={en:0,es:1,it:2,de:3,fr:4,ja:5,zh:6};
+var BTN_LABEL={pt:"🌐 Idiomas",en:"🌐 Languages",es:"🌐 Idiomas",it:"🌐 Lingue",
+  de:"🌐 Sprachen",fr:"🌐 Langues",ja:"🌐 言語",zh:"🌐 语言"};
+/* dicionario: texto em portugues -> [en, es, it, de, fr, ja, zh] */
+var D={
+"O Guardião — Futebol de Areia":["The Guardian — Beach Soccer","El Guardián — Fútbol de Playa","Il Guardiano — Calcio in Spiaggia","Der Wächter — Strandfußball","Le Gardien — Football de Plage","ガーディアン — ビーチサッカー","守护者 — 沙滩足球"],
+"⚽ O":["⚽ The","⚽ El","⚽ Il","⚽ Der","⚽ Le","⚽","⚽"],
+"Guardião":["Guardian","Guardián","Guardiano","Wächter","Gardien","ガーディアン","守护者"],
+"Futebol de Areia":["Beach Soccer","Fútbol de Playa","Calcio in Spiaggia","Strandfußball","Football de Plage","ビーチサッカー","沙滩足球"],
+"Campeonato de pênaltis na praia: você chuta, depois vira goleiro!":["Beach penalty shootout championship: you shoot, then you become the goalkeeper!","¡Campeonato de penaltis en la playa: tú chutas y después eres el portero!","Campionato di rigori in spiaggia: prima tiri tu, poi fai il portiere!","Elfmeter-Meisterschaft am Strand: erst schießt du, dann bist du der Torwart!","Championnat de tirs au but à la plage : tu tires, puis tu deviens gardien !","ビーチのPK選手権：まずシュートして、次はゴールキーパー！","沙滩点球锦标赛：先由你射门，然后你来当守门员！"],
+"Arraste para mirar 🎯":["Drag to aim 🎯","Arrastra para apuntar 🎯","Trascina per mirare 🎯","Ziehen zum Zielen 🎯","Glisse pour viser 🎯","ドラッグして狙おう 🎯","拖动瞄准 🎯"],
+"Segure o botão = força 💪":["Hold the button = power 💪","Mantén el botón = fuerza 💪","Tieni premuto = potenza 💪","Knopf halten = Kraft 💪","Maintiens le bouton = puissance 💪","ボタンを押す＝パワー 💪","按住按钮＝力量 💪"],
+"Solte para chutar ⚽":["Release to shoot ⚽","Suelta para chutar ⚽","Rilascia per tirare ⚽","Loslassen zum Schießen ⚽","Relâche pour tirer ⚽","離してシュート ⚽","松开射门 ⚽"],
+"Na defesa, escolha o canto 🧤":["When defending, pick a corner 🧤","Al defender, elige la esquina 🧤","In difesa, scegli l'angolo 🧤","Beim Verteidigen Ecke wählen 🧤","En défense, choisis un coin 🧤","守るときはコースを選ぼう 🧤","防守时选择一个角落 🧤"],
+"5 chutes para cada um 🏆":["5 shots each 🏆","5 tiros para cada uno 🏆","5 tiri a testa 🏆","5 Schüsse für jeden 🏆","5 tirs chacun 🏆","お互い5本ずつ 🏆","每人5次射门 🏆"],
+"Escolha o adversário:":["Choose your opponent:","Elige al adversario:","Scegli l'avversario:","Wähle deinen Gegner:","Choisis ton adversaire :","対戦相手を選ぼう：","选择对手："],
+"🏆 Seu ranking":["🏆 Your ranking","🏆 Tu ranking","🏆 La tua classifica","🏆 Deine Rangliste","🏆 Ton classement","🏆 あなたの記録","🏆 你的排名"],
+"Vitórias":["Wins","Victorias","Vittorie","Siege","Victoires","勝利","胜场"],
+"Gols":["Goals","Goles","Gol","Tore","Buts","ゴール","进球"],
+"Defesas":["Saves","Paradas","Parate","Paraden","Arrêts","セーブ","扑救"],
+"Maior fera vencida":["Biggest beast beaten","Mayor fiera vencida","Bestia più grande battuta","Stärkstes besiegtes Tier","Plus grosse bête battue","倒した最強の相手","击败的最强对手"],
+"Vença os bichinhos um por um, até o Tubarão Tubão! 🦈":["Beat the little animals one by one, all the way to Tubão the Shark! 🦈","¡Vence a los animalitos uno por uno, hasta el Tiburón Tubão! 🦈","Batti gli animaletti uno alla volta, fino allo Squalo Tubão! 🦈","Besiege die Tierchen eins nach dem anderen, bis zum Hai Tubão! 🦈","Bats les petits animaux un par un, jusqu'au Requin Tubão ! 🦈","動物たちを1匹ずつ倒して、サメのトゥボンまで進もう！🦈","逐个击败小动物们，一直到鲨鱼图邦！🦈"],
+"Caranguejo Caco":["Caco the Crab","Cangrejo Caco","Granchio Caco","Krebs Caco","Crabe Caco","カニのカコ","螃蟹卡科"],
+"Tartaruga Teca":["Teca the Turtle","Tortuga Teca","Tartaruga Teca","Schildkröte Teca","Tortue Teca","カメのテカ","海龟特卡"],
+"Gaivota Gabi":["Gabi the Seagull","Gaviota Gabi","Gabbiano Gabi","Möwe Gabi","Mouette Gabi","カモメのガビ","海鸥加比"],
+"Cachorrinho Totó":["Totó the Puppy","Perrito Totó","Cagnolino Totó","Hündchen Totó","Petit Chien Totó","子犬のトト","小狗托托"],
+"Pato Pipo":["Pipo the Duck","Pato Pipo","Anatra Pipo","Ente Pipo","Canard Pipo","アヒルのピポ","鸭子皮波"],
+"Macaco Mico":["Mico the Monkey","Mono Mico","Scimmia Mico","Affe Mico","Singe Mico","サルのミコ","猴子米科"],
+"Foca Fifi":["Fifi the Seal","Foca Fifi","Foca Fifi","Robbe Fifi","Phoque Fifi","アザラシのフィフィ","海豹菲菲"],
+"Polvo Polvinho":["Polvinho the Octopus","Pulpo Polvinho","Polpo Polvinho","Oktopus Polvinho","Pieuvre Polvinho","タコのポルヴィーニョ","章鱼波维尼奥"],
+"Golfinho Golfo":["Golfo the Dolphin","Delfín Golfo","Delfino Golfo","Delfin Golfo","Dauphin Golfo","イルカのゴルフォ","海豚戈尔福"],
+"Jacaré Jaca":["Jaca the Alligator","Caimán Jaca","Alligatore Jaca","Alligator Jaca","Alligator Jaca","ワニのジャカ","鳄鱼扎卡"],
+"Peixe-boi Bóia":["Bóia the Manatee","Manatí Bóia","Lamantino Bóia","Seekuh Bóia","Lamantin Bóia","マナティーのボイア","海牛博伊亚"],
+"Tubarão Tubão":["Tubão the Shark","Tiburón Tubão","Squalo Tubão","Hai Tubão","Requin Tubão","サメのトゥボン","鲨鱼图邦"],
+"✔ já venceu":["✔ beaten","✔ ya venció","✔ già battuto","✔ schon besiegt","✔ déjà battu","✔ 勝利済み","✔ 已击败"],
+"← Adversários":["← Opponents","← Adversarios","← Avversari","← Gegner","← Adversaires","← 対戦相手","← 对手"],
+"VOCÊ":["YOU","TÚ","TU","DU","TOI","あなた","你"],
+"Seu chute!":["Your shot!","¡Tu tiro!","Il tuo tiro!","Dein Schuss!","À toi de tirer !","あなたのシュート！","你的射门！"],
+"Arraste no gol para mirar 🎯":["Drag on the goal to aim 🎯","Arrastra en la portería para apuntar 🎯","Trascina sulla porta per mirare 🎯","Ziehe im Tor zum Zielen 🎯","Glisse sur le but pour viser 🎯","ゴールの中でドラッグして狙おう 🎯","在球门上拖动瞄准 🎯"],
+"↩ Efeito":["↩ Curve","↩ Efecto","↩ Effetto","↩ Effet","↩ Effet","↩ カーブ","↩ 弧线"],
+"esquerda":["left","izquierda","sinistra","links","gauche","左","左"],
+"⬆ Sem":["⬆ No","⬆ Sin","⬆ Senza","⬆ Ohne","⬆ Sans","⬆ なし","⬆ 无"],
+"efeito":["curve","efecto","effetto","Effet","effet","カーブ","弧线"],
+"Efeito ↪":["Curve ↪","Efecto ↪","Effetto ↪","Effet ↪","Effet ↪","カーブ ↪","弧线 ↪"],
+"direita":["right","derecha","destra","rechts","droite","右","右"],
+"Fraquinho":["Too soft","Flojo","Debole","Zu schwach","Tout doux","弱すぎ","太弱"],
+"Força do chute":["Shot power","Fuerza del tiro","Potenza del tiro","Schusskraft","Puissance du tir","シュートのパワー","射门力量"],
+"💥 Forte demais":["💥 Too strong","💥 Demasiado fuerte","💥 Troppo forte","💥 Zu stark","💥 Trop fort","💥 強すぎ","💥 太强"],
+"⚽ SEGURE E SOLTE PARA CHUTAR":["⚽ HOLD AND RELEASE TO SHOOT","⚽ MANTÉN Y SUELTA PARA CHUTAR","⚽ TIENI E RILASCIA PER TIRARE","⚽ HALTEN UND LOSLASSEN ZUM SCHIESSEN","⚽ MAINTIENS ET RELÂCHE POUR TIRER","⚽ 押して離してシュート","⚽ 按住再松开射门"],
+"pare na faixa tracejada para o chute perfeito":["stop in the dashed zone for the perfect shot","para en la franja punteada para el tiro perfecto","fermati nella fascia tratteggiata per il tiro perfetto","stoppe im gestrichelten Bereich für den perfekten Schuss","arrête dans la zone en pointillés pour le tir parfait","点線のゾーンで止めると完璧なシュート","停在虚线区域打出完美射门"],
+"GOOOL!":["GOOOAL!","¡GOOOL!","GOOOL!","TOOOR!","BUUUT !","ゴーーール！","进啦！"],
+"🏆 Você venceu!":["🏆 You won!","🏆 ¡Ganaste!","🏆 Hai vinto!","🏆 Du hast gewonnen!","🏆 Tu as gagné !","🏆 勝った！","🏆 你赢了！"],
+"🔁 Jogar de novo":["🔁 Play again","🔁 Jugar otra vez","🔁 Gioca ancora","🔁 Nochmal spielen","🔁 Rejouer","🔁 もう一度遊ぶ","🔁 再来一局"],
+"➡ Próximo adversário":["➡ Next opponent","➡ Siguiente adversario","➡ Prossimo avversario","➡ Nächster Gegner","➡ Adversaire suivant","➡ 次の相手","➡ 下一个对手"],
+"🏖️ Adversários":["🏖️ Opponents","🏖️ Adversarios","🏖️ Avversari","🏖️ Gegner","🏖️ Adversaires","🏖️ 対戦相手","🏖️ 对手"],
+"Teclado: setas miram · Q/E efeito · segure ESPAÇO e solte para chutar · na defesa, setas + ESPAÇO":["Keyboard: arrows aim · Q/E curve · hold SPACE and release to shoot · when defending, arrows + SPACE","Teclado: flechas apuntan · Q/E efecto · mantén ESPACIO y suelta para chutar · al defender, flechas + ESPACIO","Tastiera: frecce mirano · Q/E effetto · tieni SPAZIO e rilascia per tirare · in difesa, frecce + SPAZIO","Tastatur: Pfeile zielen · Q/E Effet · LEERTASTE halten und loslassen zum Schießen · beim Verteidigen Pfeile + LEERTASTE","Clavier : flèches pour viser · Q/E effet · maintiens ESPACE et relâche pour tirer · en défense, flèches + ESPACE","キーボード：矢印で狙う・Q/Eカーブ・スペースを押して離してシュート・守るときは矢印＋スペース","键盘：方向键瞄准 · Q/E 弧线 · 按住空格再松开射门 · 防守时方向键＋空格"],
+"alto esq.":["top left","alto izq.","alto sin.","oben links","haut gauche","左上","左上"],
+"alto meio":["top middle","alto medio","alto centro","oben Mitte","haut milieu","上中央","上中"],
+"alto dir.":["top right","alto der.","alto des.","oben rechts","haut droite","右上","右上"],
+"baixo esq.":["bottom left","bajo izq.","basso sin.","unten links","bas gauche","左下","左下"],
+"baixo meio":["bottom middle","bajo medio","basso centro","unten Mitte","bas milieu","下中央","下中"],
+"baixo dir.":["bottom right","bajo der.","basso des.","unten rechts","bas droite","右下","右下"],
+"O Guardião chutando a bola, igual à capa":["The Guardian kicking the ball, just like the cover","El Guardián chutando el balón, como en la portada","Il Guardiano che calcia il pallone, come in copertina","Der Wächter schießt den Ball, wie auf dem Cover","Le Gardien frappant le ballon, comme sur la couverture","表紙と同じ、ボールを蹴るガーディアン","守护者踢球，和封面一样"],
+"Campo de futebol de areia":["Beach soccer field","Campo de fútbol de playa","Campo di calcio in spiaggia","Strandfußballfeld","Terrain de football de plage","ビーチサッカー場","沙滩足球场"],
+"Efeito da bola":["Ball curve","Efecto del balón","Effetto del pallone","Ball-Effet","Effet du ballon","ボールのカーブ","球的弧线"],
+"Escolha o canto para pular":["Choose the corner to dive to","Elige la esquina para saltar","Scegli l'angolo dove tuffarti","Wähle die Ecke zum Springen","Choisis le coin où plonger","飛ぶコースを選ぼう","选择扑救的角落"],
+"↔ Jogar deitado":["↔ Play sideways","↔ Jugar acostado","↔ Gioca sdraiato","↔ Quer spielen","↔ Jouer en paysage","↔ 横向きで遊ぶ","↔ 横屏玩"],
+"⤵ Em pé":["⤵ Upright","⤵ De pie","⤵ In piedi","⤵ Hochkant","⤵ Portrait","⤵ 縦向き","⤵ 竖屏"],
+"Vire o celular ↔":["Turn your phone ↔","Gira el celular ↔","Ruota il telefono ↔","Drehe dein Handy ↔","Tourne ton téléphone ↔","スマホを回して ↔","旋转手机 ↔"],
+"Vire o celular ⤵":["Turn your phone ⤵","Gira el celular ⤵","Ruota il telefono ⤵","Drehe dein Handy ⤵","Tourne ton téléphone ⤵","スマホを回して ⤵","旋转手机 ⤵"],
+"Jogar deitado: tela cheia na horizontal":["Play sideways: full screen in landscape","Jugar acostado: pantalla completa horizontal","Gioca sdraiato: schermo intero orizzontale","Quer spielen: Vollbild im Querformat","Jouer en paysage : plein écran horizontal","横向きで遊ぶ：横画面フルスクリーン","横屏玩：横向全屏"],
+"🌐 Online":["🌐 Online","🌐 Online","🌐 Online","🌐 Online","🌐 En ligne","🌐 オンライン","🌐 在线"],
+"Multiplayer online: lobby, salas públicas e privadas com código":["Online multiplayer: lobby, public and private rooms with a code","Multijugador online: lobby, salas públicas y privadas con código","Multigiocatore online: lobby, stanze pubbliche e private con codice","Online-Mehrspieler: Lobby, öffentliche und private Räume mit Code","Multijoueur en ligne : lobby, salons publics et privés avec code","オンラインマルチ：ロビー、公開・非公開ルーム（コード付き）","在线多人：大厅、公开和带代码的私人房间"],
+"⚙️ Configurações":["⚙️ Settings","⚙️ Configuración","⚙️ Impostazioni","⚙️ Einstellungen","⚙️ Paramètres","⚙️ 設定","⚙️ 设置"],
+"Configurações":["Settings","Configuración","Impostazioni","Einstellungen","Paramètres","設定","设置"],
+"Configurações: controle e tela":["Settings: controls and screen","Configuración: control y pantalla","Impostazioni: comandi e schermo","Einstellungen: Steuerung und Bildschirm","Paramètres : contrôles et écran","設定：操作と画面","设置：操作和屏幕"],
+"↩ Voltar":["↩ Back","↩ Volver","↩ Indietro","↩ Zurück","↩ Retour","↩ 戻る","↩ 返回"],
+"🎮 Controle":["🎮 Controls","🎮 Control","🎮 Comandi","🎮 Steuerung","🎮 Contrôles","🎮 操作","🎮 操作"],
+"🖥️ Tela":["🖥️ Screen","🖥️ Pantalla","🖥️ Schermo","🖥️ Bildschirm","🖥️ Écran","🖥️ 画面","🖥️ 屏幕"],
+"⛶ Tela cheia":["⛶ Full screen","⛶ Pantalla completa","⛶ Schermo intero","⛶ Vollbild","⛶ Plein écran","⛶ フルスクリーン","⛶ 全屏"],
+"📱 Celular/mouse: arraste para mirar · segure o botão para a força · solte para chutar · na defesa, escolha o canto":["📱 Phone/mouse: drag to aim · hold the button for power · release to shoot · when defending, pick a corner","📱 Celular/mouse: arrastra para apuntar · mantén el botón para la fuerza · suelta para chutar · al defender, elige la esquina","📱 Telefono/mouse: trascina per mirare · tieni premuto per la potenza · rilascia per tirare · in difesa, scegli l'angolo","📱 Handy/Maus: ziehen zum Zielen · Knopf halten für Kraft · loslassen zum Schießen · beim Verteidigen Ecke wählen","📱 Téléphone/souris : glisse pour viser · maintiens le bouton pour la puissance · relâche pour tirer · en défense, choisis un coin","📱 スマホ/マウス：ドラッグで狙う・ボタン長押しでパワー・離してシュート・守るときはコースを選ぶ","📱 手机/鼠标：拖动瞄准 · 按住按钮蓄力 · 松开射门 · 防守时选择角落"],
+"⌨️ Teclado: setas miram · Q/E efeito · segure ESPAÇO e solte para chutar · na defesa, setas + ESPAÇO":["⌨️ Keyboard: arrows aim · Q/E curve · hold SPACE and release to shoot · when defending, arrows + SPACE","⌨️ Teclado: flechas apuntan · Q/E efecto · mantén ESPACIO y suelta para chutar · al defender, flechas + ESPACIO","⌨️ Tastiera: frecce mirano · Q/E effetto · tieni SPAZIO e rilascia per tirare · in difesa, frecce + SPAZIO","⌨️ Tastatur: Pfeile zielen · Q/E Effet · LEERTASTE halten und loslassen zum Schießen · beim Verteidigen Pfeile + LEERTASTE","⌨️ Clavier : flèches pour viser · Q/E effet · maintiens ESPACE et relâche pour tirer · en défense, flèches + ESPACE","⌨️ キーボード：矢印で狙う・Q/Eカーブ・スペースを押して離してシュート・守るときは矢印＋スペース","⌨️ 键盘：方向键瞄准 · Q/E 弧线 · 按住空格再松开射门 · 防守时方向键＋空格"],
+"Arraste no gol para mirar 🎯 · cantos são mais difíceis de defender!":["Drag on the goal to aim 🎯 · corners are harder to save!","Arrastra en la portería para apuntar 🎯 · ¡las esquinas son más difíciles de parar!","Trascina sulla porta per mirare 🎯 · gli angoli sono più difficili da parare!","Ziehe im Tor zum Zielen 🎯 · Ecken sind schwerer zu halten!","Glisse sur le but pour viser 🎯 · les coins sont plus durs à arrêter !","ゴールの中でドラッグして狙おう 🎯 ・隅は止めにくいよ！","在球门上拖动瞄准 🎯 · 角落更难扑救！"],
+"Lá vai a bola… ⚽":["Here goes the ball… ⚽","Ahí va el balón… ⚽","Ecco il pallone… ⚽","Da fliegt der Ball… ⚽","Le ballon part… ⚽","ボールが行く… ⚽","球飞出去了… ⚽"],
+"Fim de jogo! 🏁":["Game over! 🏁","¡Fin del juego! 🏁","Fine della partita! 🏁","Spiel vorbei! 🏁","Fin du match ! 🏁","試合終了！🏁","比赛结束！🏁"],
+"GOOOL! ⚽🎉":["GOOOAL! ⚽🎉","¡GOOOL! ⚽🎉","GOOOL! ⚽🎉","TOOOR! ⚽🎉","BUUUT ! ⚽🎉","ゴーーール！⚽🎉","进啦！⚽🎉"],
+"DEFENDEU! 🧤":["SAVED! 🧤","¡PARÓ! 🧤","PARATO! 🧤","GEHALTEN! 🧤","ARRÊTÉ ! 🧤","止められた！🧤","扑住了！🧤"],
+"NA TRAVE! 😱":["OFF THE POST! 😱","¡AL PALO! 😱","PALO! 😱","AN DEN PFOSTEN! 😱","SUR LE POTEAU ! 😱","ポストに当たった！😱","打中门柱！😱"],
+"PRA FORA! 🌊":["WIDE! 🌊","¡FUERA! 🌊","FUORI! 🌊","DANEBEN! 🌊","À CÔTÉ ! 🌊","外れた！🌊","踢偏了！🌊"],
+"PRA FORA! 🏖️":["WIDE! 🏖️","¡FUERA! 🏖️","FUORI! 🏖️","DANEBEN! 🏖️","À CÔTÉ ! 🏖️","外れた！🏖️","踢偏了！🏖️"],
+"VOCÊ DEFENDEU! 🧤🎉":["YOU SAVED IT! 🧤🎉","¡LO PARASTE! 🧤🎉","L'HAI PARATO! 🧤🎉","DU HAST GEHALTEN! 🧤🎉","TU L'AS ARRÊTÉ ! 🧤🎉","止めた！🧤🎉","你扑住了！🧤🎉"],
+"Quase! A bola beijou a trave e saiu.":["So close! The ball kissed the post and went out.","¡Casi! El balón besó el palo y salió.","Quasi! Il pallone ha baciato il palo ed è uscito.","Knapp! Der Ball küsste den Pfosten und ging raus.","Presque ! Le ballon a frôlé le poteau et est sorti.","惜しい！ボールがポストをかすめて外れた。","好险！球擦着门柱出去了。"],
+"A bola foi parar no mar! Mira um pouquinho pra dentro.":["The ball ended up in the sea! Aim a little more inside.","¡El balón terminó en el mar! Apunta un poco más hacia adentro.","Il pallone è finito in mare! Mira un po' più dentro.","Der Ball landete im Meer! Ziele etwas mehr nach innen.","Le ballon a fini dans la mer ! Vise un peu plus vers l'intérieur.","ボールが海に落ちちゃった！もう少し内側を狙おう。","球掉进海里了！瞄准再往里一点。"],
+"Que voo, Guardião! A torcida vai à loucura!":["What a dive, Guardian! The crowd goes wild!","¡Qué vuelo, Guardián! ¡La afición enloquece!","Che volo, Guardiano! Il pubblico impazzisce!","Was für ein Flug, Wächter! Die Fans drehen durch!","Quel plongeon, Gardien ! Le public devient fou !","すごいジャンプ、ガーディアン！観客が大興奮！","扑得太漂亮了，守护者！观众都疯狂了！"],
+"Ele achou o cantinho. Na próxima você pega!":["He found the corner. You'll get the next one!","Encontró la esquinita. ¡La próxima la paras tú!","Ha trovato l'angolino. La prossima la prendi tu!","Er fand die Ecke. Den nächsten hältst du!","Il a trouvé le petit coin. Le prochain, tu l'arrêtes !","隅に決められた。次は止めよう！","他找到了死角。下一次你一定能扑住！"],
+"CAMPEÃO DA PRAIA em O Guardião — Futebol de Areia! Você venceu até o Tubarão Tubão! 🦈👑":["BEACH CHAMPION in The Guardian — Beach Soccer! You even beat Tubão the Shark! 🦈👑","¡CAMPEÓN DE LA PLAYA en El Guardián — Fútbol de Playa! ¡Venciste hasta al Tiburón Tubão! 🦈👑","CAMPIONE DELLA SPIAGGIA in Il Guardiano — Calcio in Spiaggia! Hai battuto persino lo Squalo Tubão! 🦈👑","STRAND-CHAMPION in Der Wächter — Strandfußball! Du hast sogar den Hai Tubão besiegt! 🦈👑","CHAMPION DE LA PLAGE dans Le Gardien — Football de Plage ! Tu as même battu le Requin Tubão ! 🦈👑","ガーディアン — ビーチサッカーのビーチチャンピオン！サメのトゥボンまで倒した！🦈👑","守护者 — 沙滩足球的沙滩冠军！连鲨鱼图邦都击败了！🦈👑"],
+"Parabéns, Guardião! Que tal encarar o próximo adversário?":["Well done, Guardian! How about facing the next opponent?","¡Felicidades, Guardián! ¿Qué tal enfrentar al siguiente adversario?","Complimenti, Guardiano! Che ne dici del prossimo avversario?","Glückwunsch, Wächter! Wie wäre es mit dem nächsten Gegner?","Bravo, Gardien ! Et si tu affrontais l'adversaire suivant ?","おめでとう、ガーディアン！次の相手に挑戦してみる？","恭喜你，守护者！要不要挑战下一个对手？"],
+"Foi por pouco! Treine o efeito e os cantinhos e tente de novo, herói!":["That was close! Practice the curve and the corners and try again, hero!","¡Fue por poco! Entrena el efecto y las esquinas e inténtalo de nuevo, héroe.","È mancato poco! Allenati con l'effetto e gli angoli e riprova, eroe!","Knapp daneben! Übe den Effet und die Ecken und versuch es nochmal, Held!","C'était serré ! Entraîne l'effet et les coins et réessaie, héros !","惜しかった！カーブと隅を練習して、もう一度挑戦しよう、ヒーロー！","差一点！练练弧线和死角，再试一次吧，英雄！"],
+"👤 Nome:":["👤 Name:","👤 Nombre:","👤 Nome:","👤 Name:","👤 Nom :","👤 名前：","👤 名字："],
+"Salvar":["Save","Guardar","Salva","Speichern","Enregistrer","保存","保存"],
+"Seu nome no online":["Your online name","Tu nombre online","Il tuo nome online","Dein Online-Name","Ton nom en ligne","オンラインでの名前","你的在线名字"],
+"🌐 Online — Futebol de Areia":["🌐 Online — Beach Soccer","🌐 Online — Fútbol de Playa","🌐 Online — Calcio in Spiaggia","🌐 Online — Strandfußball","🌐 En ligne — Football de Plage","🌐 オンライン — ビーチサッカー","🌐 在线 — 沙滩足球"],
+"Versus online de pênaltis: um chuta, o outro é o goleiro, alternando!":["Online penalty versus: one shoots, the other is the goalkeeper, taking turns!","Versus online de penaltis: uno chuta, el otro es el portero, ¡alternando!","Sfida online ai rigori: uno tira, l'altro fa il portiere, a turno!","Online-Elfmeterduell: einer schießt, der andere ist Torwart, abwechselnd!","Duel de tirs au but en ligne : l'un tire, l'autre est gardien, à tour de rôle !","オンラインPK対決：交代でシュートとゴールキーパー！","在线点球对决：轮流射门和当守门员！"],
+"🎙️ Dentro da sala dá para":["🎙️ Inside the room you can","🎙️ Dentro de la sala puedes","🎙️ Nella stanza puoi","🎙️ Im Raum kannst du","🎙️ Dans le salon, tu peux","🎙️ ルームの中では","🎙️ 在房间里可以"],
+"ligar o microfone":["turn on the microphone","encender el micrófono","accendere il microfono","das Mikrofon einschalten","allumer le micro","マイクをオンにして","打开麦克风"],
+"e falar com a turma. Quem não ligar continua ouvindo.":["and talk to everyone. Whoever doesn't turn it on can still listen.","y hablar con la gente. Quien no lo encienda sigue escuchando.","e parlare con tutti. Chi non lo accende continua ad ascoltare.","und mit allen sprechen. Wer es nicht einschaltet, hört trotzdem zu.","et parler à tout le monde. Ceux qui ne l'allument pas continuent d'écouter.","みんなと話せるよ。オンにしなくても聞こえるよ。","和大家聊天。不打开也能听到。"],
+"🐾 Seu bichinho no online":["🐾 Your little animal online","🐾 Tu animalito online","🐾 Il tuo animaletto online","🐾 Dein Tierchen online","🐾 Ton petit animal en ligne","🐾 オンラインのあなたの動物","🐾 你在在线模式的小动物"],
+"É assim que o outro jogador te vê no gol e no chute.":["That's how the other player sees you in goal and when shooting.","Así es como el otro jugador te ve en la portería y al chutar.","È così che l'altro giocatore ti vede in porta e al tiro.","So sieht dich der andere Spieler im Tor und beim Schuss.","C'est comme ça que l'autre joueur te voit dans le but et au tir.","相手プレイヤーからは、ゴールでもシュートでもこう見えるよ。","对方玩家在守门和射门时看到的就是这样。"],
+"Bichinho anterior":["Previous animal","Animalito anterior","Animaletto precedente","Vorheriges Tierchen","Animal précédent","前の動物","上一个小动物"],
+"Próximo bichinho":["Next animal","Siguiente animalito","Prossimo animaletto","Nächstes Tierchen","Animal suivant","次の動物","下一个小动物"],
+"🏁 Salas públicas abertas":["🏁 Open public rooms","🏁 Salas públicas abiertas","🏁 Stanze pubbliche aperte","🏁 Offene öffentliche Räume","🏁 Salons publics ouverts","🏁 公開中のルーム","🏁 开放的公开房间"],
+"Procurando salas…":["Looking for rooms…","Buscando salas…","Cerco stanze…","Suche Räume…","Recherche de salons…","ルームを探しています…","正在寻找房间…"],
+"➕ Criar sala":["➕ Create room","➕ Crear sala","➕ Crea stanza","➕ Raum erstellen","➕ Créer un salon","➕ ルームを作る","➕ 创建房间"],
+"🌍 Sala Pública":["🌍 Public Room","🌍 Sala Pública","🌍 Stanza Pubblica","🌍 Öffentlicher Raum","🌍 Salon Public","🌍 公開ルーム","🌍 公开房间"],
+"🔒 Sala Privada (código)":["🔒 Private Room (code)","🔒 Sala Privada (código)","🔒 Stanza Privata (codice)","🔒 Privater Raum (Code)","🔒 Salon Privé (code)","🔒 非公開ルーム（コード）","🔒 私人房间（代码）"],
+"🔑 Entrar com código":["🔑 Join with code","🔑 Entrar con código","🔑 Entra con codice","🔑 Mit Code beitreten","🔑 Rejoindre avec un code","🔑 コードで入る","🔑 用代码加入"],
+"Código da sala, 4 letras":["Room code, 4 letters","Código de la sala, 4 letras","Codice stanza, 4 lettere","Raumcode, 4 Buchstaben","Code du salon, 4 lettres","ルームコード、4文字","房间代码，4个字母"],
+"Entrar":["Join","Entrar","Entra","Beitreten","Rejoindre","入る","加入"],
+"Fechar":["Close","Cerrar","Chiudi","Schließen","Fermer","閉じる","关闭"],
+"O código tem 4 letras 😉":["The code has 4 letters 😉","El código tiene 4 letras 😉","Il codice ha 4 lettere 😉","Der Code hat 4 Buchstaben 😉","Le code a 4 lettres 😉","コードは4文字だよ 😉","代码是4个字母 😉"],
+"⚠ Não consegui conectar. Confira a internet.":["⚠ Couldn't connect. Check your internet.","⚠ No pude conectar. Revisa tu internet.","⚠ Non riesco a connettermi. Controlla internet.","⚠ Verbindung fehlgeschlagen. Prüfe dein Internet.","⚠ Connexion impossible. Vérifie ton internet.","⚠ 接続できなかった。インターネットを確認して。","⚠ 无法连接。请检查网络。"],
+"Nenhuma sala pública aberta. Cria uma! 🏁":["No open public rooms. Create one! 🏁","Ninguna sala pública abierta. ¡Crea una! 🏁","Nessuna stanza pubblica aperta. Creane una! 🏁","Keine offenen öffentlichen Räume. Erstelle einen! 🏁","Aucun salon public ouvert. Crées-en un ! 🏁","公開ルームがないよ。作ってみよう！🏁","没有开放的公开房间。创建一个吧！🏁"],
+"⚠ Não consegui criar a sala. Tenta de novo.":["⚠ Couldn't create the room. Try again.","⚠ No pude crear la sala. Inténtalo de nuevo.","⚠ Non riesco a creare la stanza. Riprova.","⚠ Raum konnte nicht erstellt werden. Versuch es nochmal.","⚠ Impossible de créer le salon. Réessaie.","⚠ ルームを作れなかった。もう一度試して。","⚠ 无法创建房间。再试一次。"],
+"Sala não encontrada. Confere o código 😉":["Room not found. Check the code 😉","Sala no encontrada. Revisa el código 😉","Stanza non trovata. Controlla il codice 😉","Raum nicht gefunden. Prüfe den Code 😉","Salon introuvable. Vérifie le code 😉","ルームが見つからない。コードを確認して 😉","未找到房间。请检查代码 😉"],
+"Essa partida já começou! Espera a próxima sala.":["That match already started! Wait for the next room.","¡Esa partida ya empezó! Espera la próxima sala.","Quella partita è già iniziata! Aspetta la prossima stanza.","Dieses Spiel hat schon begonnen! Warte auf den nächsten Raum.","Ce match a déjà commencé ! Attends le prochain salon.","その試合はもう始まってる！次のルームを待って。","那场比赛已经开始了！等下一个房间吧。"],
+"Sala cheia (4 jogadores).":["Room full (4 players).","Sala llena (4 jugadores).","Stanza piena (4 giocatori).","Raum voll (4 Spieler).","Salon plein (4 joueurs).","ルームは満員（4人）。","房间已满（4名玩家）。"],
+"🌐 Online — Sala de Espera":["🌐 Online — Waiting Room","🌐 Online — Sala de Espera","🌐 Online — Sala d'Attesa","🌐 Online — Warteraum","🌐 En ligne — Salon d'Attente","🌐 オンライン — 待機ルーム","🌐 在线 — 等待房间"],
+"🌐 Online — Partida":["🌐 Online — Match","🌐 Online — Partida","🌐 Online — Partita","🌐 Online — Spiel","🌐 En ligne — Match","🌐 オンライン — 試合","🌐 在线 — 比赛"],
+"🔑 Código da sala:":["🔑 Room code:","🔑 Código de la sala:","🔑 Codice stanza:","🔑 Raumcode:","🔑 Code du salon :","🔑 ルームコード：","🔑 房间代码："],
+"📋 Copiar Código":["📋 Copy Code","📋 Copiar Código","📋 Copia Codice","📋 Code kopieren","📋 Copier le Code","📋 コードをコピー","📋 复制代码"],
+"✅ Copiado!":["✅ Copied!","✅ ¡Copiado!","✅ Copiato!","✅ Kopiert!","✅ Copié !","✅ コピーした！","✅ 已复制！"],
+"Aperta para falar com a turma. O navegador vai pedir permissão do microfone.":["Tap to talk to everyone. The browser will ask for microphone permission.","Toca para hablar con la gente. El navegador pedirá permiso del micrófono.","Tocca per parlare con tutti. Il browser chiederà il permesso del microfono.","Tippe, um mit allen zu sprechen. Der Browser fragt nach Mikrofon-Erlaubnis.","Touche pour parler à tout le monde. Le navigateur demandera l'autorisation du micro.","タップしてみんなと話そう。ブラウザがマイクの許可を求めるよ。","点击和大家聊天。浏览器会请求麦克风权限。"],
+"🎙️ Microfone ligado (aperta p/ desligar)":["🎙️ Microphone on (tap to turn off)","🎙️ Micrófono encendido (toca para apagar)","🎙️ Microfono acceso (tocca per spegnere)","🎙️ Mikrofon an (tippen zum Ausschalten)","🎙️ Micro allumé (touche pour éteindre)","🎙️ マイクオン（タップでオフ）","🎙️ 麦克风已开（点击关闭）"],
+"🔇 Microfone desligado (aperta p/ ligar e falar)":["🔇 Microphone off (tap to turn on and talk)","🔇 Micrófono apagado (toca para encender y hablar)","🔇 Microfono spento (tocca per accendere e parlare)","🔇 Mikrofon aus (tippen zum Einschalten und Sprechen)","🔇 Micro éteint (touche pour allumer et parler)","🔇 マイクオフ（タップでオンにして話す）","🔇 麦克风已关（点击打开说话）"],
+"Microfone do online: desligado. Aperta para ligar e falar":["Online microphone: off. Tap to turn on and talk","Micrófono online: apagado. Toca para encender y hablar","Microfono online: spento. Tocca per accendere e parlare","Online-Mikrofon: aus. Tippen zum Einschalten und Sprechen","Micro en ligne : éteint. Touche pour allumer et parler","オンラインマイク：オフ。タップでオンにして話す","在线麦克风：已关。点击打开说话"],
+"Microfone do online: ligado. Aperta para desligar":["Online microphone: on. Tap to turn off","Micrófono online: encendido. Toca para apagar","Microfono online: acceso. Tocca per spegnere","Online-Mikrofon: an. Tippen zum Ausschalten","Micro en ligne : allumé. Touche pour éteindre","オンラインマイク：オン。タップでオフ","在线麦克风：已开。点击关闭"],
+"Microfone do online":["Online microphone","Micrófono online","Microfono online","Online-Mikrofon","Micro en ligne","オンラインマイク","在线麦克风"],
+"Multiplayer online":["Online multiplayer","Multijugador online","Multigiocatore online","Online-Mehrspieler","Multijoueur en ligne","オンラインマルチ","在线多人"],
+"▶ INICIAR ONLINE!":["▶ START ONLINE!","▶ ¡INICIAR ONLINE!","▶ INIZIA ONLINE!","▶ ONLINE STARTEN!","▶ COMMENCER EN LIGNE !","▶ オンライン開始！","▶ 开始在线！"],
+"⏳ Esperando o anfitrião iniciar…":["⏳ Waiting for the host to start…","⏳ Esperando que el anfitrión inicie…","⏳ In attesa che l'host inizi…","⏳ Warten, bis der Host startet…","⏳ En attente du démarrage par l'hôte…","⏳ ホストの開始を待っています…","⏳ 等待房主开始…"],
+"🚪 Sair da sala":["🚪 Leave room","🚪 Salir de la sala","🚪 Esci dalla stanza","🚪 Raum verlassen","🚪 Quitter le salon","🚪 ルームを出る","🚪 离开房间"],
+"Chama pelo menos mais um jogador para começar 😉":["Invite at least one more player to start 😉","Llama al menos a un jugador más para empezar 😉","Chiama almeno un altro giocatore per iniziare 😉","Lade mindestens einen weiteren Spieler ein, um zu starten 😉","Invite au moins un joueur de plus pour commencer 😉","始めるにはあと1人以上呼んでね 😉","至少再邀请一名玩家才能开始 😉"],
+"🔁 Revanche para todo mundo":["🔁 Rematch for everyone","🔁 Revancha para todos","🔁 Rivincita per tutti","🔁 Revanche für alle","🔁 Revanche pour tout le monde","🔁 みんなで再戦","🔁 大家一起再来一局"],
+"🚪 Sair do online":["🚪 Leave online","🚪 Salir del online","🚪 Esci dall'online","🚪 Online verlassen","🚪 Quitter le en ligne","🚪 オンラインを出る","🚪 退出在线"],
+"Voltar ao jogo":["Back to game","Volver al juego","Torna al gioco","Zurück zum Spiel","Retour au jeu","ゲームに戻る","返回游戏"],
+"🚪 A sala foi fechada pelo anfitrião.":["🚪 The room was closed by the host.","🚪 La sala fue cerrada por el anfitrión.","🚪 La stanza è stata chiusa dall'host.","🚪 Der Raum wurde vom Host geschlossen.","🚪 Le salon a été fermé par l'hôte.","🚪 ホストがルームを閉じたよ。","🚪 房主关闭了房间。"],
+"🌐 Partida online! Boa sorte, herói!":["🌐 Online match! Good luck, hero!","🌐 ¡Partida online! ¡Buena suerte, héroe!","🌐 Partita online! Buona fortuna, eroe!","🌐 Online-Spiel! Viel Glück, Held!","🌐 Match en ligne ! Bonne chance, héros !","🌐 オンライン試合！がんばって、ヒーロー！","🌐 在线比赛！祝你好运，英雄！"],
+"⚠ Não consegui iniciar. Confere a internet!":["⚠ Couldn't start. Check your internet!","⚠ No pude iniciar. ¡Revisa tu internet!","⚠ Non riesco a iniziare. Controlla internet!","⚠ Start fehlgeschlagen. Prüfe dein Internet!","⚠ Démarrage impossible. Vérifie ton internet !","⚠ 開始できなかった。インターネットを確認して！","⚠ 无法开始。请检查网络！"],
+"⚠ Não consegui reiniciar online. Confere a internet!":["⚠ Couldn't restart online. Check your internet!","⚠ No pude reiniciar online. ¡Revisa tu internet!","⚠ Non riesco a riavviare online. Controlla internet!","⚠ Online-Neustart fehlgeschlagen. Prüfe dein Internet!","⚠ Redémarrage en ligne impossible. Vérifie ton internet !","⚠ オンラインを再開できなかった。インターネットを確認して！","⚠ 无法重新开始在线。请检查网络！"],
+"↺ Reiniciando para todo mundo…":["↺ Restarting for everyone…","↺ Reiniciando para todos…","↺ Riavvio per tutti…","↺ Neustart für alle…","↺ Redémarrage pour tout le monde…","↺ みんなで再開中…","↺ 正在为大家重新开始…"],
+"🚪 Você saiu do online.":["🚪 You left online.","🚪 Saliste del online.","🚪 Sei uscito dall'online.","🚪 Du hast online verlassen.","🚪 Tu as quitté le en ligne.","🚪 オンラインを出たよ。","🚪 你已退出在线。"],
+"🎙️ Entra numa sala online primeiro para usar o microfone.":["🎙️ Join an online room first to use the microphone.","🎙️ Entra primero en una sala online para usar el micrófono.","🎙️ Entra prima in una stanza online per usare il microfono.","🎙️ Betritt zuerst einen Online-Raum, um das Mikrofon zu nutzen.","🎙️ Rejoins d'abord un salon en ligne pour utiliser le micro.","🎙️ マイクを使うにはまずオンラインルームに入ってね。","🎙️ 先加入在线房间才能使用麦克风。"],
+"🔇 Microfone desligado. Você continua ouvindo a turma.":["🔇 Microphone off. You can still hear everyone.","🔇 Micrófono apagado. Sigues escuchando a la gente.","🔇 Microfono spento. Continui ad ascoltare tutti.","🔇 Mikrofon aus. Du hörst weiterhin alle.","🔇 Micro éteint. Tu continues d'entendre tout le monde.","🔇 マイクオフ。みんなの声は聞こえるよ。","🔇 麦克风已关。你仍然能听到大家。"],
+"⚠ Este navegador não deixou usar o microfone aqui.":["⚠ This browser didn't allow microphone use here.","⚠ Este navegador no dejó usar el micrófono aquí.","⚠ Questo browser non ha permesso il microfono qui.","⚠ Dieser Browser hat das Mikrofon hier nicht erlaubt.","⚠ Ce navigateur n'a pas autorisé le micro ici.","⚠ このブラウザではマイクを使えなかった。","⚠ 此浏览器不允许在这里使用麦克风。"],
+"🎙️ Microfone ligado! A turma já te ouve.":["🎙️ Microphone on! Everyone can hear you now.","🎙️ ¡Micrófono encendido! La gente ya te escucha.","🎙️ Microfono acceso! Tutti ti sentono già.","🎙️ Mikrofon an! Alle hören dich jetzt.","🎙️ Micro allumé ! Tout le monde t'entend.","🎙️ マイクオン！みんなに聞こえてるよ。","🎙️ 麦克风已开！大家都能听到你了。"],
+"⚠ Microfone não liberado. Você continua ouvindo a turma.":["⚠ Microphone not allowed. You can still hear everyone.","⚠ Micrófono no permitido. Sigues escuchando a la gente.","⚠ Microfono non consentito. Continui ad ascoltare tutti.","⚠ Mikrofon nicht erlaubt. Du hörst weiterhin alle.","⚠ Micro non autorisé. Tu continues d'entendre tout le monde.","⚠ マイクが許可されなかった。みんなの声は聞こえるよ。","⚠ 麦克风未获许可。你仍然能听到大家。"],
+"⚽ Chute escolhido!":["⚽ Shot chosen!","⚽ ¡Tiro elegido!","⚽ Tiro scelto!","⚽ Schuss gewählt!","⚽ Tir choisi !","⚽ シュート決定！","⚽ 已选择射门！"],
+"Esperando o goleiro escolher o canto… 🧤":["Waiting for the goalkeeper to pick a corner… 🧤","Esperando que el portero elija la esquina… 🧤","In attesa che il portiere scelga l'angolo… 🧤","Warten, bis der Torwart eine Ecke wählt… 🧤","En attente du choix du coin par le gardien… 🧤","ゴールキーパーがコースを選ぶのを待っています… 🧤","等待守门员选择角落… 🧤"],
+"🧤 Canto escolhido!":["🧤 Corner chosen!","🧤 ¡Esquina elegida!","🧤 Angolo scelto!","🧤 Ecke gewählt!","🧤 Coin choisi !","🧤 コース決定！","🧤 已选择角落！"],
+"Esperando o cobrador chutar… ⚽":["Waiting for the shooter to kick… ⚽","Esperando que el tirador chute… ⚽","In attesa che il tiratore calci… ⚽","Warten, bis der Schütze schießt… ⚽","En attente du tir du tireur… ⚽","キッカーが蹴るのを待っています… ⚽","等待射手射门… ⚽"],
+"Você está na fila: na revanche, quem perder sai e você entra! 🎙️":["You're in the queue: in the rematch, whoever loses leaves and you come in! 🎙️","Estás en la fila: en la revancha, quien pierda sale y entras tú. 🎙️","Sei in fila: nella rivincita, chi perde esce ed entri tu! 🎙️","Du bist in der Warteschlange: in der Revanche geht der Verlierer und du kommst rein! 🎙️","Tu es dans la file : à la revanche, le perdant sort et tu entres ! 🎙️","順番待ち中：再戦では負けた人が抜けて、あなたが入るよ！🎙️","你在排队：再来一局时，输的人离开，你上场！🎙️"],
+"Arraste no gol para mirar 🎯 · segure e solte para chutar. O goleiro não vê sua mira!":["Drag on the goal to aim 🎯 · hold and release to shoot. The goalkeeper can't see your aim!","Arrastra en la portería para apuntar 🎯 · mantén y suelta para chutar. ¡El portero no ve tu mira!","Trascina sulla porta per mirare 🎯 · tieni e rilascia per tirare. Il portiere non vede la tua mira!","Ziehe im Tor zum Zielen 🎯 · halten und loslassen zum Schießen. Der Torwart sieht dein Ziel nicht!","Glisse sur le but pour viser 🎯 · maintiens et relâche pour tirer. Le gardien ne voit pas ta visée !","ゴールの中でドラッグして狙おう 🎯 ・押して離してシュート。キーパーには狙いが見えないよ！","在球门上拖动瞄准 🎯 · 按住再松开射门。守门员看不到你的瞄准！"],
+"Escolha o canto para pular sem ver o chute! Toque no canto ou setas + ESPAÇO.":["Pick a corner to dive without seeing the shot! Tap the corner or arrows + SPACE.","¡Elige la esquina para saltar sin ver el tiro! Toca la esquina o flechas + ESPACIO.","Scegli l'angolo dove tuffarti senza vedere il tiro! Tocca l'angolo o frecce + SPAZIO.","Wähle die Ecke zum Springen, ohne den Schuss zu sehen! Ecke antippen oder Pfeile + LEERTASTE.","Choisis le coin où plonger sans voir le tir ! Touche le coin ou flèches + ESPACE.","シュートを見ずに飛ぶコースを選ぼう！コースをタップか、矢印＋スペース。","在看不到射门的情况下选择扑救角落！点击角落或方向键＋空格。"],
+"Revanche com a mesma dupla? Aperta Jogar de novo!":["Rematch with the same pair? Tap Play again!","¿Revancha con la misma dupla? ¡Toca Jugar otra vez!","Rivincita con la stessa coppia? Tocca Gioca ancora!","Revanche mit demselben Duo? Tippe auf Nochmal spielen!","Revanche avec le même duo ? Touche Rejouer !","同じ2人で再戦？「もう一度遊ぶ」をタップ！","同一组合再来一局？点击“再来一局”！"],
+"🔁 Revanche online":["🔁 Online rematch","🔁 Revancha online","🔁 Rivincita online","🔁 Online-Revanche","🔁 Revanche en ligne","🔁 オンライン再戦","🔁 在线再来一局"],
+"Você chutou! ⚽":["You shot! ⚽","¡Chutaste! ⚽","Hai tirato! ⚽","Du hast geschossen! ⚽","Tu as tiré ! ⚽","シュートした！⚽","你射门了！⚽"],
+"chuta primeiro ⚽":["shoots first ⚽","chuta primero ⚽","tira per primo ⚽","schießt zuerst ⚽","tire en premier ⚽","先にシュート ⚽","先射门 ⚽"],
+"começa no gol 🧤":["starts in goal 🧤","empieza en la portería 🧤","inizia in porta 🧤","beginnt im Tor 🧤","commence dans le but 🧤","最初はゴール 🧤","先守门 🧤"],
+"🎙️ microfone ligado":["🎙️ microphone on","🎙️ micrófono encendido","🎙️ microfono acceso","🎙️ Mikrofon an","🎙️ micro allumé","🎙️ マイクオン","🎙️ 麦克风开"],
+"🔇 sem microfone":["🔇 no microphone","🔇 sin micrófono","🔇 senza microfono","🔇 ohne Mikrofon","🔇 sans micro","🔇 マイクなし","🔇 无麦克风"],
+"(você)":["(you)","(tú)","(tu)","(du)","(toi)","（あなた）","（你）"],
+"pênaltis versus":["penalty versus","versus de penaltis","sfida ai rigori","Elfmeterduell","duel de tirs au but","PK対決","点球对决"]
+};
+/* textos dinamicos com numero/nome: [regex, [en,es,it,de,fr,ja,zh] com $1, $2...] */
+var P=[
+[/^Nº (\d+)$/,["No. $1","N.º $1","N. $1","Nr. $1","N° $1","第$1号","第$1号"]],
+[/^Jogar contra (.+)$/,["Play against {name}","Jugar contra {name}","Gioca contro {name}","Spiele gegen {name}","Jouer contre {name}","{name}と対戦","与{name}对战"]],
+[/^⚡ Morte súbita! ⚽ Seu chute (\d+) de 5$/,["⚡ Sudden death! ⚽ Your shot $1 of 5","⚡ ¡Muerte súbita! ⚽ Tu tiro $1 de 5","⚡ Morte improvvisa! ⚽ Il tuo tiro $1 di 5","⚡ Sudden Death! ⚽ Dein Schuss $1 von 5","⚡ Mort subite ! ⚽ Ton tir $1 sur 5","⚡ サドンデス！⚽ あなたのシュート $1/5","⚡ 突然死亡！⚽ 你的第$1次射门，共5次"]],
+[/^⚽ Seu chute (\d+) de 5$/,["⚽ Your shot $1 of 5","⚽ Tu tiro $1 de 5","⚽ Il tuo tiro $1 di 5","⚽ Dein Schuss $1 von 5","⚽ Ton tir $1 sur 5","⚽ あなたのシュート $1/5","⚽ 你的第$1次射门，共5次"]],
+[/^⚡ Morte súbita! ⚽ Seu chute (\d+)$/,["⚡ Sudden death! ⚽ Your shot $1","⚡ ¡Muerte súbita! ⚽ Tu tiro $1","⚡ Morte improvvisa! ⚽ Il tuo tiro $1","⚡ Sudden Death! ⚽ Dein Schuss $1","⚡ Mort subite ! ⚽ Ton tir $1","⚡ サドンデス！⚽ あなたのシュート $1","⚡ 突然死亡！⚽ 你的第$1次射门"]],
+[/^⚽ Seu chute (\d+) de 5 — (.+) está no gol!$/,["⚽ Your shot $1 of 5 — $2 is in goal!","⚽ Tu tiro $1 de 5 — ¡$2 está en la portería!","⚽ Il tuo tiro $1 di 5 — $2 è in porta!","⚽ Dein Schuss $1 von 5 — $2 ist im Tor!","⚽ Ton tir $1 sur 5 — $2 est dans le but !","⚽ あなたのシュート $1/5 — $2がゴールにいる！","⚽ 你的第$1次射门，共5次 — $2守门！"]],
+[/^⚡ Morte súbita! ⚽ Seu chute (\d+) — (.+) está no gol!$/,["⚡ Sudden death! ⚽ Your shot $1 — $2 is in goal!","⚡ ¡Muerte súbita! ⚽ Tu tiro $1 — ¡$2 está en la portería!","⚡ Morte improvvisa! ⚽ Il tuo tiro $1 — $2 è in porta!","⚡ Sudden Death! ⚽ Dein Schuss $1 — $2 ist im Tor!","⚡ Mort subite ! ⚽ Ton tir $1 — $2 est dans le but !","⚡ サドンデス！⚽ あなたのシュート $1 — $2がゴールにいる！","⚡ 突然死亡！⚽ 你的第$1次射门 — $2守门！"]],
+[/^⚡ Morte súbita! 🧤 (.+) vai chutar! Você é o goleiro$/,["⚡ Sudden death! 🧤 $1 will shoot! You're the goalkeeper","⚡ ¡Muerte súbita! 🧤 ¡$1 va a chutar! Tú eres el portero","⚡ Morte improvvisa! 🧤 $1 tirerà! Tu sei il portiere","⚡ Sudden Death! 🧤 $1 schießt! Du bist der Torwart","⚡ Mort subite ! 🧤 $1 va tirer ! Tu es le gardien","⚡ サドンデス！🧤 $1がシュートする！あなたがキーパー","⚡ 突然死亡！🧤 $1要射门！你是守门员"]],
+[/^🧤 (.+) vai chutar! Você é o goleiro$/,["🧤 $1 will shoot! You're the goalkeeper","🧤 ¡$1 va a chutar! Tú eres el portero","🧤 $1 tirerà! Tu sei il portiere","🧤 $1 schießt! Du bist der Torwart","🧤 $1 va tirer ! Tu es le gardien","🧤 $1がシュートする！あなたがキーパー","🧤 $1要射门！你是守门员"]],
+[/^Olhe para onde (.+) está olhando 👀 e toque no canto para pular!$/,["Watch where $1 is looking 👀 and tap a corner to dive!","Mira hacia dónde está mirando $1 👀 y toca la esquina para saltar.","Guarda dove sta guardando $1 👀 e tocca l'angolo per tuffarti!","Schau, wohin $1 blickt 👀, und tippe auf eine Ecke zum Springen!","Regarde où $1 regarde 👀 et touche un coin pour plonger !","$1が見ている方向を見て 👀、コースをタップして飛ぼう！","看$1在看哪里 👀，点击角落扑救！"]],
+[/^Você mandou no canto de (.+)!$/,["You put it in $1's corner!","¡La mandaste a la esquina de $1!","L'hai messa nell'angolo di $1!","Du hast ihn in $1s Ecke gesetzt!","Tu l'as mise dans le coin de $1 !","$1の隅に決めた！","你把球打进了$1的死角！"]],
+[/^(.+) voou e pegou a sua bola!$/,["$1 flew and caught your ball!","¡$1 voló y atrapó tu balón!","$1 è volato e ha preso il tuo pallone!","$1 flog und fing deinen Ball!","$1 a plongé et attrapé ton ballon !","$1が飛んでボールをキャッチした！","$1飞身扑住了你的球！"]],
+[/^GOL DE (.+)! 😅$/,["GOAL BY $1! 😅","¡GOL DE $1! 😅","GOL DI $1! 😅","TOR VON $1! 😅","BUT DE $1 ! 😅","$1のゴール！😅","$1进球了！😅"]],
+[/^(.+) isolou a bola na areia!$/,["$1 blasted the ball into the sand!","¡$1 mandó el balón a la arena!","$1 ha sparato il pallone sulla sabbia!","$1 schoss den Ball in den Sand!","$1 a envoyé le ballon dans le sable !","$1がボールを砂に吹っ飛ばした！","$1把球踢进了沙子里！"]],
+[/^🏆 VOCÊ VENCEU (\d+) × (\d+)!$/,["🏆 YOU WON $1 × $2!","🏆 ¡GANASTE $1 × $2!","🏆 HAI VINTO $1 × $2!","🏆 DU HAST $1 × $2 GEWONNEN!","🏆 TU AS GAGNÉ $1 × $2 !","🏆 $1 × $2 で勝った！","🏆 你以 $1 × $2 获胜！"]],
+[/^😅 (.+) venceu (\d+) × (\d+)$/,["😅 $1 won $2 × $3","😅 $1 ganó $2 × $3","😅 $1 ha vinto $2 × $3","😅 $1 gewann $2 × $3","😅 $1 a gagné $2 × $3","😅 $1が $2 × $3 で勝った","😅 $1以 $2 × $3 获胜"]],
+[/^🏆 (.+) venceu (\d+) × (\d+)!$/,["🏆 $1 won $2 × $3!","🏆 ¡$1 ganó $2 × $3!","🏆 $1 ha vinto $2 × $3!","🏆 $1 gewann $2 × $3!","🏆 $1 a gagné $2 × $3 !","🏆 $1が $2 × $3 で勝った！","🏆 $1以 $2 × $3 获胜！"]],
+[/^👀 Assistindo: (.+) vai chutar, (.+) no gol$/,["👀 Watching: $1 will shoot, $2 in goal","👀 Mirando: $1 va a chutar, $2 en la portería","👀 Guardando: $1 tirerà, $2 in porta","👀 Zuschauen: $1 schießt, $2 im Tor","👀 En spectateur : $1 va tirer, $2 dans le but","👀 観戦中：$1がシュート、$2がゴール","👀 观战：$1射门，$2守门"]],
+[/^Na revanche, (.+) entra no lugar de quem perdeu\. Fila andando! 🔁$/,["In the rematch, $1 comes in for whoever lost. Queue moving! 🔁","En la revancha, $1 entra en lugar de quien perdió. ¡La fila avanza! 🔁","Nella rivincita, $1 entra al posto di chi ha perso. La fila avanza! 🔁","In der Revanche kommt $1 für den Verlierer rein. Die Schlange bewegt sich! 🔁","À la revanche, $1 entre à la place du perdant. La file avance ! 🔁","再戦では、負けた人の代わりに$1が入るよ。順番が進む！🔁","再来一局时，$1代替输的人上场。队伍前进！🔁"]],
+[/^(.+) chutou! ⚽$/,["$1 shot! ⚽","¡$1 chutó! ⚽","$1 ha tirato! ⚽","$1 hat geschossen! ⚽","$1 a tiré ! ⚽","$1がシュートした！⚽","$1射门了！⚽"]],
+[/^Nome salvo: (.+)$/,["Name saved: $1","Nombre guardado: $1","Nome salvato: $1","Name gespeichert: $1","Nom enregistré : $1","名前を保存した：$1","名字已保存：$1"]],
+[/^👥 (\d+)\/4 jogadores · 2 jogam, os outros assistem e entram na fila$/,["👥 $1/4 players · 2 play, the others watch and join the queue","👥 $1/4 jugadores · 2 juegan, los demás miran y entran en la fila","👥 $1/4 giocatori · 2 giocano, gli altri guardano ed entrano in fila","👥 $1/4 Spieler · 2 spielen, die anderen schauen zu und kommen in die Schlange","👥 $1/4 joueurs · 2 jouent, les autres regardent et entrent dans la file","👥 $1/4人 ・ 2人がプレイ、他は観戦して順番待ち","👥 $1/4名玩家 · 2人比赛，其他人观战排队"]],
+[/assistindo 👀 \(fila (\d+)\)/,["watching 👀 (queue $1)","mirando 👀 (fila $1)","guardando 👀 (fila $1)","zuschauend 👀 (Schlange $1)","spectateur 👀 (file $1)","観戦中 👀（順番$1）","观战中 👀（排队$1）"]]
+];
+var SUB_KEYS=["chuta primeiro ⚽","começa no gol 🧤","🎙️ microfone ligado","🔇 sem microfone","(você)","pênaltis versus"];
+
+var lang="pt";
+try{
+  var saved=localStorage.getItem(KEY);
+  if(saved&&IDX[saved]!==undefined)lang=saved; /* fora dos 8: cai para pt sem apagar a chave */
+}catch(e){}
+
+function trText(orig){
+  if(lang==="pt")return orig;
+  var i=IDX[lang];
+  var lead=orig.match(/^\s*/)[0],tail=orig.match(/\s*$/)[0];
+  var core=orig.slice(lead.length,orig.length-tail.length);
+  if(!core)return orig;
+  if(D[core])return lead+D[core][i]+tail;
+  for(var k=0;k<P.length;k++){
+    var m=core.match(P[k][0]);
+    if(m){
+      var out=P[k][1][i];
+      if(out.indexOf("{name}")>=0){
+        var nm=D[m[1]]?D[m[1]][i]:m[1];
+        out=out.replace("{name}",nm);
+      }
+      for(var g=1;g<m.length;g++)out=out.split("$"+g).join(m[g]);
+      return lead+out+tail;
+    }
+  }
+  var changed=core;
+  SUB_KEYS.forEach(function(key){
+    if(changed.indexOf(key)>=0)changed=changed.split(key).join(D[key][i]);
+  });
+  if(changed!==core)return lead+changed+tail;
+  return orig;
+}
+
+/* guarda original x aplicado para restaurar e p/ texto dinamico novo */
+var nodeState=new WeakMap(),attrState=new WeakMap();
+function inPanel(el){
+  return !!(el&&el.closest&&(el.closest("#guardiaoIdiomasOverlay")||el.closest("#guardiaoIdiomasBtn")));
+}
+function skipNode(node){
+  var p=node.parentNode;
+  if(!p)return true;
+  var tag=p.nodeName;
+  if(tag==="SCRIPT"||tag==="STYLE"||tag==="TEXTAREA")return true;
+  return inPanel(p);
+}
+function applyTextNode(node){
+  if(skipNode(node))return;
+  var cur=node.nodeValue;
+  var st=nodeState.get(node);
+  var orig;
+  if(st&&cur===st.applied){
+    if(st.lang===lang)return; /* ja e a nossa traducao neste idioma */
+    orig=st.orig; /* troca de idioma: parte do original guardado */
+  }else orig=cur; /* texto novo do jogo (em portugues) */
+  var applied=trText(orig);
+  nodeState.set(node,{orig:orig,applied:applied,lang:lang});
+  if(applied!==cur)node.nodeValue=applied;
+}
+function restoreTextNode(node){
+  var st=nodeState.get(node);
+  if(st&&node.nodeValue===st.applied&&st.orig!==st.applied)node.nodeValue=st.orig;
+  if(st)nodeState.set(node,{orig:st.orig,applied:st.orig,lang:"pt"});
+}
+var ATTRS=["aria-label","title","placeholder"];
+function applyAttrs(el){
+  if(!el.getAttribute||inPanel(el))return;
+  var map=attrState.get(el);
+  if(!map){map={};attrState.set(el,map);}
+  ATTRS.forEach(function(a){
+    var cur=el.getAttribute(a);
+    if(cur==null)return;
+    var st=map[a];
+    var orig;
+    if(st&&cur===st.applied){
+      if(st.lang===lang)return;
+      orig=st.orig;
+    }else orig=cur;
+    var applied=trText(orig);
+    map[a]={orig:orig,applied:applied,lang:lang};
+    if(applied!==cur)el.setAttribute(a,applied);
+  });
+}
+function restoreAttrs(el){
+  var map=attrState.get(el);if(!map)return;
+  ATTRS.forEach(function(a){
+    var st=map[a];
+    if(st&&el.getAttribute(a)===st.applied&&st.orig!==st.applied)el.setAttribute(a,st.orig);
+    if(st)map[a]={orig:st.orig,applied:st.orig,lang:"pt"};
+  });
+}
+function walk(root,fnText,fnEl){
+  if(!root)return;
+  if(root.nodeType===3){fnText(root);return;}
+  if(root.nodeType!==1&&root!==document.body)return;
+  if(root.nodeType===1)fnEl(root);
+  var tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
+  var n;
+  while((n=tw.nextNode())){
+    if(n.nodeType===3)fnText(n);else fnEl(n);
+  }
+}
+function applyAll(){walk(document.body,applyTextNode,applyAttrs);}
+function restoreAll(){walk(document.body,restoreTextNode,restoreAttrs);}
+
+var observer=new MutationObserver(function(muts){
+  muts.forEach(function(m){
+    if(m.type==="characterData")applyTextNode(m.target);
+    else if(m.type==="attributes")applyAttrs(m.target);
+    else if(m.type==="childList"){
+      m.addedNodes.forEach(function(n){walk(n,applyTextNode,applyAttrs);});
+    }
+  });
+});
+
+/* ---------- botao + painel ---------- */
+var btn=null,overlay=null,grid=null,lastFocus=null;
+function markSelected(){
+  if(!grid)return;
+  grid.querySelectorAll("button[data-lang]").forEach(function(b){
+    var sel=b.getAttribute("data-lang")===lang;
+    b.classList.toggle("sel",sel);
+    b.setAttribute("aria-pressed",sel?"true":"false");
+    var name=b.getAttribute("data-name"),flag=b.getAttribute("data-flag");
+    b.textContent=flag+" "+name+(sel?" ✔":"");
+  });
+  if(btn)btn.textContent=BTN_LABEL[lang]||BTN_LABEL.pt;
+}
+function setLang(code,save){
+  if(code!=="pt"&&IDX[code]===undefined)code="pt";
+  lang=code;
+  if(save){try{localStorage.setItem(KEY,code);}catch(e){}}
+  document.documentElement.lang={pt:"pt-BR",en:"en",es:"es",it:"it",de:"de",fr:"fr",ja:"ja",zh:"zh-CN"}[code];
+  document.title=trText("O Guardião — Futebol de Areia");
+  if(code==="pt")restoreAll();else applyAll();
+  markSelected();
+}
+function openPanel(){
+  if(!overlay)return;
+  lastFocus=document.activeElement;
+  markSelected();
+  overlay.classList.add("show");
+  var sel=grid.querySelector("button.sel")||grid.querySelector("button");
+  if(sel)sel.focus();
+}
+function closePanel(){
+  if(!overlay)return;
+  overlay.classList.remove("show");
+  if(lastFocus&&lastFocus.focus)lastFocus.focus();
+  else if(btn)btn.focus();
+}
+function build(){
+  if(document.getElementById("guardiaoIdiomasBtn"))return;
+  btn=document.createElement("button");
+  btn.type="button";btn.id="guardiaoIdiomasBtn";
+  btn.setAttribute("aria-haspopup","dialog");
+  btn.addEventListener("click",openPanel);
+  var tags=document.querySelector(".tags");
+  if(tags)tags.appendChild(btn); /* no menu, perto de Configuracoes */
+  else document.body.appendChild(btn);
+
+  overlay=document.createElement("div");
+  overlay.id="guardiaoIdiomasOverlay";
+  var html='<div class="guardiao-idiomas-card" role="dialog" aria-modal="true" aria-label="Idiomas">'
+    +'<h2>🌐 Idiomas</h2><div id="guardiaoIdiomasGrid">';
+  LANGS.forEach(function(l){
+    html+='<button type="button" data-lang="'+l.code+'" data-flag="'+l.flag+'" data-name="'+l.name+'">'
+      +l.flag+" "+l.name+"</button>";
+  });
+  html+='</div><button type="button" class="guardiao-idiomas-back" id="guardiaoIdiomasBack">↩ Voltar</button></div>';
+  overlay.innerHTML=html;
+  document.body.appendChild(overlay);
+  grid=overlay.querySelector("#guardiaoIdiomasGrid");
+  grid.querySelectorAll("button[data-lang]").forEach(function(b){
+    b.addEventListener("click",function(){setLang(b.getAttribute("data-lang"),true);});
+  });
+  overlay.querySelector("#guardiaoIdiomasBack").addEventListener("click",closePanel);
+  overlay.addEventListener("pointerdown",function(e){if(e.target===overlay)closePanel();});
+  document.addEventListener("keydown",function(e){
+    if(overlay.classList.contains("show")&&(e.key==="Escape"||e.code==="Escape")){
+      e.preventDefault();e.stopPropagation();closePanel();
+    }
+  },true);
+  markSelected();
+}
+
+build();
+setLang(lang,false);
+observer.observe(document.body,{childList:true,subtree:true,characterData:true,
+  attributes:true,attributeFilter:ATTRS});
+/* botoes injetados depois (Configuracoes/Jogar deitado) entram traduzidos
+   pelo observer; reaplica uma vez por seguranca */
+setTimeout(function(){if(lang!=="pt")applyAll();},400);
+window.addEventListener("storage",function(e){
+  if(e.key===KEY&&e.newValue&&e.newValue!==lang)setLang(e.newValue,false);
+});
+})();
+</script>
+
+<!-- CONTROLES_CONFIG_V1: controles configuraveis (teclado e controle) no estilo da Corrida HD -->
+<style>
+#ctrlCfgOverlay{position:fixed;inset:0;z-index:100002;display:none;background:#070b1d;overflow-y:auto;padding:18px 12px 28px;box-sizing:border-box;font-family:"Baloo 2","Nunito",system-ui,sans-serif;color:#fff}
+#ctrlCfgOverlay.show{display:block}
+.ctrlcfg-wrap{max-width:760px;margin:0 auto}
+.ctrlcfg-wrap h2{text-align:center;color:#ffd93b;font-size:clamp(28px,6vw,42px);margin:4px 0 14px;text-shadow:2px 2px 0 #b3541e;letter-spacing:1px}
+.ctrlcfg-sub{font-weight:900;margin:0 4px 8px;font-size:17px}
+.ctrlcfg-box{background:#171c33;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.ctrlcfg-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ctrlcfg-row+.ctrlcfg-row{margin-top:10px}
+.ctrlcfg-label{min-width:118px;font-weight:900;font-size:16px}
+.ctrlcfg-pill{border:0;background:#ffd93b;color:#3a2a00;border-radius:999px;font:inherit;font-weight:900;font-size:16px;padding:10px 20px;cursor:pointer;min-height:46px;box-shadow:0 3px 0 #b8860b}
+.ctrlcfg-pill:hover,.ctrlcfg-pill:focus-visible{outline:3px solid #fff;outline-offset:1px}
+.ctrlcfg-pill.sel{background:#2ee66b;color:#06330f;box-shadow:0 3px 0 #159947}
+.ctrlcfg-pill.wait{background:#ff8a3d;color:#fff;animation:ctrlcfgPulse .7s infinite alternate}
+@keyframes ctrlcfgPulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+.ctrlcfg-back{display:block;margin:18px auto 0}
+.ctrlcfg-hint{text-align:center;font-weight:800;opacity:.85;margin-top:12px;font-size:14px}
+@media(max-width:560px){.ctrlcfg-label{min-width:96px;font-size:15px}.ctrlcfg-pill{padding:9px 13px;font-size:15px}}
+</style>
+<script>
+(function(){
+ "use strict";
+ if(window.__controlesConfigV1)return;window.__controlesConfigV1=true;
+ var CFG={"id": "futebol-de-areia", "actions": [{"id": "left", "label": "◀ Mirar esquerda", "code": "ArrowLeft", "pad": 14}, {"id": "right", "label": "▶ Mirar direita", "code": "ArrowRight", "pad": 15}, {"id": "up", "label": "▲ Mirar cima", "code": "ArrowUp", "pad": 12}, {"id": "down", "label": "▼ Mirar baixo", "code": "ArrowDown", "pad": 13}, {"id": "curveL", "label": "↩ Efeito esquerda", "code": "KeyQ", "pad": 4}, {"id": "curveR", "label": "↪ Efeito direita", "code": "KeyE", "pad": 5}, {"id": "shoot", "label": "⚽ Chutar / defender", "code": "Space", "pad": 0}]};
+ var LS="controlesConfigV1:"+CFG.id;
+ function defaults(){var d={mode:"both",pad:1,keys:{},pads:{}};
+  CFG.actions.forEach(function(a){d.keys[a.id]=a.code;d.pads[a.id]=a.pad;});return d;}
+ var cfg=defaults();
+ try{var raw=localStorage.getItem(LS);if(raw){var p=JSON.parse(raw);
+  if(p&&(p.mode==="kb"||p.mode==="pad"||p.mode==="both"))cfg.mode=p.mode;
+  if(p&&(p.pad===1||p.pad===2))cfg.pad=p.pad;
+  CFG.actions.forEach(function(a){
+   if(p&&p.keys&&typeof p.keys[a.id]==="string"&&p.keys[a.id])cfg.keys[a.id]=p.keys[a.id];
+   if(p&&p.pads&&typeof p.pads[a.id]==="number")cfg.pads[a.id]=p.pads[a.id];});
+ }}catch(e){}
+ function save(){try{localStorage.setItem(LS,JSON.stringify(cfg));}catch(e){}}
+ function act(id){for(var i=0;i<CFG.actions.length;i++)if(CFG.actions[i].id===id)return CFG.actions[i];return null;}
+ var KEYNAME={ArrowLeft:"SETA ◀",ArrowRight:"SETA ▶",ArrowUp:"SETA ▲",ArrowDown:"SETA ▼",Space:"ESPAÇO",Enter:"ENTER",Escape:"ESC",ShiftLeft:"SHIFT ESQ.",ShiftRight:"SHIFT DIR.",ControlLeft:"CTRL ESQ.",ControlRight:"CTRL DIR.",AltLeft:"ALT ESQ.",AltRight:"ALT DIR.",Tab:"TAB",Backspace:"BACKSPACE",CapsLock:"CAPS LOCK"};
+ function keyName(code){
+  if(KEYNAME[code])return KEYNAME[code];
+  var m;
+  if(m=code.match(/^Key([A-Z])$/))return m[1];
+  if(m=code.match(/^Digit([0-9])$/))return m[1];
+  if(m=code.match(/^Numpad([0-9])$/))return "NUMÉRICO "+m[1];
+  if(m=code.match(/^F([0-9]+)$/))return "F"+m[1];
+  return code.toUpperCase();
+ }
+ function keyValue(code){
+  var m;
+  if(code==="Space")return " ";
+  if(m=code.match(/^Key([A-Z])$/))return m[1].toLowerCase();
+  if(m=code.match(/^Digit([0-9])$/))return m[1];
+  if(m=code.match(/^Numpad([0-9])$/))return m[1];
+  return code;
+ }
+ var PADNAME=["A","B","X","Y","LB","RB","LT","RT","Select","Start","L3","R3","D-Pad ▲","D-Pad ▼","D-Pad ◀","D-Pad ▶","Home"];
+ function padName(i){return "🎮 "+(PADNAME[i]||("Botão "+i))+" / Botão "+i;}
+
+ /* ---------- traducao do teclado ---------- */
+ var synthetic=false;
+ function dispatchKey(type,a,orig){
+  synthetic=true;
+  try{document.dispatchEvent(new KeyboardEvent(type,{code:a.code,key:keyValue(a.code),bubbles:true,cancelable:true,repeat:!!(orig&&orig.repeat)}));}
+  finally{synthetic=false;}
+ }
+ function chosenAction(code){
+  for(var i=0;i<CFG.actions.length;i++)if(cfg.keys[CFG.actions[i].id]===code)return CFG.actions[i];
+  return null;
+ }
+ function isDefaultOrAlt(code){
+  for(var i=0;i<CFG.actions.length;i++){var a=CFG.actions[i];
+   if(a.code===code)return a;
+   if(a.alts&&a.alts.indexOf(code)>=0)return a;}
+  return null;
+ }
+ function overlayOpen(){
+  var o=document.getElementById("ctrlCfgOverlay");
+  if(o&&o.classList.contains("show"))return true;
+  var c=document.getElementById("guardiaoConfigOverlay");
+  return !!(c&&c.classList.contains("show"));
+ }
+ var capture=null; /* {kind:'key'|'pad',id,btn,ignore:{}} */
+ function onKey(e){
+  if(synthetic)return;
+  var t=e.target;
+  if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+  if(capture&&capture.kind==="key"){
+   e.preventDefault();e.stopPropagation();
+   if(e.type==="keydown"){
+    if(e.code!=="Escape"){
+     /* troca com quem ja usava essa tecla, para nao duplicar */
+     CFG.actions.forEach(function(a){if(a.id!==capture.id&&cfg.keys[a.id]===e.code)cfg.keys[a.id]=cfg.keys[capture.id];});
+     cfg.keys[capture.id]=e.code;save();
+    }
+    endCapture();render();
+   }
+   return;
+  }
+  var chosen=chosenAction(e.code);
+  var def=isDefaultOrAlt(e.code);
+  if(overlayOpen()){
+   if(chosen||def){e.stopPropagation();}
+   return;
+  }
+  if(cfg.mode==="pad"){
+   if(chosen||def){e.preventDefault();e.stopPropagation();}
+   return;
+  }
+  if(chosen){
+   if(cfg.keys[chosen.id]!==chosen.code){
+    e.preventDefault();e.stopPropagation();dispatchKey(e.type,chosen,e);
+   }
+   return; /* tecla padrao: deixa passar */
+  }
+  if(def&&cfg.keys[def.id]!==def.code){
+   /* tecla antiga de uma funcao que foi mudada: nao funciona mais */
+   e.preventDefault();e.stopPropagation();
+  }
+ }
+ window.addEventListener("keydown",onKey,true);
+ window.addEventListener("keyup",onKey,true);
+
+ /* ---------- traducao do controle ---------- */
+ var rawGetGamepads=null;
+ try{rawGetGamepads=navigator.getGamepads?navigator.getGamepads.bind(navigator):null;}catch(e){}
+ function rawPads(){try{return rawGetGamepads?rawGetGamepads():[];}catch(e){return[];}}
+ function connectedPads(){
+  var out=[],pads=rawPads();
+  for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected)out.push(pads[i]);
+  return out;
+ }
+ if(rawGetGamepads){
+  var mappedGetGamepads=function(){
+   var pads=rawPads(),out=[];
+   for(var i=0;i<pads.length;i++)out.push(null);
+   if(cfg.mode==="kb")return out;
+   var conn=connectedPads();
+   var src=conn[cfg.pad-1]||null;
+   if(!src)return out;
+   var btns=[];
+   for(var b=0;b<Math.max(17,src.buttons?src.buttons.length:0);b++)
+    btns.push({pressed:false,value:0,touched:false});
+   CFG.actions.forEach(function(a){
+    var chosenBtn=cfg.pads[a.id];
+    var sb=src.buttons&&src.buttons[chosenBtn];
+    if(sb)btns[a.pad]={pressed:!!sb.pressed,value:sb.value||0,touched:!!sb.touched};
+    if(a.extraPads&&chosenBtn!==a.pad)a.extraPads.forEach(function(x){btns[x]={pressed:false,value:0,touched:false};});
+   });
+   /* botoes que nao sao funcao do jogo (menu etc.) passam como estao */
+   var used={};CFG.actions.forEach(function(a){used[a.pad]=true;
+    if(a.extraPads)a.extraPads.forEach(function(x){used[x]=true;});});
+   for(var b2=0;b2<btns.length;b2++){
+    if(used[b2])continue;
+    var ob=src.buttons&&src.buttons[b2];
+    if(ob)btns[b2]={pressed:!!ob.pressed,value:ob.value||0,touched:!!ob.touched};
+   }
+   /* botao escolhido para uma funcao nao dispara outra junto */
+   var defUsed={};CFG.actions.forEach(function(a){defUsed[a.pad]=true;});
+   CFG.actions.forEach(function(a){
+    if(!defUsed[cfg.pads[a.id]])btns[cfg.pads[a.id]]={pressed:false,value:0,touched:false};
+   });
+   var mapped={id:src.id,index:src.index,connected:true,mapping:src.mapping||"standard",
+    timestamp:src.timestamp||0,axes:src.axes?Array.prototype.slice.call(src.axes):[],buttons:btns};
+   out[src.index]=mapped;
+   return out;
+  };
+  try{Object.defineProperty(navigator,"getGamepads",{value:mappedGetGamepads,configurable:true,writable:true});}
+  catch(e){try{navigator.getGamepads=mappedGetGamepads;}catch(e2){}}
+ }
+
+ /* ---------- painel no estilo da foto ---------- */
+ var overlay=null,wrap=null,padPollTimer=null,prevPadBtns={},captureDeadline=0;
+ function el(tag,cls,text){var n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
+ function pill(text,sel,fn){var b=el("button","ctrlcfg-pill"+(sel?" sel":""),text);b.type="button";
+  b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();fn(b);});return b;}
+ function build(){
+  if(overlay)return;
+  overlay=el("div");overlay.id="ctrlCfgOverlay";
+  overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");overlay.setAttribute("aria-label","Controles");
+  wrap=el("div","ctrlcfg-wrap");overlay.appendChild(wrap);
+  document.body.appendChild(overlay);
+ }
+ function endCapture(){
+  capture=null;
+  if(padPollTimer){clearInterval(padPollTimer);padPollTimer=null;}
+ }
+ function startKeyCapture(a,btn){
+  endCapture();capture={kind:"key",id:a.id,btn:btn};
+  btn.textContent="Aperte uma tecla…";btn.classList.add("wait");btn.focus();
+ }
+ function startPadCapture(a,btn){
+  endCapture();
+  var ignore={},conn=connectedPads(),src=conn[cfg.pad-1];
+  if(src&&src.buttons)src.buttons.forEach(function(b,i){if(b&&(b.pressed||b.value>0.45))ignore[i]=true;});
+  capture={kind:"pad",id:a.id,btn:btn,ignore:ignore};
+  captureDeadline=Date.now()+10000;
+  btn.textContent="Aperte um botão do controle…";btn.classList.add("wait");btn.focus();
+  padPollTimer=setInterval(function(){
+   if(!capture||capture.kind!=="pad"){endCapture();return;}
+   if(Date.now()>captureDeadline){endCapture();render();return;}
+   var c=connectedPads(),s=c[cfg.pad-1];
+   if(!s||!s.buttons)return;
+   for(var i=0;i<s.buttons.length;i++){
+    var b=s.buttons[i],down=!!(b&&(b.pressed||b.value>0.45));
+    if(down&&!capture.ignore[i]){
+     CFG.actions.forEach(function(x){if(x.id!==capture.id&&cfg.pads[x.id]===i)cfg.pads[x.id]=cfg.pads[capture.id];});
+     cfg.pads[capture.id]=i;save();endCapture();render();return;
+    }
+    if(!down)delete capture.ignore[i];
+   }
+  },50);
+ }
+ function render(){
+  build();wrap.innerHTML="";
+  wrap.appendChild(el("h2",null,"🛠 Controles"));
+  wrap.appendChild(el("p","ctrlcfg-sub","Jogador 1 — teclado e controle "+cfg.pad));
+  var box=el("div","ctrlcfg-box");
+  var r1=el("div","ctrlcfg-row");
+  r1.appendChild(el("span","ctrlcfg-label","Joga com:"));
+  [["kb","⌨ Teclado"],["pad","🎮 Controle"],["both","⌨+🎮 Os dois"]].forEach(function(m){
+   r1.appendChild(pill(m[1],cfg.mode===m[0],function(){cfg.mode=m[0];save();render();}));
+  });
+  box.appendChild(r1);
+  if(cfg.mode!=="kb"){
+   var r2=el("div","ctrlcfg-row");
+   r2.appendChild(el("span","ctrlcfg-label",""));
+   [1,2].forEach(function(n){
+    r2.appendChild(pill("🎮 Controle "+n,cfg.pad===n,function(){cfg.pad=n;save();render();}));
+   });
+   box.appendChild(r2);
+  }
+  wrap.appendChild(box);
+  CFG.actions.forEach(function(a){
+   var rowBox=el("div","ctrlcfg-box");
+   var row=el("div","ctrlcfg-row");
+   row.appendChild(el("span","ctrlcfg-label",a.label));
+   row.appendChild(pill(keyName(cfg.keys[a.id]),false,function(b){startKeyCapture(a,b);}));
+   row.appendChild(pill(padName(cfg.pads[a.id]),false,function(b){startPadCapture(a,b);}));
+   rowBox.appendChild(row);wrap.appendChild(rowBox);
+  });
+  var rb=el("div","ctrlcfg-box");var rr=el("div","ctrlcfg-row");
+  rr.appendChild(el("span","ctrlcfg-label","🎮 Controle "+cfg.pad));
+  rr.appendChild(pill("Restaurar padrão do Jogador 1",false,function(){
+   var d=defaults();cfg.keys=d.keys;cfg.pads=d.pads;save();render();
+  }));
+  rb.appendChild(rr);wrap.appendChild(rb);
+  var back=pill("← Voltar",false,function(){close();});
+  back.classList.add("ctrlcfg-back");wrap.appendChild(back);
+  wrap.appendChild(el("p","ctrlcfg-hint","Toque numa tecla ou num botão do controle para mudar. Fica salvo neste aparelho."));
+ }
+ function open(){build();render();overlay.classList.add("show");startPadNav();
+  var b=wrap.querySelector(".ctrlcfg-pill");if(b)b.focus();}
+ function close(){endCapture();stopPadNav();if(overlay)overlay.classList.remove("show");}
+ window.__abrirControlesConfig=open;
+ document.addEventListener("keydown",function(e){
+  if(!overlay||!overlay.classList.contains("show"))return;
+  if(capture)return;
+  if(e.code==="Escape"){e.preventDefault();e.stopPropagation();close();}
+  else if(e.code.indexOf("Arrow")===0){
+   e.preventDefault();e.stopPropagation();
+   var btns=Array.prototype.slice.call(wrap.querySelectorAll(".ctrlcfg-pill"));
+   var i=btns.indexOf(document.activeElement);
+   var d=(e.code==="ArrowDown"||e.code==="ArrowRight")?1:-1;
+   var n=btns[(i+d+btns.length)%btns.length];if(n)n.focus();
+  }
+ },true);
+ /* controle navega no painel: direcional anda, A confirma, B volta */
+ var navTimer=null;
+ function startPadNav(){
+  stopPadNav();prevPadBtns={};
+  navTimer=setInterval(function(){
+   if(!overlay||!overlay.classList.contains("show")||capture)return;
+   var conn=connectedPads(),src=conn[cfg.pad-1];if(!src)return;
+   function down(i){var b=src.buttons&&src.buttons[i];return !!(b&&(b.pressed||b.value>0.45));}
+   function edge(i){var d=down(i),was=!!prevPadBtns[i];prevPadBtns[i]=d;return d&&!was;}
+   var ax=src.axes&&src.axes.length?src.axes[0]:0,ay=src.axes&&src.axes.length>1?src.axes[1]:0;
+   var dir=0;
+   if(edge(13)||edge(15))dir=1;else if(edge(12)||edge(14))dir=-1;
+   if(dir){
+    var btns=Array.prototype.slice.call(wrap.querySelectorAll(".ctrlcfg-pill"));
+    var i=btns.indexOf(document.activeElement);
+    var n=btns[(i+dir+btns.length)%btns.length];if(n)n.focus();
+   }
+   if(edge(0)){var f=document.activeElement;if(f&&f.classList.contains("ctrlcfg-pill"))f.click();}
+   if(edge(1))close();
+  },60);
+ }
+ function stopPadNav(){if(navTimer){clearInterval(navTimer);navTimer=null;}}
+ /* Configuracoes > Controle abre este painel (no lugar do texto fixo) */
+ document.addEventListener("click",function(e){
+  var t=e.target;
+  var btn=t&&t.closest?t.closest("button"):null;
+  if(!btn)return;
+  var cfgOv=document.getElementById("guardiaoConfigOverlay");
+  if(cfgOv&&cfgOv.contains(btn)&&/controle/i.test(btn.textContent||"")){
+   e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+   cfgOv.classList.remove("show");
+   open();
+  }
+ },true);
+})();
+</script>
+<!-- /CONTROLES_CONFIG_V1 -->
 </body>
 </html>
