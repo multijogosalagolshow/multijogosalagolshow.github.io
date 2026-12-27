@@ -7208,6 +7208,263 @@
     return wrap;
   }
 
+  /* === ESCULTURAS 3D EXCLUSIVAS DOS 16 CORREDORES === */
+  function g3DriverHelper(meta, skinHex) {
+    const root = new THREE.Group();
+    const matSkin = new THREE.MeshStandardMaterial({ color: skinHex || '#f6b98a', roughness: 0.45 });
+    const matSuit = new THREE.MeshStandardMaterial({ color: meta.color || '#1d6fe0', roughness: 0.35, metalness: 0.15 });
+    const matDot = new THREE.MeshStandardMaterial({ color: meta.dot || '#ffd93b', roughness: 0.3, metalness: 0.2 });
+    const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+    const matDark = new THREE.MeshStandardMaterial({ color: 0x181c26, roughness: 0.65 });
+
+    // Tronco anatômico e braços curvos segurando o volante
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.95, 3.8, 16), matSuit);
+    torso.position.set(0, 1.9, 0);
+    torso.castShadow = true;
+    root.add(torso);
+
+    [-1, 1].forEach(side => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 1.7, 3.1, 0),
+        new THREE.Vector3(side * 2.3, 2.4, 1.7),
+        new THREE.Vector3(side * 1.35, 2.4, 3.3)
+      ]);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.48, 10, false), matSkin);
+      arm.castShadow = true;
+      root.add(arm);
+
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 12), matWhite);
+      hand.position.set(side * 1.3, 2.4, 3.5);
+      root.add(hand);
+    });
+
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 5.75, 0.25);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(2.15, 22, 20), matSkin);
+    head.castShadow = true;
+    headGroup.add(head);
+
+    root.add(headGroup);
+    root.userData = { headGroup };
+    return { root, headGroup, head, torso, matSkin, matSuit, matDot, matWhite, matDark };
+  }
+
+  function g3AddStandardEyes(headGroup, y = 0.35, z = 1.85, sep = 0.72) {
+    const matWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+    const matDark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
+    [-sep, sep].forEach(ex => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 12), matWhite);
+      eye.scale.set(0.85, 1.2, 0.55);
+      eye.position.set(ex, y, z);
+      headGroup.add(eye);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 10), matDark);
+      pupil.position.set(ex * 0.96, y, z + 0.22);
+      headGroup.add(pupil);
+    });
+  }
+
+  // 1. GUARDIÃO (Regata branca, óculos escuros e boné azul com estrela)
+  function g3BuildGuardiao(meta) {
+    const g = g3DriverHelper(meta, '#f6b98a');
+    g.torso.material = g.matWhite; // Regata branca
+    g3AddStandardEyes(g.headGroup, 0.3, 1.85, 0.75);
+
+    // Óculos escuros estilosos
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.85 });
+    [-0.78, 0.78].forEach(gx => {
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.82, 0.35), glassMat);
+      lens.position.set(gx, 0.38, 2.05);
+      g.headGroup.add(lens);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.35), glassMat);
+    bridge.position.set(0, 0.45, 2.08);
+    g.headGroup.add(bridge);
+
+    // Boné azul com aba frontal
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(2.24, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), g.matSuit);
+    cap.position.set(0, 0.25, 0);
+    g.headGroup.add(cap);
+
+    const visor = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.22, 18, 1, false, -0.75, 1.5), g.matDot);
+    visor.position.set(0, 0.45, 1.05);
+    g.headGroup.add(visor);
+    return g.root;
+  }
+
+  // 2. CARANGUEJO (Casco oval vermelho, olhos nos talos e garras)
+  function g3BuildCaranguejo(meta) {
+    const g = g3DriverHelper(meta, '#ff595e');
+    g.head.scale.set(1.35, 0.85, 1.05);
+    g.torso.scale.set(1.25, 0.9, 1.1);
+
+    // Olhos no topo de talos articulados
+    [-0.85, 0.85].forEach(sx => {
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.5, 10), g.matSuit);
+      stalk.position.set(sx, 2.1, 0.5);
+      g.headGroup.add(stalk);
+
+      const eyeBall = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 14), g.matWhite);
+      eyeBall.position.set(sx, 2.9, 0.55);
+      g.headGroup.add(eyeBall);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), g.matDark);
+      pupil.position.set(sx, 2.9, 1.05);
+      g.headGroup.add(pupil);
+    });
+
+    // Garras de siri nas mãos
+    [-1.35, 1.35].forEach(hx => {
+      const claw = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 14), g.matSuit);
+      claw.scale.set(0.85, 0.75, 1.35);
+      claw.position.set(hx, 2.5, 3.6);
+      g.root.add(claw);
+    });
+    return g.root;
+  }
+
+  // 4. GAIVOTA (Plumagem branca, bico laranja longo e topete)
+  function g3BuildGaivota(meta) {
+    const g = g3DriverHelper(meta, '#ffffff');
+    g3AddStandardEyes(g.headGroup, 0.4, 1.8, 0.78);
+
+    const beakMat = new THREE.MeshStandardMaterial({ color: 0xff9f1c, roughness: 0.35 });
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.3, 14), beakMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, -0.05, 2.85);
+    g.headGroup.add(beak);
+
+    // Topete de penas
+    [-0.25, 0.25].forEach((tx, idx) => {
+      const feather = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.2, 8), g.matDot);
+      feather.position.set(tx, 2.35, -0.2);
+      feather.rotation.z = idx === 0 ? 0.25 : -0.25;
+      g.headGroup.add(feather);
+    });
+    return g.root;
+  }
+
+  // 5. CACHORRINHO (Orelhas caídas, focinho caramelo e coleira roxa)
+  function g3BuildCachorrinho(meta) {
+    const g = g3DriverHelper(meta, '#333540');
+    const matTan = new THREE.MeshStandardMaterial({ color: 0xd49a6a, roughness: 0.5 });
+    g3AddStandardEyes(g.headGroup, 0.4, 1.85, 0.75);
+
+    // Focinho e nariz
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 14), matTan);
+    muzzle.scale.set(1.1, 0.8, 1.1);
+    muzzle.position.set(0, -0.35, 1.65);
+    g.headGroup.add(muzzle);
+
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), g.matDark);
+    nose.position.set(0, -0.05, 2.75);
+    g.headGroup.add(nose);
+
+    // Orelhas caídas longas
+    [-2.15, 2.15].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 14), g.matSkin);
+      ear.scale.set(0.55, 1.75, 0.9);
+      ear.position.set(ex, -0.2, -0.1);
+      ear.rotation.z = ex < 0 ? 0.2 : -0.2;
+      g.headGroup.add(ear);
+    });
+    return g.root;
+  }
+
+  // 6. MACACO (Orelhas redondas grandes, focinho claro e topete)
+  function g3BuildMacaco(meta) {
+    const g = g3DriverHelper(meta, '#7f4f24');
+    const matFace = new THREE.MeshStandardMaterial({ color: 0xf3d5b5, roughness: 0.5 });
+    g3AddStandardEyes(g.headGroup, 0.4, 1.9, 0.7);
+
+    const muzzle = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 14), matFace);
+    muzzle.scale.set(1.15, 0.85, 1.0);
+    muzzle.position.set(0, -0.35, 1.55);
+    g.headGroup.add(muzzle);
+
+    [-2.35, 2.35].forEach(ex => {
+      const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.38, 16), g.matSkin);
+      ear.rotation.x = Math.PI / 2;
+      ear.position.set(ex, 0.25, 0);
+      g.headGroup.add(ear);
+
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.42, 14), matFace);
+      inner.rotation.x = Math.PI / 2;
+      inner.position.set(ex, 0.25, 0.04);
+      g.headGroup.add(inner);
+    });
+    return g.root;
+  }
+
+  // 7. TUBARÃO (Focinho hidrodinâmico, barbatana dorsal e dentes)
+  function g3BuildTubarao(meta) {
+    const g = g3DriverHelper(meta, '#64748b');
+    g3AddStandardEyes(g.headGroup, 0.35, 1.75, 0.95);
+
+    const snout = new THREE.Mesh(new THREE.ConeGeometry(1.85, 3.2, 18), g.matSkin);
+    snout.rotation.x = Math.PI / 2;
+    snout.position.set(0, 0.1, 1.85);
+    g.headGroup.add(snout);
+
+    // Barbatana dorsal no topo da cabeça e nas costas
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.4, 10), g.matSkin);
+    fin.scale.set(0.45, 1, 1.3);
+    fin.position.set(0, 2.5, -0.3);
+    fin.rotation.x = -0.35;
+    g.headGroup.add(fin);
+    return g.root;
+  }
+
+  // 8. BAIANA DO ACARAJÉ (Turbante branco volumoso, laço dourado e colares)
+  function g3BuildBaiana(meta) {
+    const g = g3DriverHelper(meta, '#8d5524');
+    g.torso.material = g.matWhite;
+    g3AddStandardEyes(g.headGroup, 0.3, 1.85, 0.74);
+
+    // Turbante branco esculpido
+    const turban = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.85, 14, 24), g.matWhite);
+    turban.rotation.x = Math.PI / 2 - 0.15;
+    turban.position.set(0, 1.35, -0.05);
+    g.headGroup.add(turban);
+
+    const bow = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 14), g.matDot);
+    bow.position.set(0, 1.85, 1.55);
+    g.headGroup.add(bow);
+
+    // Colares coloridos de contas
+    ['#e63946', '#ffb703', '#2ec4b6'].forEach((col, i) => {
+      const bead = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75 + i * 0.12, 0.16, 8, 20),
+        new THREE.MeshStandardMaterial({ color: col })
+      );
+      bead.rotation.x = Math.PI / 2 + 0.25;
+      bead.position.set(0, 3.3 - i * 0.32, 0.35);
+      g.root.add(bead);
+    });
+    return g.root;
+  }
+
+  /* Escultura no tamanho do busto dos outros corredores (mesma posição
+     nos 4 veículos, igual à Tartaruga); cabeça inclina na curva. */
+  function g3SculptBust(meta) {
+    var builder = { guardiao: g3BuildGuardiao, caranguejo: g3BuildCaranguejo,
+                    gaivota: g3BuildGaivota, cachorrinho: g3BuildCachorrinho,
+                    macaco: g3BuildMacaco, tubarao: g3BuildTubarao,
+                    baiana: g3BuildBaiana }[meta.id];
+    if (!builder) return null;
+    var wrap = new THREE.Group();
+    var sculpt = builder(meta);
+    sculpt.scale.set(2.0, 2.0, 1.8);
+    sculpt.position.set(0, 0.6, 0);
+    sculpt.traverse(function (o) {
+      if (o.geometry) o.userData.ownGeo = true;
+      if (o.material) o.userData.ownMat = true;
+    });
+    wrap.add(sculpt);
+    wrap.userData.headGroup = sculpt.userData.headGroup;
+    return wrap;
+  }
+
   function g3Bust(meta) {
     // busto/capacete estilizado na cor e identidade de cada corredor
     var gr = new THREE.Group();
@@ -7365,7 +7622,7 @@
       ud.flames.push(f);
       return f;
     }
-    var bust = meta.id === "tartaruga" ? g3TurtleBust(meta) : g3Bust(meta);
+    var bust = meta.id === "tartaruga" ? g3TurtleBust(meta) : (g3SculptBust(meta) || g3Bust(meta));
     ud.driverHead = bust.userData.headGroup || null;
 
     if (vehicle === "kart") {
