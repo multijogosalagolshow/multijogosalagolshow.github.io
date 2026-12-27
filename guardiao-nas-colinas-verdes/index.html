@@ -29767,12 +29767,16 @@ function padAssignments(pads){
  return out;
 }
 var padJoinPrev=[];
-function anyPadJoinEdge(pads){
+function anyPadJoinEdge(pads,allowFirst){
  var list=distinctPads(pads),edge=false;
  list.forEach(function(pad,i){
-  var now=padPressed(pad,cfgPad1.join);
+  /* Start do 1o controle e pausa do J1; J2 entra pelo 2o controle/Enter.
+     Pausado, o Start do 1o controle retoma (allowFirst) */
+  var cfg=i===0?cfgPad1:cfgPad2;
+  var pressed=padPressed(pad,cfg.join)||padPressed(pad,cfg.pause);
+  var now=i===0&&!duoJoined&&!allowFirst?false:pressed;
   if(now&&!padJoinPrev[i])edge=true;
-  padJoinPrev[i]=now;
+  padJoinPrev[i]=pressed; /* segurado nao vira aperto novo ao pausar */
  });
  padJoinPrev.length=list.length;
  return edge;
@@ -29859,7 +29863,7 @@ window.__cap2Gamepad=function(){
    });
    if(cap2Paused&&!anyCap2OverlayOpen()){
     /* Start continua despausando, sem disparar golpe segurado */
-    var joinEdge=anyPadJoinEdge(pads);
+    var joinEdge=anyPadJoinEdge(pads,true);
     syncPadPrev(pads);padWasInGame=false;
     if(joinEdge&&window.__guardiaoRevisao)window.__guardiaoRevisao.setPaused(false);
     return list.length>0;
@@ -29902,8 +29906,11 @@ window.__cap2Gamepad=function(){
      else if(duoJoined)applyJ2Action(a,st[a],false);
     }
    });
-   if(st.join&&!prev.join){
-    if(!tryJoinP2()&&window.__guardiaoRevisao)
+   var joinEdge=st.join&&!prev.join,pauseEdge=st.pause&&!prev.pause;
+   if(joinEdge||pauseEdge){
+    /* Start do controle do J1 pausa; o do J2 faz ele entrar */
+    if(joinEdge&&!duoJoined&&spec.who==='j2')tryJoinP2();
+    else if(window.__guardiaoRevisao&&!(duoJoined&&tryJoinP2()))
      window.__guardiaoRevisao.setPaused(!window.__guardiaoRevisao.paused);
    }
    padPrev[spec.who]=st;
