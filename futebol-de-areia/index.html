@@ -2981,7 +2981,7 @@ window.addEventListener("storage",function(e){
  }
  var capture=null; /* {kind:'key'|'pad',id,btn,ignore:{}} */
  function onKey(e){
-  if(synthetic)return;
+  if(synthetic||e.__usbPad)return;
   var t=e.target;
   if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
   if(capture&&capture.kind==="key"){
@@ -3024,6 +3024,7 @@ window.addEventListener("storage",function(e){
  var rawGetGamepads=null;
  try{rawGetGamepads=navigator.getGamepads?navigator.getGamepads.bind(navigator):null;}catch(e){}
  function rawPads(){try{return rawGetGamepads?rawGetGamepads():[];}catch(e){return[];}}
+ window.__rawGamepads=rawPads;
  function connectedPads(){
   var out=[],pads=rawPads();
   for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected)out.push(pads[i]);
@@ -3044,6 +3045,7 @@ window.addEventListener("storage",function(e){
     var chosenBtn=cfg.pads[a.id];
     var sb=src.buttons&&src.buttons[chosenBtn];
     if(sb)btns[a.pad]={pressed:!!sb.pressed,value:sb.value||0,touched:!!sb.touched};
+    if(a.extraPads&&chosenBtn===a.pad)a.extraPads.forEach(function(x){var xb=src.buttons&&src.buttons[x];if(xb&&(xb.pressed||xb.value>0.45))btns[a.pad]={pressed:true,value:Math.max(btns[a.pad].value,xb.value||0),touched:true};});
     if(a.extraPads&&chosenBtn!==a.pad)a.extraPads.forEach(function(x){btns[x]={pressed:false,value:0,touched:false};});
    });
    /* botoes que nao sao funcao do jogo (menu etc.) passam como estao */
@@ -3201,5 +3203,217 @@ window.addEventListener("storage",function(e){
 })();
 </script>
 <!-- /CONTROLES_CONFIG_V1 -->
+<!-- USB_PAD_V2: controle USB nos menus e jogando -->
+<style>
+.usb-pad-focus{outline:4px solid #ffd60a!important;outline-offset:2px;box-shadow:0 0 0 6px rgba(0,0,0,.45)!important}
+#usbPadToast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);z-index:100001;background:rgba(10,25,47,.94);color:#fff;font:700 15px system-ui,sans-serif;padding:10px 16px;border-radius:999px;border:2px solid #ffd60a;opacity:0;pointer-events:none;transition:.25s;max-width:92vw;text-align:center}
+#usbPadToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__usbPadV2)return;window.__usbPadV2=true;
+var CFG={"hint": "🎮 Controle conectado! Setinhas/analógico miram • A chuta/defende • LB/RB efeito • Start confirma","navRootIds": ["endbox"], "menuIds": ["menu", "endbox"], "primaryIds": [], "actions": [{"id": "left", "btns": [14], "key": ["ArrowLeft", "ArrowLeft"], "repeat": true}, {"id": "right", "btns": [15], "key": ["ArrowRight", "ArrowRight"], "repeat": true}, {"id": "up", "btns": [12], "key": ["ArrowUp", "ArrowUp"], "repeat": true}, {"id": "down", "btns": [13], "key": ["ArrowDown", "ArrowDown"], "repeat": true}, {"id": "curveL", "btns": [4], "key": ["q", "KeyQ"]}, {"id": "curveR", "btns": [5], "key": ["e", "KeyE"]}, {"id": "shoot", "btns": [0], "key": [" ", "Space"]}, {"id": "confirm", "btns": [9], "key": ["Enter", "Enter"]}]};
+var toast=null,toastTimer=0;
+function showToast(msg,ms){
+ if(!toast){toast=document.createElement("div");toast.id="usbPadToast";toast.setAttribute("role","status");document.body.appendChild(toast);}
+ toast.textContent=msg;toast.classList.add("show");
+ clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.classList.remove("show");},ms||3400);
+}
+function visible(el){
+ if(!el||el.disabled)return false;
+ var r=el.getBoundingClientRect();
+ if(r.width<4||r.height<4)return false;
+ var s=getComputedStyle(el);
+ if(s.display==="none"||s.visibility==="hidden"||s.opacity==="0")return false;
+ return true; /* menu pode passar da tela: foco rola ate o botao */
+}
+function elVisible(id){return visible(document.getElementById(id));}
+/* painel de Controles tem navegacao propria do controle; nao duplicar */
+function ctrlPanelOpen(){var o=document.getElementById("ctrlCfgOverlay");return !!(o&&o.classList.contains("show"));}
+function overlayEl(){
+ var els=document.querySelectorAll('#mpPanel.show,[id$="Overlay"].show');
+ for(var i=els.length-1;i>=0;i--){if(els[i].id!=="ctrlCfgOverlay"&&visible(els[i]))return els[i];}
+ return null;
+}
+function inMenu(){
+ if(overlayEl())return true;
+ if(CFG.menuIds){for(var i=0;i<CFG.menuIds.length;i++)if(elVisible(CFG.menuIds[i]))return true;}
+ if(CFG.menuBodyClass&&document.body.classList.contains(CFG.menuBodyClass))return true;
+ if(CFG.notBodyClass&&!document.body.classList.contains(CFG.notBodyClass))return true;
+ return false;
+}
+var EXCLUDE={btnLeft:1,btnRight:1,btnJump:1,btnPunch:1,btnSandal:1,btnPower:1,btnCoco:1,
+ btnBlock:1,btnDodge:1,btnJab:1,btnCross:1,btnHook:1,btnKick:1,
+};
+function navItems(){
+ var root=overlayEl();
+ if(!root&&CFG.navRootIds){for(var q=0;q<CFG.navRootIds.length;q++){var c=document.getElementById(CFG.navRootIds[q]);if(c&&visible(c)){root=c;break;}}}
+ if(!root)root=document;
+ var out=[],els=root.querySelectorAll("button,a[href]");
+ for(var i=0;i<els.length;i++){var el=els[i];
+  if(EXCLUDE[el.id])continue;
+  if(el.classList&&(el.classList.contains("pad-btn")||el.classList.contains("touch-btn")))continue;
+  if(el.closest&&el.closest("#controls,#padMove,#padAct,#hud,.touch-controls,#touchControls,#shootControls,#zones"))continue;
+  if(visible(el))out.push(el);}
+ return out;
+}
+function setFocus(el){
+ var old=document.querySelectorAll(".usb-pad-focus");
+ for(var i=0;i<old.length;i++)old[i].classList.remove("usb-pad-focus");
+ if(el){el.classList.add("usb-pad-focus");
+  try{el.focus({preventScroll:true});}catch(e){try{el.focus();}catch(e2){}}
+  try{el.scrollIntoView({block:"nearest",inline:"nearest"});}catch(e3){}}
+}
+function currentFocus(items){
+ var a=document.activeElement;
+ if(a&&items.indexOf(a)>=0)return a;
+ var f=document.querySelector(".usb-pad-focus");
+ if(f&&items.indexOf(f)>=0)return f;
+ return null;
+}
+function primaryItem(items){
+ var ids=CFG.primaryIds||[];
+ for(var d=0;d<ids.length;d++)for(var i=0;i<items.length;i++)if(items[i].id===ids[d])return items[i];
+ var words=["jogar","lutar","continuar","comecar","começar","próxima","proxima","revanche","fase 1","confirmar","entrar"];
+ for(var w=0;w<words.length;w++)for(var j=0;j<items.length;j++){
+  var tx=(items[j].textContent||"").toLowerCase();
+  if(tx.indexOf("ranking")>=0||tx.indexOf("configura")>=0||tx.indexOf("idioma")>=0||tx.indexOf("online")>=0||tx.indexOf("deitado")>=0)continue;
+  if(tx.indexOf(words[w])>=0)return items[j];}
+ for(var k=0;k<items.length;k++){
+  var t2=(items[k].textContent||"").toLowerCase();
+  if(t2.indexOf("ranking")<0&&t2.indexOf("configura")<0&&t2.indexOf("idioma")<0&&t2.indexOf("online")<0&&t2.indexOf("deitado")<0)return items[k];}
+ return items[0]||null;
+}
+function activate(el){
+ if(!el)return;
+ setFocus(el);
+ try{el.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true,pointerId:1,pointerType:"mouse"}));}catch(e){}
+ try{el.dispatchEvent(new PointerEvent("pointerup",{bubbles:true,cancelable:true,pointerId:1,pointerType:"mouse"}));}catch(e){}
+ el.click();
+}
+function moveFocus(dir,items){
+ var cur=currentFocus(items);
+ if(!cur){setFocus(primaryItem(items));return;}
+ var r=cur.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ var best=null,bestScore=1e18;
+ for(var i=0;i<items.length;i++){var el=items[i];if(el===cur)continue;
+  var q=el.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2;
+  var dx=x-cx,dy=y-cy,main,side;
+  if(dir==="left"){if(dx>-8)continue;main=-dx;side=Math.abs(dy);}
+  else if(dir==="right"){if(dx<8)continue;main=dx;side=Math.abs(dy);}
+  else if(dir==="up"){if(dy>-8)continue;main=-dy;side=Math.abs(dx);}
+  else{if(dy<8)continue;main=dy;side=Math.abs(dx);}
+  var score=main+side*2.2;
+  if(score<bestScore){bestScore=score;best=el;}}
+ if(best)setFocus(best);
+ else{ /* ponta da lista: gira para o outro lado */
+  var idx=items.indexOf(cur);
+  var n=(dir==="down"||dir==="right")?items[(idx+1)%items.length]:items[(idx-1+items.length)%items.length];
+  if(n)setFocus(n);
+ }
+}
+/* ---------- teclas sinteticas a partir do controle ---------- */
+var dispatched={},repeatAt={};
+function sendKey(action,down,repeat){
+ var k=action.key;
+ try{
+  var ev=new KeyboardEvent(down?"keydown":"keyup",
+   {key:k[0],code:k[1],bubbles:true,cancelable:true,repeat:!!repeat});
+  try{Object.defineProperty(ev,"__usbPad",{value:true});}catch(e){}
+  document.dispatchEvent(ev);
+ }catch(e){}
+}
+function setAction(action,down,now){
+ var id=action.id;
+ if(down&&!dispatched[id]){dispatched[id]=true;repeatAt[id]=now+380;sendKey(action,true,false);}
+ else if(down&&action.repeat&&now>=repeatAt[id]){repeatAt[id]=now+130;sendKey(action,true,true);}
+ else if(!down&&dispatched[id]){dispatched[id]=false;sendKey(action,false,false);}
+}
+function releaseAll(now){CFG.actions.forEach(function(a){setAction(a,false,now||0);});}
+function btn(g,i){return !!(g.buttons&&g.buttons[i]&&(g.buttons[i].pressed||g.buttons[i].value>0.45));}
+function readPad(g,raw){
+ var rg=raw||g;
+ var ax=g.axes&&g.axes.length>0?g.axes[0]:0, ay=g.axes&&g.axes.length>1?g.axes[1]:0;
+ var hx=g.axes&&g.axes.length>6?g.axes[6]:0, hy=g.axes&&g.axes.length>7?g.axes[7]:0;
+ var rax=rg.axes&&rg.axes.length>0?rg.axes[0]:ax, ray=rg.axes&&rg.axes.length>1?rg.axes[1]:ay;
+ var st={};
+ CFG.actions.forEach(function(a){
+  var down=false;
+  (a.btns||[]).forEach(function(b){if(btn(g,b))down=true;});
+  st[a.id]=down;
+ });
+ if(st.left!==undefined)st.left=st.left||ax<-0.35||hx<-0.5;
+ if(st.right!==undefined)st.right=st.right||ax>0.35||hx>0.5;
+ if(st.up!==undefined)st.up=st.up||ay<-0.45||hy<-0.5;
+ if(st.down!==undefined)st.down=st.down||ay>0.45||hy>0.5;
+ st._dirLeft=btn(rg,14)||rax<-0.35||hx<-0.5;
+ st._dirRight=btn(rg,15)||rax>0.35||hx>0.5;
+ st._dirUp=btn(rg,12)||ray<-0.45||hy<-0.5;
+ st._dirDown=btn(rg,13)||ray>0.45||hy>0.5;
+ st._a=btn(rg,0);st._b=btn(rg,1);st._start=btn(rg,9);st._select=btn(rg,8);
+ return st;
+}
+var prev={},connected=false,wasMenu=false,dirHeldSince=0,lastNav=0,blocked={};
+function edge(st,name){return !!st[name]&&!prev[name];}
+function poll(now){
+ requestAnimationFrame(poll);
+ if(ctrlPanelOpen()){releaseAll(now);prev={};wasMenu=true;return;}
+ var pads=[];try{pads=navigator.getGamepads?navigator.getGamepads():[];}catch(e){}
+ var g=null;
+ for(var i=0;i<pads.length;i++)if(pads[i]&&pads[i].connected){g=pads[i];break;}
+ if(!g){
+  if(connected){connected=false;releaseAll(now);prev={};showToast("🎮 Controle desconectado",2200);}
+  return;
+ }
+ if(!connected){connected=true;showToast(CFG.hint);}
+ var rawPad=null;try{var rp=window.__rawGamepads?window.__rawGamepads():[];rawPad=rp[g.index]||null;}catch(e){}
+ var st=readPad(g,rawPad);
+ var menu=inMenu();
+ if(menu){
+  releaseAll(now);
+  var items=navItems();
+  if(items.length){
+   var dir=st._dirLeft?"left":st._dirRight?"right":st._dirUp?"up":st._dirDown?"down":null;
+   var prevDir=prev._dirLeft?"left":prev._dirRight?"right":prev._dirUp?"up":prev._dirDown?"down":null;
+   var cf=currentFocus(items);if(!cf)setFocus(primaryItem(items));else if(!cf.classList.contains("usb-pad-focus"))setFocus(cf);
+   if(dir&&dir!==prevDir){moveFocus(dir,items);dirHeldSince=now;lastNav=now;}
+   else if(dir&&now-dirHeldSince>400&&now-lastNav>170){moveFocus(dir,items);lastNav=now;}
+   if(edge(st,"_a")||edge(st,"_start")){
+    var f=currentFocus(items)||primaryItem(items);
+    if(f)activate(f);
+   }
+   if(edge(st,"_b")||edge(st,"_select")){
+    var backBtn=null;
+    for(var j=0;j<items.length;j++){
+     var t=(items[j].textContent||"").toLowerCase();
+     if(t.indexOf("voltar")>=0||t.indexOf("fechar")>=0){backBtn=items[j];break;}}
+    if(backBtn)activate(backBtn);
+    else{
+     var ev=new KeyboardEvent("keydown",{key:"Escape",code:"Escape",bubbles:true,cancelable:true});
+     try{Object.defineProperty(ev,"__usbPad",{value:true});}catch(e){}
+     document.dispatchEvent(ev);
+    }
+   }
+  }
+ }else{
+  if(wasMenu){
+   setFocus(null);
+   /* botao segurado no menu nao dispara golpe/chute ao entrar no jogo */
+   CFG.actions.forEach(function(a){if(st[a.id])blocked[a.id]=true;});
+  }
+  CFG.actions.forEach(function(a){
+   if(blocked[a.id]&&!st[a.id])blocked[a.id]=false;
+   setAction(a,!!st[a.id]&&!blocked[a.id],now);
+  });
+ }
+ wasMenu=menu;prev=st;
+}
+window.addEventListener("gamepadconnected",function(){showToast(CFG.hint);});
+window.addEventListener("gamepaddisconnected",function(){releaseAll(0);prev={};connected=false;});
+requestAnimationFrame(poll);
+})();
+</script>
+<!-- /USB_PAD_V2 -->
 </body>
 </html>
