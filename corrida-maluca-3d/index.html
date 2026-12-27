@@ -6765,14 +6765,17 @@
     g3.sun.userData.dir = sunDir;
     g3.scene.add(g3.sun); g3.scene.add(g3.sun.target);
 
-    // chão / água
+    // chão / água — terreno base rebaixado para nunca engolir a pista
+    // (função g3BuildTrack enviada por Alair, adaptada às estruturas do
+    // jogo: g3.scene/g3.trackGroup, pointAt(s), ROAD_HALF e g3Elev(s))
     var groundTex = g3GroundTexture(theme, vehicle);
     groundTex.repeat.set(46, 46);
     g3.waterTex = jetski ? groundTex : null;
     var groundMat = new THREE.MeshStandardMaterial({ map: groundTex,
-      roughness: jetski ? 0.12 : 0.95, metalness: jetski ? 0.25 : 0.0 });
-    var ground = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600), groundMat);
+      roughness: jetski ? 0.12 : 0.9, metalness: jetski ? 0.25 : 0.05 });
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), groundMat);
     ground.rotation.x = -Math.PI / 2;
+    // rebaixado abaixo do relevo mais baixo da pista (evita conflito de altura)
     ground.position.set(512, jetski ? -2.2 : -27, 512);
     ground.receiveShadow = true;
     ground.userData.ownGeo = true; ground.userData.ownMat = true;
@@ -6794,32 +6797,146 @@
     shoulder.userData.ownGeo = true; shoulder.userData.ownMat = true;
     g3.trackGroup.add(shoulder);
 
-    // malha da pista texturizada, com relevo real
-    var roadTex = g3RoadTexture(theme, vehicle);
+    /* Malha da pista da g3BuildTrack do Alair: 360 amostras ao longo do
+       traçado, asfalto elevado +0.35 com polygonOffset, zebras laterais
+       em relevo (+0.06) com cores alternadas do tema e muretas externas
+       de 4.5 de altura. */
+    var samples = 360;
+    var roadHalfW = ROAD_HALF;
+    var curbW = 8; // largura das zebras laterais
+    var roadPos = [], roadUV = [], roadIdx = [];
+    var curbPos = [], curbCol = [], curbIdx = [];
+    var wallPos = [], wallIdx = [];
+    var curbColA = new THREE.Color(theme.edge[0]);
+    var curbColB = new THREE.Color(theme.edge[1]);
+    for (var gi = 0; gi <= samples; gi++) {
+      var gt = (gi % samples) / samples;
+      var sPos2 = gt * TRACK_LEN;
+      var pt = pointAt(sPos2);
+      var nx = -Math.sin(pt.ang); // normal lateral (x, z)
+      var nz = Math.cos(pt.ang);
+      // eleva a pista +0.35 acima da base para garantir visibilidade total
+      var yBase = g3Elev(sPos2) + 0.35;
+      var lx = pt.x + nx * roadHalfW;
+      var lz = pt.y + nz * roadHalfW;
+      var rx2 = pt.x - nx * roadHalfW;
+      var rz = pt.y - nz * roadHalfW;
+      roadPos.push(lx, yBase, lz, rx2, yBase, rz);
+      roadUV.push(0, gt * 40, 1, gt * 40);
+      // zebras levemente mais altas (+0.06)
+      var lCurbX = pt.x + nx * (roadHalfW + curbW);
+      var lCurbZ = pt.y + nz * (roadHalfW + curbW);
+      var rCurbX = pt.x - nx * (roadHalfW + curbW);
+      var rCurbZ = pt.y - nz * (roadHalfW + curbW);
+      var isRed = Math.floor(gi / 3) % 2 === 0;
+      var cc = isRed ? curbColA : curbColB;
+      curbPos.push(
+        lx, yBase + 0.06, lz,
+        lCurbX, yBase + 0.06, lCurbZ,
+        rx2, yBase + 0.06, rz,
+        rCurbX, yBase + 0.06, rCurbZ
+      );
+      for (var gk = 0; gk < 4; gk++) curbCol.push(cc.r, cc.g, cc.b);
+      // muretas externas (altura 4.5)
+      var wallH = 4.5;
+      wallPos.push(
+        lCurbX, yBase, lCurbZ,
+        lCurbX, yBase + wallH, lCurbZ,
+        rCurbX, yBase, rCurbZ,
+        rCurbX, yBase + wallH, rCurbZ
+      );
+      if (gi < samples) {
+        var rBase = gi * 2;
+        roadIdx.push(rBase, rBase + 1, rBase + 2, rBase + 1, rBase + 3, rBase + 2);
+        var cBase = gi * 4;
+        curbIdx.push(cBase, cBase + 1, cBase + 4, cBase + 1, cBase + 5, cBase + 4);
+        curbIdx.push(cBase + 2, cBase + 6, cBase + 3, cBase + 3, cBase + 6, cBase + 7);
+        wallIdx.push(cBase, cBase + 4, cBase + 1, cBase + 1, cBase + 4, cBase + 5);
+        wallIdx.push(cBase + 2, cBase + 3, cBase + 6, cBase + 3, cBase + 7, cBase + 6);
+      }
+    }
+    // textura procedural da pista com faixa central tracejada, na cor do tema
+    // (água/gelo/neon mantêm o brilho próprio de cada superfície)
     var ice = theme.horizon === "ice" || theme.horizon === "snow";
+    var roadTex = g3CanvasTex(256, 256, function (c, W2, H2) {
+      c.fillStyle = theme.road; c.fillRect(0, 0, W2, H2);
+      var grad2 = c.createLinearGradient(0, 0, W2, 0);
+      grad2.addColorStop(0, "rgba(0,0,0,.18)");
+      grad2.addColorStop(0.5, theme.roadLight);
+      grad2.addColorStop(1, "rgba(0,0,0,.18)");
+      c.globalAlpha = 0.55; c.fillStyle = grad2; c.fillRect(0, 0, W2, H2);
+      c.globalAlpha = 1;
+      c.fillStyle = "rgba(255,255,255,.05)";
+      var seed2 = 1234567;
+      for (var n2 = 0; n2 < 400; n2++) {
+        seed2 = (seed2 * 1103515245 + 12345) % 2147483648;
+        var px2 = seed2 / 2147483648 * W2;
+        seed2 = (seed2 * 1103515245 + 12345) % 2147483648;
+        c.fillRect(px2, seed2 / 2147483648 * H2, 3, 3);
+      }
+      if (jetski) { // ondas no canal
+        c.strokeStyle = "rgba(255,255,255,.40)"; c.lineWidth = 4; c.lineCap = "round";
+        for (var wi = 0; wi < 26; wi++) {
+          var wx2 = (wi * 97) % W2, wy2 = (wi * 61) % H2;
+          c.beginPath(); c.arc(wx2, wy2, 22 + (wi % 4) * 9,
+                               Math.PI * 1.12, Math.PI * 1.88); c.stroke();
+        }
+      }
+      // faixa tracejada central (contínua e luminosa no neon)
+      c.fillStyle = neon ? theme.edge[1] : "rgba(255,255,255,.55)";
+      if (neon) { c.shadowColor = theme.edge[1]; c.shadowBlur = 14; }
+      c.fillRect(124, neon ? 0 : 20, 8, neon ? H2 : 90);
+      if (!neon) c.fillRect(124, 148, 8, 90);
+    });
+    var roadGeo = new THREE.BufferGeometry();
+    roadGeo.setAttribute("position", new THREE.Float32BufferAttribute(roadPos, 3));
+    roadGeo.setAttribute("uv", new THREE.Float32BufferAttribute(roadUV, 2));
+    roadGeo.setIndex(roadIdx);
+    roadGeo.computeVertexNormals();
     var roadMat = new THREE.MeshStandardMaterial({ map: roadTex,
-      roughness: jetski ? 0.10 : ice ? 0.16 : 0.72,
-      metalness: jetski ? 0.30 : ice ? 0.12 : 0.03 });
+      roughness: jetski ? 0.10 : ice ? 0.16 : 0.82,
+      metalness: jetski ? 0.30 : ice ? 0.12 : 0.08,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     if (neon) { roadMat.emissive = new THREE.Color(0xffffff);
                 roadMat.emissiveMap = roadTex; roadMat.emissiveIntensity = 0.34; }
-    var roadGeo = g3Ribbon(
-      [-(ROAD_HALF + 10), -ROAD_HALF, -ROAD_HALF * 0.48, 0,
-       ROAD_HALF * 0.48, ROAD_HALF, ROAD_HALF + 10],
-      function (sPos, off) {
-        return g3Elev(sPos) + (Math.abs(off) > ROAD_HALF ? 1.5 : 0); // zebra em relevo
-      }, null, 92);
     var road = new THREE.Mesh(roadGeo, roadMat);
     road.receiveShadow = true;
     road.userData.ownGeo = true; road.userData.ownMat = true;
     g3.trackGroup.add(road);
 
-    // linha de largada xadrez
+    // malha das zebras 3D
+    var curbGeo = new THREE.BufferGeometry();
+    curbGeo.setAttribute("position", new THREE.Float32BufferAttribute(curbPos, 3));
+    curbGeo.setAttribute("color", new THREE.Float32BufferAttribute(curbCol, 3));
+    curbGeo.setIndex(curbIdx);
+    curbGeo.computeVertexNormals();
+    var curbMesh = new THREE.Mesh(curbGeo, new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.6,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    curbMesh.receiveShadow = true;
+    curbMesh.userData.ownGeo = true; curbMesh.userData.ownMat = true;
+    g3.trackGroup.add(curbMesh);
+
+    // malha das muretas laterais
+    var wallGeo = new THREE.BufferGeometry();
+    wallGeo.setAttribute("position", new THREE.Float32BufferAttribute(wallPos, 3));
+    wallGeo.setIndex(wallIdx);
+    wallGeo.computeVertexNormals();
+    var wallMesh = new THREE.Mesh(wallGeo, new THREE.MeshStandardMaterial({
+      color: neon ? new THREE.Color(theme.edge[0]) : 0xd9e2ec,
+      roughness: 0.5, side: THREE.DoubleSide }));
+    wallMesh.castShadow = true;
+    wallMesh.receiveShadow = true;
+    wallMesh.userData.ownGeo = true; wallMesh.userData.ownMat = true;
+    g3.trackGroup.add(wallMesh);
+
+    // linha de largada/chegada quadriculada em 3D
     var startTex = g3CheckerTexture();
-    var startLine = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_HALF * 2, 34),
+    var startLine = new THREE.Mesh(new THREE.PlaneGeometry(roadHalfW * 2, 16),
       new THREE.MeshStandardMaterial({ map: startTex, roughness: 0.6,
-        polygonOffset: true, polygonOffsetFactor: -2 }));
+        polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
     var sp = pointAt(0);
-    startLine.position.copy(g3World(sp.x, sp.y, 0, 0.35));
+    startLine.position.copy(g3World(sp.x, sp.y, 0, 0.42));
     startLine.rotation.order = "YXZ";
     startLine.rotation.y = g3Yaw(sp.ang);
     startLine.rotation.x = -Math.PI / 2 + g3Pitch(0);
@@ -7011,7 +7128,7 @@
     var darkM = g3Mat("#23242e", 0.7);
     var brakeMat = new THREE.MeshStandardMaterial({ color: 0xd91f30,
       emissive: 0xff1626, emissiveIntensity: 0.55, roughness: 0.4 });
-    var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null,
+    var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null, steering: null,
                metaId: meta.id, vehicle: vehicle, name: null, nameSpr: null };
     gr.userData.g3 = ud;
     function brake(x, y, z, w) {
@@ -7069,6 +7186,19 @@
         ud.wheels.push(spin);
         if (wp[2]) ud.front.push(pivot);
       });
+      // volante 3D na frente do corredor, girando com a direção
+      var steerCol = g3Part(gr, "cyl", 0.8, 7, 0.8, 0, 8.2, 5.2, darkM);
+      steerCol.rotation.x = 0.62;
+      var steering = new THREE.Group();
+      steering.position.set(0, 10.6, 3.4);
+      steering.rotation.x = -0.62;
+      var rimW = g3Part(steering, "tor", 4.4, 4.4, 4.4, 0, 0, 0, darkM, true);
+      rimW.scale.z = 0.28;
+      g3Part(steering, "box", 8.2, 1.1, 0.9, 0, 0, 0, accent);
+      g3Part(steering, "box", 1.1, 4.4, 0.9, 0, -2.1, 0, accent);
+      g3Part(steering, "cyl", 1.5, 1.2, 1.5, 0, 0, 0, chrome).rotation.x = Math.PI / 2;
+      gr.add(steering);
+      ud.steering = steering;
       bust.position.set(0, 5.2, -2.2);
     } else if (vehicle === "jetski") {
       var hull = g3Part(gr, "sph", 8.2, 4.6, 15.5, 0, 2.6, 0, body, true); // casco
@@ -7154,6 +7284,9 @@
     ud.shield = shield;
     return gr;
   }
+
+  /* nome pedido por Alair para a montagem do corredor/veículo 3D */
+  function g3BuildRacerMesh(meta, vehicle) { return g3VehicleMesh(meta, vehicle); }
 
   function g3BuildDynamics() {
     g3DisposeGroup(g3.dynGroup);
@@ -7332,6 +7465,7 @@
                          : clamp((ent.latVel || 0) / 62, -1, 1);
     ud.wheels.forEach(function (w) { w.rotation.x = (ent.wheelAng || 0); });
     ud.front.forEach(function (p) { p.rotation.y = -steer * 0.48; });
+    if (ud.steering) ud.steering.rotation.z = -steer * 0.9; // volante acompanha as rodas
     var braking = isPlayer ? (keys.brake || ent.drifting)
                            : (ent.driftT || 0) > 0.05;
     ud.brakeMat.emissiveIntensity = braking ? 3.2 : 0.55;
