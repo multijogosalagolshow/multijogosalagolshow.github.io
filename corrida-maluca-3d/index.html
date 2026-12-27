@@ -54,6 +54,18 @@
   }
   #micBtn.on { background: #1d9e4b; border-color: #b6ffd2; }
   #micBtn.speaking { box-shadow: 0 0 0 3px rgba(46,213,115,.85), 0 0 18px rgba(46,213,115,.9); }
+  /* botão de câmera frontal/traseira no HUD da corrida */
+  .hud-btn {
+    position: absolute; right: 10px; top: 56px; z-index: 4;
+    font: inherit; font-size: 13px; font-weight: 900; letter-spacing: .04em;
+    line-height: 1; cursor: pointer; color: #fff;
+    background: rgba(35,41,70,.88); border: 2px solid rgba(255,255,255,.5);
+    border-radius: 999px; padding: 8px 12px; min-height: 36px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.45);
+  }
+  .hud-btn.on { background: #1d6fe0; border-color: #bfe3ff; }
+  body:has(.select.show) #camToggleBtn,
+  body:has(.finish.show) #camToggleBtn { display: none; }
   #voiceAudios { display: none; }
   .deluxeBadge { display:inline-block; vertical-align:middle; margin-left:8px; padding:3px 10px; border-radius:999px; background:linear-gradient(180deg,#ffe97a,#f5b301); color:#4a2c00; font-family:system-ui,sans-serif; font-size:clamp(10px,1.8vw,14px); font-weight:900; letter-spacing:.06em; text-shadow:none; box-shadow:0 2px 0 #9a6a00, 0 0 14px rgba(255,217,59,.65); }
   .finish {
@@ -525,6 +537,7 @@
       <canvas id="game3d" aria-hidden="true"></canvas>
       <canvas id="game" width="960" height="720" aria-label="O Guardião — Corrida Maluca: 24 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 16 corredores jogáveis"></canvas>
       <button id="micBtn" type="button" aria-label="Microfone desligado (aperta p/ ligar e falar)" title="Microfone">🔇</button>
+      <button id="camToggleBtn" class="hud-btn" onclick="toggleFrontCam()" title="Câmera Frontal / Traseira">👁️ FRENTE</button>
       <div class="finish" id="finish">
         <canvas id="podiumFx" aria-hidden="true"></canvas>
         <h2 id="finishTitle">FIM!</h2>
@@ -6260,6 +6273,17 @@
      false e o renderizador 2.5D original desenha tudo, como antes.
      ================================================================ */
   var g3HudOnly = false;
+  var g3FrontCam = false; // câmera frontal: na frente do veículo, olhando p/ o piloto
+  window.toggleFrontCam = function () {
+    g3FrontCam = !g3FrontCam;
+    var b = document.getElementById("camToggleBtn");
+    if (b) {
+      b.textContent = g3FrontCam ? "👁️ TRÁS" : "👁️ FRENTE";
+      b.classList.toggle("on", g3FrontCam);
+      b.setAttribute("aria-pressed", g3FrontCam ? "true" : "false");
+      b.blur();
+    }
+  };
   var g3 = {
     tried: false, ok: false, failed: false,
     renderer: null, scene: null, canvas: null,
@@ -8438,6 +8462,18 @@
                    (boost ? 0.55 : 0) + ((ent.crashCd || 0) > 0.25 ? 1.4 : 0);
     var shX = shakeAmp ? (Math.random() - 0.5) * shakeAmp : 0;
     var shY = shakeAmp ? (Math.random() - 0.5) * shakeAmp : 0;
+    if (g3FrontCam) {
+      // câmera frontal: à frente do veículo, olhando de volta p/ o piloto
+      var frontDist = 92;
+      cam.position.set(ent.x + fx * frontDist + shX,
+        Math.max(g3Elev(ent.progress + frontDist) + 30,
+                 g3Elev(ent.progress) + 26) + shY,
+        ent.y + fy * frontDist);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(ent.x, g3Elev(ent.progress) + 12, ent.y);
+      cam.rotateZ(clamp((ent.steerVis || 0) * 0.045, -0.09, 0.09));
+      return cam;
+    }
     cam.position.set(camX + shX,
       Math.max(g3Elev(camProg) + 46, g3Elev(ent.progress) + 38) + shY,
       camY2);
