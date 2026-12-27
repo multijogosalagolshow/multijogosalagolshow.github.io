@@ -748,13 +748,13 @@ canvas#game { width: 100%; height: 100%; }
 .pickSection { min-height: 0; justify-content: center; }
 #racerSection, #racer2Section {
   display: grid;
-  grid-template-columns: minmax(190px, 260px) minmax(0, 1fr);
+  grid-template-columns: minmax(300px, 360px) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, auto);
   align-content: center; column-gap: 10px;
 }
 #menu3dStageWrap {
-  width: min(260px, 100%); height: auto; max-height: 100%;
-  aspect-ratio: 520 / 284; align-self: center; justify-self: center;
+  width: min(360px, 100%); height: auto; max-height: 100%;
+  aspect-ratio: 1 / 1; align-self: center; justify-self: center;
   margin: 2px auto;
 }
 #menu3dPreview { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -783,10 +783,10 @@ canvas#game { width: 100%; height: 100%; }
   .stage { align-items: flex-start; padding: 8px 4px 4px; }
   .frame { width: min(100cqw, calc(100cqh * 4 / 3)); }
   #racerSection, #racer2Section {
-    grid-template-columns: minmax(104px, 132px) minmax(0, 1fr);
+    grid-template-columns: minmax(145px, 160px) minmax(0, 1fr);
     column-gap: 5px;
   }
-  #menu3dStageWrap { width: min(132px, 100%); height: auto; }
+  #menu3dStageWrap { width: min(160px, 100%); height: auto; }
   #racerSection .cards, #racer2Section .cards {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: repeat(4, minmax(27px, 34px));
@@ -806,8 +806,8 @@ canvas#game { width: 100%; height: 100%; }
 @media (orientation: landscape) and (max-height: 600px) {
   .stage { padding: 0; }
   .frame { width: 100dvw; height: 100dvh; aspect-ratio: auto; max-width: none; max-height: none; }
-  #racerSection, #racer2Section { grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); }
-  #menu3dStageWrap { width: min(200px, 100%); height: auto; }
+  #racerSection, #racer2Section { grid-template-columns: minmax(195px, 250px) minmax(0, 1fr); }
+  #menu3dStageWrap { width: min(250px, 100%); height: auto; aspect-ratio: 520 / 284; }
   #racerSection .cards, #racer2Section .cards {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(48px, 68px));
@@ -1048,9 +1048,11 @@ canvas#game { width: 100%; height: 100%; }
   var wide = false;                         // celular deitado: corrida na tela toda
   var FOCAL = 380, focalCur = 380, KPERSP = 7600;  // perspectiva Mode 7 (focalCur afasta no turbo)
   var CAM_BACK = 64;                        // câmera atrás do kart
-  /* === PISTAS 2.1x MAIS LONGAS + LADEIRAS E PONTES NO CAPÍTULO 2 ===
-     Bloco enviado por Alair, adaptado às estruturas do jogo. */
-  var TRACK_SCALE = 2.1;
+  /* === PISTAS 3x MAIS LONGAS + LADEIRAS E PONTES NO CAPÍTULO 2 ===
+     Alair: pistas muito curtas, volta muito rápido; em 3D a volta
+     tem que durar mais. 2.1x -> 3x = volta ~43% mais longa, mesma
+     largura (ROAD_HALF) e mesma velocidade/IA. */
+  var TRACK_SCALE = 3.0;
   var ROAD_HALF = 86; // pista mais larga para comportar ultrapassagens em 3D
   var KART_W = 17;                          // largura do kart (mundo) — igual para os 3
   var TOTAL_LAPS = 4;   // muda pela dificuldade: Fácil 3, Normal 4, Difícil 5
@@ -1375,6 +1377,22 @@ canvas#game { width: 100%; height: 100%; }
     }
     return pts;
   }
+  /* Sentido variado (pedido do Alair: "todas sempre vão pra esquerda,
+     fiquei tonto"): 12 das 24 pistas espelhadas, correndo no sentido
+     horário com a primeira curva para a DIREITA. O traçado é o mesmo,
+     só refletido; largada, pontes, minimapa, IA e online usam o mesmo
+     CENTER, então continua sincronizado para todos. */
+  var MIRRORED_TRACKS = {
+    casteloareia: 1, jetski: 1,                 // Cap. 1 Praia
+    floresta: 1, lagoazul: 1, caverna: 1,       // Cap. 2 Colinas
+    acude: 1, riosaofrancisco: 1,               // Cap. 3 Sertão
+    vilaneve: 1, lago: 1, riocongelado: 1,      // Cap. 4 Neve
+    lua: 1, planeta: 1                          // Cap. 5 Espaço
+  };
+  function trackCtrl(track) {
+    if (!track || !MIRRORED_TRACKS[track.id]) return track.ctrl;
+    return track.ctrl.map(function (pt) { return [1024 - pt[0], pt[1]]; });
+  }
   var CENTER = [], SEG_LEN = [], TRACK_LEN = 0, NPTS = 0, CUM = [0];
   function buildCenter(ctrl) {
     ctrl = ctrl.map(function (pt) {
@@ -1588,7 +1606,7 @@ canvas#game { width: 100%; height: 100%; }
   }
   function buildTrack(track) {
     currentTrack = track;
-    buildCenter(track.ctrl);
+    buildCenter(trackCtrl(track));
     paintTrack();
     buildDeco();
   }
@@ -1813,10 +1831,23 @@ canvas#game { width: 100%; height: 100%; }
     syncItemButton();
     goT = 0; countStage = 3; itemMsg = ""; itemMsgT = 0; itemMsgColor = "#ffd93b";
     projectiles = [];
-    items = [[0.12, -30], [0.38, 28], [0.62, -6], [0.86, 30]].map(function (spot, i) {
-      var p = pointAt(spot[0] * TRACK_LEN);
-      return { x: p.x + (-Math.sin(p.ang)) * spot[1], y: p.y + (Math.cos(p.ang)) * spot[1], s: spot[0] * TRACK_LEN,
-               active: true, respawnT: 0, phase: i * 1.7 };
+    /* Fileiras de caixas de item (pedido do Alair): 3-4 lado a lado
+       atravessando a pista em 6 pontos da volta, para vários
+       participantes pegarem ao mesmo tempo. Cada caixa some e
+       reaparece sozinha (respawnT), IA/P2/online pegam igual. */
+    items = [];
+    [[0.08, 4], [0.24, 3], [0.40, 4], [0.56, 3], [0.72, 4], [0.88, 3]]
+    .forEach(function (row, ri) {
+      var lats = row[1] === 4 ? [-57, -19, 19, 57] : [-38, 0, 38];
+      var bp = pointAt(row[0] * TRACK_LEN);
+      lats.forEach(function (lat, li) {
+        items.push({
+          x: bp.x + (-Math.sin(bp.ang)) * lat,
+          y: bp.y + (Math.cos(bp.ang)) * lat,
+          s: row[0] * TRACK_LEN, lat: lat,
+          active: true, respawnT: 0, phase: ri * 1.7 + li * 0.9
+        });
+      });
     });
     skidMarks = []; rainbowTrail = []; finalLapT = 0; alertKind = ""; focalCur = FOCAL;
     /* faixas de turbo luminosas em pontos estratégicos das 24 pistas */
@@ -2059,12 +2090,13 @@ canvas#game { width: 100%; height: 100%; }
     });
   }
 
-  /* câmera atrás do kart, mas com atraso: na curva ela gira depois,
-     o kart sai do centro da tela e volta — igual ao vídeo */
+  /* câmera centralizada atrás do jogador, no meio da pista
+     (pedido do Alair): acompanha a direção dele sem jogar a
+     pista para o lado */
   function updateCamera(dt) {
-    var target = player.ang + player.steerAngle * 0.10 * (player.drifting ? 1.7 : 1);
+    var target = player.ang;
     var diff = normAng(target - camAng);
-    var rate = 3.2 + Math.min(2.4, Math.abs(player.speed) / 50);
+    var rate = 14;
     camAng += diff * (1 - Math.exp(-rate * dt));
     var targetBack = CAM_BACK + clamp(player.speed, 0, 185) * 0.055 + (player.boostT > 0 ? 8 : 0);
     camBackCur += (targetBack - camBackCur) * Math.min(1, 2.2 * dt);
@@ -2422,6 +2454,15 @@ canvas#game { width: 100%; height: 100%; }
             latTarget = clamp(hz2.lat + (r.lat >= hz2.lat ? 54 : -54), -54, 54);
             avoided = true; break;
           }
+        }
+        if (!avoided && !r.item) {
+          var bestBox = null, bestBoxDs = 1e9;
+          items.forEach(function (it2) {
+            if (!it2.active) return;
+            var bds = it2.s - rS2; if (bds < -TRACK_LEN / 2) bds += TRACK_LEN;
+            if (bds > 18 && bds < 280 && bds < bestBoxDs) { bestBoxDs = bds; bestBox = it2; }
+          });
+          if (bestBox) { latTarget = clamp(bestBox.lat, -57, 57); avoided = true; }
         }
         if (!avoided && (r.coinCount || 0) < 10) {
           var bestCoin = null, bestDs = 1e9;
@@ -3783,7 +3824,7 @@ canvas#game { width: 100%; height: 100%; }
     ctx.beginPath(); ctx.moveTo(cx - half, y); ctx.lineTo(cx, y - h); ctx.lineTo(cx + half, y); ctx.closePath(); ctx.fill();
   }
 
-  /* === PISTAS 2.1x MAIS LONGAS + LADEIRAS E PONTES NO CAPÍTULO 2 ===
+  /* === PISTAS 3x MAIS LONGAS + LADEIRAS E PONTES NO CAPÍTULO 2 ===
      Bloco enviado por Alair (hillYAtS), adaptado: sPos continua sendo a
      distância ao longo da pista, como todo o jogo já chama. */
   function hillYAtS(sPos) {
@@ -7168,7 +7209,7 @@ canvas#game { width: 100%; height: 100%; }
           cloud.add(puff);
         }
         var ca = ci / 16 * Math.PI * 2 + (ci % 3) * 0.4;
-        cloud.position.set(Math.cos(ca) * 1750, 430 + (ci % 4) * 90, Math.sin(ca) * 1750);
+        cloud.position.set(Math.cos(ca) * 2050, 430 + (ci % 4) * 90, Math.sin(ca) * 2050);
         g3.skyGroup.add(cloud);
       }
     }
@@ -7178,7 +7219,7 @@ canvas#game { width: 100%; height: 100%; }
       var mount = new THREE.Mesh(g3Geo("cone"),
         g3Mat(mi % 2 ? theme.hill : theme.hill2, 0.95, 0, "flat"));
       mount.scale.set(300 + (mi % 4) * 80, mh, 300 + (mi % 3) * 70);
-      mount.position.set(512 + Math.cos(ma) * 1420, mh / 2 - 30, 512 + Math.sin(ma) * 1420);
+      mount.position.set(512 + Math.cos(ma) * 1780, mh / 2 - 30, 512 + Math.sin(ma) * 1780);
       g3.trackGroup.add(mount);
       if (theme.horizon === "snow" || theme.horizon === "ice") {
         var cap = new THREE.Mesh(g3Geo("cone"), g3Mat("#ffffff", 0.7));
@@ -7480,6 +7521,93 @@ canvas#game { width: 100%; height: 100%; }
     wallMesh.receiveShadow = true;
     wallMesh.userData.ownGeo = true; wallMesh.userData.ownMat = true;
     g3.trackGroup.add(wallMesh);
+
+    /* === PONTES DE MADEIRA NAS COLINAS (Cap. 2) ===
+       Confirmado pelo Alair: tábuas, corrimão e pilares de madeira,
+       com rio embaixo, nas duas pontes elevadas (0.28 e 0.72 da
+       volta, onde hillYAtS levanta a pista). */
+    if (!jetski && currentTrack.cap && currentTrack.cap.indexOf("Cap. 2") >= 0) {
+      var woodMats = ["#8a5a33", "#a06a3a", "#75502c", "#96683c"]
+        .map(function (c) { return g3Mat(c, 0.85); });
+      var woodDark = g3Mat("#5d3d22", 0.9);
+      var riverMat = new THREE.MeshStandardMaterial({ color: 0x1b9bd8,
+        roughness: 0.12, metalness: 0.1, transparent: true, opacity: 0.92,
+        emissive: 0x0b5f8a, emissiveIntensity: 0.25 });
+      var sandMat = g3Mat("#e8dcc0", 0.95);
+      [[0.28, 0.075], [0.72, 0.082]].forEach(function (br, bi) {
+        var cS = br[0] * TRACK_LEN, halfSpan = br[1] * TRACK_LEN;
+        var cp = pointAt(cS);
+        // rio atravessando embaixo da ponte + margens de areia
+        var river = new THREE.Mesh(new THREE.PlaneGeometry(980, 300), riverMat);
+        river.rotation.order = "YXZ";
+        river.rotation.y = g3Yaw(cp.ang);
+        river.rotation.x = -Math.PI / 2;
+        river.position.set(cp.x, -24, cp.y);
+        river.receiveShadow = true;
+        river.userData.ownGeo = true; river.userData.ownMat = true;
+        g3.trackGroup.add(river);
+        [-168, 168].forEach(function (offS) {
+          var bankP = pointAt(cS + offS);
+          var bank = new THREE.Mesh(new THREE.PlaneGeometry(980, 44), sandMat);
+          bank.rotation.order = "YXZ";
+          bank.rotation.y = g3Yaw(bankP.ang);
+          bank.rotation.x = -Math.PI / 2;
+          bank.position.set(bankP.x, -23.4, bankP.y);
+          bank.receiveShadow = true;
+          bank.userData.ownGeo = true;
+          g3.trackGroup.add(bank);
+        });
+        // tabuleiro de tábuas + vigas laterais + corrimão
+        var plankN = 0;
+        for (var ds = -halfSpan; ds <= halfSpan; ds += 22, plankN++) {
+          var sPos3 = cS + ds, pp3 = pointAt(sPos3), e3 = g3Elev(sPos3);
+          var seg = new THREE.Group();
+          seg.position.set(pp3.x, e3, pp3.y);
+          seg.rotation.order = "YXZ";
+          seg.rotation.y = g3Yaw(pp3.ang);
+          seg.rotation.x = g3Pitch(sPos3);
+          // tábua atravessando a pista inteira
+          g3Part(seg, "box", ROAD_HALF * 2 + 26, 1.8, 20.5, 0, 2.0, 0,
+                 woodMats[(plankN + bi) % 4]);
+          if (plankN % 2 === 0) {
+            [-1, 1].forEach(function (sd) {
+              // viga lateral sob o tabuleiro
+              g3Part(seg, "box", 8, 8, 46, sd * (ROAD_HALF + 8), -4.5, 0, woodDark);
+              // corrimão: duas barras de madeira
+              g3Part(seg, "box", 4.5, 4.5, 46, sd * (ROAD_HALF + 11), 15, 0, woodMats[1]);
+              g3Part(seg, "box", 3.5, 3.5, 46, sd * (ROAD_HALF + 11), 8.5, 0, woodMats[0]);
+            });
+          }
+          if (plankN % 3 === 0) {
+            [-1, 1].forEach(function (sd) {
+              // poste do corrimão
+              g3Part(seg, "cyl", 2.4, 17, 2.4, sd * (ROAD_HALF + 11), 8, 0, woodDark, true);
+            });
+          }
+          g3.trackGroup.add(seg);
+        }
+        // pilares de madeira descendo até o rio + travessa
+        for (var ps = -halfSpan + 60; ps <= halfSpan - 40; ps += 150) {
+          var sPos4 = cS + ps, pp4 = pointAt(sPos4), e4 = g3Elev(sPos4);
+          var pil = new THREE.Group();
+          pil.position.set(pp4.x, 0, pp4.y);
+          pil.rotation.y = g3Yaw(pp4.ang);
+          var topY = e4 - 6, botY = -26, pilH = Math.max(8, topY - botY);
+          [-62, 62].forEach(function (latP) {
+            g3Part(pil, "cyl", 6.5, pilH, 6.5, latP, botY + pilH / 2, 0, woodDark, true);
+            g3Part(pil, "cyl", 9, 5, 9, latP, botY + 2.5, 0, woodMats[2]);
+          });
+          g3Part(pil, "box", 150, 7, 9, 0, topY - 2, 0, woodDark, true);
+          // escoras diagonais
+          [-1, 1].forEach(function (sd) {
+            var brace = g3Part(pil, "box", 5, pilH * 0.72, 5,
+                               sd * 34, botY + pilH * 0.42, 0, woodMats[2]);
+            brace.rotation.z = sd * 0.62;
+          });
+          g3.trackGroup.add(pil);
+        }
+      });
+    }
 
     // linha de largada/chegada quadriculada em 3D
     var startTex = g3CheckerTexture();
@@ -8936,7 +9064,7 @@ canvas#game { width: 100%; height: 100%; }
       c.strokeText("?", 64, 68); c.fillStyle = "#ffffff"; c.fillText("?", 64, 68);
     });
     g3.items = [];
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 24; i++) {
       var im = new THREE.MeshStandardMaterial({ map: boxTex, transparent: true,
         opacity: 0.88, emissive: 0xffffff, emissiveMap: boxTex, emissiveIntensity: 0.35,
         roughness: 0.25 });
@@ -9481,13 +9609,26 @@ canvas#game { width: 100%; height: 100%; }
     return g3.ok;
   }
 
+  /* Distância da câmera (Configurações): Muito perto / Perto / Normal /
+     Longe / Muito longe. Padrão Longe, um pouco mais longe que antes.
+     Salva no perfil; Jogador 1 e 2 têm a sua. */
+  var CAM_DIST_MUL = { muitoPerto: 0.68, perto: 0.85, normal: 1.0, longe: 1.22, muitoLonge: 1.48 };
+  function camDistMul(slot) {
+    var v = null;
+    try { v = localStorage.getItem(slot === 1 ? "corridaMalucaCamDist2" : "corridaMalucaCamDist1"); } catch (e) {}
+    if (!v && typeof profile !== "undefined" && profile)
+      v = slot === 1 ? profile.camDist2 : profile.camDist;
+    return CAM_DIST_MUL[v] || CAM_DIST_MUL.longe;
+  }
   function g3CameraFor(view, aspect, slot, now) {
     var ent = view.ent;
-    var fx = Math.cos(view.camAng), fy = Math.sin(view.camAng);
-    var rx = -fy, ry = fx;
-    var back = (view.camBack || CAM_BACK) * 1.55; // 3D: câmera mais afastada
-    var camX = ent.x - fx * back - rx * (ent.steerVis || 0) * 7;
-    var camY2 = ent.y - fy * back - ry * (ent.steerVis || 0) * 7;
+    /* centralizada: câmera atrás do jogador, na direção dele,
+       jogador no meio da tela em todos os veículos */
+    var fx = Math.cos(ent.ang), fy = Math.sin(ent.ang);
+    var distMul = camDistMul(slot);
+    var back = (view.camBack || CAM_BACK) * 1.55 * distMul;
+    var camX = ent.x - fx * back;
+    var camY2 = ent.y - fy * back;
     var camProg = ent.progress - back;
     var boost = (ent.boostT || 0) > 0 || (ent.starT || 0) > 0;
     var targetFov = 60 + clamp(Math.abs(ent.speed) / 150, 0, 1) * 5 +
@@ -9500,28 +9641,25 @@ canvas#game { width: 100%; height: 100%; }
     var shY = shakeAmp ? (Math.random() - 0.5) * shakeAmp : 0;
     if (g3FrontCam) {
       // câmera frontal: à frente do veículo, olhando de volta p/ o piloto
-      var frontDist = 92;
+      var frontDist = 92 * distMul;
       cam.position.set(ent.x + fx * frontDist + shX,
         Math.max(g3Elev(ent.progress + frontDist) + 30,
                  g3Elev(ent.progress) + 26) + shY,
         ent.y + fy * frontDist);
       cam.up.set(0, 1, 0);
       cam.lookAt(ent.x, g3Elev(ent.progress) + 12, ent.y);
-      cam.rotateZ(clamp((ent.steerVis || 0) * 0.045, -0.09, 0.09));
       return cam;
     }
+    var camH = 46 * (0.72 + 0.28 * distMul);
     cam.position.set(camX + shX,
-      Math.max(g3Elev(camProg) + 46, g3Elev(ent.progress) + 38) + shY,
+      Math.max(g3Elev(camProg) + camH, g3Elev(ent.progress) + camH - 8) + shY,
       camY2);
-    var aheadX = camX + fx * 320, aheadY = camY2 + fy * 320;
-    var tx = ent.x * 0.34 + aheadX * 0.66;
-    var tz = ent.y * 0.34 + aheadY * 0.66;
+    /* mira direto à frente do jogador: ele fica no centro da tela */
+    var tx = ent.x + fx * 170;
+    var tz = ent.y + fy * 170;
     var ty = g3Elev(ent.progress + 120) + 7;
     cam.up.set(0, 1, 0);
     cam.lookAt(tx, ty, tz);
-    // inclinação suave acompanhando a curva/derrapagem
-    cam.rotateZ(clamp(-(ent.steerVis || 0) * 0.045 -
-                      (ent.drifting ? (ent.driftDir || 0) * 0.05 : 0), -0.09, 0.09));
     return cam;
   }
 
@@ -10686,7 +10824,7 @@ canvas#game { width: 100%; height: 100%; }
   }
   function drawTrackThumb(cv, track) {
     var c = cv.getContext("2d");
-    var pts = splinePoints(track.ctrl, 10);
+    var pts = splinePoints(trackCtrl(track), 10);
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     pts.forEach(function (pt) {
       minX = Math.min(minX, pt[0]); maxX = Math.max(maxX, pt[0]);
@@ -11264,7 +11402,7 @@ canvas#game { width: 100%; height: 100%; }
     ["shield", "🛡 Escudo", "Segura 1 golpe por corrida", [90]]
   ];
   function defaultProfile(name) {
-    return { name: name || "Jogador", coins: 0, lang: "pt", res: 100, twoP: false, p2Racer: "caranguejo", diff: "normal",
+    return { name: name || "Jogador", coins: 0, lang: "pt", res: 100, twoP: false, p2Racer: "caranguejo", diff: "normal", camDist: "longe", camDist2: "longe",
              upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {}, cupWins: { easy: {}, normal: {}, hard: {} },
              gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true,
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
@@ -11631,14 +11769,36 @@ canvas#game { width: 100%; height: 100%; }
     listeningKey = null; saveProfile(); panelControls(); jingle();
   }
   function panelScreen() {
+    var camOpts = [["muitoPerto", "Muito perto"], ["perto", "Perto"], ["normal", "Normal"],
+                   ["longe", "Longe"], ["muitoLonge", "Muito longe"]];
+    function camRows(slot) {
+      var cur = slot === 2 ? (profile.camDist2 || "longe") : (profile.camDist || "longe");
+      try { cur = localStorage.getItem(slot === 2 ? "corridaMalucaCamDist2" : "corridaMalucaCamDist1") || cur; } catch (e) {}
+      return "<h3>📷 Distância da câmera" + (slot === 2 ? " — Jogador 2" : " — Jogador 1") + "</h3>" +
+        camOpts.map(function (o) {
+          return '<div class="row"><span>' + o[1] + "</span>" +
+            '<button type="button" data-camdist="' + slot + ":" + o[0] + '">' +
+            (cur === o[0] ? "▶ Usando" : "Usar") + "</button></div>";
+        }).join("");
+    }
     openPanel("🖥 Tela — " + profile.res + "%",
       [100, 125, 150].map(function (r) {
         return '<div class="row"><span>Tamanho ' + r + "%</span>" +
           '<button type="button" data-res="' + r + '">' + (profile.res === r ? "▶ Usando" : "Usar") + "</button></div>";
-      }).join("") + "<p>Vale no menu e na corrida, em pé e deitado.</p>");
+      }).join("") + camRows(1) + camRows(2) +
+      "<p>Vale na hora, no menu e na corrida, em pé e deitado. " +
+      "No modo 2 jogadores cada um tem a sua distância.</p>");
     document.querySelectorAll("[data-res]").forEach(function (b) {
       b.addEventListener("click", function () {
         profile.res = parseInt(b.getAttribute("data-res"), 10); saveProfile(); applyRes(); panelScreen();
+      });
+    });
+    document.querySelectorAll("[data-camdist]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var parts = b.getAttribute("data-camdist").split(":");
+        if (parts[0] === "2") profile.camDist2 = parts[1]; else profile.camDist = parts[1];
+        try { localStorage.setItem(parts[0] === "2" ? "corridaMalucaCamDist2" : "corridaMalucaCamDist1", parts[1]); } catch (e) {}
+        saveProfile(); panelScreen(); jingle();
       });
     });
   }
@@ -13067,11 +13227,11 @@ canvas#game { width: 100%; height: 100%; }
     menu3D.renderer.setSize(cv.width, cv.height, false);
     menu3D.renderer.setClearColor(0x000000, 0);
     menu3D.scene = new THREE.Scene();
-    menu3D.cam = new THREE.PerspectiveCamera(34, cv.width / cv.height, 0.1, 120);
-    /* câmera um pouco mais longe que o bloco: a escultura em pé tem ~21
-       de altura e precisa caber inteira no palco largo e baixo */
-    menu3D.cam.position.set(0, 10.5, 41);
-    menu3D.cam.lookAt(0, 8.2, 0);
+    /* Boneco grande no palco: escala 1.58 com a câmera enquadrando o
+       corredor inteiro (em 14.5 cortava cabeça e pés na captura) */
+    menu3D.cam = new THREE.PerspectiveCamera(34, cv.width / cv.height, 0.1, 160);
+    menu3D.cam.position.set(0, 18, 57);
+    menu3D.cam.lookAt(0, 15.8, 0);
 
     menu3D.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.25));
     var dir = new THREE.DirectionalLight(0xffffff, 1.15);
@@ -13080,14 +13240,14 @@ canvas#game { width: 100%; height: 100%; }
 
     menu3D.stage = new THREE.Group();
     var pod = new THREE.Mesh(
-      new THREE.CylinderGeometry(7.2, 7.8, 0.8, 32),
+      new THREE.CylinderGeometry(10.5, 11.1, 0.8, 36),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.65 })
     );
     pod.position.y = -0.4;
     menu3D.stage.add(pod);
 
     var ring = new THREE.Mesh(
-      new THREE.TorusGeometry(7.35, 0.16, 8, 36),
+      new THREE.TorusGeometry(10.65, 0.18, 8, 40),
       new THREE.MeshBasicMaterial({ color: 0xffd93b })
     );
     ring.rotation.x = Math.PI / 2;
@@ -13121,6 +13281,13 @@ canvas#game { width: 100%; height: 100%; }
       if (target && wrap2.parentNode !== target)
         target.insertBefore(wrap2, target.querySelector(".cards"));
       updateMenu3DPreview();
+      var mw = wrap2.clientWidth, mh = wrap2.clientHeight;
+      if (mw > 0 && mh > 0 && (menu3D._w !== mw || menu3D._h !== mh)) {
+        menu3D._w = mw; menu3D._h = mh;
+        menu3D.renderer.setSize(mw * 2, mh * 2, false);
+        menu3D.cam.aspect = mw / mh;
+        menu3D.cam.updateProjectionMatrix();
+      }
       if (!menu3D.drag) { menu3D.rotY += 0.011 + menu3D.vel; menu3D.vel *= 0.94; }
       menu3D.stage.rotation.y = menu3D.rotY;
       if (menu3D.charM) menu3D.charM.position.y = Math.abs(Math.sin(t * 0.0035)) * 0.22;
@@ -13145,9 +13312,11 @@ canvas#game { width: 100%; height: 100%; }
     if (menu3D.charM) g3DisposeGroup(menu3D.charM);
     if (menu3D.vehM) g3DisposeGroup(menu3D.vehM);
 
+    /* Corredor bem maior e mais imponente no palco */
     menu3D.charM = g3BuildFullBody(meta);
-    menu3D.charM.position.set(-3.4, 0, 0.5);
-    menu3D.charM.rotation.y = 0.22;
+    menu3D.charM.scale.set(1.58, 1.58, 1.58);
+    menu3D.charM.position.set(-4.8, 0, 0.5);
+    menu3D.charM.rotation.y = 0.24;
     if (locked) menu3D.charM.traverse(function (o) {
       if (o.material && o.material.color) o.material.color.multiplyScalar(0.32);
     });
@@ -13164,8 +13333,8 @@ canvas#game { width: 100%; height: 100%; }
     if (mini.userData.g3 && mini.userData.g3.waterJet) mini.userData.g3.waterJet.visible = false;
     if (mini.userData.g3 && mini.userData.g3.snowSpray) mini.userData.g3.snowSpray.visible = false;
     if (mini.userData.g3 && mini.userData.g3.kartTrail) mini.userData.g3.kartTrail.visible = false;
-    mini.scale.set(0.38, 0.38, 0.38);
-    mini.position.set(3.3, 0.1, -0.3);
+    mini.scale.set(0.36, 0.36, 0.36);
+    mini.position.set(5.2, 0.1, -0.25);
     mini.rotation.y = -0.35;
     menu3D.vehM = mini;
     menu3D.stage.add(mini);
@@ -13284,7 +13453,7 @@ canvas#game { width: 100%; height: 100%; }
   }
   function buildTrack3DModel(track) {
     var theme = track.theme, veh = vehicleOf(track);
-    var raw = splinePoints(track.ctrl, 8);
+    var raw = splinePoints(trackCtrl(track), 8);
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     raw.forEach(function (pt) {
       minX = Math.min(minX, pt[0]); maxX = Math.max(maxX, pt[0]);
@@ -13539,13 +13708,46 @@ canvas#game { width: 100%; height: 100%; }
    bCtrl.addEventListener('click',function(){showSub('<div class="guardiao-config-info">'+INFO+'</div>');});
    var bTela=document.createElement('button');bTela.type='button';bTela.textContent='🖥️ Tela';
    bTela.addEventListener('click',function(){
-    showSub('<div id="guardiaoConfigBtns2" style="display:flex;flex-direction:column;gap:10px"><button type="button" id="guardiaoCfgDeitado" style="border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 18px;cursor:pointer;min-height:52px">↔ Jogar deitado</button><button type="button" id="guardiaoCfgFull" style="border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 18px;cursor:pointer;min-height:52px">⛶ Tela cheia</button></div>');
-    document.getElementById('guardiaoCfgDeitado').addEventListener('click',function(){
-     close();var d=document.querySelector('.jogar-deitado-btn');if(d)d.click();
-    });
-    document.getElementById('guardiaoCfgFull').addEventListener('click',function(){
-     close();try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}catch(e){}
-    });
+    var camOpts=[['muitoPerto','Muito perto'],['perto','Perto'],['normal','Normal'],['longe','Longe'],['muitoLonge','Muito longe']];
+    function camCur(slot){try{return localStorage.getItem(slot===2?'corridaMalucaCamDist2':'corridaMalucaCamDist1')||'longe';}catch(e){return 'longe';}}
+    function camHtml(){
+     var h='<div style="display:flex;flex-direction:column;gap:10px">';
+     [1,2].forEach(function(slot){
+      h+='<div style="font-weight:900;font-size:17px;text-align:left">📷 Distância da câmera — Jogador '+slot+'</div>';
+      h+='<div style="display:flex;flex-wrap:wrap;gap:6px">';
+      camOpts.forEach(function(o){
+       var on=camCur(slot)===o[0];
+       h+='<button type="button" data-cfgcam="'+slot+':'+o[0]+'" style="border:2.5px solid #fff;background:'+(on?'#ffd93b':'#1d6fd1')+';color:'+(on?'#713f00':'#fff')+';border-radius:999px;font:inherit;font-weight:900;font-size:15px;padding:9px 13px;cursor:pointer;min-height:46px">'+(on?'▶ ':'')+o[1]+'</button>';
+      });
+      h+='</div>';
+     });
+     h+='<button type="button" id="guardiaoCfgDeitado" style="border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 18px;cursor:pointer;min-height:52px">↔ Jogar deitado</button>';
+     h+='<button type="button" id="guardiaoCfgFull" style="border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:18px;padding:11px 18px;cursor:pointer;min-height:52px">⛶ Tela cheia</button></div>';
+     return h;
+    }
+    function camBind(){
+     document.querySelectorAll('[data-cfgcam]').forEach(function(b){
+      b.addEventListener('click',function(){
+       var parts=b.getAttribute('data-cfgcam').split(':');
+       try{localStorage.setItem(parts[0]==='2'?'corridaMalucaCamDist2':'corridaMalucaCamDist1',parts[1]);}catch(e){}
+       try{
+        var pd=JSON.parse(localStorage.getItem('corridaMalucaProfiles')||'null');
+        if(pd&&pd.list&&pd.list[pd.current]){
+         if(parts[0]==='2')pd.list[pd.current].camDist2=parts[1];else pd.list[pd.current].camDist=parts[1];
+         localStorage.setItem('corridaMalucaProfiles',JSON.stringify(pd));
+        }
+       }catch(e){}
+       showSub(camHtml());camBind();
+      });
+     });
+     document.getElementById('guardiaoCfgDeitado').addEventListener('click',function(){
+      close();var d=document.querySelector('.jogar-deitado-btn');if(d)d.click();
+     });
+     document.getElementById('guardiaoCfgFull').addEventListener('click',function(){
+      close();try{if(document.fullscreenElement)document.exitFullscreen();else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();}catch(e){}
+     });
+    }
+    showSub(camHtml());camBind();
    });
    btns.appendChild(bCtrl);btns.appendChild(bTela);
   }
