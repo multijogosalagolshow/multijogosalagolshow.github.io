@@ -2094,9 +2094,11 @@ canvas#game { width: 100%; height: 100%; }
      (pedido do Alair): acompanha a direção dele sem jogar a
      pista para o lado */
   function updateCamera(dt) {
-    var target = player.ang;
+    /* direção da PISTA (não a do kart virando): câmera alinhada
+       ao traçado, jogador no centro, sem jogar a pista p/ o lado */
+    var target = pointAt(player.progress + 60).ang;
     var diff = normAng(target - camAng);
-    var rate = 14;
+    var rate = 7;
     camAng += diff * (1 - Math.exp(-rate * dt));
     var targetBack = CAM_BACK + clamp(player.speed, 0, 185) * 0.055 + (player.boostT > 0 ? 8 : 0);
     camBackCur += (targetBack - camBackCur) * Math.min(1, 2.2 * dt);
@@ -7922,17 +7924,19 @@ canvas#game { width: 100%; height: 100%; }
   shellGroup.position.set(0, 2.3, -1.25);
   shellGroup.rotation.x = -0.28;
 
-  // Cúpula principal do casco
-  const domeGeo = new THREE.SphereGeometry(2.45, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.52);
+  // Cúpula principal do casco encostada nas costas
+  const domeGeo = new THREE.SphereGeometry(2.35, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.52);
   const dome = new THREE.Mesh(domeGeo, matShell);
-  dome.scale.set(0.95, 0.78, 1.18);
+  dome.scale.set(0.95, 0.72, 1.15);
   dome.rotation.x = -Math.PI / 2;
+  dome.position.z = 0.25;
   dome.castShadow = true;
   shellGroup.add(dome);
 
-  // Borda grossa arredondada do casco (Torus)
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.38, 0.42, 12, 24), matRim);
-  rim.scale.set(0.96, 1.18, 1);
+  // Borda creme colada na base da cúpula (sem argola gigante)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.36, 12, 24), matRim);
+  rim.scale.set(0.96, 1.15, 1);
+  rim.position.z = 0.25;
   shellGroup.add(rim);
 
   // Placas hexagonais em relevo no topo do casco
@@ -9086,9 +9090,9 @@ canvas#game { width: 100%; height: 100%; }
     // faixas de turbo luminosas
     var padTex = g3CanvasTex(128, 256, function (c) {
       c.clearRect(0, 0, 128, 256);
-      c.fillStyle = "rgba(20,190,255,.55)"; c.fillRect(0, 0, 128, 256);
-      c.strokeStyle = "#a0f5ff"; c.lineWidth = 7; c.strokeRect(5, 5, 118, 246);
-      c.strokeStyle = "#fff078"; c.lineWidth = 15; c.lineCap = "round"; c.lineJoin = "round";
+      c.fillStyle = "#0077ff"; c.fillRect(0, 0, 128, 256);
+      c.strokeStyle = "#ffffff"; c.lineWidth = 12; c.strokeRect(6, 6, 116, 244);
+      c.strokeStyle = "#ffea00"; c.lineWidth = 26; c.lineCap = "round"; c.lineJoin = "round";
       [62, 150].forEach(function (yy) {
         // ponta para baixo no canvas = para frente na pista (o plano é virado)
         c.beginPath(); c.moveTo(24, yy); c.lineTo(64, yy + 42); c.lineTo(104, yy); c.stroke();
@@ -9096,11 +9100,15 @@ canvas#game { width: 100%; height: 100%; }
     });
     g3.pads = [];
     for (var pi3 = 0; pi3 < 6; pi3++) {
-      var pm = new THREE.MeshStandardMaterial({ map: padTex, transparent: true,
-        emissive: 0x37c8ff, emissiveMap: padTex, emissiveIntensity: 0.9,
-        roughness: 0.35, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -2 });
-      var pad = new THREE.Mesh(new THREE.PlaneGeometry(34, 62), pm);
+      /* faixa de impulso bem visível de longe: material básico (brilho
+         total, sem névoa), sem corte por frustum, acima da pista e das
+         zebras/espuma com polygonOffset forte (sem z-fighting) */
+      var pm = new THREE.MeshBasicMaterial({ map: padTex, transparent: true,
+        opacity: 0.96, fog: false, depthWrite: false, side: THREE.DoubleSide,
+        polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
+      var pad = new THREE.Mesh(new THREE.PlaneGeometry(48, 86), pm);
+      pad.frustumCulled = false;
+      pad.renderOrder = 12;
       pad.rotation.order = "YXZ";
       pad.userData.ownGeo = true; pad.userData.ownMat = true;
       g3.dynGroup.add(pad); g3.pads.push(pad);
@@ -9399,10 +9407,10 @@ canvas#game { width: 100%; height: 100%; }
       var bp = boostPads && boostPads[i];
       pad.visible = !!bp;
       if (!bp) return;
-      pad.position.copy(g3World(bp.x, bp.y, bp.s, 0.45));
+      pad.position.copy(g3World(bp.x, bp.y, bp.s, 1.7));
       pad.rotation.y = g3Yaw(bp.ang);
       pad.rotation.x = -Math.PI / 2 + g3Pitch(bp.s);
-      pad.material.emissiveIntensity = 0.75 + Math.sin(now / 160 + bp.s) * 0.4;
+      pad.material.opacity = 0.88 + Math.sin(now / 160 + bp.s) * 0.12;
     });
     // obstáculos
     g3.hazards.forEach(function (holder, i) {
@@ -9622,9 +9630,13 @@ canvas#game { width: 100%; height: 100%; }
   }
   function g3CameraFor(view, aspect, slot, now) {
     var ent = view.ent;
-    /* centralizada: câmera atrás do jogador, na direção dele,
-       jogador no meio da tela em todos os veículos */
-    var fx = Math.cos(ent.ang), fy = Math.sin(ent.ang);
+    /* centralizada de verdade: câmera atrás do jogador alinhada à
+       direção da pista (camAng suavizado), mira na mesma linha —
+       jogador exatamente no centro horizontal, em reta e curva,
+       todos os veículos e distâncias */
+    var camDir = (view.camAng != null) ? view.camAng
+                                       : pointAt(ent.progress + 60).ang;
+    var fx = Math.cos(camDir), fy = Math.sin(camDir);
     var distMul = camDistMul(slot);
     var back = (view.camBack || CAM_BACK) * 1.55 * distMul;
     var camX = ent.x - fx * back;
@@ -9637,15 +9649,16 @@ canvas#game { width: 100%; height: 100%; }
     var cam = new THREE.PerspectiveCamera(g3.fov[slot], aspect, 2.5, 5200);
     var shakeAmp = (ent.offRoad && Math.abs(ent.speed) > 20 ? 1.1 : 0) +
                    (boost ? 0.55 : 0) + ((ent.crashCd || 0) > 0.25 ? 1.4 : 0);
-    var shX = shakeAmp ? (Math.random() - 0.5) * shakeAmp : 0;
+    var shX = 0; /* sem tremor lateral: jogador fica no centro */
     var shY = shakeAmp ? (Math.random() - 0.5) * shakeAmp : 0;
     if (g3FrontCam) {
       // câmera frontal: à frente do veículo, olhando de volta p/ o piloto
       var frontDist = 92 * distMul;
-      cam.position.set(ent.x + fx * frontDist + shX,
+      var ffx = Math.cos(ent.ang), ffy = Math.sin(ent.ang);
+      cam.position.set(ent.x + ffx * frontDist,
         Math.max(g3Elev(ent.progress + frontDist) + 30,
                  g3Elev(ent.progress) + 26) + shY,
-        ent.y + fy * frontDist);
+        ent.y + ffy * frontDist);
       cam.up.set(0, 1, 0);
       cam.lookAt(ent.x, g3Elev(ent.progress) + 12, ent.y);
       return cam;
@@ -9683,7 +9696,7 @@ canvas#game { width: 100%; height: 100%; }
       var now = performance.now();
       g3SyncDynamics(now);
       var views = [{ ent: player, camAng: camAng, camBack: camBackCur }];
-      if (twoP) views.push({ ent: p2AsPlayer(), camAng: p2Rival.ang, camBack: CAM_BACK });
+      if (twoP) views.push({ ent: p2AsPlayer(), camAng: pointAt(p2Rival.progress + 60).ang, camBack: CAM_BACK });
       var size = new THREE.Vector2();
       g3.renderer.getDrawingBufferSize(size);
       if (twoP) {
@@ -9723,8 +9736,8 @@ canvas#game { width: 100%; height: 100%; }
     var shake = (player.offRoad && player.speed > 20 ? (Math.random() - 0.5) * 3 : 0) +
                 (boostActive ? (Math.random() - 0.5) * (player.boostLevel >= 2 || player.starT > 0 ? 3.4 : 2.2) : 0);
     var shakeX = boostActive ? (Math.random() - 0.5) * 2.4 : 0;
-    var camX = player.x - fx * camBackCur - rx * player.steerVis * 7;
-    var camY = player.y - fy * camBackCur - ry * player.steerVis * 7;
+    var camX = player.x - fx * camBackCur;
+    var camY = player.y - fy * camBackCur;
 
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, TOP); ctx.clip();
@@ -9739,7 +9752,7 @@ canvas#game { width: 100%; height: 100%; }
     /* faixas de turbo luminosas pintadas na pista */
     boostPads.map(function (pad) {
       return { pad: pad, p: project(pad.x, pad.y, camX, camY, fx, fy, rx, ry, pad.s) };
-    }).filter(function (e) { return e.p && e.p.d < 700; })
+    }).filter(function (e) { return e.p && e.p.d < 2600; })
       .sort(function (a, b) { return b.p.d - a.p.d; })
       .forEach(function (e) {
         var pad = e.pad, pulse = 0.72 + Math.sin(performance.now() / 130 + pad.s) * 0.28;
@@ -9753,7 +9766,7 @@ canvas#game { width: 100%; height: 100%; }
         ctx.beginPath();
         corners.forEach(function (c, i) { if (i === 0) ctx.moveTo(c.sx, c.sy); else ctx.lineTo(c.sx, c.sy); });
         ctx.closePath();
-        ctx.fillStyle = "rgba(20,190,255," + (0.5 * pulse) + ")"; ctx.fill();
+        ctx.fillStyle = "rgba(0,170,255," + (0.8 * pulse) + ")"; ctx.fill();
         ctx.lineWidth = Math.max(1.5, e.p.scale * 2.4);
         ctx.strokeStyle = "rgba(160,245,255," + pulse + ")"; ctx.stroke();
         /* setinhas (chevrons) apontando para frente */
@@ -13227,11 +13240,11 @@ canvas#game { width: 100%; height: 100%; }
     menu3D.renderer.setSize(cv.width, cv.height, false);
     menu3D.renderer.setClearColor(0x000000, 0);
     menu3D.scene = new THREE.Scene();
-    /* Boneco grande no palco: escala 1.58 com a câmera enquadrando o
-       corredor inteiro (em 14.5 cortava cabeça e pés na captura) */
+    /* Palco grande, boneco menor cabendo inteiro com folga e carro
+       maior ao lado (pedido do Alair vendo a seleção) */
     menu3D.cam = new THREE.PerspectiveCamera(34, cv.width / cv.height, 0.1, 160);
-    menu3D.cam.position.set(0, 18, 57);
-    menu3D.cam.lookAt(0, 15.8, 0);
+    menu3D.cam.position.set(0, 14, 54);
+    menu3D.cam.lookAt(0, 11, 0);
 
     menu3D.scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.25));
     var dir = new THREE.DirectionalLight(0xffffff, 1.15);
@@ -13312,10 +13325,10 @@ canvas#game { width: 100%; height: 100%; }
     if (menu3D.charM) g3DisposeGroup(menu3D.charM);
     if (menu3D.vehM) g3DisposeGroup(menu3D.vehM);
 
-    /* Corredor bem maior e mais imponente no palco */
+    /* Corredor menor, inteiro no palco com folga */
     menu3D.charM = g3BuildFullBody(meta);
-    menu3D.charM.scale.set(1.58, 1.58, 1.58);
-    menu3D.charM.position.set(-4.8, 0, 0.5);
+    menu3D.charM.scale.set(1.12, 1.12, 1.12);
+    menu3D.charM.position.set(-6.2, 0, 0.5);
     menu3D.charM.rotation.y = 0.24;
     if (locked) menu3D.charM.traverse(function (o) {
       if (o.material && o.material.color) o.material.color.multiplyScalar(0.32);
@@ -13333,8 +13346,8 @@ canvas#game { width: 100%; height: 100%; }
     if (mini.userData.g3 && mini.userData.g3.waterJet) mini.userData.g3.waterJet.visible = false;
     if (mini.userData.g3 && mini.userData.g3.snowSpray) mini.userData.g3.snowSpray.visible = false;
     if (mini.userData.g3 && mini.userData.g3.kartTrail) mini.userData.g3.kartTrail.visible = false;
-    mini.scale.set(0.44, 0.44, 0.44);
-    mini.position.set(2.4, 0.1, 0.4);
+    mini.scale.set(0.58, 0.58, 0.58);
+    mini.position.set(4.4, 0.1, 0.2);
     mini.rotation.y = -0.35;
     menu3D.vehM = mini;
     menu3D.stage.add(mini);
