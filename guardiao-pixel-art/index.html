@@ -19252,6 +19252,7 @@ if(startFase>=1&&startFase<=14&&startParams.get("fase")){
 var last=performance.now();
 function frame(now){
   var dt=Math.min((now-last)/1000,0.033);last=now;
+  if(window.__pauseV1&&window.__pauseV1.paused){requestAnimationFrame(frame);return;}
   update(dt);
   var kh=document.querySelector(".keys-hint");
   var khText=level===14?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C fitinha":level===13?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C flash":level===12?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C dendê":level===11?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C pandeiro":level===10?"◀ ▶ pedalar  •  ↑ pular de bike (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C campainha":level===9?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C lanterna":level===8?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C búzio":level===7?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C flores":level===6?"◀ ▶ remar  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C remo":level===5?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C apito":level===4?"◀ ▶ mover  •  ↑ pular (segure = mais alto)  •  Z soco 3x = combo  •  X sandalhada  •  C berimbau":
@@ -19336,7 +19337,7 @@ function releaseAll(){for(var a in dispatched)if(dispatched[a])send(a,false);}
 
 /* ---------- navegacao nos menus (botoes/links visiveis fora do HUD e do toque) ---------- */
 var EXCLUDE={btnLeft:1,btnRight:1,btnJump:1,btnPunch:1,btnSandal:1,btnPower:1,btnCoco:1,
- soundBtn:1,restartBtn:1,menuBtn:1,sandalBtn:1,punchBtn:1,jumpBtn:1,powerBtn:1,'voltar-capitulos':1,'voltar-inicio':1};
+ soundBtn:1,restartBtn:1,menuBtn:1,pauseGameBtn:1,sandalBtn:1,punchBtn:1,jumpBtn:1,powerBtn:1,'voltar-capitulos':1,'voltar-inicio':1};
 function visible(el){
   if(!el||el.disabled)return false;
   var r=el.getBoundingClientRect();
@@ -19352,7 +19353,7 @@ function navItems(){
   var out=[],els=document.querySelectorAll('button,a[href]');
   for(var i=0;i<els.length;i++){var el=els[i];
     if(EXCLUDE[el.id])continue;
-    if(el.classList&&el.classList.contains('pad-btn'))continue;
+    if(el.classList&&(el.classList.contains('pad-btn')||el.classList.contains('jogar-deitado-btn')))continue;
     if(el.closest&&el.closest('#controls,#padMove,#padAct,#hud,.touch-controls'))continue;
     if(visible(el))out.push(el);}
   return out;
@@ -21068,7 +21069,7 @@ window.__idiomasV1={getLang:function(){return lang},setLang:setLang,open:openPan
 (function(){
  "use strict";
  if(window.__controlesConfigV1)return;window.__controlesConfigV1=true;
- var CFG={"id": "guardiao-2-hd", "actions": [{"id": "left", "label": "◀ Esquerda", "code": "ArrowLeft", "pad": 14, "alts": ["KeyA"]}, {"id": "right", "label": "▶ Direita", "code": "ArrowRight", "pad": 15, "alts": ["KeyD"]}, {"id": "jump", "label": "▲ Pular", "code": "Space", "pad": 0, "alts": ["ArrowUp", "KeyW"]}, {"id": "punch", "label": "👊 Soco", "code": "KeyZ", "pad": 2}, {"id": "sandal", "label": "🩴 Sandalhada", "code": "KeyX", "pad": 3}, {"id": "power", "label": "★ Poder", "code": "KeyC", "pad": 1, "extraPads": [4, 5, 6, 7]}]};
+ var CFG={"id": "guardiao-2-hd", "actions": [{"id": "left", "label": "◀ Esquerda", "code": "ArrowLeft", "pad": 14, "alts": ["KeyA"]}, {"id": "right", "label": "▶ Direita", "code": "ArrowRight", "pad": 15, "alts": ["KeyD"]}, {"id": "jump", "label": "▲ Pular", "code": "Space", "pad": 0, "alts": ["ArrowUp", "KeyW"]}, {"id": "punch", "label": "👊 Soco", "code": "KeyZ", "pad": 2}, {"id": "sandal", "label": "🩴 Sandalhada", "code": "KeyX", "pad": 3}, {"id": "power", "label": "★ Poder", "code": "KeyC", "pad": 1, "extraPads": [4, 5, 6, 7]}, {"id": "pause", "label": "⏸ Pausa", "code": "KeyP", "pad": 9}]};
  var LS="controlesConfigV1:"+CFG.id;
  function defaults(){var d={mode:"both",pad:1,keys:{},pads:{}};
   CFG.actions.forEach(function(a){d.keys[a.id]=a.code;d.pads[a.id]=a.pad;});return d;}
@@ -21360,7 +21361,7 @@ window.__idiomasV1={getLang:function(){return lang},setLang:setLang,open:openPan
 (function(){
 "use strict";
 if(window.__usbPadV2)return;window.__usbPadV2=true;
-var CFG={"hint": "🎮 Controle conectado! Analógico/setinhas anda • A pula • X soco • Y sandalhada • B/gatilhos poder","navRootIds": ["rankingDialog","overlay","bossIntro","story"], "menuIds": ["menu", "story", "bossIntro", "overlay", "rankingDialog"], "primaryIds": ["storyBtn", "bossIntroBtn", "againBtn", "level1Btn"], "actions": [{"id": "left", "btns": [14], "key": ["ArrowLeft", "ArrowLeft"]}, {"id": "right", "btns": [15], "key": ["ArrowRight", "ArrowRight"]}, {"id": "up", "btns": [12], "key": ["ArrowUp", "ArrowUp"]}, {"id": "down", "btns": [13], "key": ["ArrowDown", "ArrowDown"]}, {"id": "jump", "btns": [0], "key": [" ", "Space"]}, {"id": "punch", "btns": [2], "key": ["z", "KeyZ"]}, {"id": "sandal", "btns": [3], "key": ["x", "KeyX"]}, {"id": "power", "btns": [1, 4, 5, 6, 7], "key": ["c", "KeyC"]}, {"id": "start", "btns": [9], "key": ["Enter", "Enter"]}]};
+var CFG={"hint": "🎮 Controle conectado! Analógico/setinhas anda • A pula • X soco • Y sandalhada • B/gatilhos poder • Start pausa","navRootIds": ["rankingDialog","overlay","bossIntro","story"], "menuIds": ["menu", "story", "bossIntro", "overlay", "rankingDialog"], "primaryIds": ["storyBtn", "bossIntroBtn", "againBtn", "level1Btn"], "actions": [{"id": "left", "btns": [14], "key": ["ArrowLeft", "ArrowLeft"]}, {"id": "right", "btns": [15], "key": ["ArrowRight", "ArrowRight"]}, {"id": "up", "btns": [12], "key": ["ArrowUp", "ArrowUp"]}, {"id": "down", "btns": [13], "key": ["ArrowDown", "ArrowDown"]}, {"id": "jump", "btns": [0], "key": [" ", "Space"]}, {"id": "punch", "btns": [2], "key": ["z", "KeyZ"]}, {"id": "sandal", "btns": [3], "key": ["x", "KeyX"]}, {"id": "power", "btns": [1, 4, 5, 6, 7], "key": ["c", "KeyC"]}, {"id": "pause", "btns": [9], "key": ["p", "KeyP"]}]};
 var toast=null,toastTimer=0;
 function showToast(msg,ms){
  if(!toast){toast=document.createElement("div");toast.id="usbPadToast";toast.setAttribute("role","status");document.body.appendChild(toast);}
@@ -21674,5 +21675,491 @@ requestAnimationFrame(poll);
 })();
 </script>
 <!-- /MENU_CAPITULOS_V1 -->
+
+<!-- PAUSE_V1: pausa de verdade (Start do controle / tecla P configuravel
+     em Configuracoes > Controle, botao Pausa na barra). Congela o loop
+     do jogo e mostra Continuar / ☰ Fases. -->
+<style>
+#pauseGameOverlay{position:fixed;inset:0;z-index:2147483500;display:none;align-items:center;justify-content:center;background:rgba(4,18,36,.62);padding:18px;box-sizing:border-box}
+#pauseGameOverlay.show{display:flex}
+#pauseGameOverlay .pause-card{background:linear-gradient(180deg,#fff8dc,#ffe9a8);border:4px solid #083763;border-radius:26px;box-shadow:0 10px 0 rgba(8,55,99,.55),0 24px 60px rgba(0,0,0,.45);padding:26px 30px;text-align:center;max-width:min(92vw,420px);width:100%;box-sizing:border-box;font-family:inherit}
+#pauseGameOverlay h2{margin:0 0 6px;font-size:40px;letter-spacing:1px;color:#083763}
+#pauseGameOverlay p{margin:0 0 20px;font-weight:700;color:#33536e}
+#pauseGameOverlay .pause-btns{display:flex;flex-direction:column;gap:12px}
+#pauseGameOverlay button{cursor:pointer;border:3px solid #083763;border-radius:999px;padding:14px 20px;font:inherit;font-size:20px;font-weight:900;background:#ffd60a;color:#083763;box-shadow:0 4px 0 #083763}
+#pauseGameOverlay button.alt{background:#fff;color:#083763}
+#pauseGameOverlay button:focus{outline:4px solid #ff7b00;outline-offset:2px}
+</style>
+<script>
+(function(){
+  "use strict";
+  if(window.__pauseV1)return;
+  var paused=false, wasRunning=false;
+  var overlay=document.createElement("div");
+  overlay.id="pauseGameOverlay";
+  overlay.setAttribute("role","dialog");
+  overlay.setAttribute("aria-modal","true");
+  overlay.setAttribute("aria-label","Pausado");
+  overlay.innerHTML='<div class="pause-card"><h2>⏸ PAUSADO</h2>'+
+    '<p>Aperte Start ou P para continuar.</p>'+
+    '<div class="pause-btns">'+
+    '<button type="button" id="pauseResumeBtn">▶ Continuar</button>'+
+    '<button type="button" id="pauseMenuBtn" class="alt">☰ Fases</button>'+
+    '</div></div>';
+  document.body.appendChild(overlay);
+  function visible(el){
+    if(!el)return false;
+    var s=getComputedStyle(el);
+    if(s.display==="none"||s.visibility==="hidden")return false;
+    var r=el.getBoundingClientRect();
+    return r.width>4&&r.height>4;
+  }
+  function anyOverlayOpen(){
+    var ids=["ctrlCfgOverlay","guardiaoConfigOverlay","guardiaoIdiomasOverlay","mpPanel"];
+    for(var i=0;i<ids.length;i++){
+      var el=document.getElementById(ids[i]);
+      if(el&&el.classList.contains("show")&&visible(el))return true;
+    }
+    return false;
+  }
+  function canPause(){
+    if(anyOverlayOpen())return false;
+    if(window.menuOpen||window.storyOpen||window.bossIntroOpen)return false;if(visible(document.getElementById("overlay")))return false;if(visible(document.getElementById("rankingDialog")))return false;if(window.state==="won"||window.state==="lost")return false;return true;
+  }
+  function audioCtx(){ try{return window.audio||null;}catch(e){return null;} }
+  function setPaused(on){
+    if(on===paused)return;
+    if(on&&!canPause())return;
+    paused=on;
+    overlay.classList.toggle("show",paused);
+    var ac=audioCtx();
+    if(ac){
+      if(paused){ wasRunning=(ac.state==="running"); if(wasRunning&&ac.suspend)ac.suspend(); }
+      else if(wasRunning&&ac.resume)ac.resume();
+    }
+    if(paused){
+      var b=document.getElementById("pauseResumeBtn");
+      setTimeout(function(){try{b.focus({preventScroll:true});}catch(e){try{b.focus();}catch(e2){}}},30);
+    }else if(document.activeElement&&overlay.contains(document.activeElement)){
+      document.activeElement.blur();
+    }
+  }
+  function toggle(){ setPaused(!paused); }
+  document.getElementById("pauseResumeBtn").addEventListener("click",function(){setPaused(false);});
+  document.getElementById("pauseMenuBtn").addEventListener("click",function(){
+    setPaused(false);
+    var t=document.getElementById("menuBtn");
+    if(t)t.click();
+  });
+  /* botao Pausa na barra do jogo, igual aos outros jogos */
+  var pauseBtn=document.createElement("button");
+  pauseBtn.type="button";
+  pauseBtn.id="pauseGameBtn";
+  pauseBtn.textContent="⏸ Pausa";
+  pauseBtn.className="tool-btn";var host=document.querySelector(".tools");if(host)host.appendChild(pauseBtn);
+  pauseBtn.addEventListener("click",function(){toggle();pauseBtn.blur();});
+  function onKey(e){
+    var t=e.target;
+    if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+    if(e.code==="KeyP"||e.code==="Escape"){
+      if(paused||canPause()){
+        e.preventDefault();e.stopPropagation();
+        if(e.type==="keydown"&&!e.repeat)toggle();
+      }
+      return;
+    }
+    if(paused){
+      /* foco dentro do cartao: Enter/Espaco/setas ativam os botoes */
+      if(t&&overlay.contains(t))return;
+      e.preventDefault();e.stopPropagation();
+    }
+  }
+  window.addEventListener("keydown",onKey,true);
+  window.addEventListener("keyup",onKey,true);
+  window.__pauseV1={
+    get paused(){return paused;},
+    setPaused:setPaused,
+    toggle:toggle,
+    canPause:canPause
+  };
+})();
+</script>
+<!-- /PAUSE_V1 -->
+<!-- OPCOES_CAPITULOS_V1: opcoes dos capitulos antigos no Guardiao 2 em HD:
+     2 Jogadores local, Galeria de chefões, Conquistas, Loja de conchas,
+     Perfil com save e Pausa (botao, P/Esc e Start do controle). -->
+<style>
+#opcoesOverlay{position:fixed;inset:0;z-index:100001;display:none;align-items:center;justify-content:center;background:rgba(4,18,36,.74);padding:14px;box-sizing:border-box}
+#opcoesOverlay.show{display:flex}
+.opcoes-card{background:linear-gradient(180deg,#0b5fa5,#073763);border:3px solid #ffd93b;border-radius:22px;padding:18px 20px;text-align:center;color:#fff;box-shadow:0 14px 40px rgba(0,0,0,.55);width:min(96vw,640px);max-height:92dvh;overflow-y:auto;box-sizing:border-box;font-family:"Fredoka","Nunito",system-ui,sans-serif}
+.opcoes-card h2{margin:0 0 6px;font-size:30px;color:#ffd93b;text-shadow:0 2px 0 #7c4a00}
+.opcoes-sub{font-weight:800;margin:0 0 14px;line-height:1.45}
+.opcoes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin:0 0 14px}
+.opcoes-item{background:rgba(255,255,255,.13);border:2.5px solid rgba(255,255,255,.55);border-radius:16px;padding:12px 8px;font-weight:800;line-height:1.35}
+.opcoes-item .big{font-size:38px;display:block;line-height:1.15}
+.opcoes-item.locked{opacity:.55;filter:grayscale(.7)}
+.opcoes-item.done{border-color:#ffd93b;background:rgba(255,217,59,.2)}
+.opcoes-list{display:flex;flex-direction:column;gap:10px;margin:0 0 14px;text-align:left}
+.opcoes-row{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.13);border:2.5px solid rgba(255,255,255,.5);border-radius:16px;padding:10px 12px;font-weight:800;line-height:1.35}
+.opcoes-row .grow{flex:1}
+.opcoes-row small{display:block;font-weight:700;opacity:.88}
+.opcoes-buy{border:2.5px solid #fff;background:linear-gradient(180deg,#ffe45c,#ffc400);color:#713f00;border-radius:999px;font:inherit;font-weight:900;padding:9px 16px;cursor:pointer;min-height:46px;white-space:nowrap}
+.opcoes-buy:disabled{opacity:.45;cursor:not-allowed}
+.opcoes-back{border:2.5px solid #fff;background:#3457c9;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:16px;padding:11px 18px;cursor:pointer;min-height:48px;width:100%}
+.opcoes-back:hover,.opcoes-back:focus-visible,.opcoes-buy:hover:not(:disabled){filter:brightness(1.08);outline:3px solid rgba(255,255,255,.7)}
+.opcoes-name{width:100%;font:inherit;font-size:20px;font-weight:900;text-align:center;padding:10px;border:3px solid #ffd93b;border-radius:12px;margin:0 0 12px;box-sizing:border-box;text-transform:uppercase}
+.menu-card .opcoes-btn{display:inline-flex;align-items:center;justify-content:center;min-width:min(190px,42vw);margin:0;padding:10px 18px;min-height:52px;font-family:"Fredoka",sans-serif;font-weight:700;font-size:clamp(15px,3.2vw,19px);color:#713f00;background:linear-gradient(180deg,#ffe45c,#ffc400);border:3px solid #fff;border-radius:999px;cursor:pointer;box-shadow:inset 0 3px 0 rgba(255,255,255,.55),inset 0 -6px 0 rgba(0,0,0,.14),0 6px 0 rgba(0,0,0,.22),0 10px 20px rgba(0,40,80,.3)}
+.menu-card .opcoes-btn:active{transform:translateY(3px)}
+.menu-card .opcoes-btn.on{background:linear-gradient(180deg,#86efac,#22c55e);color:#052e16}
+@media (max-height:500px) and (orientation:landscape){.menu-card .opcoes-btn{min-height:44px;padding:6px 14px;font-size:15px}}
+</style>
+<script>
+(function(){
+"use strict";
+if(window.__opcoesCapitulosV1)return;window.__opcoesCapitulosV1=true;
+var KEY="guardiao2hd-opcoes-v1";
+var store={bank:0,earned:0,heartLv:0,powerLv:0,shield:0,turbo:false,duo:false,duoUsed:false,bought:false,suitSeen:false,name:"",completed:[],achSeen:[]};
+try{var raw=JSON.parse(localStorage.getItem(KEY)||"{}");for(var k in store)if(raw[k]!=null)store[k]=raw[k];}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function online(){return !!(window.MP&&window.MP.playing&&window.MP.roomId)}
+function starsTotal(){try{return window.totalStars?window.totalStars():0}catch(e){return 0}}
+function best(i){try{return (window.bestStars&&window.bestStars[i])||0}catch(e){return 0}}
+function completedCount(){var n=0;for(var i=0;i<14;i++)if(store.completed[i]||best(i)>0)n++;return n}
+
+/* ---------- painel generico ---------- */
+var overlay=document.createElement("div");overlay.id="opcoesOverlay";
+overlay.innerHTML='<div class="opcoes-card" role="dialog" aria-modal="true"><div id="opcoesBody"></div><button type="button" class="opcoes-back" id="opcoesBack">↩ Voltar</button></div>';
+document.body.appendChild(overlay);
+var body=overlay.querySelector("#opcoesBody");
+function openPanel(html){body.innerHTML=html;overlay.classList.add("show");var b=overlay.querySelector("#opcoesBack");if(b)b.focus();}
+function closePanel(){overlay.classList.remove("show");}
+overlay.querySelector("#opcoesBack").addEventListener("click",closePanel);
+overlay.addEventListener("pointerdown",function(e){if(e.target===overlay)closePanel();});
+document.addEventListener("keydown",function(e){if(e.code==="Escape"&&overlay.classList.contains("show")){e.stopPropagation();closePanel();}},true);
+
+/* ---------- Galeria de chefões ---------- */
+var BOSSES=[
+["Garça-Real do Farol","Do Cristo ao Farol da Barra","🪶"],["Peixe Pula-Pula","Forte de São Marcelo","🐟"],
+["Vendedor de Picolé","Baía de Todos os Santos","🍦"],["Baiana do Acarajé","Pelourinho","🍤"],
+["Seu Zé da Lapa","Estação da Lapa","🚌"],["Jacarézão do Dique","Dique do Tororó","🐊"],
+["Pescador da Festa de Iemanjá","Rio Vermelho","🎣"],["Sereia de Itapuã","Farol de Itapuã","🧜‍♀️"],
+["Cavalão do Abaeté","Lagoa do Abaeté","🐴"],["Mico-Rei de Pituaçu","Parque de Pituaçu","🐒"],
+["Mestre de Berimbau","Solar do Unhão / MAM","🎵"],["Pimentão da Feira","Feira de São Joaquim","🫑"],
+["As Três Feras do Zoológico","Zoológico de Salvador","🦁"],["Mestre de Bateria","Igreja do Bonfim","🥁"]];
+function openGaleria(){
+ var unlocked=0,cards="";
+ BOSSES.forEach(function(b,i){
+  var open=!!store.completed[i]||best(i)>0;if(open)unlocked++;
+  cards+='<div class="opcoes-item'+(open?" done":" locked")+'"><span class="big">'+(open?b[2]:"🔒")+'</span>'+
+   (open?esc(b[0]):"???")+'<br><small>Fase '+(i+1)+" — "+esc(b[1])+"<br>"+"⭐".repeat(best(i))+"☆".repeat(5-best(i))+"</small></div>";
+ });
+ openPanel("<h2>🖼️ Galeria</h2><p class='opcoes-sub'>Chefões de Salvador: "+unlocked+"/14 — vença o chefão de cada fase para abrir a carta dele, herói!</p><div class='opcoes-grid'>"+cards+"</div>");
+}
+
+/* ---------- Conquistas ---------- */
+function achievements(){
+ return [
+  ["🏁","Primeira vitória","Vença qualquer fase de Salvador.",completedCount()>=1],
+  ["⭐","Estrela cheia","Pegue as 5 estrelas de uma fase.",BOSSES.some(function(_,i){return best(i)>=5})],
+  ["🌟","Meio caminho","Junte 35 estrelas no total.",starsTotal()>=35],
+  ["✨","Todas as estrelas","Junte as 70 estrelas das 14 fases.",starsTotal()>=70],
+  ["⛪","Salvador completa","Vença a Fase 14 e amarre a fitinha no Bonfim.",!!store.completed[13]],
+  ["🐚","Colecionador de conchas","Junte 100 conchas na Loja.",store.earned>=100],
+  ["🛍️","Cliente da barraquinha","Compre qualquer item na Loja.",!!store.bought],
+  ["👥","Dupla de heróis","Jogue no modo 2 Jogadores.",!!store.duoUsed],
+  ["🦸","Roupa especial","Vista a roupa especial de uma fase.",!!store.suitSeen],
+  ["🏆","Guardião de Salvador","Vença as 14 fases da jornada.",completedCount()>=14]];
+}
+function openConquistas(){
+ var list=achievements(),done=list.filter(function(a){return a[3]}).length,rows="";
+ list.forEach(function(a){
+  rows+='<div class="opcoes-row'+(a[3]?"":"")+'" style="'+(a[3]?"border-color:#ffd93b":"opacity:.6")+'"><span style="font-size:30px">'+(a[3]?a[0]:"🔒")+'</span><span class="grow">'+esc(a[1])+"<small>"+esc(a[2])+"</small></span><b>"+(a[3]?"✅":"")+"</b></div>";
+ });
+ openPanel("<h2>🏆 Conquistas</h2><p class='opcoes-sub'>Conquistas: "+done+"/"+list.length+" — salvas neste aparelho, igual aos capítulos antigos.</p><div class='opcoes-list'>"+rows+"</div>");
+}
+
+/* ---------- Loja de conchas ---------- */
+var ITEMS=[
+ {id:"heart",icon:"❤️",name:"Coração Extra Base",desc:"Começa cada fase com +1 coração (até 3 vezes).",price:function(){return [60,90,120][store.heartLv]||null},own:function(){return store.heartLv+"/3"},
+  buy:function(){store.heartLv++}},
+ {id:"power",icon:"🥥",name:"Bolso de Poder",desc:"Começa cada fase com +4 cargas do poder do lugar (até 3 vezes).",price:function(){return [50,80,110][store.powerLv]||null},own:function(){return store.powerLv+"/3"},
+  buy:function(){store.powerLv++}},
+ {id:"shield",icon:"🛡️",name:"Escudo da Próxima Fase",desc:"Na próxima fase, 8 segundos protegido no começo.",price:function(){return 25},own:function(){return store.shield+" guardado(s)"},
+  buy:function(){store.shield++}},
+ {id:"turbo",icon:"🩴",name:"Sandalhada Turbo",desc:"A sandalhada recarrega bem mais rápido, para sempre.",price:function(){return 80},own:function(){return store.turbo?"comprado":""},
+  buy:function(){store.turbo=true}}];
+function openLoja(){
+ var rows="";
+ ITEMS.forEach(function(it){
+  var p=it.price(),max=p==null;
+  rows+='<div class="opcoes-row"><span style="font-size:30px">'+it.icon+'</span><span class="grow">'+esc(it.name)+
+   "<small>"+esc(it.desc)+(it.own()?"<br><b>"+esc(it.own())+"</b>":"")+"</small></span>"+
+   '<button type="button" class="opcoes-buy" data-buy="'+it.id+'"'+(max||store.bank<p?" disabled":"")+">"+(max?"MÁXIMO":"🐚 "+p)+"</button></div>";
+ });
+ openPanel("<h2>🛍️ Loja do Guardião</h2><p class='opcoes-sub'>Suas conchas: <b>🐚 "+store.bank+"</b><br>As conchas que você pega nas fases vão para cá, igual à lojinha dos capítulos antigos.</p><div class='opcoes-list'>"+rows+"</div>");
+ body.querySelectorAll("[data-buy]").forEach(function(btn){
+  btn.addEventListener("click",function(){
+   var it=ITEMS.filter(function(x){return x.id===btn.getAttribute("data-buy")})[0];
+   var p=it&&it.price();if(!it||p==null||store.bank<p)return;
+   store.bank-=p;store.bought=true;it.buy();save();openLoja();
+  });
+ });
+}
+
+/* ---------- Perfil e save ---------- */
+function openPerfil(){
+ openPanel("<h2>👤 Perfil</h2><p class='opcoes-sub'>⭐ "+starsTotal()+"/70 estrelas • 🏁 "+completedCount()+"/14 fases vencidas • 🐚 "+store.bank+" conchas na Loja</p>"+
+  '<input class="opcoes-name" id="opcoesName" maxlength="12" placeholder="SEU NOME" value="'+esc(store.name)+'">'+
+  "<div class='opcoes-list'>"+
+  '<button type="button" class="opcoes-buy" id="opcoesSaveName">💾 Salvar nome</button>'+
+  '<button type="button" class="opcoes-buy" id="opcoesExport">⬇️ Baixar arquivo de save</button>'+
+  '<button type="button" class="opcoes-buy" id="opcoesImport">⬆️ Carregar arquivo de save</button>'+
+  '<input type="file" id="opcoesFile" accept=".json,application/json" hidden>'+
+  '<button type="button" class="opcoes-buy" id="opcoesReset">🧹 Resetar conquistas e galeria</button></div>'+
+  "<p class='opcoes-sub'>O nome do perfil já entra no Ranking. O arquivo de save guarda estrelas, ranking, loja, conquistas e galeria deste aparelho.</p>");
+ body.querySelector("#opcoesSaveName").addEventListener("click",function(){
+  store.name=body.querySelector("#opcoesName").value.trim().toUpperCase().slice(0,12);save();
+  try{localStorage.setItem("guardiao2hd-ranking-nome",store.name)}catch(e){}
+  openPerfil();
+ });
+ body.querySelector("#opcoesExport").addEventListener("click",function(){
+  var data={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+   if(k&&(k.indexOf("guardiao2hd")===0||k==="o-guardiao-idioma-v1"))data[k]=localStorage.getItem(k);}
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  a.download="o-guardiao-2-em-hd-save.json";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+ });
+ var file=body.querySelector("#opcoesFile");
+ body.querySelector("#opcoesImport").addEventListener("click",function(){file.click()});
+ file.addEventListener("change",function(){
+  var f=file.files&&file.files[0];if(!f)return;
+  f.text().then(function(t){
+   var data=JSON.parse(t);
+   Object.keys(data).forEach(function(k){
+    if(k.indexOf("guardiao2hd")===0||k==="o-guardiao-idioma-v1")localStorage.setItem(k,data[k]);});
+   location.reload();
+  }).catch(function(){alert("Esse arquivo não é um save do Guardião 2 em HD, herói.");});
+ });
+ body.querySelector("#opcoesReset").addEventListener("click",function(){
+  if(!confirm("Resetar conquistas e galeria deste perfil? Estrelas, ranking e loja ficam."))return;
+  store.completed=[];store.achSeen=[];store.duoUsed=false;store.suitSeen=false;save();openPerfil();
+ });
+}
+
+/* Pausa: modulo PAUSE_V1 (botao, P configuravel e Start) ja cuida dela. */
+var paused=false;
+/* ---------- 2 Jogadores local ---------- */
+var p2=null,p2Keys={},p2Prev={};
+function spawnP2(){
+ if(!window.hero||!window.newHero)return;
+ p2=window.newHero(window.hero.x-76,window.hero.y+85);
+ p2.invincible=1.5;p2.hearts=3;window.__guardiaoP2=p2;
+}
+function setDuo(v,announce){
+ store.duo=!!v;save();
+ if(store.duo){store.duoUsed=true;save();if(!window.menuOpen)spawnP2();}
+ else p2=null;
+ refreshDuoBtn();
+ if(announce&&window.toast)window.toast(store.duo?
+  "👥 2 Jogadores ligado! Jogador 2: A/D anda, W pula, F soco, G sandalhada, H poder (ou controle 2).":
+  "👤 1 Jogador.",3.4);
+}
+document.addEventListener("keydown",function(e){
+ p2Keys[e.code]=true;
+ if(e.code==="Enter"&&!window.menuOpen&&!window.storyOpen&&!window.bossIntroOpen&&!store.duo&&!online())
+  setDuo(true,true);
+});
+document.addEventListener("keyup",function(e){p2Keys[e.code]=false});
+function p2Pressed(code,padBtn){
+ var pad=navigator.getGamepads?navigator.getGamepads()[1]:null;
+ var down=!!p2Keys[code]||!!(pad&&pad.buttons[padBtn]&&pad.buttons[padBtn].pressed);
+ var was=!!p2Prev[code];p2Prev[code]=down;
+ return down&&!was;
+}
+function updateP2(dt){
+ if(!store.duo||online()||window.menuOpen||(window.__pauseV1&&window.__pauseV1.paused))return;
+ if(window.state!=="playing"&&window.state!=="ready")return;
+ if(window.storyOpen||window.bossIntroOpen)return;
+ if(!p2)spawnP2();if(!p2||!window.hero)return;
+ var pad=navigator.getGamepads?navigator.getGamepads()[1]:null;
+ var ax=pad&&pad.axes?pad.axes[0]||0:0;
+ var dir=((p2Keys.KeyD||ax>0.4)?1:0)-((p2Keys.KeyA||ax<-0.4)?1:0);
+ if(dir)p2.facing=dir;
+ p2.vx+=(dir*353-p2.vx)*(1-Math.exp(-dt*(p2.grounded?14:7)));
+ if(p2Pressed("KeyW",0)&&p2.grounded){p2.vy=-1093;p2.grounded=false;p2.jumping=true;}
+ if(!p2Keys.KeyW&&!(pad&&pad.buttons[0]&&pad.buttons[0].pressed)&&p2.jumping&&p2.vy<-440){p2.vy=-440;p2.jumping=false;}
+ p2.vy=Math.min(p2.vy+(p2.vy<0?2200:3000)*dt,1250);
+ var prevBottom=p2.y+p2.h;
+ p2.x+=p2.vx*dt;p2.y+=p2.vy*dt;
+ p2.x=Math.max(20,Math.min((window.WORLD_W||15000)-80,p2.x));
+ p2.grounded=false;
+ if(p2.vy>=0){
+  var solids=(window.platforms||[]).concat(window.blocks||[]);
+  for(var i=0;i<solids.length;i++){var pl=solids[i];
+   if(p2.x+p2.w>pl.x+5&&p2.x<pl.x+pl.w-5&&prevBottom<=pl.y+50&&p2.y+p2.h>=pl.y){
+    p2.y=pl.y-p2.h;p2.vy=0;p2.grounded=true;}}
+  var gy=window.GY||598;
+  try{
+   if(window.level===1&&window.groundY1)gy=Math.min(gy,window.groundY1(p2.x+26));
+   if(window.level===4&&window.groundY4)gy=window.groundY4(p2.x+26);
+   if(window.level===5&&window.groundY5)gy=window.groundY5(p2.x+26);
+  }catch(e){}
+  if(p2.y+p2.h>=gy&&prevBottom<=gy+190){p2.y=gy-p2.h;p2.vy=0;p2.grounded=true;}
+ }
+ if(p2.grounded&&Math.abs(p2.vx)>28)p2.runPhase+=Math.abs(p2.vx)*dt*0.03;
+ if(p2.punch>0)p2.punch-=dt;
+ if(p2.sandalT>0)p2.sandalT-=dt;
+ if(p2.invincible>0)p2.invincible-=dt;
+ /* ficou para trás ou caiu: volta do lado do Jogador 1 */
+ if(Math.abs(p2.x-window.hero.x)>1050||p2.y>(window.H||720)+160){
+  p2.x=window.hero.x-76;p2.y=window.hero.y;p2.vx=0;p2.vy=0;p2.invincible=1.5;
+ }
+ /* soco do Jogador 2 */
+ if(p2Pressed("KeyF",2)){
+  p2.punch=0.2;p2.punchStage=1;
+  var fist={x:p2.facing>0?p2.x+p2.w-8:p2.x-70,y:p2.y-40,w:78,h:130};
+  (window.blocks||[]).forEach(function(b){if(window.overlap&&window.overlap(fist,b)&&window.breakBlock)window.breakBlock(b);});
+  (window.enemies||[]).forEach(function(e){
+   if(!e.alive||e.squash>0||e.fly>0||!window.overlap||!window.overlap(fist,e))return;
+   if(["crab","turtle","ourico","tartarugaZoo","porcoEspinho"].indexOf(e.kind)>=0){
+    if(window.floater)window.floater(e.x+e.w/2,e.y-22,"casca dura! sandália ou poder!","#ffd9a8");
+   }else if(window.defeatEnemy)window.defeatEnemy(e,true,1);
+  });
+  if(window.boss&&window.bossActive&&window.overlap&&window.overlap(fist,window.boss)&&window.damageBoss)window.damageBoss();
+ }
+ /* sandalhada do Jogador 2 */
+ if(p2Pressed("KeyG",3)&&p2.sandalT<=0){
+  p2.sandalT=0.34;
+  if(window.shots)window.shots.push({kind:"sandal",x:p2.x+26+p2.facing*42,y:p2.y+p2.h-24,
+   vx:p2.facing*747,vy:0,target:null,targetKind:null,life:2.2,age:0,returning:false,hitDone:false,spin:0});
+ }
+ /* poder do lugar do Jogador 2 */
+ if(p2Pressed("KeyH",1)){
+  var kinds={4:"berimbau",5:"apito",6:"remo",7:"flores",8:"buzio",9:"lanterna",10:"campainha",11:"pandeiro",12:"dende",13:"flash",14:"fitinha"};
+  if(window.shots)window.shots.push({kind:kinds[window.level]||"coco",x:p2.x+26+p2.facing*46,y:p2.y+38,
+   vx:p2.facing*700,vy:0,life:0.9,age:0,spin:0,dir:p2.facing,hitSet:[]});
+ }
+ /* pisão do Jogador 2 */
+ if(p2.vy>120)(window.enemies||[]).forEach(function(e){
+  if(e.alive&&e.squash<=0&&e.fly<=0&&window.overlap&&window.overlap(p2,e)&&p2.y+p2.h-e.y<42){
+   if(["ourico","porcoEspinho"].indexOf(e.kind)<0&&window.defeatEnemy)window.defeatEnemy(e,false,1);
+   p2.vy=-760;p2.grounded=false;
+  }});
+}
+var origDraw=window.draw;
+if(typeof origDraw==="function"){
+ window.draw=function(){
+  origDraw();
+  if(!store.duo||online()||window.menuOpen||!p2)return;
+  var ctx=window.ctx;if(!ctx||!window.hero)return;
+  ctx.save();
+  ctx.setTransform(window.DPR*window.viewScale,0,0,window.DPR*window.viewScale,window.DPR*window.viewOX,window.DPR*window.viewOY);
+  var sx=p2.x-window.cam;
+  if(sx>-160&&sx<window.W+160){
+   ctx.globalAlpha=0.9;ctx.strokeStyle="#22c55e";ctx.lineWidth=5;
+   ctx.beginPath();ctx.ellipse(sx+26,p2.y+88,40,11,0,0,Math.PI*2);ctx.stroke();
+   var myHero=window.hero,mySuit=window.specialSuit,myFx=window.suitFx;
+   window.hero=p2;window.specialSuit=false;window.suitFx=0;
+   try{window.drawHero()}catch(e){}
+   window.hero=myHero;window.specialSuit=mySuit;window.suitFx=myFx;
+   /* boné verde do Jogador 2, igual aos capítulos 1 e 2 */
+   ctx.fillStyle="#16a34a";
+   ctx.beginPath();ctx.ellipse(sx+26,p2.y+8,27,13,0,Math.PI,0);ctx.fill();
+   ctx.fillRect(sx+26+(p2.facing>0?8:-42),p2.y+2,34,7);
+   ctx.font="900 17px Nunito, sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+   var label="👥 Jogador 2",w=ctx.measureText(label).width+20;
+   ctx.fillStyle="rgba(5,46,22,.82)";
+   if(window.rr){window.rr(sx+26-w/2,p2.y-40,w,26,13);ctx.fill();}else ctx.fillRect(sx+26-w/2,p2.y-40,w,26);
+   ctx.fillStyle="#fff";ctx.fillText(label,sx+26,p2.y-26);
+  }
+  ctx.restore();ctx.setTransform(1,0,0,1,0,0);
+ };
+}
+
+/* ---------- loja aplicada ao começar a fase ---------- */
+var origReset=window.resetGame;
+if(typeof origReset==="function"){
+ window.resetGame=function(lv){
+  var r=origReset(lv);
+  if(!online()){
+   window.maxHearts=Math.min(6,3+store.heartLv);
+   window.hearts=window.maxHearts;
+   window.cocoAmmo=6+4*store.powerLv;
+   if(store.shield>0&&window.hero){store.shield--;save();window.hero.invincible=Math.max(window.hero.invincible||0,8);}
+   p2=null;if(store.duo)spawnP2();
+  }
+  return r;
+ };
+}
+
+/* ---------- botoes no menu, igual aos capitulos ---------- */
+var duoBtn=null;
+function refreshDuoBtn(){
+ if(!duoBtn)return;
+ duoBtn.textContent=store.duo?"👥 2 Jogadores: Ligado":"👥 2 Jogadores";
+ duoBtn.classList.toggle("on",!!store.duo);
+ duoBtn.setAttribute("aria-pressed",store.duo?"true":"false");
+}
+function arrange(){
+ var card=document.querySelector(".menu-card");if(!card)return;
+ var row=document.getElementById("menuRowOpcoes");
+ if(!row){
+  row=document.createElement("div");row.className="menu-row";row.id="menuRowOpcoes";
+  function mk(label,fn){
+   var b=document.createElement("button");b.type="button";b.className="opcoes-btn";b.textContent=label;
+   b.addEventListener("click",function(e){e.preventDefault();fn();});row.appendChild(b);return b;
+  }
+  duoBtn=mk("👥 2 Jogadores",function(){setDuo(!store.duo,true);});
+  mk("🖼️ Galeria",openGaleria);
+  mk("🏆 Conquistas",openConquistas);
+  mk("🛍️ Loja",openLoja);
+  mk("👤 Perfil",openPerfil);
+  refreshDuoBtn();
+ }
+ var onlineRow=document.getElementById("menuRowOnline");
+ var choose=card.querySelector(":scope > p");
+ if(onlineRow&&onlineRow.parentNode===card)card.insertBefore(row,onlineRow.nextSibling);
+ else if(choose)card.insertBefore(row,choose);
+ else card.appendChild(row);
+}
+arrange();[150,600,1200,2200].forEach(function(t){setTimeout(arrange,t);});
+
+/* ---------- banco de conchas, vitorias e conquistas novas ---------- */
+var lastShells=null,lastState=null;
+setInterval(function(){
+ if(typeof window.shellCount==="number"){
+  if(lastShells==null)lastShells=window.shellCount;
+  else if(window.shellCount>lastShells){
+   var gain=window.shellCount-lastShells;
+   store.bank+=gain;store.earned+=gain;save();
+  }
+  lastShells=window.shellCount;
+ }
+ if(window.specialSuit&&!store.suitSeen){store.suitSeen=true;save();}
+ if(window.state==="won"&&lastState!=="won"&&window.level>=1&&window.level<=14){
+  store.completed[window.level-1]=true;save();
+ }
+ lastState=window.state;
+ if(store.turbo&&window.hero&&window.hero.sandalCd>2.5)window.hero.sandalCd=2.5;
+ achievements().forEach(function(a,i){
+  if(a[3]&&store.achSeen.indexOf(i)<0){
+   store.achSeen.push(i);save();
+   if(window.toast&&!window.menuOpen)window.toast("🏆 Conquista: "+a[1]+"!",3);
+  }
+ });
+},250);
+
+/* ---------- laco do Jogador 2 ---------- */
+var lastT=performance.now();
+function loop(now){
+ var dt=Math.min((now-lastT)/1000,0.033);lastT=now;
+ try{updateP2(dt)}catch(e){}
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+<!-- /OPCOES_CAPITULOS_V1 -->
 </body>
 </html>
