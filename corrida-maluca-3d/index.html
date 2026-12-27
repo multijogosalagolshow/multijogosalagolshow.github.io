@@ -530,6 +530,39 @@
     body:has(.finish.show) .controls { display: none; }
   }
 </style>
+<style>
+/* Palco 3D do Corredor em Pé no Menu (bloco enviado por Alair, palco maior) */
+#racerSection, #racer2Section {
+  display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 8px; min-height: 0;
+}
+#racerSection h3, #racer2Section h3 { grid-column: 1 / -1; }
+#racerSection .cards, #racer2Section .cards {
+  min-width: 0; min-height: 0; grid-template-rows: repeat(3, minmax(0, 1fr));
+}
+#racerSection .card, #racer2Section .card { min-height: 0; overflow: hidden; }
+#racerSection .card .nm, #racer2Section .card .nm {
+  font-size: clamp(10px, 1.35vw, 13px);
+}
+#menuPreviewWrap {
+  height: 100% !important; width: auto !important; aspect-ratio: 6 / 7;
+  max-width: 252px; margin: 0 !important; align-self: stretch; justify-self: start;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#racerSection .card .ds, #racer2Section .card .ds { font-size: clamp(8.5px, 1.15vw, 11px); line-height: 1.12; }
+#menuPreviewWrap:active { cursor: grabbing !important; }
+@media (max-width: 700px) {
+  #menuPreviewWrap { max-width: 150px; }
+  .racePick[data-focus="racers"] #racerSection,
+  .racePick[data-focus="racers2"] #racer2Section { display: grid !important; }
+  #racerSection .cards, #racer2Section .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+  }
+  #racerSection .card .ds, #racer2Section .card .ds { display: none; }
+  #racerSection .card .nm, #racer2Section .card .nm { font-size: 9.5px; line-height: 1.05; }
+}
+</style>
 </head>
 <body>
   <div class="stage">
@@ -597,6 +630,13 @@
         <div class="racePick" id="racePick">
           <section class="pickSection focusSection" id="racerSection">
             <h3>1 · 🏎 Escolha o corredor</h3>
+            <!-- Palco 3D do Corredor em Pé no Menu -->
+            <div id="menuPreviewWrap" style="width:180px;height:210px;margin:0 auto;position:relative;cursor:grab;">
+              <canvas id="menu3dPreview" width="360" height="420" style="width:100%;height:100%;display:block;"></canvas>
+              <div style="position:absolute;bottom:4px;width:100%;text-align:center;font-size:11px;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;">
+                ↻ Arraste para girar
+              </div>
+            </div>
             <div class="cards" id="cards"></div>
           </section>
           <section class="pickSection" id="racer2Section">
@@ -11890,6 +11930,123 @@
   document.getElementById("story").addEventListener("click", storyAdvance);
   initPackage();
   showStory(STORY_OPEN, "🏁 A Corrida Maluca");
+
+
+  /* ===== Palco 3D do Corredor em Pé no Menu (bloco enviado por Alair) =====
+     Mostra a escultura 3D do corredor escolhido, em pé num pódio,
+     girando sozinha; arrastar com mouse/toque gira na mão.
+     Troca junto com a seleção (Jogador 1, Jogador 2 e copas). */
+  var menuPreview = { renderer: null, scene: null, camera: null, group: null,
+    racer: null, idx: -1, locked: null, rotY: -0.35, rotX: 0, vel: 0,
+    dragging: false, lastX: 0, lastY: 0, failed: false };
+  function menuPreviewDispose(obj) {
+    obj.traverse(function (o) {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) (Array.isArray(o.material) ? o.material : [o.material])
+        .forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
+    });
+  }
+  function menuPreviewBuild(meta, isLocked) {
+    var mp = menuPreview;
+    if (mp.racer) { mp.group.remove(mp.racer); menuPreviewDispose(mp.racer); mp.racer = null; }
+    var bust = meta.id === "tartaruga" ? g3TurtleBust(meta)
+      : (g3SculptBust(meta) || g3Bust(meta));
+    var standing = new THREE.Group();
+    standing.add(bust);
+    /* perninhas e tênis para o corredor ficar em pé no pódio */
+    var legMat = new THREE.MeshStandardMaterial({ color: meta.color, roughness: 0.45 });
+    var shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+    [-1.7, 1.7].forEach(function (lx) {
+      var leg = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 0.9, 6.4, 12), legMat);
+      leg.position.set(lx, -2.6, 0); standing.add(leg);
+      var shoe = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.3, 4.4), shoeMat);
+      shoe.position.set(lx, -5.7, 0.9); standing.add(shoe);
+    });
+    if (isLocked) standing.traverse(function (o) {
+      if (o.material && o.material.color) o.material.color.multiplyScalar(0.32);
+    });
+    mp.racer = standing;
+    mp.group.add(standing);
+    var wrap = document.getElementById("menuPreviewWrap");
+    if (wrap) wrap.title = meta.name + (isLocked ? " 🔒" : "");
+  }
+  function menuPreviewInit() {
+    var mp = menuPreview;
+    if (mp.renderer || mp.failed) return;
+    try {
+      if (typeof THREE === "undefined" || !THREE.WebGLRenderer) throw new Error("sem three");
+      var canvas = document.getElementById("menu3dPreview");
+      if (!canvas) throw new Error("sem canvas");
+      mp.renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      mp.renderer.setSize(360, 420, false);
+      mp.renderer.setClearColor(0x000000, 0);
+      mp.scene = new THREE.Scene();
+      mp.camera = new THREE.PerspectiveCamera(38, 360 / 420, 0.1, 200);
+      mp.camera.position.set(0, 6.5, 40);
+      mp.camera.lookAt(0, 4.2, 0);
+      mp.scene.add(new THREE.HemisphereLight(0xffffff, 0x1d4e3a, 1.05));
+      var sun = new THREE.DirectionalLight(0xffffff, 1.9);
+      sun.position.set(14, 26, 22); mp.scene.add(sun);
+      var fill = new THREE.DirectionalLight(0xbfe8ff, 0.55);
+      fill.position.set(-16, 10, 14); mp.scene.add(fill);
+      mp.group = new THREE.Group();
+      mp.scene.add(mp.group);
+      /* pódio dourado com anel turquesa e sombra suave */
+      var podium = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 13, 2.2, 36),
+        new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.32, metalness: 0.45 }));
+      podium.position.y = -7.4; mp.group.add(podium);
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.55, 10, 44),
+        new THREE.MeshBasicMaterial({ color: 0x37c8ff }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = -6.3; mp.group.add(ring);
+      var blob = new THREE.Mesh(new THREE.CircleGeometry(8.5, 32),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false }));
+      blob.rotation.x = -Math.PI / 2; blob.position.y = -6.25; mp.group.add(blob);
+      /* arrastar para girar (mouse e toque) */
+      var wrap = document.getElementById("menuPreviewWrap");
+      wrap.addEventListener("pointerdown", function (e) {
+        mp.dragging = true; mp.vel = 0; mp.lastX = e.clientX; mp.lastY = e.clientY;
+        try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+        e.preventDefault();
+      });
+      wrap.addEventListener("pointermove", function (e) {
+        if (!mp.dragging) return;
+        var dx = e.clientX - mp.lastX, dy = e.clientY - mp.lastY;
+        mp.lastX = e.clientX; mp.lastY = e.clientY;
+        mp.rotY += dx * 0.022; mp.vel = dx * 0.022;
+        mp.rotX = Math.max(-0.32, Math.min(0.32, mp.rotX + dy * 0.006));
+      });
+      ["pointerup", "pointercancel"].forEach(function (ev) {
+        wrap.addEventListener(ev, function () { mp.dragging = false; });
+      });
+    } catch (e) { mp.failed = true; }
+  }
+  function menuPreviewTick(now) {
+    requestAnimationFrame(menuPreviewTick);
+    var mp = menuPreview;
+    menuPreviewInit();
+    if (!mp.renderer) return;
+    var wrap = document.getElementById("menuPreviewWrap");
+    var sel = document.getElementById("select");
+    if (!wrap || !sel || !sel.classList.contains("show") || !wrap.offsetParent) return;
+    /* palco acompanha a vez: Jogador 1 ou Jogador 2 */
+    var targetId = focusSection === "racers2" ? "racer2Section" : "racerSection";
+    var target = document.getElementById(targetId);
+    if (target && wrap.parentNode !== target)
+      target.insertBefore(wrap, target.querySelector(".cards"));
+    var idx = focusSection === "racers2" ? selected2Idx : selectedIdx;
+    var meta = RACERS[idx] || RACERS[0];
+    var isLocked = !isUnlocked(meta);
+    if (idx !== mp.idx || isLocked !== mp.locked) {
+      mp.idx = idx; mp.locked = isLocked;
+      menuPreviewBuild(meta, isLocked);
+    }
+    if (!mp.dragging) { mp.rotY += 0.009 + mp.vel; mp.vel *= 0.94; mp.rotX *= 0.96; }
+    mp.group.rotation.y = mp.rotY;
+    mp.group.rotation.x = mp.rotX;
+    if (mp.racer) mp.racer.position.y = Math.sin((now || 0) / 480) * 0.28;
+    mp.renderer.render(mp.scene, mp.camera);
+  }
+  requestAnimationFrame(menuPreviewTick);
 
   buildTrackCards();
   buildRacerCards();
