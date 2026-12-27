@@ -9667,12 +9667,18 @@ canvas#game { width: 100%; height: 100%; }
     cam.position.set(camX + shX,
       Math.max(g3Elev(camProg) + camH, g3Elev(ent.progress) + camH - 8) + shY,
       camY2);
-    /* mira direto à frente do jogador: ele fica no centro da tela */
-    var tx = ent.x + fx * 170;
-    var tz = ent.y + fy * 170;
-    var ty = g3Elev(ent.progress + 120) + 7;
     cam.up.set(0, 1, 0);
-    cam.lookAt(tx, ty, tz);
+    if (wide) {
+      /* celular deitado: Alair confirmou que fica normal, nao mexe */
+      cam.lookAt(ent.x + fx * 170, g3Elev(ent.progress + 120) + 7,
+                 ent.y + fy * 170);
+    } else {
+      /* PC/tela cheia: mira NO jogador (um pouco acima dele), ele
+         fica no centro horizontal exato em qualquer curva e
+         distancia. Mirar num ponto a frente jogava o jogador
+         para a direita nas curvas (foto dele, jogador a ~67%). */
+      cam.lookAt(ent.x, g3Elev(ent.progress) + 16, ent.y);
+    }
     return cam;
   }
 
@@ -9688,7 +9694,10 @@ canvas#game { width: 100%; height: 100%; }
       var twoP = !!(profile && profile.twoP && p2Rival && screen === "race");
       /* canvas 3D preso exatamente ao quadro: sem left/width herdado,
          sem offset de aspect/FOV — jogador no centro horizontal */
+      g3.canvas.style.position = "absolute";
       g3.canvas.style.left = "0"; g3.canvas.style.top = "0";
+      g3.canvas.style.right = "auto"; g3.canvas.style.bottom = "auto";
+      g3.canvas.style.margin = "0"; g3.canvas.style.transform = "none";
       g3.canvas.style.width = "100%";
       g3.canvas.style.height = twoP ? "100%" : (TOP / H * 100) + "%";
       var cw = g3.canvas.clientWidth, ch = g3.canvas.clientHeight;
@@ -9719,7 +9728,9 @@ canvas#game { width: 100%; height: 100%; }
           g3CameraFor(views[1], size.x / halfH, 1, now));
         g3.renderer.setScissorTest(false);
       } else {
+        g3.renderer.setScissorTest(false);
         g3.renderer.setViewport(0, 0, size.x, size.y);
+        g3.renderer.setScissor(0, 0, size.x, size.y);
         g3.renderer.render(g3.scene,
           g3CameraFor(views[0], size.x / size.y, 0, now));
       }
@@ -11591,6 +11602,9 @@ canvas#game { width: 100%; height: 100%; }
     f.style.transform = s === 1 ? "" : "scale(" + s + ")";
   }
   window.addEventListener("resize", function () { applyRes(); });
+  document.addEventListener("fullscreenchange", function () {
+    applyRes(); setTimeout(applyRes, 120); setTimeout(applyRes, 450);
+  });
   function syncPkgBar() {
     var b = document.getElementById("twoPBtn");
     b.textContent = "👥 2 Jogadores: " + (profile.twoP ? "SIM (tela partida)" : "NÃO");
