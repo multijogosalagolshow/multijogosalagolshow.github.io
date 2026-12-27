@@ -8542,7 +8542,7 @@ canvas#game { width: 100%; height: 100%; }
     var darkM = g3Mat("#23242e", 0.7);
     var brakeMat = new THREE.MeshStandardMaterial({ color: 0xd91f30,
       emissive: 0xff1626, emissiveIntensity: 0.55, roughness: 0.4 });
-    var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null, waterJet: null, steering: null,
+    var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null, waterJet: null, snowSpray: null, kartTrail: null, steering: null,
                metaId: meta.id, vehicle: vehicle, name: null, nameSpr: null };
     gr.userData.g3 = ud;
     function brake(x, y, z, w) {
@@ -8653,6 +8653,39 @@ canvas#game { width: 100%; height: 100%; }
       g3Part(steering, "cyl", 1.6, 1.3, 1.6, 0, 0, 0, chrome).rotation.x = Math.PI / 2;
       gr.add(steering);
       ud.steering = steering;
+      // Fumaça fina e faíscas direcionais saindo dos pneus traseiros do kart
+      if (!g3.dropTex) {
+        var dCanK = document.createElement("canvas");
+        dCanK.width = dCanK.height = 32;
+        var dctxK = dCanK.getContext("2d");
+        var dGradK = dctxK.createRadialGradient(16, 16, 1, 16, 16, 15);
+        dGradK.addColorStop(0, "rgba(255,255,255,0.95)");
+        dGradK.addColorStop(0.5, "rgba(255,255,255,0.4)");
+        dGradK.addColorStop(1, "rgba(255,255,255,0)");
+        dctxK.fillStyle = dGradK;
+        dctxK.fillRect(0, 0, 32, 32);
+        g3.dropTex = new THREE.CanvasTexture(dCanK);
+      }
+      var kartTrailGrp = new THREE.Group();
+      var kCount = 64, kPos = new Float32Array(kCount * 3);
+      for (var ki = 0; ki < kCount; ki++) {
+        var sideK = (ki % 2 === 0 ? -10.2 : 10.2);
+        var kt = ((ki * 37) % 100) / 100;
+        var ksp = (((ki * 53) % 100) / 100 - 0.5) * 2;
+        kPos[ki * 3] = sideK + ksp * (1.0 + kt * 3.8);
+        kPos[ki * 3 + 1] = 1.4 + kt * 5.2;
+        kPos[ki * 3 + 2] = -11.5 - kt * 22.0;
+      }
+      var kGeo = new THREE.BufferGeometry();
+      kGeo.setAttribute("position", new THREE.BufferAttribute(kPos, 3));
+      var kartPts = new THREE.Points(kGeo, new THREE.PointsMaterial({
+        map: g3.dropTex, color: 0xe2e8f0, size: 2.3, transparent: true,
+        opacity: 0.52, depthWrite: false
+      }));
+      kartPts.userData.ownGeo = true; kartPts.userData.ownMat = true;
+      kartPts.frustumCulled = false;
+      kartTrailGrp.add(kartPts); kartTrailGrp.visible = false;
+      gr.add(kartTrailGrp); ud.kartTrail = kartTrailGrp;
       bust.position.set(0, 6.0, -2.4);
       bust.scale.set(1.14, 1.14, 1.14);
     } else if (vehicle === "jetski") {
@@ -8809,6 +8842,38 @@ canvas#game { width: 100%; height: 100%; }
       g3Part(gr, "box", 15.7, 1.5, 2.6, 0, 8.9, -13.0, accent);
       [-1, 1].forEach(function (side) { brake(side * 5.2, 6.6, -13.4); });
       flame(-3, 5.4, -17.5, 0.85); flame(3, 5.4, -17.5, 0.85);
+      // Spray fino de neve levantado pelas duas lâminas traseiras do trenó
+      if (!g3.dropTex) {
+        var dCanS = document.createElement("canvas");
+        dCanS.width = dCanS.height = 32;
+        var dctxS = dCanS.getContext("2d");
+        var dGradS = dctxS.createRadialGradient(16, 16, 1, 16, 16, 15);
+        dGradS.addColorStop(0, "rgba(255,255,255,0.95)");
+        dGradS.addColorStop(0.5, "rgba(224,242,254,0.45)");
+        dGradS.addColorStop(1, "rgba(255,255,255,0)");
+        dctxS.fillStyle = dGradS; dctxS.fillRect(0, 0, 32, 32);
+        g3.dropTex = new THREE.CanvasTexture(dCanS);
+      }
+      var snowSprayGrp = new THREE.Group();
+      var sCount = 80, sPos = new Float32Array(sCount * 3);
+      for (var si = 0; si < sCount; si++) {
+        var sideS = (si % 2 === 0 ? -6.4 : 6.4);
+        var st = ((si * 41) % 100) / 100;
+        var ssp = (((si * 59) % 100) / 100 - 0.5) * 2;
+        sPos[si * 3] = sideS + ssp * (0.8 + st * 4.5);
+        sPos[si * 3 + 1] = 1.0 + st * 6.5 - st * st * 4.2;
+        sPos[si * 3 + 2] = -12.0 - st * 28.0;
+      }
+      var sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3));
+      var snowPts = new THREE.Points(sGeo, new THREE.PointsMaterial({
+        map: g3.dropTex, color: 0xf8fafc, size: 1.9, transparent: true,
+        opacity: 0.78, depthWrite: false
+      }));
+      snowPts.userData.ownGeo = true; snowPts.userData.ownMat = true;
+      snowPts.frustumCulled = false;
+      snowSprayGrp.add(snowPts); snowSprayGrp.visible = false;
+      gr.add(snowSprayGrp); ud.snowSpray = snowSprayGrp;
       bust.position.set(0, 6.2, -2.4);
     } else { // espaçonave
       var disc = g3Part(gr, "cyl", 14.5, 3.6, 14.5, 0, 5.2, 0, body, true);
@@ -9108,6 +9173,50 @@ canvas#game { width: 100%; height: 100%; }
           if (jch.material && jch.userData.baseOp != null)
             jch.material.opacity = jch.userData.baseOp * (0.45 + jspd * 0.55);
         }
+      }
+    }
+    // Animação do spray fino de neve atrás do Trenó
+    if (ud.snowSpray) {
+      var sSpd = clamp(Math.abs(ent.speed) / 130, 0, 1);
+      ud.snowSpray.visible = sSpd > 0.05;
+      if (ud.snowSpray.visible) {
+        var sPts = ud.snowSpray.children[0];
+        sPts.material.opacity = 0.25 + sSpd * 0.58;
+        var sArr = sPts.geometry.attributes.position.array;
+        var sStep = 0.65 + sSpd * 1.25;
+        for (var si2 = 0; si2 < sArr.length; si2 += 3) {
+          sArr[si2 + 2] -= sStep;
+          if (sArr[si2 + 2] < -40) sArr[si2 + 2] = -12 - (si2 % 4);
+        }
+        sPts.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+    // Animação da fumaça suave / faíscas na derrapagem atrás do Kart
+    if (ud.kartTrail) {
+      var kSpd = clamp(Math.abs(ent.speed) / 130, 0, 1);
+      var isDrift = isPlayer ? !!ent.drifting : (ent.driftT || 0) > 0.1;
+      ud.kartTrail.visible = kSpd > 0.12 && (isDrift || ent.offRoad || boosting);
+      if (ud.kartTrail.visible) {
+        var kPts = ud.kartTrail.children[0];
+        if (isDrift) {
+          var dTime = isPlayer ? (ent.driftTime || 0) : (ent.driftT || 0);
+          kPts.material.color.setHex(dTime > 1.25 ? 0x38bdf8 : (dTime > 0.55 ? 0xfacc15 : 0xf1f5f9));
+          kPts.material.opacity = 0.72;
+          kPts.material.size = dTime > 0.55 ? 2.1 : 2.8;
+        } else if (ent.offRoad) {
+          kPts.material.color.setHex(0xd6a86c);
+          kPts.material.opacity = 0.58; kPts.material.size = 2.9;
+        } else {
+          kPts.material.color.setHex(0xe2e8f0);
+          kPts.material.opacity = 0.36; kPts.material.size = 2.4;
+        }
+        var kArr = kPts.geometry.attributes.position.array;
+        var kStep = 0.6 + kSpd * 1.1;
+        for (var ki2 = 0; ki2 < kArr.length; ki2 += 3) {
+          kArr[ki2 + 2] -= kStep;
+          if (kArr[ki2 + 2] < -34) kArr[ki2 + 2] = -11.5 - (ki2 % 4);
+        }
+        kPts.geometry.attributes.position.needsUpdate = true;
       }
     }
     ud.star.visible = (ent.starT || 0) > 0;
@@ -13053,6 +13162,8 @@ canvas#game { width: 100%; height: 100%; }
     });
     if (mini.userData.g3 && mini.userData.g3.foam) mini.userData.g3.foam.visible = false;
     if (mini.userData.g3 && mini.userData.g3.waterJet) mini.userData.g3.waterJet.visible = false;
+    if (mini.userData.g3 && mini.userData.g3.snowSpray) mini.userData.g3.snowSpray.visible = false;
+    if (mini.userData.g3 && mini.userData.g3.kartTrail) mini.userData.g3.kartTrail.visible = false;
     mini.scale.set(0.38, 0.38, 0.38);
     mini.position.set(3.3, 0.1, -0.3);
     mini.rotation.y = -0.35;
@@ -13261,6 +13372,8 @@ canvas#game { width: 100%; height: 100%; }
       var mini = g3VehicleMesh(playerMeta, veh);
       if (mini.userData.g3 && mini.userData.g3.foam) mini.userData.g3.foam.visible = false;
       if (mini.userData.g3 && mini.userData.g3.waterJet) mini.userData.g3.waterJet.visible = false;
+    if (mini.userData.g3 && mini.userData.g3.snowSpray) mini.userData.g3.snowSpray.visible = false;
+    if (mini.userData.g3 && mini.userData.g3.kartTrail) mini.userData.g3.kartTrail.visible = false;
       mini.scale.set(0.13, 0.13, 0.13);
       mini.position.set(p0.x, p0.y + 0.12, p0.z);
       mini.rotation.y = ang0;
