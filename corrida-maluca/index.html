@@ -104,6 +104,10 @@
   .flagBtn { font-size:19px !important; padding:4px 8px !important; background:rgba(255,255,255,.14) !important;
     box-shadow:none !important; color:#fff !important; }
   .flagBtn.on { background:#ffd93b !important; }
+  .langGrid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .panelBody .langGrid .row { margin:0; padding:5px 8px; flex-wrap:nowrap; }
+  .langGrid .flagBtn { min-height:34px; border-radius:999px; }
+  @media (max-width:380px) { .langGrid { grid-template-columns:1fr; } }
   #rankEntry { display:none; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
   #rankEntry.show { display:flex; }
   #rankEntry input { font:inherit; font-weight:800; padding:8px 10px; border-radius:10px;
@@ -477,7 +481,7 @@
           <button class="tab" id="tabOnline" type="button">🌐 Online</button>
         </div>
         <div class="pkgBar" id="pkgBar">
-          <button type="button" data-pkg="lang">🌐 Idioma</button>
+          <button type="button" data-pkg="lang">🌐 Idiomas</button>
           <button type="button" data-pkg="profile">👤 Perfil</button>
           <button type="button" data-pkg="controls">🛠 Controles</button>
           <button type="button" data-pkg="screen">🖥 Tela</button>
@@ -6827,28 +6831,52 @@
   var profile = null, profilesData = null, panelOpen = false, listeningKey = null;
   var listeningPadAction = null, listeningPadWaitRelease = false, panelFocusIdx = 0;
   var p2Rival = null, hideRival = null, viewOther = null, raceFlags = {};
+  /* IDIOMAS18: os mesmos 18 idiomas dos capitulos, na mesma ordem */
   var LANGS = [
     ["pt", "🇧🇷", "Português"], ["en", "🇺🇸", "English"], ["es", "🇪🇸", "Español"],
-    ["it", "🇮🇹", "Italiano"], ["de", "🇩🇪", "Deutsch"], ["fr", "🇫🇷", "Français"],
-    ["ja", "🇯🇵", "日本語"], ["zh", "🇨🇳", "中文"]
+    ["it", "🇮🇹", "Italiano"], ["de", "🇩🇪", "Deutsch"], ["ru", "🇷🇺", "Русский"],
+    ["zh", "🇨🇳", "中文"], ["ja", "🇯🇵", "日本語"], ["fr", "🇫🇷", "Français"],
+    ["ko", "🇰🇷", "한국어"], ["ar", "🇸🇦", "العربية"], ["hi", "🇮🇳", "हिन्दी"],
+    ["tr", "🇹🇷", "Türkçe"], ["pl", "🇵🇱", "Polski"], ["nl", "🇳🇱", "Nederlands"],
+    ["id", "🇮🇩", "Bahasa Indonesia"], ["sw", "🇰🇪", "Kiswahili"], ["ha", "🇳🇬", "Hausa"]
   ];
   var I18N = {
     pt: { race: "🏁 Corredor + Pista", cups: "🏆 Copas", track: "🗺 Escolha a pista", racer: "🏎 Escolha o corredor",
-          run: "CORRER!", cup: "COMEÇAR COPA!", racers: "corredores", back: "⬅ Voltar" },
+          run: "CORRER!", cup: "COMEÇAR COPA!", racers: "corredores", back: "⬅ Voltar", lang: "🌐 Idiomas" },
     en: { race: "🏁 Racer + Track", cups: "🏆 Cups", track: "🗺 Choose the track", racer: "🏎 Choose the racer",
-          run: "RACE!", cup: "START CUP!", racers: "racers", back: "⬅ Back" },
+          run: "RACE!", cup: "START CUP!", racers: "racers", back: "⬅ Back", lang: "🌐 Languages" },
     es: { race: "🏁 Corredor + Pista", cups: "🏆 Copas", track: "🗺 Elige la pista", racer: "🏎 Elige el corredor",
-          run: "¡CORRER!", cup: "¡EMPEZAR COPA!", racers: "corredores", back: "⬅ Volver" },
+          run: "¡CORRER!", cup: "¡EMPEZAR COPA!", racers: "corredores", back: "⬅ Volver", lang: "🌐 Idiomas" },
     it: { race: "🏁 Pilota + Pista", cups: "🏆 Coppe", track: "🗺 Scegli la pista", racer: "🏎 Scegli il pilota",
-          run: "VIA!", cup: "INIZIA COPPA!", racers: "piloti", back: "⬅ Indietro" },
+          run: "VIA!", cup: "INIZIA COPPA!", racers: "piloti", back: "⬅ Indietro", lang: "🌐 Lingue" },
     de: { race: "🏁 Fahrer + Strecke", cups: "🏆 Pokale", track: "🗺 Strecke wählen", racer: "🏎 Fahrer wählen",
-          run: "LOS!", cup: "POKAL STARTEN!", racers: "Fahrer", back: "⬅ Zurück" },
-    fr: { race: "🏁 Pilote + Circuit", cups: "🏆 Coupes", track: "🗺 Choisis le circuit", racer: "🏎 Choisis le pilote",
-          run: "COURSE !", cup: "COMMENCER LA COUPE !", racers: "pilotes", back: "⬅ Retour" },
-    ja: { race: "🏁 レーサー＋コース", cups: "🏆 カップ", track: "🗺 コースを選ぶ", racer: "🏎 レーサーを選ぶ",
-          run: "スタート！", cup: "カップ開始！", racers: "レーサー", back: "⬅ 戻る" },
+          run: "LOS!", cup: "POKAL STARTEN!", racers: "Fahrer", back: "⬅ Zurück", lang: "🌐 Sprachen" },
+    ru: { race: "🏁 Гонщик + трасса", cups: "🏆 Кубки", track: "🗺 Выбери трассу", racer: "🏎 Выбери гонщика",
+          run: "ГОНКА!", cup: "НАЧАТЬ КУБОК!", racers: "гонщиков", back: "⬅ Назад", lang: "🌐 Языки" },
     zh: { race: "🏁 车手＋赛道", cups: "🏆 奖杯赛", track: "🗺 选择赛道", racer: "🏎 选择车手",
-          run: "开始比赛！", cup: "开始奖杯赛！", racers: "车手", back: "⬅ 返回" }
+          run: "开始比赛！", cup: "开始奖杯赛！", racers: "车手", back: "⬅ 返回", lang: "🌐 语言" },
+    ja: { race: "🏁 レーサー＋コース", cups: "🏆 カップ", track: "🗺 コースを選ぶ", racer: "🏎 レーサーを選ぶ",
+          run: "スタート！", cup: "カップ開始！", racers: "レーサー", back: "⬅ 戻る", lang: "🌐 言語" },
+    fr: { race: "🏁 Pilote + Circuit", cups: "🏆 Coupes", track: "🗺 Choisis le circuit", racer: "🏎 Choisis le pilote",
+          run: "COURSE !", cup: "COMMENCER LA COUPE !", racers: "pilotes", back: "⬅ Retour", lang: "🌐 Langues" },
+    ko: { race: "🏁 레이서 + 트랙", cups: "🏆 컵", track: "🗺 트랙 선택", racer: "🏎 레이서 선택",
+          run: "출발!", cup: "컵 시작!", racers: "레이서", back: "⬅ 뒤로", lang: "🌐 언어" },
+    ar: { race: "🏁 المتسابق + المضمار", cups: "🏆 الكؤوس", track: "🗺 اختر المضمار", racer: "🏎 اختر المتسابق",
+          run: "انطلق!", cup: "ابدأ الكأس!", racers: "متسابقين", back: "⬅ رجوع", lang: "🌐 اللغات" },
+    hi: { race: "🏁 रेसर + ट्रैक", cups: "🏆 कप", track: "🗺 ट्रैक चुनो", racer: "🏎 रेसर चुनो",
+          run: "दौड़ो!", cup: "कप शुरू करो!", racers: "रेसर", back: "⬅ वापस", lang: "🌐 भाषाएँ" },
+    tr: { race: "🏁 Yarışçı + Pist", cups: "🏆 Kupalar", track: "🗺 Pisti seç", racer: "🏎 Yarışçıyı seç",
+          run: "YARIŞ!", cup: "KUPAYI BAŞLAT!", racers: "yarışçı", back: "⬅ Geri", lang: "🌐 Diller" },
+    pl: { race: "🏁 Kierowca + Tor", cups: "🏆 Puchary", track: "🗺 Wybierz tor", racer: "🏎 Wybierz kierowcę",
+          run: "START!", cup: "ROZPOCZNIJ PUCHAR!", racers: "kierowców", back: "⬅ Wstecz", lang: "🌐 Języki" },
+    nl: { race: "🏁 Racer + Baan", cups: "🏆 Bekers", track: "🗺 Kies de baan", racer: "🏎 Kies de racer",
+          run: "RACEN!", cup: "START BEKER!", racers: "racers", back: "⬅ Terug", lang: "🌐 Talen" },
+    id: { race: "🏁 Pembalap + Trek", cups: "🏆 Piala", track: "🗺 Pilih trek", racer: "🏎 Pilih pembalap",
+          run: "BALAPAN!", cup: "MULAI PIALA!", racers: "pembalap", back: "⬅ Kembali", lang: "🌐 Bahasa" },
+    sw: { race: "🏁 Mshindani + Njia", cups: "🏆 Vikombe", track: "🗺 Chagua njia", racer: "🏎 Chagua mshindani",
+          run: "KIMBIA!", cup: "ANZA KOMBE!", racers: "washindani", back: "⬅ Rudi", lang: "🌐 Lugha" },
+    ha: { race: "🏁 Mai tsere + Hanya", cups: "🏆 Kofuna", track: "🗺 Zaɓi hanya", racer: "🏎 Zaɓi mai tsere",
+          run: "TSERE!", cup: "FARA KOFI!", racers: "masu tsere", back: "⬅ Koma", lang: "🌐 Harsuna" }
   };
   function t(k) { var d = I18N[profile ? profile.lang : "pt"] || I18N.pt; return d[k] || I18N.pt[k] || k; }
   var ACH = [
@@ -7019,6 +7047,11 @@
     document.querySelector("#trackSection h3").textContent = t("track");
     document.querySelector("#racerSection h3").textContent = t("racer");
     document.getElementById("panelClose").textContent = t("back");
+    var langBtn = document.querySelector('[data-pkg="lang"]');
+    if (langBtn) langBtn.textContent = t("lang");
+    var curLang = profile ? profile.lang : "pt";
+    document.documentElement.lang = curLang === "pt" ? "pt-BR" : curLang === "zh" ? "zh-CN" : curLang;
+    document.documentElement.dir = "ltr"; /* arabe traduz o texto sem espelhar botoes de toque */
     syncMenu();
   }
   function applyRes() {
@@ -7075,10 +7108,10 @@
   }
   function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function panelLang() {
-    openPanel("🌐 Idioma", LANGS.map(function (l) {
+    openPanel(t("lang"), '<div class="langGrid">' + LANGS.map(function (l) {
       return '<div class="row"><button type="button" class="flagBtn' + (profile.lang === l[0] ? " on" : "") +
         '" data-lang="' + l[0] + '">' + l[1] + "</button><span>" + l[2] + "</span></div>";
-    }).join(""));
+    }).join("") + "</div>");
     document.querySelectorAll("[data-lang]").forEach(function (b) {
       b.addEventListener("click", function () {
         profile.lang = b.getAttribute("data-lang"); saveProfile(); applyLang(); panelLang();
