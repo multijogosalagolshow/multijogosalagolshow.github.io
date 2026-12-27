@@ -8690,34 +8690,64 @@ canvas#game { width: 100%; height: 100%; }
       foam.userData.ownMat = true;
       gr.add(foam);
       ud.foam = foam;
-      // Jato d'água pressurizado saindo do fundo/turbina do jet ski (trecho de Alair)
+      // Jato d'água pressurizado saindo do fundo/turbina do jet ski (trecho de Alair,
+      // reforçado: leque branco/azul bem visível para trás e para cima + respingos)
       var jetGrp = new THREE.Group();
-      jetGrp.position.set(0, 2.8, -14.2); // Exatamente na saída da turbina traseira
-      jetGrp.rotation.x = 0.22; // Levemente inclinado para cima e para trás
+      jetGrp.position.set(0, 3.2, -15.6); // Exatamente na saída da turbina traseira
+      jetGrp.rotation.x = 0.30; // jato sobe para trás (rabo de galo do jet ski)
 
-      var outerJetMat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc,
-        transparent: true,
-        opacity: 0.58,
-        depthWrite: false
-      });
-      var outerJet = new THREE.Mesh(new THREE.ConeGeometry(2.4, 16, 14, 1, true), outerJetMat);
-      outerJet.rotation.x = -Math.PI / 2;
-      outerJet.position.z = -8.0;
-      outerJet.userData.ownGeo = true; outerJet.userData.ownMat = true;
-      jetGrp.add(outerJet);
+      function jetCone(radius, len, color, opacity, tiltY, tiltX) {
+        var m = new THREE.Mesh(
+          new THREE.ConeGeometry(radius, len, 14, 1, true),
+          new THREE.MeshBasicMaterial({ color: color, transparent: true,
+            opacity: opacity, depthWrite: false, side: THREE.DoubleSide }));
+        m.rotation.x = -Math.PI / 2 + (tiltX || 0);
+        m.rotation.y = tiltY || 0;
+        m.position.set(Math.sin(tiltY || 0) * len * 0.42,
+                       Math.sin(tiltX || 0) * len * 0.42, -len / 2);
+        m.userData.ownGeo = true; m.userData.ownMat = true;
+        m.userData.baseOp = opacity;
+        jetGrp.add(m);
+        return m;
+      }
+      // leque principal: cone azul largo por fora, núcleo branco forte por dentro
+      jetCone(4.6, 32, 0x7dd3fc, 0.62, 0, 0);
+      jetCone(2.5, 28, 0xffffff, 0.95, 0, 0);
+      // leques laterais e um mais alto, abrindo o spray
+      jetCone(2.2, 26, 0xbfeaff, 0.55, 0.34, 0.10);
+      jetCone(2.2, 26, 0xbfeaff, 0.55, -0.34, 0.10);
+      jetCone(1.9, 27, 0xe8f9ff, 0.60, 0, 0.38);
 
-      var coreJetMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.88,
-        depthWrite: false
-      });
-      var coreJet = new THREE.Mesh(new THREE.ConeGeometry(1.1, 13, 12), coreJetMat);
-      coreJet.rotation.x = -Math.PI / 2;
-      coreJet.position.z = -6.5;
-      coreJet.userData.ownGeo = true; coreJet.userData.ownMat = true;
-      jetGrp.add(coreJet);
+      // respingos: gotas brancas voando no arco do jato (1 Points por jet ski)
+      if (!g3.dropTex) {
+        var dCan = document.createElement("canvas");
+        dCan.width = dCan.height = 64;
+        var dctx = dCan.getContext("2d");
+        var dGrad = dctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        dGrad.addColorStop(0, "rgba(255,255,255,1)");
+        dGrad.addColorStop(0.55, "rgba(220,248,255,0.85)");
+        dGrad.addColorStop(1, "rgba(255,255,255,0)");
+        dctx.fillStyle = dGrad;
+        dctx.fillRect(0, 0, 64, 64);
+        g3.dropTex = new THREE.CanvasTexture(dCan);
+      }
+      var dropCount = 46, dropPos = new Float32Array(dropCount * 3);
+      for (var di = 0; di < dropCount; di++) {
+        var dt2 = ((di * 37) % 100) / 100;              // 0 perto da turbina, 1 no fim
+        var dsp = (((di * 53) % 100) / 100 - 0.5) * 2; // espalha para os lados
+        dropPos[di * 3] = dsp * (1.2 + dt2 * 6.5);
+        dropPos[di * 3 + 1] = dt2 * 11 - dt2 * dt2 * 7 + ((di * 29) % 10) / 6;
+        dropPos[di * 3 + 2] = -3 - dt2 * 31;
+      }
+      var dropGeo = new THREE.BufferGeometry();
+      dropGeo.setAttribute("position", new THREE.BufferAttribute(dropPos, 3));
+      var drops = new THREE.Points(dropGeo, new THREE.PointsMaterial({
+        map: g3.dropTex, color: 0xffffff, size: 4.4, transparent: true,
+        opacity: 0.95, depthWrite: false }));
+      drops.userData.ownGeo = true; drops.userData.ownMat = true;
+      drops.userData.baseOp = 0.95;
+      drops.frustumCulled = false;
+      jetGrp.add(drops);
 
       jetGrp.visible = false; // aparece andando, cresce com a velocidade
       gr.add(jetGrp);
@@ -9021,21 +9051,27 @@ canvas#game { width: 100%; height: 100%; }
     });
     if (ud.foam) {
       var spd = clamp(Math.abs(ent.speed) / 130, 0, 1);
-      ud.foam.material.opacity = 0.16 + spd * 0.5;
+      ud.foam.visible = spd > 0.02;
+      ud.foam.material.opacity = 0.30 + spd * 0.62;
       // plano da espuma em "V" já nasce 24x38: escala relativa (largura/comprimento)
-      ud.foam.scale.set((15 + spd * 7) / 24, (20 + spd * 26) / 38, 1);
-      ud.foam.position.z = -18 - spd * 13;
+      ud.foam.scale.set((19 + spd * 13) / 24, (26 + spd * 36) / 38, 1);
+      ud.foam.position.z = -20 - spd * 17;
     }
     if (ud.waterJet) {
       var jspd = clamp(Math.abs(ent.speed) / 130, 0, 1);
-      ud.waterJet.visible = jspd > 0.05;
+      ud.waterJet.visible = jspd > 0.03;
       if (ud.waterJet.visible) {
-        var jpulse = 1 + Math.sin(now / 70 + (ent.phase || 0)) * 0.08;
-        ud.waterJet.scale.set((0.7 + jspd * 0.5) * jpulse,
-                              (0.7 + jspd * 0.5) * jpulse,
-                              (0.55 + jspd * 0.85) * jpulse);
-        ud.waterJet.children[0].material.opacity = 0.30 + jspd * 0.35;
-        ud.waterJet.children[1].material.opacity = 0.55 + jspd * 0.40;
+        var jpulse = 1 + Math.sin(now / 60 + (ent.phase || 0)) * 0.09;
+        // cresce com a velocidade: curtinho devagar, leque grande e alto rápido
+        ud.waterJet.scale.set((0.55 + jspd * 0.85) * jpulse,
+                              (0.55 + jspd * 0.95) * jpulse,
+                              (0.45 + jspd * 1.05) * jpulse);
+        ud.waterJet.rotation.x = 0.18 + jspd * 0.22;
+        for (var jc = 0; jc < ud.waterJet.children.length; jc++) {
+          var jch = ud.waterJet.children[jc];
+          if (jch.material && jch.userData.baseOp != null)
+            jch.material.opacity = jch.userData.baseOp * (0.45 + jspd * 0.55);
+        }
       }
     }
     ud.star.visible = (ent.starT || 0) > 0;
