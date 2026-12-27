@@ -1024,6 +1024,7 @@ function drawAnimal(c,type,x,y,s,tilt,look){
 var lastNow=performance.now();
 function loop(now){
   var dt=Math.min(.05,(now-lastNow)/1000);lastNow=now;
+  if(window.__pauseV1&&window.__pauseV1.paused){if(S){var pdt=dt*1000;if(S.chargeStart)S.chargeStart+=pdt;if(S.bannerUntil)S.bannerUntil+=pdt;}requestAnimationFrame(loop);return;}
   if(S){
     if(S.phase==="charging"){
       S.power=Math.min(100,(now-S.chargeStart)/1150*100);
@@ -2921,7 +2922,7 @@ window.addEventListener("storage",function(e){
 (function(){
  "use strict";
  if(window.__controlesConfigV1)return;window.__controlesConfigV1=true;
- var CFG={"id": "futebol-de-areia", "actions": [{"id": "left", "label": "◀ Mirar esquerda", "code": "ArrowLeft", "pad": 14}, {"id": "right", "label": "▶ Mirar direita", "code": "ArrowRight", "pad": 15}, {"id": "up", "label": "▲ Mirar cima", "code": "ArrowUp", "pad": 12}, {"id": "down", "label": "▼ Mirar baixo", "code": "ArrowDown", "pad": 13}, {"id": "curveL", "label": "↩ Efeito esquerda", "code": "KeyQ", "pad": 4}, {"id": "curveR", "label": "↪ Efeito direita", "code": "KeyE", "pad": 5}, {"id": "shoot", "label": "⚽ Chutar / defender", "code": "Space", "pad": 0}]};
+ var CFG={"id": "futebol-de-areia", "actions": [{"id": "left", "label": "◀ Mirar esquerda", "code": "ArrowLeft", "pad": 14}, {"id": "right", "label": "▶ Mirar direita", "code": "ArrowRight", "pad": 15}, {"id": "up", "label": "▲ Mirar cima", "code": "ArrowUp", "pad": 12}, {"id": "down", "label": "▼ Mirar baixo", "code": "ArrowDown", "pad": 13}, {"id": "curveL", "label": "↩ Efeito esquerda", "code": "KeyQ", "pad": 4}, {"id": "curveR", "label": "↪ Efeito direita", "code": "KeyE", "pad": 5}, {"id": "shoot", "label": "⚽ Chutar / defender", "code": "Space", "pad": 0}, {"id": "pause", "label": "⏸ Pausa", "code": "KeyP", "pad": 9}]};
  var LS="controlesConfigV1:"+CFG.id;
  function defaults(){var d={mode:"both",pad:1,keys:{},pads:{}};
   CFG.actions.forEach(function(a){d.keys[a.id]=a.code;d.pads[a.id]=a.pad;});return d;}
@@ -3213,7 +3214,7 @@ window.addEventListener("storage",function(e){
 (function(){
 "use strict";
 if(window.__usbPadV2)return;window.__usbPadV2=true;
-var CFG={"hint": "🎮 Controle conectado! Setinhas/analógico miram • A chuta/defende • LB/RB efeito • Start confirma","navRootIds": ["endbox"], "menuIds": ["menu", "endbox"], "primaryIds": [], "actions": [{"id": "left", "btns": [14], "key": ["ArrowLeft", "ArrowLeft"], "repeat": true}, {"id": "right", "btns": [15], "key": ["ArrowRight", "ArrowRight"], "repeat": true}, {"id": "up", "btns": [12], "key": ["ArrowUp", "ArrowUp"], "repeat": true}, {"id": "down", "btns": [13], "key": ["ArrowDown", "ArrowDown"], "repeat": true}, {"id": "curveL", "btns": [4], "key": ["q", "KeyQ"]}, {"id": "curveR", "btns": [5], "key": ["e", "KeyE"]}, {"id": "shoot", "btns": [0], "key": [" ", "Space"]}, {"id": "confirm", "btns": [9], "key": ["Enter", "Enter"]}]};
+var CFG={"hint": "🎮 Controle conectado! Setinhas/analógico miram • A chuta/defende • LB/RB efeito • Start pausa","navRootIds": ["endbox"], "menuIds": ["menu", "endbox"], "primaryIds": [], "actions": [{"id": "left", "btns": [14], "key": ["ArrowLeft", "ArrowLeft"], "repeat": true}, {"id": "right", "btns": [15], "key": ["ArrowRight", "ArrowRight"], "repeat": true}, {"id": "up", "btns": [12], "key": ["ArrowUp", "ArrowUp"], "repeat": true}, {"id": "down", "btns": [13], "key": ["ArrowDown", "ArrowDown"], "repeat": true}, {"id": "curveL", "btns": [4], "key": ["q", "KeyQ"]}, {"id": "curveR", "btns": [5], "key": ["e", "KeyE"]}, {"id": "shoot", "btns": [0], "key": [" ", "Space"]}, {"id": "pause", "btns": [9], "key": ["p", "KeyP"]}]};
 var toast=null,toastTimer=0;
 function showToast(msg,ms){
  if(!toast){toast=document.createElement("div");toast.id="usbPadToast";toast.setAttribute("role","status");document.body.appendChild(toast);}
@@ -3415,5 +3416,115 @@ requestAnimationFrame(poll);
 })();
 </script>
 <!-- /USB_PAD_V2 -->
+
+<!-- PAUSE_V1: pausa de verdade (Start do controle / tecla P configuravel
+     em Configuracoes > Controle, botao Pausa na barra). Congela o loop
+     do jogo e mostra Continuar / ☰ Menu. -->
+<style>
+#pauseGameOverlay{position:fixed;inset:0;z-index:2147483500;display:none;align-items:center;justify-content:center;background:rgba(4,18,36,.62);padding:18px;box-sizing:border-box}
+#pauseGameOverlay.show{display:flex}
+#pauseGameOverlay .pause-card{background:linear-gradient(180deg,#fff8dc,#ffe9a8);border:4px solid #083763;border-radius:26px;box-shadow:0 10px 0 rgba(8,55,99,.55),0 24px 60px rgba(0,0,0,.45);padding:26px 30px;text-align:center;max-width:min(92vw,420px);width:100%;box-sizing:border-box;font-family:inherit}
+#pauseGameOverlay h2{margin:0 0 6px;font-size:40px;letter-spacing:1px;color:#083763}
+#pauseGameOverlay p{margin:0 0 20px;font-weight:700;color:#33536e}
+#pauseGameOverlay .pause-btns{display:flex;flex-direction:column;gap:12px}
+#pauseGameOverlay button{cursor:pointer;border:3px solid #083763;border-radius:999px;padding:14px 20px;font:inherit;font-size:20px;font-weight:900;background:#ffd60a;color:#083763;box-shadow:0 4px 0 #083763}
+#pauseGameOverlay button.alt{background:#fff;color:#083763}
+#pauseGameOverlay button:focus{outline:4px solid #ff7b00;outline-offset:2px}
+</style>
+<script>
+(function(){
+  "use strict";
+  if(window.__pauseV1)return;
+  var paused=false, wasRunning=false;
+  var overlay=document.createElement("div");
+  overlay.id="pauseGameOverlay";
+  overlay.setAttribute("role","dialog");
+  overlay.setAttribute("aria-modal","true");
+  overlay.setAttribute("aria-label","Pausado");
+  overlay.innerHTML='<div class="pause-card"><h2>⏸ PAUSADO</h2>'+
+    '<p>Aperte Start ou P para continuar.</p>'+
+    '<div class="pause-btns">'+
+    '<button type="button" id="pauseResumeBtn">▶ Continuar</button>'+
+    '<button type="button" id="pauseMenuBtn" class="alt">☰ Menu</button>'+
+    '</div></div>';
+  document.body.appendChild(overlay);
+  function visible(el){
+    if(!el)return false;
+    var s=getComputedStyle(el);
+    if(s.display==="none"||s.visibility==="hidden")return false;
+    var r=el.getBoundingClientRect();
+    return r.width>4&&r.height>4;
+  }
+  function anyOverlayOpen(){
+    var ids=["ctrlCfgOverlay","guardiaoConfigOverlay","guardiaoIdiomasOverlay","mpPanel"];
+    for(var i=0;i<ids.length;i++){
+      var el=document.getElementById(ids[i]);
+      if(el&&el.classList.contains("show")&&visible(el))return true;
+    }
+    return false;
+  }
+  function canPause(){
+    if(anyOverlayOpen())return false;
+    var g=document.getElementById("game");if(!g||g.style.display==="none")return false;if(visible(document.getElementById("endbox")))return false;return true;
+  }
+  function audioCtx(){ try{return window.AC||null;}catch(e){return null;} }
+  function setPaused(on){
+    if(on===paused)return;
+    if(on&&!canPause())return;
+    paused=on;
+    overlay.classList.toggle("show",paused);
+    var ac=audioCtx();
+    if(ac){
+      if(paused){ wasRunning=(ac.state==="running"); if(wasRunning&&ac.suspend)ac.suspend(); }
+      else if(wasRunning&&ac.resume)ac.resume();
+    }
+    if(paused){
+      var b=document.getElementById("pauseResumeBtn");
+      setTimeout(function(){try{b.focus({preventScroll:true});}catch(e){try{b.focus();}catch(e2){}}},30);
+    }else if(document.activeElement&&overlay.contains(document.activeElement)){
+      document.activeElement.blur();
+    }
+  }
+  function toggle(){ setPaused(!paused); }
+  document.getElementById("pauseResumeBtn").addEventListener("click",function(){setPaused(false);});
+  document.getElementById("pauseMenuBtn").addEventListener("click",function(){
+    setPaused(false);
+    var t=document.getElementById("btnBack");
+    if(t)t.click();
+  });
+  /* botao Pausa na barra do jogo, igual aos outros jogos */
+  var pauseBtn=document.createElement("button");
+  pauseBtn.type="button";
+  pauseBtn.id="pauseGameBtn";
+  pauseBtn.textContent="⏸ Pausa";
+  pauseBtn.className="btn-back";var host=document.querySelector(".topbar");if(host)host.appendChild(pauseBtn);
+  pauseBtn.addEventListener("click",function(){toggle();pauseBtn.blur();});
+  function onKey(e){
+    var t=e.target;
+    if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.isContentEditable))return;
+    if(e.code==="KeyP"||e.code==="Escape"){
+      if(paused||canPause()){
+        e.preventDefault();e.stopPropagation();
+        if(e.type==="keydown"&&!e.repeat)toggle();
+      }
+      return;
+    }
+    if(paused){
+      /* foco dentro do cartao: Enter/Espaco/setas ativam os botoes */
+      if(t&&overlay.contains(t))return;
+      e.preventDefault();e.stopPropagation();
+    }
+  }
+  window.addEventListener("keydown",onKey,true);
+  window.addEventListener("keyup",onKey,true);
+  window.__pauseV1={
+    get paused(){return paused;},
+    setPaused:setPaused,
+    toggle:toggle,
+    canPause:canPause
+  };
+})();
+</script>
+<!-- /PAUSE_V1 -->
 </body>
 </html>
