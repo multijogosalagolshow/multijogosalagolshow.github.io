@@ -9215,6 +9215,123 @@ canvas#game { width: 100%; height: 100%; }
     return gr;
   }
 
+/* === DETALHE VISUAL EXCLUSIVO POR CORREDOR NO VEÍCULO === */
+  function g3AddVehicleSignature(gr, meta, vehicle) {
+    var id = (meta && meta.id) || "guardiao";
+    var goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.8 });
+    var chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.15, metalness: 0.88 });
+    var neonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(meta.dot || "#38bdf8") });
+
+    var hoodY = vehicle === "kart" ? 7.8 : vehicle === "jetski" ? 7.6 : vehicle === "sled" ? 7.8 : 6.4;
+    var hoodZ = vehicle === "kart" ? 13.5 : vehicle === "jetski" ? 11.5 : vehicle === "sled" ? 13.0 : 12.0;
+    var rearY = vehicle === "kart" ? 10.5 : vehicle === "jetski" ? 8.2 : vehicle === "sled" ? 9.6 : 8.5;
+    var rearZ = vehicle === "kart" ? -12.5 : vehicle === "jetski" ? -10.5 : vehicle === "sled" ? -11.5 : -11.0;
+
+    if (id === "guardiao" || id === "imperador" || id === "reisol") {
+      // Estrela dourada 3D brilhante na ponta do capô
+      var star = new THREE.Mesh(new THREE.OctahedronGeometry(1.45), goldMat);
+      star.scale.set(1.1, 1.1, 0.45);
+      star.position.set(0, hoodY + 0.6, hoodZ);
+      gr.add(star);
+
+    } else if (id === "tubarao" || id === "sereia") {
+      // Barbatana hidrodinâmica no capô
+      var fin = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4.2, 8),
+        new THREE.MeshStandardMaterial({ color: meta.color, roughness: 0.3 }));
+      fin.scale.set(0.35, 1, 1.3);
+      fin.position.set(0, hoodY + 1.4, hoodZ - 2.0);
+      fin.rotation.x = -0.35;
+      gr.add(fin);
+
+    } else if (id === "caranguejo") {
+      // Pinças vermelhas nos dois lados do para-choque dianteiro
+      [-6.5, 6.5].forEach(function (px) {
+        var claw = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xff595e, roughness: 0.3 }));
+        claw.scale.set(0.75, 0.65, 1.45);
+        claw.position.set(px, hoodY - 2.8, hoodZ + 2.5);
+        gr.add(claw);
+      });
+
+    } else if (id === "tartaruga" || id === "sapao_lago") {
+      // Escudo/casco blindado curvo na traseira
+      var shell = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 }));
+      shell.scale.set(1.35, 0.65, 1.1);
+      shell.position.set(0, rearY - 1.2, rearZ);
+      gr.add(shell);
+
+    } else if (id === "gaivota" || id === "morcegao" || id === "galo_bravo") {
+      // Aerofólio alado nas laterais traseiras
+      var wingCol = id === "morcegao" ? 0x581c87 : id === "galo_bravo" ? 0xfacc15 : 0xffffff;
+      var wMat = new THREE.MeshStandardMaterial({ color: wingCol, roughness: 0.35 });
+      [-1, 1].forEach(function (sd) {
+        var wing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 2.8), wMat);
+        wing.position.set(sd * 7.8, rearY, rearZ);
+        wing.rotation.z = sd * 0.32;
+        wing.rotation.y = sd * -0.18;
+        gr.add(wing);
+      });
+
+    } else if (id === "cachorrinho" || id === "macaco" || id === "castor_represa") {
+      if (id === "castor_represa") {
+        // Para-choque de tronco de madeira
+        var logBumper = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 15.5, 12),
+          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 }));
+        logBumper.rotation.z = Math.PI / 2;
+        logBumper.position.set(0, hoodY - 3.6, hoodZ + 3.2);
+        gr.add(logBumper);
+      } else {
+        // Alça dourada traseira
+        var bumperRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.45, 8, 18), goldMat);
+        bumperRing.position.set(0, rearY - 1.5, rearZ - 1.5);
+        gr.add(bumperRing);
+      }
+
+    } else if (id === "baiana") {
+      // Fitas coloridas do Bonfim esvoaçando na traseira
+      [0xef4444, 0xfacc15, 0x22c55e, 0x3b82f6].forEach(function (col, idx) {
+        var ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.25, 5.5),
+          new THREE.MeshBasicMaterial({ color: col }));
+        ribbon.position.set(-2.4 + idx * 1.6, rearY - 0.8, rearZ - 2.5);
+        ribbon.rotation.x = -0.18;
+        gr.add(ribbon);
+      });
+
+    } else if (id === "pinguim" || id === "bonecao_neve" || id === "reigelo") {
+      // Cristais de gelo nas laterais
+      var iceMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.1, metalness: 0.65 });
+      [-6.8, 6.8].forEach(function (ix) {
+        var spike = new THREE.Mesh(new THREE.ConeGeometry(1.0, 3.8, 6), iceMat);
+        spike.position.set(ix, rearY - 1.0, rearZ + 1.5);
+        spike.rotation.x = -0.55;
+        gr.add(spike);
+      });
+
+    } else if (id === "alien" || id === "robozao" || id === "marciano") {
+      // Antenas luminosas duplas com esferas neon na traseira
+      [-4.2, 4.2].forEach(function (ax) {
+        var rod = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 5.2, 8), chromeMat);
+        rod.position.set(ax, rearY + 1.2, rearZ);
+        gr.add(rod);
+
+        var orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 10), neonMat);
+        orb.position.set(ax, rearY + 3.9, rearZ);
+        gr.add(orb);
+      });
+
+    } else if (id === "carvao" || id === "ciclope" || id === "aranha_gigante") {
+      // Chifres/espinhos na dianteira
+      [-3.8, 3.8].forEach(function (hx) {
+        var horn = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.6, 10),
+          id === "carvao" ? new THREE.MeshBasicMaterial({ color: 0xff5400 }) : goldMat);
+        horn.rotation.x = Math.PI / 2 - 0.25;
+        horn.position.set(hx, hoodY - 1.2, hoodZ + 2.8);
+        gr.add(horn);
+      });
+    }
+  }
+
   function g3VehicleMesh(meta, vehicle) {
     var gr = new THREE.Group();
     gr.rotation.order = "YXZ";
@@ -9578,6 +9695,13 @@ canvas#game { width: 100%; height: 100%; }
       flame(0, 3.4, -18, 1.25);
       bust.position.set(0, 6.4, -0.6);
       bust.scale.set(0.92, 0.92, 0.92);
+    }
+    var sigBefore = gr.children.length;
+    g3AddVehicleSignature(gr, meta, vehicle);
+    for (var sigI = sigBefore; sigI < gr.children.length; sigI++) {
+      gr.children[sigI].userData.ownGeo = true;
+      gr.children[sigI].userData.ownMat = true;
+      gr.children[sigI].castShadow = true;
     }
     gr.add(bust);
     // estrela invencível + bolha do escudo
