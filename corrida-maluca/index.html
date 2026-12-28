@@ -9606,5 +9606,69 @@
 })();
 </script>
 
+
+<!-- CONFIG_CORRIDA_BOTOES_V1: Retrovisor e Som dentro de Configuracoes; botao Configuracoes na tela da corrida. -->
+<script>
+(function(){
+ "use strict";
+ if(window.__corridaConfigBotoesV1)return;window.__corridaConfigBotoesV1=true;
+ function openConfig(){
+  var pause=document.getElementById('pause');
+  var pauseBtn=document.getElementById('pauseBtn');
+  if(pause&&pauseBtn&&!pause.classList.contains('show'))pauseBtn.click();
+  if(typeof window.__guardiaoAbrirConfiguracoes==='function')window.__guardiaoAbrirConfiguracoes();
+ }
+ function polishSound(b){
+  function sync(){var off=/desligado/i.test(b.textContent);b.textContent=(off?'🔇 ':'🔊 ')+(off?'Som desligado':'Som ligado');}
+  sync();b.addEventListener('click',sync);
+ }
+ function polishMirror(b){
+  function sync(){var off=/\(off\)|desligado/i.test(b.textContent);b.textContent='🪞 Retrovisor '+(off?'desligado':'ligado');}
+  sync();b.addEventListener('click',sync);
+ }
+ function apply(){
+  var btns=document.getElementById('guardiaoConfigBtns');
+  var mid=document.querySelector('.midBtns');
+  if(!btns||!mid)return false;
+  var sound=document.getElementById('soundBtn');
+  if(sound&&!btns.contains(sound)){sound.classList.add('guardiao-config-item');btns.appendChild(sound);polishSound(sound);}
+  var mirror=document.getElementById('mirrorBtn');
+  if(mirror&&!btns.contains(mirror)){mirror.classList.add('guardiao-config-item');btns.appendChild(mirror);polishMirror(mirror);}
+  if(!mirror&&document.getElementById('rearMirrorWrap')&&!document.getElementById('mirrorCfgBtn')){
+   var mb=document.createElement('button');mb.type='button';mb.id='mirrorCfgBtn';mb.className='guardiao-config-item';
+   var sync=function(){var on=(typeof window.__corridaRearMirrorOn==='function')?window.__corridaRearMirrorOn():true;mb.textContent='🪞 Retrovisor '+(on?'ligado':'desligado');};
+   mb.addEventListener('click',function(){
+    var on=(typeof window.__corridaRearMirrorOn==='function')?window.__corridaRearMirrorOn():true;
+    if(typeof window.__corridaSetRearMirror==='function')window.__corridaSetRearMirror(!on);
+    sync();
+   });
+   btns.appendChild(mb);sync();
+   var ov=document.getElementById('guardiaoConfigOverlay');
+   if(ov&&window.MutationObserver)new MutationObserver(sync).observe(ov,{attributes:true,attributeFilter:['class']});
+  }
+  if(!document.getElementById('raceConfigBtn')){
+   var cb=document.createElement('button');cb.type='button';cb.id='raceConfigBtn';cb.className='restart';
+   cb.textContent='⚙️ Configurações';cb.setAttribute('aria-label','Abrir configurações');
+   cb.addEventListener('click',openConfig);
+   mid.appendChild(cb);
+  }
+  var pauseBtns=document.querySelector('#pause .finishBtns');
+  if(pauseBtns&&!document.getElementById('pauseConfigBtn')){
+   var pb=document.createElement('button');pb.type='button';pb.id='pauseConfigBtn';pb.className='alt';
+   pb.textContent='⚙️ Configurações';
+   pb.addEventListener('click',function(){
+    if(typeof window.__guardiaoAbrirConfiguracoes==='function')window.__guardiaoAbrirConfiguracoes();
+   });
+   var mic=document.getElementById('pauseMicBtn');
+   if(mic&&mic.parentNode===pauseBtns)pauseBtns.insertBefore(pb,mic);else pauseBtns.appendChild(pb);
+  }
+  return true;
+ }
+ var tries=0;
+ var iv=setInterval(function(){if(apply()||++tries>50)clearInterval(iv);},100);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();
+})();
+</script>
+
 </body>
 </html>
