@@ -1795,6 +1795,63 @@ canvas#game { width: 100%; height: 100%; }
     }
     return Math.sqrt(best);
   }
+  /* Mesma conta do cenário lateral no desenho e no colisor: se outro
+     trecho da pista passa ali, afasta até sair. Sem isso o desenho
+     mudava de lugar e o colisor ficava invisível no lugar antigo. */
+  function clearedSideLat(u, lat, clearR) {
+    var need = ROAD_HALF + (clearR == null ? 64 : clearR) + 24;
+    for (var t = 0; t < 16; t++) {
+      var p0 = pointAt(u * TRACK_LEN);
+      var cx = p0.x + (-Math.sin(p0.ang)) * lat;
+      var cy = p0.y + Math.cos(p0.ang) * lat;
+      // TODOS os trechos: o que serpenteia e volta perto também conta,
+      // senão poste/cristal/pedra nasce no meio dele (pedido do Alair)
+      if (trackDistAt(cx, cy, null) > need) break;
+      lat += (lat >= 0 ? 1 : -1) * 39;
+    }
+    return lat;
+  }
+  /* Raio do pórtico/arco: desenho e colisor usam o mesmo alargamento. */
+  function archRadiusAt(sPos) {
+    var ap0 = pointAt(sPos);
+    var anx = -Math.sin(ap0.ang), anz = Math.cos(ap0.ang);
+    // poste do arco fora de TODOS os trechos, não só do dele: procura
+    // o menor raio com os dois postes livres (alargar às cegas pode
+    // jogar o poste em cima de outro trecho da serpente)
+    var bestR = ROAD_HALF + 20, bestClear = -1;
+    for (var R = ROAD_HALF + 20; R <= ROAD_HALF + 640; R += 21) {
+      var clear = Math.min(
+        trackDistAt(ap0.x + anx * R, ap0.y + anz * R, null),
+        trackDistAt(ap0.x - anx * R, ap0.y - anz * R, null));
+      if (clear > ROAD_HALF + 14) return R;
+      if (clear > bestClear) { bestClear = clear; bestR = R; }
+    }
+    return bestR;
+  }
+  /* Decoração que realmente aparece no 3D. Colisor só para ela:
+     nada de bater invisível onde o desenho foi escondido. */
+  function decoRendered(d) {
+    var id = currentTrack.id;
+    if (id === "naviopirata") {
+      var shipDx = d.x - 566, shipDz = d.y - 461;
+      if (Math.abs(shipDx) < 1120 && Math.abs(shipDz) < 235) return false;
+    }
+    if ((id === "ilhacaranguejos" || id === "casteloareia") && g3Elev(d.s) > 12) return false;
+    if (id === "riocolinas" && g3Elev(d.s) > 20) return false;
+    if (id === "cavernagelo") return false;
+    if ((id === "vilaneve" || id === "asteroides") &&
+        d.s > TRACK_LEN * 0.42 && d.s < TRACK_LEN * 0.58) return false;
+    if ((id === "acudeseco" || id === "pedrasertao" ||
+         id === "sertao" || id === "riosaofrancisco") && g3Elev(d.s) > 20) return false;
+    if (id === "montanhaverde") return false;
+    if (id === "cachoeira") {
+      var du = ((d.s / TRACK_LEN) % 1 + 1) % 1;
+      if (du > 0.39 && du < 0.625) return false;
+    }
+    if (id === "farolbarra" &&
+        (Math.hypot(d.x - 380, d.y - 420) < 320 || Math.hypot(d.x - 2038, d.y - 867) < 300)) return false;
+    return true;
+  }
   function buildDeco() {
     deco = [];
     var kinds = currentTrack.theme.deco, n = 0;
@@ -1841,15 +1898,32 @@ canvas#game { width: 100%; height: 100%; }
     }
     }
     /* VARREDURA (todas as pistas): poste, barraca, árvore, pedra,
-       cristal, barril, boia... só fica se estiver fora de TODOS os
-       trechos do traçado, com folga pelo tamanho do objeto. */
-    var decoClearR = { stall: 40, tree: 30, palm: 30, pine: 30, rock: 28,
-      umbrella: 24, snowman: 22, alien: 22, crystal: 22, cactus: 20,
-      tires: 20, barrel: 18, lamp: 16, flag: 16, buoy: 8, reed: 10 };
+       cristal, barril, boia... só fica fora de TODOS os trechos do
+       traçado, com folga pelo tamanho do objeto. Se o lugar sorteado
+       cai no meio de outro trecho (a pista serpenteia e volta perto),
+       afasta para fora — ou troca de lado — até sair; se não houver
+       lugar, não nasce. Nada de cenário no meio da pista. */
+    var decoClearR = { stall: 44, tree: 34, palm: 34, pine: 34, rock: 32,
+      umbrella: 28, snowman: 26, alien: 26, crystal: 26, cactus: 24,
+      tires: 24, barrel: 22, lamp: 30, flag: 30, buoy: 8, reed: 14 };
     deco = deco.filter(function (d) {
-      var need = d.kind === "buoy" ? ROAD_HALF + 4
-        : ROAD_HALF + (decoClearR[d.kind] || 22) + 14;
-      return trackDistAt(d.x, d.y, d.s) > need;
+      if (d.kind === "buoy")
+        return trackDistAt(d.x, d.y, null) > ROAD_HALF + 4;
+      var need = ROAD_HALF + (decoClearR[d.kind] || 26) + 18;
+      if (trackDistAt(d.x, d.y, null) > need) return true;
+      var p0 = pointAt(d.s);
+      var vx = d.x - p0.x, vy = d.y - p0.y;
+      var vl = Math.hypot(vx, vy) || 1; vx /= vl; vy /= vl;
+      var tries = [55, 110, 165, 220, 275, 330];
+      for (var ti = 0; ti < tries.length; ti++) {
+        var nx2 = d.x + vx * tries[ti], ny2 = d.y + vy * tries[ti];
+        if (trackDistAt(nx2, ny2, null) > need) { d.x = nx2; d.y = ny2; return true; }
+      }
+      for (var tj = 0; tj < tries.length; tj++) { // outro lado da pista
+        var ox = p0.x - vx * (vl + tries[tj]), oy = p0.y - vy * (vl + tries[tj]);
+        if (trackDistAt(ox, oy, null) > need) { d.x = ox; d.y = oy; return true; }
+      }
+      return false;
     });
   }
   function buildTrack(track) {
@@ -2136,6 +2210,7 @@ canvas#game { width: 100%; height: 100%; }
     if (currentTrack.vehicle === "jetski")
       return currentTrack.id === "naviopirata" ? "wave" : (i % 2 ? "wave" : "log"); // navio: sem troncos na pista
     if (h === "snow" || h === "ice") return "ice";
+    if (currentTrack.id === "baselunar") return "crater"; // pista 38 sem bola marrom no meio (pedido do Alair)
     if (h === "moon" || h === "alien") return i % 2 ? "crater" : "meteor";
     return "oil";
   }
@@ -2452,7 +2527,7 @@ canvas#game { width: 100%; height: 100%; }
   function marteRoverFrame(u, side) {
     var p = pointAt(u * TRACK_LEN);
     var nx = -Math.sin(p.ang), ny = Math.cos(p.ang);
-    var lat = side * (ROAD_HALF + 150);
+    var lat = clearedSideLat(u, side * (ROAD_HALF + 150));
     var cx = p.x + nx * lat, cy = p.y + ny * lat;
     var fx = -side * nx, fy = -side * ny; // +Z local: de frente p/ a pista
     return { cx: cx, cy: cy, fx: fx, fy: fy, sx: fy, sy: -fx }; // +X local
@@ -2541,48 +2616,57 @@ canvas#game { width: 100%; height: 100%; }
       tires: 13, snowman: 13, alien: 13, flag: 7, buoy: 5 };
     signPostColliders.forEach(function (sp2) { addSolid(sp2.x, sp2.y, 8); });
     deco.forEach(function (d) {
+      if (!decoRendered(d)) return; // escondido no desenho = sem colisor invisível
       if (d.kind === "reed") return; // junco é macio, passa por cima
       var r = decoR[d.kind] || 12;
       if (d.kind === "buoy") { circle(d.x, d.y, r); return; }
       addSolid(d.x, d.y, r);
     });
     for (var ai = 0; ai < 6; ai++) { // pilares dos arcos + arquibancada
-      var ap = pointAt(ai * TRACK_LEN / 6);
+      var asPos = ai * TRACK_LEN / 6;
+      var ap = pointAt(asPos);
       var anx = -Math.sin(ap.ang), any = Math.cos(ap.ang);
+      var archR = archRadiusAt(asPos); // mesmo alargamento do desenho
       [-1, 1].forEach(function (sd) {
-        addSolid(ap.x + anx * sd * (ROAD_HALF + 20), ap.y + any * sd * (ROAD_HALF + 20), 8);
+        circle(ap.x + anx * sd * archR, ap.y + any * sd * archR, 9);
       });
       if (ai === 0) [-1, 1].forEach(function (sd) {
-        addSolid(ap.x + anx * sd * (ROAD_HALF + 82) - Math.cos(ap.ang) * 34,
-                 ap.y + any * sd * (ROAD_HALF + 82) - Math.sin(ap.ang) * 34, 46);
+        var stx = ap.x + anx * sd * (archR + 62) - Math.cos(ap.ang) * 34;
+        var sty = ap.y + any * sd * (archR + 62) - Math.sin(ap.ang) * 34;
+        if (trackDistAt(stx, sty, null) >= ROAD_HALF + 80) addSolid(stx, sty, 46);
       });
     }
     if (currentTrack.cap && currentTrack.cap.indexOf("Cap. 3") >= 0) {
       for (var wi = 0; wi < 10; wi++) { // moinhos do Sertão
         var wt = (wi / 10 + 0.04) % 1, wp = pointAt(wt * TRACK_LEN);
         var wSide = wi % 2 === 0 ? 1 : -1;
-        var wDist = ROAD_HALF + 105 + (wi % 3) * 45;
-        addSolid(wp.x + (-Math.sin(wp.ang)) * wSide * wDist,
-                 wp.y + Math.cos(wp.ang) * wSide * wDist, 14);
+        var wLat = clearedSideLat(wt, wSide * (ROAD_HALF + 105 + (wi % 3) * 45), 20);
+        addSolid(wp.x + (-Math.sin(wp.ang)) * wLat,
+                 wp.y + Math.cos(wp.ang) * wLat, 7); // torre visível do moinho
       }
     }
     if (["lua", "estacao", "marte", "asteroides", "aneissaturno",
          "baselunar", "buraconegro"].indexOf(id) >= 0) {
       var critterN = id === "marte" ? 5 : 6;
       for (var ci2 = 0; ci2 < critterN; ci2++) {
-        var cp3 = pointAt(((0.11 + ci2 * 0.145) % 1) * TRACK_LEN);
+        var cu2 = (0.11 + ci2 * 0.145) % 1;
+        var cp3 = pointAt(cu2 * TRACK_LEN);
         var cs = ci2 % 2 ? 1 : -1;
-        circle(cp3.x + (-Math.sin(cp3.ang)) * cs * (ROAD_HALF + 208),
-               cp3.y + Math.cos(cp3.ang) * cs * (ROAD_HALF + 208), 42);
+        var clat = clearedSideLat(cu2, cs * (ROAD_HALF + 208));
+        circle(cp3.x + (-Math.sin(cp3.ang)) * clat,
+               cp3.y + Math.cos(cp3.ang) * clat, 42);
       }
     }
     if (["praia", "calcadao", "colinas", "floresta", "serra",
          "festajunina"].indexOf(id) >= 0) {
       for (var li4 = 0; li4 < 6; li4++) {                       // bichos/gente animada
-        var lp4 = pointAt(((0.09 + li4 * 0.15) % 1) * TRACK_LEN);
+        var lu4 = (0.09 + li4 * 0.15) % 1;
+        var lp4 = pointAt(lu4 * TRACK_LEN);
         var ls4 = li4 % 2 ? 1 : -1;
-        circle(lp4.x + (-Math.sin(lp4.ang)) * ls4 * (ROAD_HALF + 200),
-               lp4.y + Math.cos(lp4.ang) * ls4 * (ROAD_HALF + 200), 44);
+        var lx4 = lp4.x + (-Math.sin(lp4.ang)) * ls4 * (ROAD_HALF + 200);
+        var ly4 = lp4.y + Math.cos(lp4.ang) * ls4 * (ROAD_HALF + 200);
+        if (trackDistAt(lx4, ly4, null) >= ROAD_HALF + 70)
+          circle(lx4, ly4, 44); // só onde o bicho aparece no desenho
       }
     }
     switch (id) {
@@ -2626,10 +2710,12 @@ canvas#game { width: 100%; height: 100%; }
       case "montanhagelo": circle(512, 512, 336); break;       // boneco gigante
       case "planeta": {
         for (var pu = 0; pu < 12; pu++) {                       // bichos do cenário
-          var pp2 = pointAt(((pu / 12 + 0.065) % 1) * TRACK_LEN);
+          var puu = (pu / 12 + 0.065) % 1;
+          var pp2 = pointAt(puu * TRACK_LEN);
           var ps = pu % 2 ? 1 : -1;
-          circle(pp2.x + (-Math.sin(pp2.ang)) * ps * (ROAD_HALF + 205),
-                 pp2.y + Math.cos(pp2.ang) * ps * (ROAD_HALF + 205), 46);
+          var plat = clearedSideLat(puu, ps * (ROAD_HALF + 205));
+          circle(pp2.x + (-Math.sin(pp2.ang)) * plat,
+                 pp2.y + Math.cos(pp2.ang) * plat, 46);
         }
         break;
       }
@@ -2646,8 +2732,9 @@ canvas#game { width: 100%; height: 100%; }
         for (var bu = 0.02; bu < 1; bu += 0.02) {               // postes das pontes
           var bp = pointAt(bu * TRACK_LEN);
           [-1, 1].forEach(function (bs) {
-            circle(bp.x + (-Math.sin(bp.ang)) * bs * (ROAD_HALF + 18),
-                   bp.y + Math.cos(bp.ang) * bs * (ROAD_HALF + 18), 10);
+            var blat = clearedSideLat(bu, bs * (ROAD_HALF + 18), -10);
+            circle(bp.x + (-Math.sin(bp.ang)) * blat,
+                   bp.y + Math.cos(bp.ang) * blat, 10);
           });
         }
         break;
@@ -2656,10 +2743,18 @@ canvas#game { width: 100%; height: 100%; }
         circle(512, 512, 264);                                  // asteroide gigante
         bothSides(0.44, 0.56, 0.014, 196, 58);                  // paredes do asteroide oco
         break;
-      case "estacao":
-        offsetCircles(0.30, 0.30, 1, 258, 76);                  // pilares do portal
-        offsetCircles(0.30, 0.30, 1, -258, 76);
+      case "estacao": {
+        // Portal da estação: só bases e pés das pernas, no nível da
+        // pista. A estação grande flutua no céu (sem colisor no chão,
+        // senão seria batida invisível) e o meio do anel é livre.
+        var ep = pointAt(0.30 * TRACK_LEN);
+        var enx = -Math.sin(ep.ang), eny = Math.cos(ep.ang);
+        [-1, 1].forEach(function (sd) {
+          addSolid(ep.x + enx * sd * 258, ep.y + eny * sd * 258, 52); // base visível
+          addSolid(ep.x + enx * sd * 238, ep.y + eny * sd * 238, 20); // pé da perna
+        });
         break;
+      }
       case "marte":
         // robôs exploradores: corpo + rodas; o braço móvel entra
         // dinamicamente em resolveLandmarkCollisions()
@@ -8069,20 +8164,7 @@ canvas#game { width: 100%; height: 100%; }
        theme.horizon === "desert" || theme.horizon === "fair" ? "#c96f3b" : "#8a5a33");
     var mat = g3Mat(col, 0.5, 0.15, neon ? "glow" : "");
     var gr = new THREE.Group();
-    var R = ROAD_HALF + 20;
-    /* poste do pórtico fora de qualquer outro trecho (varredura):
-       se outro pedaço da pista passa ali, abre o pórtico */
-    (function () {
-      var ap0 = pointAt(sPos);
-      var anx = -Math.sin(ap0.ang), anz = Math.cos(ap0.ang);
-      for (var widen = 0; widen < 8; widen++) {
-        var clear = [-1, 1].every(function (sd) {
-          return trackDistAt(ap0.x + anx * sd * R, ap0.y + anz * sd * R, sPos) > ROAD_HALF + 24;
-        });
-        if (clear) break;
-        R += 42;
-      }
-    })();
+    var R = archRadiusAt(sPos); // poste fora de qualquer outro trecho
     [-R, R].forEach(function (off) {
       g3Part(gr, "cyl", 2.6, 48, 2.6, off, 24, 0, mat, true);
       g3Part(gr, "box", 13, 6, 13, off, 3, 0, g3Mat("#39414f", 0.7), true);
@@ -8112,7 +8194,7 @@ canvas#game { width: 100%; height: 100%; }
         var sp0 = pointAt(sPos);
         var stx = sp0.x + (-Math.sin(sp0.ang)) * side * (R + 62) - Math.cos(sp0.ang) * 34;
         var sty = sp0.y + Math.cos(sp0.ang) * side * (R + 62) - Math.sin(sp0.ang) * 34;
-        if (trackDistAt(stx, sty, sPos) < ROAD_HALF + 80) return; // arquibancada fora da pista
+        if (trackDistAt(stx, sty, null) < ROAD_HALF + 80) return; // arquibancada fora da pista
         var stand = new THREE.Group();
         g3Part(stand, "box", 90, 34, 26, 0, 17, 0, g3Mat("#232a44", 0.8), true);
         var cols = ["#ffd93b", "#37c8ff", "#ff7eb6", "#35c95f", "#ffffff"];
@@ -8161,30 +8243,55 @@ canvas#game { width: 100%; height: 100%; }
   }
   var signPostColliders = [];
   function g3TrackSign(text, u, sideSign, bg, fg) {
-    var p = pointAt(u * TRACK_LEN);
-    var nx = -Math.sin(p.ang), nz = Math.cos(p.ang);
-    // placa bem fora da pista e longe de qualquer outro trecho (pedido do Alair)
-    var signLat = ROAD_HALF + 175;
-    for (var tryLat = ROAD_HALF + 175; tryLat <= ROAD_HALF + 445; tryLat += 90) {
-      var sx = p.x + nx * tryLat * sideSign, sy = p.y + nz * tryLat * sideSign;
-      var clear = true;
-      for (var ci = 0; ci < CENTER.length; ci += 4) {
-        var cs = CUM[ci];
-        var ds = Math.abs(cs - u * TRACK_LEN);
-        ds = Math.min(ds, TRACK_LEN - ds);
-        if (ds < 420) continue; // o proprio trecho
-        if (Math.hypot(CENTER[ci][0] - sx, CENTER[ci][1] - sy) < 245) { clear = false; break; }
+    /* Placa de frente para quem vem: a largura dela fica atravessada
+       na lateral. Por isso não basta o centro estar fora da pista:
+       conferimos a placa inteira e os dois postes contra TODOS os
+       trechos do traçado (a pista serpenteia e passa perto dela
+       mesma). Se não houver lugar livre perto do ponto pedido, a
+       placa não nasce invadindo a pista (pedido do Alair). */
+    var need = ROAD_HALF + 34; // folga além da borda da pista
+    function signClear(cx, cy, nx, nz) {
+      for (var off = -165; off <= 165; off += 33) {
+        var sx = cx + nx * off, sy = cy + nz * off;
+        for (var ci = 0; ci < CENTER.length; ci += 2) {
+          var dx = CENTER[ci][0] - sx, dy = CENTER[ci][1] - sy;
+          if (dx * dx + dy * dy < need * need) return false;
+        }
       }
-      signLat = tryLat;
-      if (clear) break;
+      return true;
     }
+    var candidates = [];
+    [0, -0.006, 0.006, -0.012, 0.012, -0.02, 0.02, -0.03, 0.03,
+     -0.045, 0.045].forEach(function (du) {
+      [sideSign, -sideSign].forEach(function (side) {
+        for (var lat = ROAD_HALF + 214; lat <= ROAD_HALF + 674; lat += 55) {
+          candidates.push({ du: du, side: side, lat: lat,
+            score: (side === sideSign ? 0 : 1000) +
+                   Math.abs(du) * 12000 + (lat - ROAD_HALF - 214) * 0.7 });
+        }
+      });
+    });
+    candidates.sort(function (a, b) { return a.score - b.score; });
+    var chosen = null, p = null, nx = 0, nz = 0;
+    for (var ki = 0; ki < candidates.length && !chosen; ki++) {
+      var cand = candidates[ki];
+      var cu = ((u + cand.du) % 1 + 1) % 1;
+      var cp = pointAt(cu * TRACK_LEN);
+      var cnx = -Math.sin(cp.ang), cnz = Math.cos(cp.ang);
+      var cx = cp.x + cnx * cand.lat * cand.side;
+      var cy = cp.y + cnz * cand.lat * cand.side;
+      if (signClear(cx, cy, cnx * cand.side, cnz * cand.side)) {
+        chosen = { u: cu, x: cx, y: cy };
+        p = cp; nx = cnx * cand.side; nz = cnz * cand.side;
+      }
+    }
+    if (!chosen) return null;
     var grp = new THREE.Group();
-    grp.position.set(p.x + nx * signLat * sideSign, g3Elev(u * TRACK_LEN),
-                     p.y + nz * signLat * sideSign);
+    grp.position.set(chosen.x, g3Elev(chosen.u * TRACK_LEN), chosen.y);
     [-120, 120].forEach(function (off) {
       signPostColliders.push({
-        x: grp.position.x + Math.cos(p.ang) * off,
-        y: grp.position.z + Math.sin(p.ang) * off });
+        x: grp.position.x + nx * off,
+        y: grp.position.z + nz * off });
     });
     grp.rotation.y = Math.atan2(-Math.cos(p.ang), -Math.sin(p.ang)); // placa de frente p/ quem vem
     var postM = g3Mat("#5d3d22", 0.9);
@@ -10038,14 +10145,7 @@ canvas#game { width: 100%; height: 100%; }
     function sideGrp(u, lat, clearR) {
       /* cenário lateral FORA de todos os trechos (varredura do Alair):
          se outro pedaço da pista passa ali, afasta até sair */
-      var need = ROAD_HALF + (clearR || 64) + 24;
-      for (var t = 0; t < 10; t++) {
-        var p0 = pointAt(u * TRACK_LEN);
-        var cx = p0.x + (-Math.sin(p0.ang)) * lat;
-        var cy = p0.y + Math.cos(p0.ang) * lat;
-        if (trackDistAt(cx, cy, u * TRACK_LEN) > need) break;
-        lat += (lat >= 0 ? 1 : -1) * 78;
-      }
+      lat = clearedSideLat(u, lat, clearR);
       var p = pointAt(u * TRACK_LEN);
       var grp = new THREE.Group();
       grp.position.set(p.x + (-Math.sin(p.ang)) * lat, g3Elev(u * TRACK_LEN),
@@ -10438,14 +10538,7 @@ canvas#game { width: 100%; height: 100%; }
     function sideGrp(u, lat, clearR) {
       /* cenário lateral FORA de todos os trechos (varredura do Alair):
          se outro pedaço da pista passa ali, afasta até sair */
-      var need = ROAD_HALF + (clearR || 64) + 24;
-      for (var t = 0; t < 10; t++) {
-        var p0 = pointAt(u * TRACK_LEN);
-        var cx = p0.x + (-Math.sin(p0.ang)) * lat;
-        var cy = p0.y + Math.cos(p0.ang) * lat;
-        if (trackDistAt(cx, cy, u * TRACK_LEN) > need) break;
-        lat += (lat >= 0 ? 1 : -1) * 78;
-      }
+      lat = clearedSideLat(u, lat, clearR);
       var p = pointAt(u * TRACK_LEN);
       var grp = new THREE.Group();
       grp.position.set(p.x + (-Math.sin(p.ang)) * lat, g3Elev(u * TRACK_LEN),
@@ -10918,7 +11011,7 @@ canvas#game { width: 100%; height: 100%; }
                g3Mat(fi ? "#37c8ff" : "#e63946", 0.6));
       });
       // crateras fora da pista (anel baixo, sem invadir o traçado)
-      [[512, 1980, 190], [-620, 1180, 150], [1640, -260, 170], [-420, -620, 140]]
+      [[512, 1980, 190], [-620, 1180, 150], [1640, -260, 170], [-700, -760, 140]]
       .forEach(function (cr) {
         var ring = g3Part(g3.trackGroup, "tor", cr[2], cr[2], 30, cr[0], 2, cr[1],
                           g3Mat("#7d8593", 0.95, 0, "flat"), true);
@@ -11005,9 +11098,12 @@ canvas#game { width: 100%; height: 100%; }
       for (var bu2 = 0.02; bu2 < 1; bu2 += 0.02) {
         var bp2 = pointAt(bu2 * TRACK_LEN), be = g3Elev(bu2 * TRACK_LEN);
         var bn = Math.round(bu2 * 50);
+        var blatL = clearedSideLat(bu2, -(ROAD_HALF + 18), -10);
+        var blatR = clearedSideLat(bu2, ROAD_HALF + 18, -10);
         [-1, 1].forEach(function (bs2) {
-          var bx = bp2.x + (-Math.sin(bp2.ang)) * bs2 * (ROAD_HALF + 18);
-          var bz = bp2.y + Math.cos(bp2.ang) * bs2 * (ROAD_HALF + 18);
+          var blat2 = bs2 < 0 ? blatL : blatR; // poste fora de todos os trechos
+          var bx = bp2.x + (-Math.sin(bp2.ang)) * blat2;
+          var bz = bp2.y + Math.cos(bp2.ang) * blat2;
           g3Tube(g3.trackGroup, bx, be, bz, bx, be + 62, bz, 5, greyM, true);
           g3Part(g3.trackGroup, "sph", 11, 11, 11, bx, be + 72, bz,
                  g3Mat(bridgeCols[bn % 4], 0.25, 0, "glow"), true);
@@ -11015,10 +11111,10 @@ canvas#game { width: 100%; height: 100%; }
             g3Tube(g3.trackGroup, bx, -20, bz, bx, be, bz, 9, darkM, true);
         });
         if (bn % 4 === 0 && be > 55) {
-          var ax1 = bp2.x + (-Math.sin(bp2.ang)) * -(ROAD_HALF + 18);
-          var az1 = bp2.y + Math.cos(bp2.ang) * -(ROAD_HALF + 18);
-          var ax2 = bp2.x + (-Math.sin(bp2.ang)) * (ROAD_HALF + 18);
-          var az2 = bp2.y + Math.cos(bp2.ang) * (ROAD_HALF + 18);
+          var ax1 = bp2.x + (-Math.sin(bp2.ang)) * blatL;
+          var az1 = bp2.y + Math.cos(bp2.ang) * blatL;
+          var ax2 = bp2.x + (-Math.sin(bp2.ang)) * blatR;
+          var az2 = bp2.y + Math.cos(bp2.ang) * blatR;
           g3Tube(g3.trackGroup, ax1, be + 62, az1, bp2.x, be + 158, bp2.y, 6,
                  g3Mat(bridgeCols[bn % 4], 0.3, 0.2, "glow"), true);
           g3Tube(g3.trackGroup, bp2.x, be + 158, bp2.y, ax2, be + 62, az2, 6,
@@ -11115,7 +11211,7 @@ canvas#game { width: 100%; height: 100%; }
                                 baseY: 0, hop: 1 });
       }
       stars(240, 2500, 260);
-      g3TrackSign("ASTRONAUTAS", 0.04, 1, "#16233c", "#ffffff");
+      // sem placa ASTRONAUTAS na pista (pedido do Alair)
     }
     /* inimigos/bichos animados do cenário nas pistas 33-40:
        pulando, flutuando e acenando fora da pista. Na 40 os
@@ -12146,28 +12242,7 @@ canvas#game { width: 100%; height: 100%; }
     // objetos laterais (coqueiros, pinheiros, cactos, cristais, boias, postes...)
     g3.stormSway = [];
     deco.forEach(function (d) {
-      if (currentTrack.id === "naviopirata") {
-        var shipDx = d.x - 566, shipDz = d.y - 461;
-        if (Math.abs(shipDx) < 1120 && Math.abs(shipDz) < 235) return;
-      }
-      // nos trechos elevados do caranguejo/castelo a decoração da água/areia
-      // ficaria dentro da pedra/muralha: só entra onde a pista está baixa
-      if ((currentTrack.id === "ilhacaranguejos" || currentTrack.id === "casteloareia") &&
-          g3Elev(d.s) > 12) return;
-      if (currentTrack.id === "riocolinas" && g3Elev(d.s) > 20) return;
-      if (currentTrack.id === "cavernagelo") return; // dentro da caverna não tem árvore de fora
-      if ((currentTrack.id === "vilaneve" || currentTrack.id === "asteroides") &&
-          d.s > TRACK_LEN * 0.42 && d.s < TRACK_LEN * 0.58) return; // dentro do marco gigante
-      if ((currentTrack.id === "acudeseco" || currentTrack.id === "pedrasertao" ||
-           currentTrack.id === "sertao" || currentTrack.id === "riosaofrancisco") &&
-          g3Elev(d.s) > 20) return;
-      if (currentTrack.id === "montanhaverde") return; // pista livre: nada encostado/tapando
-      if (currentTrack.id === "cachoeira") {
-        var du = ((d.s / TRACK_LEN) % 1 + 1) % 1;
-        if (du > 0.39 && du < 0.625) return;
-      }
-      if (currentTrack.id === "farolbarra" &&
-          (Math.hypot(d.x - 380, d.y - 420) < 320 || Math.hypot(d.x - 2038, d.y - 867) < 300)) return;
+      if (!decoRendered(d)) return; // mesma regra do colisor: sem desenho, sem batida
       var mesh = g3DecoMesh(d);
       var cp = pointAt(d.s);
       var lat = Math.hypot(d.x - cp.x, d.y - cp.y);
@@ -12328,11 +12403,12 @@ canvas#game { width: 100%; height: 100%; }
         var wt3 = (wi3 / 10 + 0.04) % 1;
         var wPt3 = pointAt(wt3 * TRACK_LEN);
         var wSide = wi3 % 2 === 0 ? 1 : -1;
-        var wDist = roadHalfW + 105 + (wi3 % 3) * 45;
+        var wLat3 = clearedSideLat(wt3, wSide * (roadHalfW + 105 + (wi3 % 3) * 45), 20);
+        var wDist = Math.abs(wLat3);
 
         var millGrp = new THREE.Group();
-        var wx3 = wPt3.x + (-Math.sin(wPt3.ang)) * wSide * wDist;
-        var wz3 = wPt3.y + (Math.cos(wPt3.ang)) * wSide * wDist;
+        var wx3 = wPt3.x + (-Math.sin(wPt3.ang)) * wLat3;
+        var wz3 = wPt3.y + (Math.cos(wPt3.ang)) * wLat3;
         // base assentada no barranco/chão naquela distância da pista
         // (mesma conta dos objetos laterais, para não flutuar nem afundar)
         var wy3 = terrainHeightAt(wDist, g3Elev(wt3 * TRACK_LEN)) - 1;
@@ -12415,7 +12491,7 @@ canvas#game { width: 100%; height: 100%; }
         var llat = ROAD_HALF + 200;
         var lx = lp.x + (-Math.sin(lp.ang)) * lside * llat;
         var lz = lp.y + Math.cos(lp.ang) * lside * llat;
-        if (trackDistAt(lx, lz, lu * TRACK_LEN) < ROAD_HALF + 70) continue; // fora de outro trecho
+        if (trackDistAt(lx, lz, null) < ROAD_HALF + 70) continue; // fora de qualquer trecho
         var lspot = new THREE.Group();
         lspot.position.set(lx, terrainHeightAt(llat, g3Elev(lu * TRACK_LEN)) - 1, lz);
         lspot.rotation.y = Math.atan2(lp.x - lx, lp.y - lz);
