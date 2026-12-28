@@ -889,6 +889,52 @@ canvas#game { width: 100%; height: 100%; }
   #trackSection #trackCards { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(40px, 52px)); }
 }
 </style>
+<style id="atributos-creditos">
+/* === BARRINHAS DE ATRIBUTOS DO CORREDOR NO MENU === */
+.racer-stats-box {
+  align-self: start; height: fit-content;
+  width: 92%; max-width: 240px; margin: 6px auto 2px; padding: 6px 10px;
+  border-radius: 10px; background: rgba(8, 14, 32, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.stat-row {
+  display: grid; grid-template-columns: 74px 1fr 24px; align-items: center;
+  gap: 6px; font-size: 10px; font-weight: 800; color: #f8fafc;
+  text-shadow: 0 1px 2px #000;
+}
+.stat-track { height: 7px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; }
+.stat-fill { height: 100%; border-radius: 99px; transition: width .25s cubic-bezier(.22,1,.36,1); }
+.stat-fill.spd { background: linear-gradient(90deg, #f97316, #facc15); }
+.stat-fill.acc { background: linear-gradient(90deg, #10b981, #34d399); }
+.stat-fill.trn { background: linear-gradient(90deg, #3b82f6, #38bdf8); }
+.stat-fill.bal { background: linear-gradient(90deg, #a855f7, #ec4899); }
+/* === TELA / MODAL DE CRÉDITOS E PUBLICAÇÃO === */
+#creditsModal {
+  position: fixed; inset: 0; z-index: 9999; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(5, 10, 24, 0.86); backdrop-filter: blur(8px); padding: 16px;
+}
+#creditsModal.show { display: flex; }
+.credits-card {
+  width: min(520px, 94vw); max-height: 86dvh; overflow-y: auto;
+  border-radius: 20px; padding: 20px;
+  background: linear-gradient(160deg, #1e293b, #0f172a);
+  border: 2px solid #facc15; color: #f8fafc;
+  box-shadow: 0 18px 40px rgba(0,0,0,.65); text-align: center;
+}
+.credits-card h2 { margin: 0 0 6px; font-size: 20px; color: #facc15; }
+.credits-section {
+  margin: 12px 0; padding: 10px; border-radius: 12px;
+  background: rgba(255,255,255,.06); text-align: left;
+  font-size: 12.5px; line-height: 1.5;
+}
+.credits-section strong { color: #38bdf8; }
+.credits-close {
+  margin-top: 8px; padding: 10px 22px; border: 0; border-radius: 99px;
+  background: #facc15; color: #1e293b; font-weight: 900; cursor: pointer;
+}
+</style>
 </head>
 <body>
   <div class="stage">
@@ -950,6 +996,7 @@ canvas#game { width: 100%; height: 100%; }
           <button type="button" data-pkg="rank">🏅 Ranking</button>
           <button type="button" id="twoPBtn">👥 2 Jogadores: NÃO</button>
           <button type="button" id="diffBtn" class="alt">🎚 Normal</button>
+          <button type="button" id="creditsBtn">🎬 Créditos</button>
         </div>
         <p class="sub" id="menuSummary"></p>
         <p class="sub" id="recordLine"></p>
@@ -961,6 +1008,7 @@ canvas#game { width: 100%; height: 100%; }
               <canvas id="menu3dPreview" width="520" height="284" style="width:100%;height:100%;display:block;"></canvas>
               <span style="position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;">↻ Arraste para girar 360°</span>
             </div>
+            <div class="racer-stats-box" id="racerStats" aria-label="Atributos do corredor"></div>
             <div class="cards" id="cards"></div>
           </section>
           <section class="pickSection" id="racer2Section">
@@ -1012,6 +1060,20 @@ canvas#game { width: 100%; height: 100%; }
       </div>
   </div>
 
+
+  <div id="creditsModal" role="dialog" aria-modal="true" aria-label="Créditos">
+    <div class="credits-card">
+      <h2>🎬 Créditos</h2>
+      <p><strong>O Guardião — Corrida Maluca: 3D Deluxe</strong></p>
+      <div class="credits-section"><strong>Criação e direção:</strong> Alair — Multi Jogos<br>
+      <strong>Desenvolvimento:</strong> Muse, junto com o Alair<br>
+      <strong>Conteúdo:</strong> 40 pistas · 5 copas · 16 corredores</div>
+      <div class="credits-section"><strong>Como jogar:</strong> escolha o corredor e a pista, derrape nas curvas para ganhar turbo, pegue as caixas de item e vença as 5 copas. Dá para jogar sozinho, de 2 jogadores no mesmo aparelho ou online com microfone.</div>
+      <div class="credits-section"><strong>Publicação:</strong> Multi Jogos no GitHub Pages.<br>
+      Obrigado por jogar! 🏁</div>
+      <button class="credits-close" id="creditsClose" type="button">⬅ Voltar</button>
+    </div>
+  </div>
   <div id="voiceAudios" aria-hidden="true"></div>
   <div class="controls">
     <div class="cluster">
@@ -10983,8 +11045,44 @@ canvas#game { width: 100%; height: 100%; }
   var focusSection = "home";     // "home" botoes iniciais; etapas racers/racers2/tracks; "tabs"/"bar" acima
   var barFocusIdx = 0, barReturnSection = "racers";
   var tabsReturnSection = "racers";   // de onde o foco subiu p/ as abas (Corredor+Pista / Copas)
+
+  /* === Barrinhas de atributos + modal de créditos === */
+  function racerStats(meta) {
+    function norm(v, lo, hi) { return Math.max(1, Math.min(10, Math.round(1 + (v - lo) / (hi - lo) * 9))); }
+    var spd = norm(meta.top || 140, 134, 150);
+    var acc = norm(meta.accel || 1, 0.94, 1.14);
+    var trn = norm(meta.turn || 1, 0.92, 1.18);
+    var avg = (spd + acc + trn) / 3;
+    var spread = (Math.abs(spd-avg) + Math.abs(acc-avg) + Math.abs(trn-avg)) / 3;
+    var bal = Math.max(1, Math.min(10, Math.round(11 - spread * 2.2)));
+    return [["Velocidade", spd, "spd"], ["Aceleração", acc, "acc"], ["Curva", trn, "trn"], ["Equilíbrio", bal, "bal"]];
+  }
+  function syncRacerStats() {
+    var box = document.getElementById("racerStats");
+    if (!box || typeof playerMeta === "undefined" || !playerMeta) return;
+    var html = "";
+    racerStats(playerMeta).forEach(function (r) {
+      html += '<div class="stat-row"><span>' + r[0] + '</span>' +
+        '<span class="stat-track"><span class="stat-fill ' + r[2] + '" style="display:block;width:' + (r[1]*10) + '%"></span></span>' +
+        '<span>' + r[1] + '/10</span></div>';
+    });
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+  (function initCredits() {
+    var modal = document.getElementById("creditsModal");
+    var open = document.getElementById("creditsBtn");
+    var close = document.getElementById("creditsClose");
+    if (!modal || !open) return;
+    open.addEventListener("click", function () { modal.classList.add("show"); });
+    if (close) close.addEventListener("click", function () { modal.classList.remove("show"); });
+    modal.addEventListener("click", function (e) { if (e.target === modal) modal.classList.remove("show"); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && modal.classList.contains("show")) modal.classList.remove("show");
+    });
+  })();
   function syncMenu() {
     refreshRacerCount();
+    syncRacerStats();
     var sel = document.getElementById("select");
     sel.classList.toggle("page-home", menuPage === "home");
     sel.classList.toggle("page-play", menuPage !== "home");
