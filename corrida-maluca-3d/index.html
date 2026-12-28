@@ -1341,7 +1341,7 @@ canvas#game { width: 100%; height: 100%; }
         road: "#565b6b", roadLight: "#666c7e", edge: ["#ffd93b", "#ffffff"], hill: "#6d7182", hill2: "#555a6a",
         mapBg: "#14172e", deco: ["rock", "lamp", "rock", "flag"], grip: 0.82, turn: 0.94, offTop: 60 }) },
     { id: "planeta", name: "Planeta Final", cap: "Cap. 5 · Espaço", vehicle: "kart", boss: "imperador",
-      ctrl: [[512, 845], [685, 786], [771, 633], [666, 498], [771, 364], [715, 217], [554, 161], [370, 197], [266, 338], [354, 498], [252, 636], [341, 788]], /* tracado: chave (planeta com anel) */
+      ctrl: [[512,885],[675,845],[590,730],[755,650],[665,520],[795,420],[660,315],[765,205],[610,150],[500,255],[375,145],[255,225],[365,350],[235,465],[360,575],[240,690],[365,795],[455,855]], /* serpente longa: final com curvas pros dois lados */
       theme: th({ horizon: "alien", skyTop: "#1b0533", skyMid: "#4a1278", skyBot: "#8a3ffc",
         ground: ["#3d2b63", "#332457"], groundRGB: [[61, 43, 99], [51, 36, 87]],
         road: "#6d5aa8", roadLight: "#7f6cbc", edge: ["#ff7eb6", "#37c8ff"], hill: "#2a1a4d", hill2: "#1d1236",
@@ -1503,17 +1503,21 @@ canvas#game { width: 100%; height: 100%; }
         road: "#2a2a4a", roadLight: "#3a3a63", edge: ["#ffd93b", "#ff9e5e"], line: "rgba(255,217,59,.9)",
         hill: "#241047", hill2: "#180b33", mapBg: "#14092e", deco: ["rock", "crystal", "lamp", "alien"], grip: 0.85, offTop: 60 }) },
     { id: "baselunar", name: "Base Lunar", cap: "Cap. 5 · Espaço", vehicle: "kart", boss: null,
-      ctrl: makeCtrl([330,300,350,315,285,345,360,305,340,295], 20, 0.85),
-      theme: th({ horizon: "moon", skyTop: "#050510", skyMid: "#14142b", skyBot: "#2a2a4a",
-        ground: ["#9aa0a8", "#838a94"], groundRGB: [[154,160,168],[131,138,148]],
-        road: "#4a4f57", roadLight: "#5c626b", edge: ["#37c8ff", "#ffffff"], line: "rgba(255,255,255,.9)",
-        hill: "#3a3f47", hill2: "#2b2f36", mapBg: "#1c1f26", deco: ["rock", "lamp", "crystal", "rock"], grip: 0.8, offTop: 60 }) },
+      /* serpente ao redor da base: curvas pros dois lados, sem passar
+         por cima da plataforma do foguete (centro livre p/ o marco) */
+      ctrl: [[512,872],[690,825],[610,700],[760,625],[690,470],[790,360],[635,275],[720,155],[545,135],[420,240],[285,155],[205,285],[330,390],[215,520],[345,625],[255,740],[375,830]],
+      theme: th({ horizon: "moon", skyTop: "#03040f", skyMid: "#101a3d", skyBot: "#35507e",
+        ground: ["#aeb6c2", "#8f97a5"], groundRGB: [[174,182,194],[143,151,165]],
+        road: "#30364a", roadLight: "#454e6e", edge: ["#37c8ff", "#ffd93b"], line: "rgba(255,255,255,.92)",
+        hill: "#4a5468", hill2: "#333c4e", mapBg: "#1c1f26", deco: ["rock", "lamp", "crystal", "alien"], grip: 0.8, offTop: 60 }) },
     { id: "buraconegro", name: "Buraco Negro", cap: "Cap. 5 · Espaço", vehicle: "kart", boss: null,
-      ctrl: makeCtrl([345,290,360,305,275,350,320,285,355,310], -24, 0.83),
-      theme: th({ horizon: "alien", skyTop: "#000000", skyMid: "#12002b", skyBot: "#3d0066",
-        ground: ["#1a0b2e", "#120722"], groundRGB: [[26,11,46],[18,7,34]],
-        road: "#241040", roadLight: "#32175c", edge: ["#b197fc", "#ff6bff"], line: "rgba(255,107,255,.9)",
-        hill: "#12002b", hill2: "#0a0018", mapBg: "#08001a", deco: ["crystal", "alien", "rock", "lamp"], grip: 0.82, offTop: 60 }) }
+      /* serpente ao redor do buraco negro, curvas pros dois lados;
+         céu e chão claros (sem a graxa escura da noite) */
+      ctrl: [[512,880],[350,835],[430,705],[270,620],[350,475],[225,365],[400,285],[320,150],[520,130],[650,240],[790,165],[820,330],[665,420],[785,540],[650,650],[760,780],[610,845]],
+      theme: th({ horizon: "alien", skyTop: "#2a1a6e", skyMid: "#6a3fb8", skyBot: "#ff9ed2",
+        ground: ["#8d7fc4", "#7568b0"], groundRGB: [[141,127,196],[117,104,176]],
+        road: "#4a3a8a", roadLight: "#5d4aa8", edge: ["#37f2ff", "#ffd93b"], line: "rgba(255,255,255,.92)",
+        hill: "#5a4a9e", hill2: "#463a80", mapBg: "#241a4d", deco: ["crystal", "alien", "lamp", "crystal"], grip: 0.82, offTop: 60 }) }
 
   ];
   var selectedTrackIdx = 0, currentTrack = TRACKS[0];
@@ -1803,7 +1807,8 @@ canvas#game { width: 100%; height: 100%; }
       var p2 = pointAt(s2);
       var side3 = n % 2 ? 1 : -1;
       var kind = kinds[n % kinds.length];
-      var off = ROAD_HALF + 50 + ((s2 * 7) % 24); // cenário fora do traçado, sem tapar a visão
+      var off = ROAD_HALF + (currentTrack.cap && currentTrack.cap.indexOf("Cap. 3") >= 0
+        ? 86 + ((s2 * 7) % 24) : 50 + ((s2 * 7) % 24)); // cenário fora do traçado, sem tapar a visão
       deco.push({
         x: p2.x + (-Math.sin(p2.ang)) * off * side3,
         y: p2.y + (Math.cos(p2.ang)) * off * side3,
@@ -2408,6 +2413,67 @@ canvas#game { width: 100%; height: 100%; }
       spawnSparks(player.x, player.y, player.ang, 2, 10);
     }
   }
+  /* Fase 35 (Marte Vermelho): o robô explorador é grande (escala 1.5)
+     e o braço com a furadeira avança sobre a margem/pista balançando.
+     Um círculo só no centro deixava passar por dentro das rodas, do
+     corpo e do braço/canhão. Os colisores abaixo seguem o desenho:
+     corpo + seis rodas fixos e braço/furadeira dinâmicos, na mesma
+     posição e no mesmo balanço do modelo 3D. */
+  function marteRoverFrame(u, side) {
+    var p = pointAt(u * TRACK_LEN);
+    var nx = -Math.sin(p.ang), ny = Math.cos(p.ang);
+    var lat = side * (ROAD_HALF + 150);
+    var cx = p.x + nx * lat, cy = p.y + ny * lat;
+    var fx = -side * nx, fy = -side * ny; // +Z local: de frente p/ a pista
+    return { cx: cx, cy: cy, fx: fx, fy: fy, sx: fy, sy: -fx }; // +X local
+  }
+  function marteLocalCircle(list, frame, x, z, r) {
+    list.push({
+      x: frame.cx + (frame.sx * x + frame.fx * z) * 1.5,
+      y: frame.cy + (frame.sy * x + frame.fy * z) * 1.5,
+      r: r
+    });
+  }
+  function marteRoverStaticColliders() {
+    var list = [];
+    [[0.16, -1], [0.52, 1], [0.84, -1]].forEach(function (rover) {
+      var frame = marteRoverFrame(rover[0], rover[1]);
+      // corpo (caixa 92x132): grade rente à caixa visível
+      [-34, 34].forEach(function (x) {
+        [-66, 0, 66].forEach(function (z) { marteLocalCircle(list, frame, x, z, 42); });
+      });
+      // seis rodas pretas grandes (raio 25 na escala 1.5)
+      [-70, 70].forEach(function (x) {
+        [-52, 0, 52].forEach(function (z) { marteLocalCircle(list, frame, x, z, 38); });
+      });
+    });
+    return list;
+  }
+  function marteRoverArmColliders(nowMs) {
+    var list = [];
+    var sec = nowMs * 0.001;
+    [[0.16, -1, 0], [0.52, 1, 2.2], [0.84, -1, 4.4]].forEach(function (rover) {
+      var frame = marteRoverFrame(rover[0], rover[1]);
+      var swing = Math.sin(sec * 1.15 + rover[2]) * 0.42;
+      var cos = Math.cos(swing), sin = Math.sin(swing);
+      function armPoint(x, z, r) {
+        // mesma rotação Y do braço no render (origem local 38,58)
+        marteLocalCircle(list, frame,
+          38 + x * cos + z * sin,
+          58 - x * sin + z * cos, r);
+      }
+      function armSegment(x0, z0, x1, z1, r) {
+        for (var i = 0; i <= 4; i++) {
+          var t = i / 4;
+          armPoint(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, r);
+        }
+      }
+      armSegment(0, 0, 30, 52, 13);       // primeiro tubo do braço/canhão
+      armSegment(30, 52, 18, 92, 12);     // segundo tubo
+      armPoint(18, 100, 24);              // furadeira amarela da ponta
+    });
+    return list;
+  }
   function landmarkColliders() {
     var id = currentTrack.id;
     var list = [];
@@ -2470,15 +2536,34 @@ canvas#game { width: 100%; height: 100%; }
                  wp.y + Math.cos(wp.ang) * wSide * wDist, 14);
       }
     }
+    if (["lua", "estacao", "marte", "asteroides", "aneissaturno",
+         "baselunar", "buraconegro"].indexOf(id) >= 0) {
+      var critterN = id === "marte" ? 5 : 6;
+      for (var ci2 = 0; ci2 < critterN; ci2++) {
+        var cp3 = pointAt(((0.11 + ci2 * 0.145) % 1) * TRACK_LEN);
+        var cs = ci2 % 2 ? 1 : -1;
+        circle(cp3.x + (-Math.sin(cp3.ang)) * cs * (ROAD_HALF + 208),
+               cp3.y + Math.cos(cp3.ang) * cs * (ROAD_HALF + 208), 42);
+      }
+    }
+    if (["praia", "calcadao", "colinas", "floresta", "serra",
+         "festajunina"].indexOf(id) >= 0) {
+      for (var li4 = 0; li4 < 6; li4++) {                       // bichos/gente animada
+        var lp4 = pointAt(((0.09 + li4 * 0.15) % 1) * TRACK_LEN);
+        var ls4 = li4 % 2 ? 1 : -1;
+        circle(lp4.x + (-Math.sin(lp4.ang)) * ls4 * (ROAD_HALF + 200),
+               lp4.y + Math.cos(lp4.ang) * ls4 * (ROAD_HALF + 200), 44);
+      }
+    }
     switch (id) {
       case "montanhaverde":
-        circle(512, 512, 560); // a montanha gigante (longe do traçado)
+        circle(512, 512, 310); // a montanha (afastada do traçado)
         // mureta do precipício (lado de fora)
         for (var u = 0; u < 1; u += 0.016) {
           var s = u * TRACK_LEN, p = pointAt(s);
           var nx = -Math.sin(p.ang), nz = Math.cos(p.ang);
           var out = (p.x - 512) * nx + (p.y - 512) * nz > 0 ? 1 : -1;
-          circle(p.x + nx * out * (ROAD_HALF + 34), p.y + nz * out * (ROAD_HALF + 34), 46);
+          circle(p.x + nx * out * (ROAD_HALF + 42), p.y + nz * out * (ROAD_HALF + 42), 20);
         }
         break;
       case "casteloareia": circle(512, 512, 630); break;      // torreão central (base visível)
@@ -2499,8 +2584,34 @@ canvas#game { width: 100%; height: 100%; }
         bothSides(0.44, 0.56, 0.014, 196, 58);                  // paredes do iglu gigante
         break;
       case "montanhagelo": circle(512, 512, 336); break;       // boneco gigante
-      case "baselunar": circle(512, 512, 348); break;           // foguete + plataforma
-      case "buraconegro": circle(512, 512, 268); break;         // núcleo do buraco negro
+      case "planeta": {
+        for (var pu = 0; pu < 12; pu++) {                       // bichos do cenário
+          var pp2 = pointAt(((pu / 12 + 0.065) % 1) * TRACK_LEN);
+          var ps = pu % 2 ? 1 : -1;
+          circle(pp2.x + (-Math.sin(pp2.ang)) * ps * (ROAD_HALF + 205),
+                 pp2.y + Math.cos(pp2.ang) * ps * (ROAD_HALF + 205), 46);
+        }
+        break;
+      }
+      case "baselunar":
+        circle(512, 512, 348);                                  // foguete + plataforma
+        [[812, 812, 78], [212, 812, 72], [812, 212, 74], [212, 212, 68],
+         [512, 82, 105], [82, 512, 58]].forEach(function (sp) {
+          circle(sp[0], sp[1], sp[2]);                          // cúpulas/módulo/antena
+        });
+        [342, 512, 682].forEach(function (px) { circle(px, 942, 82); }); // painéis solares
+        break;
+      case "buraconegro": {
+        circle(512, 512, 210);                                  // núcleo do buraco negro
+        for (var bu = 0.02; bu < 1; bu += 0.02) {               // postes das pontes
+          var bp = pointAt(bu * TRACK_LEN);
+          [-1, 1].forEach(function (bs) {
+            circle(bp.x + (-Math.sin(bp.ang)) * bs * (ROAD_HALF + 18),
+                   bp.y + Math.cos(bp.ang) * bs * (ROAD_HALF + 18), 10);
+          });
+        }
+        break;
+      }
       case "asteroides":
         circle(512, 512, 264);                                  // asteroide gigante
         bothSides(0.44, 0.56, 0.014, 196, 58);                  // paredes do asteroide oco
@@ -2510,10 +2621,9 @@ canvas#game { width: 100%; height: 100%; }
         offsetCircles(0.30, 0.30, 1, -258, 76);
         break;
       case "marte":
-        [0.16, -1, 0.52, 1, 0.84, -1].forEach(function (v, i, arr) {
-          if (i % 2) return;
-          offsetCircles(v, v, 1, arr[i + 1] * (ROAD_HALF + 150), 92); // robôs
-        });
+        // robôs exploradores: corpo + rodas; o braço móvel entra
+        // dinamicamente em resolveLandmarkCollisions()
+        marteRoverStaticColliders().forEach(function (c) { list.push(c); });
         break;
       case "cachoeira":
         bothSides(0.41, 0.61, 0.014, 196, 58);                  // paredes da caverna
@@ -2589,6 +2699,10 @@ canvas#game { width: 100%; height: 100%; }
       colliderCache = { id: currentTrack.id, list: landmarkColliders() };
     }
     var list = colliderCache.list;
+    if (currentTrack.id === "marte") {
+      // braço/furadeira balançando: colisor acompanha o desenho
+      list = list.concat(marteRoverArmColliders(performance.now()));
+    }
     if (!list.length) return;
     var vehicleR = 17;
     for (var pass = 0; pass < 2; pass++)
@@ -2619,6 +2733,56 @@ canvas#game { width: 100%; height: 100%; }
         }
       }
     }
+  }
+
+  /* Cenário sólido vale para TODOS os corredores: rivais/IA e o
+     Jogador 2 batem igual ao Jogador 1 (deslizam para o lado,
+     perdem velocidade e soltam faísca). Online remoto não entra:
+     ele já colide como jogador no aparelho dele. */
+  function resolveRivalSceneryCollisions() {
+    if (colliderCache.id !== currentTrack.id) {
+      colliderCache = { id: currentTrack.id, list: landmarkColliders() };
+    }
+    var list = colliderCache.list;
+    if (currentTrack.id === "marte")
+      list = list.concat(marteRoverArmColliders(performance.now()));
+    if (!list.length || !rivals) return;
+    rivals.forEach(function (r) {
+      if (r.onlineId) return;
+      for (var i = 0; i < list.length; i++) {
+        var c = list[i];
+        var dx = r.x - c.x, dy = r.y - c.y;
+        var rr = c.r + 17;
+        var d2 = dx * dx + dy * dy;
+        if (d2 >= rr * rr) continue;
+        var d = Math.sqrt(d2) || 0.01;
+        var nx = dx / d, ny = dy / d;
+        var pen = rr - d;
+        var p = pointAt(r.s);
+        var latN = nx * (-Math.sin(p.ang)) + ny * Math.cos(p.ang);
+        var alongN = nx * Math.cos(p.ang) + ny * Math.sin(p.ang);
+        // empurra para fora pelo lado e segura o avanço de frente
+        r.lat = clamp(r.lat + latN * pen, -(ROAD_HALF - 15), ROAD_HALF - 15);
+        r.latVel += latN * 46;
+        if (alongN < -0.25) {
+          r.s -= pen * Math.min(1, -alongN) * 0.8;
+          r.progress = r.s;
+          r.speed *= 0.55;
+        } else {
+          r.speed *= 0.82;
+        }
+        var pp = pointAt(r.s);
+        r.x = pp.x + (-Math.sin(pp.ang)) * r.lat;
+        r.y = pp.y + Math.cos(pp.ang) * r.lat;
+        r.ang = pp.ang;
+        if (r.collideCd <= 0) {
+          r.collideCd = 0.55;
+          spawnSparks(r.x, r.y, r.ang, 1, 8);
+          crashSound(Math.max(20, r.speed * 0.5));
+        }
+        break;
+      }
+    });
   }
 
   function update(dt) {
@@ -3100,6 +3264,7 @@ canvas#game { width: 100%; height: 100%; }
       }
     });
 
+    resolveRivalSceneryCollisions();
     stepParticles(dt);
     updateCamera(dt);
   }
@@ -4441,6 +4606,16 @@ canvas#game { width: 100%; height: 100%; }
     if (track.id === "riocolinas") return keys([
       [0, 88], [0.03, 88], [0.075, 30], [0.11, 6], [0.16, 0], [0.45, 3],
       [0.70, 2], [0.80, 18], [0.88, 44], [0.95, 72], [1, 88]]);
+    if (track.id === "baselunar") return keys([
+      [0, 0], [0.07, 18], [0.16, 58], [0.23, 34], [0.30, 8], [0.38, 42],
+      [0.46, 86], [0.53, 48], [0.60, 16], [0.68, 38], [0.76, 64],
+      [0.83, 30], [0.90, 10], [0.96, 3], [1, 0]]);
+      // Base Lunar: sobe e desce a volta toda, cristas bem marcadas
+    if (track.id === "buraconegro") return keys([
+      [0, 42], [0.08, 66], [0.17, 112], [0.25, 78], [0.33, 14],
+      [0.42, 48], [0.52, 128], [0.60, 82], [0.68, 18], [0.76, 54],
+      [0.85, 98], [0.93, 64], [1, 42]]);
+      // Buraco Negro: pontes espaciais altas com descidas fortes
     if (track.id === "tempestademar") {
       var rad2 = u * Math.PI * 2;
       return Math.max(0, 8 + 6.5 * Math.sin(rad2 * 6 + 0.7) + 4.5 * Math.sin(rad2 * 11 + 1.9));
@@ -5702,12 +5877,15 @@ canvas#game { width: 100%; height: 100%; }
       });
       ctx.strokeStyle = "#144a96"; ctx.lineWidth = 2.8 * u; ctx.lineCap = "round";
       ctx.beginPath(); ctx.arc(21 * u, -86 * u, 5.4 * u, Math.PI * 0.1, Math.PI * 0.6); ctx.stroke(); // boca
-      ctx.beginPath();   // coroa de gelo de lado
-      ctx.moveTo(-6 * u, -106 * u); ctx.lineTo(-5 * u, -124 * u); ctx.lineTo(2 * u, -112 * u);
-      ctx.lineTo(8 * u, -129 * u); ctx.lineTo(14 * u, -113 * u); ctx.lineTo(20 * u, -122 * u);
-      ctx.lineTo(21 * u, -106 * u); ctx.closePath();
-      ctx.fillStyle = gradY(-129 * u, -106 * u, "#eaf7ff", "#8fd8f2"); ctx.fill();
+      ctx.beginPath();   // gorro azul de pele de lado, com pompom branco
+      ctx.moveTo(-8 * u, -104 * u);
+      ctx.quadraticCurveTo(-4 * u, -128 * u, 10 * u, -130 * u);
+      ctx.quadraticCurveTo(22 * u, -124 * u, 23 * u, -104 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-130 * u, -104 * u, "#37c8ff", "#1d6fe0"); ctx.fill();
       ctx.lineWidth = 2.8 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
+      ell(8 * u, -103 * u, 17 * u, 5 * u, "#ffffff", 2.6 * u, 0);
+      ell(11 * u, -131 * u, 5.5 * u, 5.5 * u, "#ffffff", 2.4 * u, 0);
       ell(17 * u, -95 * u, 5 * u, 5.8 * u, "#ffffff", 2.6 * u, 0);
       ell(19 * u, -94 * u, 2.7 * u, 3.3 * u, "#144a96", 0, 0);
       shine(15.6 * u, -97.5 * u, 1.4 * u, 1.4 * u, 0, 0.95);
@@ -5907,13 +6085,15 @@ canvas#game { width: 100%; height: 100%; }
       ell(0, 6 * u, 21 * u, 6 * u, "#ffffff", 2.6 * u, 0);   // bigode de neve
       ctx.strokeStyle = "#144a96"; ctx.lineWidth = 3.4 * u; ctx.lineCap = "round";
       ctx.beginPath(); ctx.arc(0, 1 * u, 9 * u, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke(); // boca visível
-      ctx.beginPath();   // coroa de gelo
-      ctx.moveTo(-19 * u, -26 * u); ctx.lineTo(-18 * u, -47 * u); ctx.lineTo(-9 * u, -33 * u);
-      ctx.lineTo(-3 * u, -52 * u); ctx.lineTo(4 * u, -34 * u); ctx.lineTo(11 * u, -49 * u);
-      ctx.lineTo(18 * u, -32 * u); ctx.lineTo(19 * u, -26 * u); ctx.closePath();
-      ctx.fillStyle = gradY(-52 * u, -26 * u, "#eaf7ff", "#8fd8f2"); ctx.fill();
+      ctx.beginPath();   // gorro azul de pele com pompom branco
+      ctx.moveTo(-20 * u, -25 * u);
+      ctx.quadraticCurveTo(-16 * u, -50 * u, 2 * u, -53 * u);
+      ctx.quadraticCurveTo(19 * u, -48 * u, 20 * u, -25 * u);
+      ctx.closePath();
+      ctx.fillStyle = gradY(-53 * u, -25 * u, "#37c8ff", "#1d6fe0"); ctx.fill();
       ctx.lineWidth = 3.2 * u; ctx.strokeStyle = OUTLINE; ctx.lineJoin = "round"; ctx.stroke();
-      ell(0, -31 * u, 4 * u, 5 * u, "#37c8ff", 2 * u, 0);
+      ell(0, -24 * u, 21 * u, 6 * u, "#ffffff", 2.8 * u, 0);
+      ell(3 * u, -54 * u, 6.5 * u, 6.5 * u, "#ffffff", 2.6 * u, 0);
       [-12, 12].forEach(function (ex) {
         ell(ex * u, -13 * u, 7.4 * u, 8.4 * u, "#ffffff", 3.2 * u, 0);
         ell(ex * u, -11 * u, 3.7 * u, 4.5 * u, "#144a96", 0, 0);
@@ -9092,27 +9272,27 @@ canvas#game { width: 100%; height: 100%; }
     var rockD = g3Mat("#5f6873", 0.95, 0, "flat");
 
     // a montanha gigante por dentro do circuito
-    var mount = new THREE.Mesh(new THREE.ConeGeometry(880, 560, 26), green);
+    var mount = new THREE.Mesh(new THREE.ConeGeometry(455, 560, 26), green);
     mount.position.set(512, 118, 512);
     mount.castShadow = true; mount.receiveShadow = true;
     mount.userData.ownGeo = true;
     g3.trackGroup.add(mount);
-    var mount2 = new THREE.Mesh(new THREE.ConeGeometry(620, 470, 22), greenD);
-    mount2.position.set(430, 150, 430);
+    var mount2 = new THREE.Mesh(new THREE.ConeGeometry(405, 470, 22), greenD);
+    mount2.position.set(512, 150, 512);
     mount2.castShadow = true; mount2.userData.ownGeo = true;
     g3.trackGroup.add(mount2);
-    var peak = new THREE.Mesh(new THREE.ConeGeometry(240, 210, 18), rock);
+    var peak = new THREE.Mesh(new THREE.ConeGeometry(175, 210, 18), rock);
     peak.position.set(512, 392, 512);
     peak.castShadow = true; peak.userData.ownGeo = true;
     g3.trackGroup.add(peak);
-    var snowCap = new THREE.Mesh(new THREE.ConeGeometry(112, 96, 16), g3Mat("#ffffff", 0.65));
+    var snowCap = new THREE.Mesh(new THREE.ConeGeometry(84, 96, 16), g3Mat("#ffffff", 0.65));
     snowCap.position.set(512, 452, 512);
     snowCap.userData.ownGeo = true;
     g3.trackGroup.add(snowCap);
     // manchas de pedra e pinheiros na encosta
     for (var i = 0; i < 26; i++) {
       var a = i / 26 * Math.PI * 2 + (i % 3) * 0.2;
-      var rr = 300 + (i % 5) * 62;
+      var rr = 165 + (i % 5) * 34;
       var y = 398 - rr * 0.52;
       var patch = g3Part(g3.trackGroup, "dod", 62, 34, 54,
                          512 + Math.cos(a) * rr, y, 512 + Math.sin(a) * rr,
@@ -9140,11 +9320,11 @@ canvas#game { width: 100%; height: 100%; }
       grp.rotation.y = g3Yaw(p.ang);
       grp.rotation.x = g3Pitch(s);
       var cliffH = e + 26;
-      var cliff = g3Part(grp, "box", 64, cliffH, 70, out * (ROAD_HALF + 82),
-                         -cliffH / 2 - 7, 0, Math.round(s / 62) % 2 ? rock : rockD);
+      var cliff = g3Part(grp, "box", 56, cliffH, 70, out * (ROAD_HALF + 138),
+                         -cliffH / 2 - 16, 0, Math.round(s / 62) % 2 ? rock : rockD);
       cliff.receiveShadow = true;
       if (Math.round(s / 62) % 3 === 0)
-        g3Part(grp, "sph", 40, 12, 36, out * (ROAD_HALF + 92), -40 - (Math.round(s / 62) % 5) * 22, 0, greenD);
+        g3Part(grp, "sph", 40, 12, 36, out * (ROAD_HALF + 150), -52 - (Math.round(s / 62) % 5) * 22, 0, greenD);
       // mureta só do lado do precipício: postes + duas barras
       g3Part(grp, "cyl", 4.2, 19, 4.2, out * (ROAD_HALF + 30), 9, 0, woodD, true);
       g3Part(grp, "box", 5, 5, 66, out * (ROAD_HALF + 30), 17, 0, woodM);
@@ -9194,7 +9374,7 @@ canvas#game { width: 100%; height: 100%; }
       var cp = pointAt(u * TRACK_LEN);
       var cnx = -Math.sin(cp.ang), cnz = Math.cos(cp.ang);
       var cout = (cp.x - 512) * cnx + (cp.y - 512) * cnz > 0 ? 1 : -1;
-      var clat = cout * (ROAD_HALF + 300 + (ci % 4) * 110);
+      var clat = cout * (ROAD_HALF + 430 + (ci % 4) * 120);
       var cloud = new THREE.Group();
       cloud.position.set(cp.x + cnx * clat, g3Elev(u * TRACK_LEN) - 58 - (ci % 3) * 24,
                          cp.y + cnz * clat);
@@ -9299,12 +9479,12 @@ canvas#game { width: 100%; height: 100%; }
         grp.rotation.y = g3Yaw(p.ang);
         grp.rotation.x = g3Pitch(s);
         [-1, 1].forEach(function (side) {
-          var wall = g3Part(grp, "dod", 56, Math.max(38, e * 0.8), 64,
-                            side * (ROAD_HALF + 96), -e * 0.46, 0,
+          var wall = g3Part(grp, "dod", 52, Math.max(30, e * 0.52), 60,
+                            side * (ROAD_HALF + 168), -e * 0.62, 0,
                             Math.round(s / 64) % 2 ? rockM : rockD, true);
           wall.rotation.y = s * 0.013 + side * 0.7;
           if (Math.round(s / 64) % 4 === 0)
-            g3Part(grp, "sph", 36, 10, 30, side * (ROAD_HALF + 100), -e * 0.08, 0,
+            g3Part(grp, "sph", 34, 9, 28, side * (ROAD_HALF + 172), -e * 0.16, 0,
                    g3Mat("#5d8a3a", 0.95, 0, "flat"));
         });
         g3.trackGroup.add(grp);
@@ -9351,9 +9531,9 @@ canvas#game { width: 100%; height: 100%; }
         grp.rotation.x = g3Pitch(s);
         [-1, 1].forEach(function (side) {
           if (style === "stone") {
-            g3Part(grp, "box", 18, 14, 64, side * (ROAD_HALF + 24), 3, 0,
+            g3Part(grp, "box", 18, 10, 64, side * (ROAD_HALF + 36), 1, 0,
                    Math.round(s / 58) % 2 ? stoneM : stoneD, true);
-            g3Part(grp, "box", 24, 5, 64, side * (ROAD_HALF + 24), 12, 0, stoneD);
+            g3Part(grp, "box", 24, 5, 64, side * (ROAD_HALF + 36), 8, 0, stoneD);
           } else {
             g3Part(grp, "box", 16, 18, 64, side * (ROAD_HALF + 18), -5, 0, woodD);
             g3Part(grp, "cyl", 4.4, 23, 4.4, side * (ROAD_HALF + 22), 11, 0, woodD, true);
@@ -9374,11 +9554,11 @@ canvas#game { width: 100%; height: 100%; }
         var h = ee + 24;
         [-1, 1].forEach(function (side) {
           if (style === "stone") {
-            g3Part(pgrp, "box", 44, h, 52, side * (ROAD_HALF - 22), -h / 2, 0, stoneM, true);
-            g3Part(pgrp, "box", 58, 20, 66, side * (ROAD_HALF - 22), -h + 8, 0, stoneD);
+            g3Part(pgrp, "box", 44, h, 52, side * (ROAD_HALF + 38), -h / 2, 0, stoneM, true);
+            g3Part(pgrp, "box", 58, 20, 66, side * (ROAD_HALF + 38), -h + 8, 0, stoneD);
           } else {
-            g3Tube(pgrp, side * (ROAD_HALF - 8), 0, -24, side * (ROAD_HALF + 16), -h, -34, 8, woodD, true);
-            g3Tube(pgrp, side * (ROAD_HALF - 8), 0, 24, side * (ROAD_HALF + 16), -h, 34, 8, woodD, true);
+            g3Tube(pgrp, side * (ROAD_HALF + 14), 0, -24, side * (ROAD_HALF + 34), -h, -34, 8, woodD, true);
+            g3Tube(pgrp, side * (ROAD_HALF + 14), 0, 24, side * (ROAD_HALF + 34), -h, 34, 8, woodD, true);
             g3Tube(pgrp, side * (ROAD_HALF + 2), -h * 0.45, -28, side * (ROAD_HALF + 2), -h * 0.62, 28, 4.5, woodM);
           }
         });
@@ -9397,8 +9577,8 @@ canvas#game { width: 100%; height: 100%; }
       // leito seco lá embaixo, atravessando sob a ponte
       var mid = (u0 + u1) / 2;
       var bed = grpAt(mid, 0);
-      bed.position.y = -22;
-      var bedMesh = g3Part(bed, "box", 1500, 5, 460, 0, 0, 0,
+      bed.position.y = -27;
+      var bedMesh = g3Part(bed, "box", 1080, 5, 330, 0, 0, 0,
                            g3Mat(id === "acudeseco" ? "#e8d3a8" : "#dfc493", 1, 0, "flat"));
       bedMesh.receiveShadow = true;
       // rachaduras do fundo seco
@@ -10044,7 +10224,8 @@ canvas#game { width: 100%; height: 100%; }
      Anéis de Saturno: Saturno gigante. Base Lunar: foguete decolando.
      Buraco Negro: disco de acreção girando. Planeta Final: astronautas. */
   function g3BuildEspaco() {
-    g3.spaceSpin = []; g3.astronauts = []; g3.rocket = null; g3.blackHole = null;
+    g3.spaceSpin = []; g3.astronauts = []; g3.spaceCritters = [];
+    g3.rocket = null; g3.blackHole = null;
     var id = currentTrack.id;
     var whiteM = g3Mat("#f8fafc", 0.45, 0.25);
     var greyM = g3Mat("#9aa7b8", 0.55, 0.45);
@@ -10058,6 +10239,79 @@ canvas#game { width: 100%; height: 100%; }
       grp.rotation.y = Math.atan2(p.x - grp.position.x, p.y - grp.position.z);
       g3.trackGroup.add(grp);
       return grp;
+    }
+    /* bichos/inimigos animados do cenário (33-40): fora da pista,
+       pulando ou flutuando e acenando; colisor próprio no
+       landmarkColliders nas mesmas posições. */
+    function buildSpaceCritters(count, palette, floating, kind) {
+      for (var ci = 0; ci < count; ci++) {
+        var cu = (0.11 + ci * 0.145) % 1;
+        var cside = ci % 2 ? 1 : -1;
+        var cspot = sideGrp(cu, cside * (ROAD_HALF + 208));
+        var critter = new THREE.Group();
+        var ccol = g3Mat(palette[ci % palette.length], 0.55);
+        var ccol2 = g3Mat(palette[(ci + 1) % palette.length], 0.55);
+        if (kind === "robot") {
+          g3Part(critter, "box", 62, 66, 52, 0, 44, 0, ccol, true);
+          g3Part(critter, "box", 52, 44, 48, 0, 100, 0, greyM, true);
+          g3Tube(critter, 0, 122, 0, 0, 152, 0, 4, greyM);
+          g3Part(critter, "sph", 9, 9, 9, 0, 158, 0, g3Mat("#ff4757", 0.25, 0, "glow"), true);
+          g3Part(critter, "box", 30, 18, 6, 0, 48, 28, g3Mat("#2effaa", 0.3, 0, "glow"));
+        } else if (kind === "rock") {
+          var rockB = g3Part(critter, "dod", 46, 42, 42, 0, 46, 0, ccol, true);
+          rockB.rotation.y = ci * 1.3;
+          g3Part(critter, "oct", 20, 30, 20, 0, 96, 0, ccol2, true);
+        } else if (kind === "bird") {
+          g3Part(critter, "sph", 36, 32, 46, 0, 48, 0, ccol, true);
+          g3Part(critter, "sph", 24, 23, 24, 0, 88, 18, ccol, true);
+          var beak = g3Part(critter, "cone", 11, 30, 11, 0, 84, 48,
+                            g3Mat("#ff9f43", 0.55), true);
+          beak.rotation.x = Math.PI / 2;
+          g3Part(critter, "cone", 16, 42, 8, 0, 52, -52, ccol2, true)
+            .rotation.x = -Math.PI / 2.4;
+        } else {
+          g3Part(critter, "sph", 40, 38, 36, 0, 40, 0, ccol, true);
+          g3Part(critter, "sph", 26, 22, 18, 0, 36, 27, g3Mat("#fff7e6", 0.6));
+          g3Part(critter, "sph", 28, 26, 26, 0, 88, 4, ccol, true);
+          if (kind === "bunny") [-1, 1].forEach(function (sd) {
+            var ear2 = g3Part(critter, "sph", 10, 34, 8, sd * 15, 132, 0, ccol, true);
+            ear2.rotation.z = -sd * 0.22;
+            g3Part(critter, "sph", 5, 24, 4, sd * 15, 132, 6,
+                   g3Mat("#ffb3d9", 0.6));
+          });
+          else [-1, 1].forEach(function (sd) {
+            g3Tube(critter, sd * 10, 108, 0, sd * 24, 140, 0, 3.5, ccol2);
+            g3Part(critter, "sph", 9, 9, 9, sd * 25, 145, 0,
+                   g3Mat("#ffe97a", 0.25, 0, "glow"), true);
+          });
+        }
+        [-1, 1].forEach(function (sd) {
+          g3Part(critter, "sph", 10, 12, 6, sd * 12, kind === "robot" ? 104 : 94,
+                 kind === "bird" ? 38 : 27, g3Mat("#ffffff", 0.35));
+          g3Part(critter, "sph", 5, 6, 4, sd * 12, kind === "robot" ? 104 : 94,
+                 kind === "bird" ? 43 : 32, g3Mat("#1b1b2b", 0.35));
+        });
+        var armsC = [-1, 1].map(function (sd) {
+          var arm = new THREE.Group();
+          arm.position.set(sd * 34, 58, 4);
+          if (kind === "bird") {
+            var wing = g3Part(arm, "cone", 13, 62, 26, sd * 30, 8, -6, ccol2, true);
+            wing.rotation.z = sd * 1.25;
+          } else {
+            g3Tube(arm, 0, 0, 0, sd * 30, 34, 8, 9, ccol, true);
+            g3Part(arm, "sph", 11, 11, 11, sd * 32, 38, 9, ccol2, true);
+          }
+          critter.add(arm);
+          return arm;
+        });
+        [-1, 1].forEach(function (sd) {
+          g3Part(critter, "sph", 15, 10, 20, sd * 22, 8, 14, ccol2, true);
+        });
+        critter.scale.setScalar(1.0);
+        cspot.add(critter);
+        g3.spaceCritters.push({ grp: critter, arms: armsC, phase: ci * 1.73,
+                                baseY: floating ? 74 : 0, hop: floating ? 0 : 1 });
+      }
     }
     function stars(n, radius, yBase) {
       var pos = new Float32Array(n * 3);
@@ -10382,17 +10636,106 @@ canvas#game { width: 100%; height: 100%; }
       }
       pad.add(rocket);
       g3.rocket = { grp: rocket, flame: flame, smoke: smoke, baseY: 56 };
-      stars(200, 2500, 320);
+      /* base viva ao redor da plataforma: cúpulas de habitat com
+         janelinhas acesas e túneis, módulo norte, fazenda solar,
+         antena com prato, luzes da plataforma, crateras e a Terra
+         no céu. Tudo fora do traçado novo (conferido: folga da
+         borda da pista em cada peça) e com colisor onde é sólido. */
+      var domeCols = ["#eef4fb", "#dbe7f5", "#f7ead2", "#e2f2e9"];
+      [[300, 300, 78], [-300, 300, 72], [300, -300, 74], [-300, -300, 68]]
+      .forEach(function (dome, di) {
+        var dg = new THREE.Group();
+        dg.position.set(dome[0], 0, dome[1]);
+        pad.add(dg);
+        g3Part(dg, "cyl", dome[2] + 8, 20, dome[2] + 8, 0, 10, 0, greyM, true);
+        g3Part(dg, "sph", dome[2], dome[2] * 0.66, dome[2], 0, 12, 0,
+               g3Mat(domeCols[di], 0.42, 0.22), true);
+        g3Part(dg, "sph", 13, 13, 13, 0, 12 + dome[2] * 0.66, 0,
+               g3Mat(["#ff4757", "#37c8ff", "#ffd93b", "#2effaa"][di], 0.25, 0, "glow"), true);
+        for (var wi2 = 0; wi2 < 6; wi2++) {
+          var wa2 = wi2 / 6 * Math.PI * 2 + di * 0.7;
+          g3Part(dg, "sph", 9, 12, 6,
+                 Math.cos(wa2) * dome[2] * 0.88, 34, Math.sin(wa2) * dome[2] * 0.88,
+                 g3Mat("#ffe97a", 0.2, 0, "glow"));
+        }
+        var dl = Math.hypot(dome[0], dome[1]) || 1;
+        g3Tube(pad, dome[0] * 0.82, 30, dome[1] * 0.82,
+               dome[0] / dl * 345, 30, dome[1] / dl * 345, 23, greyM, true);
+      });
+      // módulo de habitat ao norte, com janelas acesas
+      var modN = new THREE.Group(); modN.position.set(0, 0, -430); pad.add(modN);
+      var modBody = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 250, 18), whiteM);
+      modBody.rotation.z = Math.PI / 2; modBody.position.y = 58;
+      modBody.castShadow = true; modBody.userData.ownGeo = true; modN.add(modBody);
+      [-125, 125].forEach(function (xo) {
+        g3Part(modN, "sph", 52, 52, 52, xo, 58, 0, g3Mat("#c96f2e", 0.55, 0.2), true);
+        g3Tube(modN, xo * 0.72, 34, 0, xo * 0.72, 0, 34, 7, greyM, true);
+        g3Tube(modN, xo * 0.72, 34, 0, xo * 0.72, 0, -34, 7, greyM, true);
+      });
+      for (var mi = -3; mi <= 3; mi++)
+        g3Part(modN, "sph", 11, 11, 6, mi * 32, 66, 50, g3Mat("#7ef0ff", 0.2, 0, "glow"));
+      g3Part(modN, "box", 120, 18, 70, 0, 122, 0, g3Mat("#123a8a", 0.35, 0.35, "glow"), true);
+      // fazenda solar ao sul
+      [-170, 0, 170].forEach(function (xo) {
+        g3Tube(pad, xo, 0, 430, xo, 62, 430, 8, greyM, true);
+        var panelS = g3Part(pad, "box", 152, 8, 96, xo, 82, 430,
+                            g3Mat("#2b7fd4", 0.3, 0.4, "glow"), true);
+        panelS.rotation.x = -0.46;
+        g3Part(pad, "box", 152, 5, 10, xo, 104, 392, g3Mat("#7ef0ff", 0.25, 0, "glow"));
+      });
+      // antena com prato a oeste, luz no topo
+      g3Tube(pad, -430, 0, 0, -430, 250, 0, 10, greyM, true);
+      g3Tube(pad, -466, 70, 0, -430, 150, 0, 5, greyM);
+      g3Tube(pad, -394, 70, 0, -430, 150, 0, 5, greyM);
+      var dishB = g3Part(pad, "cone", 86, 44, 86, -430, 282, 0, whiteM, true);
+      dishB.rotation.z = -0.72;
+      g3Part(pad, "sph", 12, 12, 12, -430, 330, 0, g3Mat("#ff4757", 0.25, 0, "glow"), true);
+      // luzes ao redor da plataforma + bandeirinhas da base
+      for (var li2 = 0; li2 < 12; li2++) {
+        var la = li2 / 12 * Math.PI * 2;
+        g3Part(pad, "sph", 10, 10, 10, Math.cos(la) * 372, 26, Math.sin(la) * 372,
+               g3Mat(li2 % 2 ? "#37c8ff" : "#ffd93b", 0.25, 0, "glow"), true);
+        g3Tube(pad, Math.cos(la) * 372, 0, Math.sin(la) * 372,
+               Math.cos(la) * 372, 20, Math.sin(la) * 372, 4, darkM);
+      }
+      [[392, 120], [-392, -120]].forEach(function (fp, fi) {
+        g3Tube(pad, fp[0], 0, fp[1], fp[0], 132, fp[1], 4.5, greyM, true);
+        g3Part(pad, "box", 74, 42, 4, fp[0] + 39, 112, fp[1],
+               g3Mat(fi ? "#37c8ff" : "#e63946", 0.6));
+      });
+      // crateras fora da pista (anel baixo, sem invadir o traçado)
+      [[512, 1980, 190], [-620, 1180, 150], [1640, -260, 170], [-420, -620, 140]]
+      .forEach(function (cr) {
+        var ring = g3Part(g3.trackGroup, "tor", cr[2], cr[2], 30, cr[0], 2, cr[1],
+                          g3Mat("#7d8593", 0.95, 0, "flat"), true);
+        ring.rotation.x = Math.PI / 2;
+        g3Part(g3.trackGroup, "cyl", cr[2] * 0.82, 6, cr[2] * 0.82,
+               cr[0], 1, cr[1], g3Mat("#6b7280", 0.95, 0, "flat"));
+      });
+      // Terra azul no céu da base
+      var earthB = new THREE.Mesh(new THREE.SphereGeometry(215, 30, 22),
+        new THREE.MeshStandardMaterial({ color: 0x2b7fd4, roughness: 0.6,
+          emissive: 0x1d5f9e, emissiveIntensity: 0.42, fog: false }));
+      earthB.position.set(512, 760, -980);
+      earthB.userData.ownGeo = true; earthB.userData.ownMat = true;
+      g3.trackGroup.add(earthB);
+      [[-70, 50, 190], [80, -35, 185], [10, 105, 175]].forEach(function (blob) {
+        g3Part(g3.trackGroup, "sph", 62, 38, 26,
+               512 + blob[0], 760 + blob[1], -980 + blob[2],
+               g3Mat("#35c95f", 0.7));
+      });
+      stars(280, 2600, 300);
+
       g3TrackSign("BASE LUNAR", 0.04, 1, "#16233c", "#ffffff");
     }
 
     if (id === "buraconegro") {
       // buraco negro com disco de acreção girando e jatos de luz
       var hole = new THREE.Group();
-      hole.position.set(512, 430, 512);
+      hole.position.set(512, 500, 512);
       hole.rotation.x = 0.42;
-      var coreH = new THREE.Mesh(new THREE.SphereGeometry(168, 32, 24),
-        new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+      var coreH = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 24),
+        new THREE.MeshBasicMaterial({ color: 0x1d0b38, fog: false }));
       coreH.userData.ownGeo = true; coreH.userData.ownMat = true;
       hole.add(coreH);
       var photon = new THREE.Mesh(new THREE.TorusGeometry(186, 13, 10, 56),
@@ -10415,7 +10758,7 @@ canvas#game { width: 100%; height: 100%; }
         }
         c.globalAlpha = 1;
       });
-      var disc = new THREE.Mesh(new THREE.RingGeometry(196, 560, 72),
+      var disc = new THREE.Mesh(new THREE.RingGeometry(180, 460, 72),
         new THREE.MeshBasicMaterial({ map: discTex, transparent: true, opacity: 0.96,
           side: THREE.DoubleSide, depthWrite: false, fog: false,
           blending: THREE.AdditiveBlending }));
@@ -10437,10 +10780,39 @@ canvas#game { width: 100%; height: 100%; }
         hole.add(jet);
       });
       g3.trackGroup.add(hole);
-      var holeLight = new THREE.PointLight(0xffb703, 1.1, 2600, 1.05);
-      holeLight.position.set(512, 430, 512);
+      var holeLight = new THREE.PointLight(0xffcf6e, 1.9, 3400, 1.0);
+      holeLight.position.set(512, 500, 512);
       g3.trackGroup.add(holeLight);
       g3.blackHole = { grp: hole, disc: disc, disc2: disc2, photon: photon };
+      /* pontes espaciais iluminadas: postes com luz dos dois lados,
+         pilares até o chão e arcos de luz sobre a pista nas cristas.
+         Poste fora da borda (ROAD_HALF+18) e com colisor próprio. */
+      var bridgeCols = ["#37f2ff", "#ffd93b", "#ff7eb6", "#2effaa"];
+      for (var bu2 = 0.02; bu2 < 1; bu2 += 0.02) {
+        var bp2 = pointAt(bu2 * TRACK_LEN), be = g3Elev(bu2 * TRACK_LEN);
+        var bn = Math.round(bu2 * 50);
+        [-1, 1].forEach(function (bs2) {
+          var bx = bp2.x + (-Math.sin(bp2.ang)) * bs2 * (ROAD_HALF + 18);
+          var bz = bp2.y + Math.cos(bp2.ang) * bs2 * (ROAD_HALF + 18);
+          g3Tube(g3.trackGroup, bx, be, bz, bx, be + 62, bz, 5, greyM, true);
+          g3Part(g3.trackGroup, "sph", 11, 11, 11, bx, be + 72, bz,
+                 g3Mat(bridgeCols[bn % 4], 0.25, 0, "glow"), true);
+          if (be > 40 && bn % 2 === 0)
+            g3Tube(g3.trackGroup, bx, -20, bz, bx, be, bz, 9, darkM, true);
+        });
+        if (bn % 4 === 0 && be > 55) {
+          var ax1 = bp2.x + (-Math.sin(bp2.ang)) * -(ROAD_HALF + 18);
+          var az1 = bp2.y + Math.cos(bp2.ang) * -(ROAD_HALF + 18);
+          var ax2 = bp2.x + (-Math.sin(bp2.ang)) * (ROAD_HALF + 18);
+          var az2 = bp2.y + Math.cos(bp2.ang) * (ROAD_HALF + 18);
+          g3Tube(g3.trackGroup, ax1, be + 62, az1, bp2.x, be + 158, bp2.y, 6,
+                 g3Mat(bridgeCols[bn % 4], 0.3, 0.2, "glow"), true);
+          g3Tube(g3.trackGroup, bp2.x, be + 158, bp2.y, ax2, be + 62, az2, 6,
+                 g3Mat(bridgeCols[(bn + 1) % 4], 0.3, 0.2, "glow"), true);
+          g3Part(g3.trackGroup, "sph", 13, 13, 13, bp2.x, be + 162, bp2.y,
+                 g3Mat("#ffffff", 0.25, 0, "glow"), true);
+        }
+      }
       stars(300, 2600, 200);
       g3TrackSign("BURACO NEGRO", 0.04, -1, "#12081f", "#ffd93b");
     }
@@ -10486,9 +10858,66 @@ canvas#game { width: 100%; height: 100%; }
         spot.add(astro);
         g3.astronauts.push({ grp: astro, arms: armsA, by: 0, phase: ai2 * 1.71 });
       }
+      /* bichos espaciais alegres torcendo (astronautas aprovados
+         ficam como estão): corpo colorido, olhos grandes, orelhas/
+         antenas, bracinhos pra cima e rabo enrolado. Fora da pista
+         (ROAD_HALF+168) e com colisor próprio. */
+      var beastCols = ["#2effaa", "#ff7eb6", "#ffd93b", "#37c8ff", "#ff9f43", "#b197fc"];
+      for (var bi = 0; bi < 12; bi++) {
+        var bu3 = (bi / 12 + 0.065) % 1;
+        var bside = bi % 2 ? 1 : -1;
+        var bspot = sideGrp(bu3, bside * (ROAD_HALF + 205));
+        var beast = new THREE.Group();
+        var bcol = g3Mat(beastCols[bi % beastCols.length], 0.55);
+        var bcol2 = g3Mat(beastCols[(bi + 3) % beastCols.length], 0.55);
+        g3Part(beast, "sph", 40, 36, 36, 0, 38, 0, bcol, true);              // corpo
+        g3Part(beast, "sph", 27, 24, 20, 0, 34, 26, g3Mat("#fff7e6", 0.6));  // barriga
+        g3Part(beast, "sph", 29, 27, 27, 0, 88, 4, bcol, true);              // cabeça
+        [-1, 1].forEach(function (sd) {
+          g3Part(beast, "sph", 10, 12, 6, sd * 12, 94, 27, g3Mat("#ffffff", 0.35));
+          g3Part(beast, "sph", 5, 6, 4, sd * 12, 94, 32, g3Mat("#1b1b2b", 0.35));
+          if (bi % 3 === 0) {                                                // orelhas
+            var ear = g3Part(beast, "cone", 11, 30, 11, sd * 20, 122, 0, bcol2, true);
+            ear.rotation.z = -sd * 0.35;
+          } else if (bi % 3 === 1) {                                         // antenas
+            g3Tube(beast, sd * 10, 110, 0, sd * 22, 140, 0, 3.5, bcol2);
+            g3Part(beast, "sph", 8, 8, 8, sd * 23, 144, 0,
+                   g3Mat("#ffe97a", 0.25, 0, "glow"), true);
+          } else {                                                           // chifrinhos
+            var horn = g3Part(beast, "cone", 9, 26, 9, sd * 18, 118, 0,
+                              g3Mat("#fff3b0", 0.5), true);
+            horn.rotation.z = -sd * 0.5;
+          }
+          g3Tube(beast, sd * 34, 52, 6, sd * 58, 92, 14, 9, bcol, true);     // bracinho pra cima
+          g3Part(beast, "sph", 11, 11, 11, sd * 60, 96, 15, bcol2, true);
+          g3Part(beast, "sph", 15, 10, 20, sd * 22, 8, 16, bcol2, true);     // pezinho
+        });
+        g3Part(beast, "sph", 7, 6, 6, 0, 82, 30, g3Mat("#ff7eb6", 0.5));     // focinho
+        var tailB = g3Part(beast, "tor", 20, 20, 20, 0, 42, -38, bcol2, true);
+        tailB.rotation.y = 0.5;
+        beast.scale.setScalar(1.0);
+        bspot.add(beast);
+        g3.spaceCritters.push({ grp: beast, arms: [], phase: bi * 1.37,
+                                baseY: 0, hop: 1 });
+      }
       stars(240, 2500, 260);
       g3TrackSign("ASTRONAUTAS", 0.04, 1, "#16233c", "#ffffff");
     }
+    /* inimigos/bichos animados do cenário nas pistas 33-40:
+       pulando, flutuando e acenando fora da pista. Na 40 os
+       bichos já entram animados e os astronautas aprovados
+       continuam como estão. */
+    var critterCfg = {
+      lua:          [6, ["#9fd8ff", "#c9b8ff", "#ffe97a"], 0, "bunny"],
+      estacao:      [6, ["#d7e3f2", "#ffd93b", "#7ef0ff"], 1, "robot"],
+      marte:        [5, ["#ff9f43", "#ff6b6b", "#ffe97a"], 0, "alien"],
+      asteroides:   [6, ["#b08968", "#9aa7b8", "#c9b8ff"], 1, "rock"],
+      aneissaturno: [6, ["#ffe3a8", "#ffb3d9", "#a8f0ff"], 1, "bird"],
+      baselunar:    [6, ["#e8f4ff", "#b8ffd9", "#ffd9ec"], 0, "bunny"],
+      buraconegro:  [6, ["#b197fc", "#ff9ed2", "#7ef0ff"], 1, "alien"]
+    }[id];
+    if (critterCfg)
+      buildSpaceCritters(critterCfg[0], critterCfg[1], critterCfg[2], critterCfg[3]);
   }
 
 
@@ -11113,8 +11542,14 @@ canvas#game { width: 100%; height: 100%; }
         .map(function (o) { return o * sideS; });
       if (sideS < 0) offs.reverse();
       var shGeo = g3Ribbon(offs, function (sPos, off) {
-        // mesmo perfil de terrainHeightAt: descida suave e rasteira
-        return terrainHeightAt(Math.abs(off), g3Elev(sPos)) - 0.4;
+        // mesmo perfil de terrainHeightAt: descida suave e rasteira.
+        // Montanha Verde/Sertão: ombro bem baixo p/ não virar parede
+        // de areia/verde invadindo a pista nem tapando a visão.
+        var shY = terrainHeightAt(Math.abs(off), g3Elev(sPos)) - 0.4;
+        if (currentTrack.id === "montanhaverde" ||
+            (currentTrack.cap && currentTrack.cap.indexOf("Cap. 3") >= 0))
+          shY = Math.min(shY, g3Elev(sPos) - (Math.abs(off) > ROAD_HALF + 26 ? 16 : 5));
+        return shY;
       }, function (sPos, off, cj, ri) {
         if (Math.abs(off) <= ROAD_HALF + 26) // acostamento: areia/cascalho claro (espuma no canal)
           return new THREE.Color(jetski ? "#bdf3ff" : ice ? "#ffffff" :
@@ -11511,12 +11946,7 @@ canvas#game { width: 100%; height: 100%; }
       if ((currentTrack.id === "acudeseco" || currentTrack.id === "pedrasertao" ||
            currentTrack.id === "sertao" || currentTrack.id === "riosaofrancisco") &&
           g3Elev(d.s) > 20) return;
-      if (currentTrack.id === "montanhaverde") {
-        var mcp = pointAt(d.s);
-        var mlat = Math.hypot(d.x - mcp.x, d.y - mcp.y);
-        var mout = (d.x - 512) * (d.x - mcp.x) + (d.y - 512) * (d.y - mcp.y) > 0;
-        if (mlat > ROAD_HALF + 62) return; // encosta livre: nada tapando a visão
-      }
+      if (currentTrack.id === "montanhaverde") return; // pista livre: nada encostado/tapando
       if (currentTrack.id === "cachoeira") {
         var du = ((d.s / TRACK_LEN) % 1 + 1) % 1;
         if (du > 0.39 && du < 0.625) return;
@@ -11744,6 +12174,118 @@ canvas#game { width: 100%; height: 100%; }
       snowPts.userData.last = 0;
       g3.trackGroup.add(snowPts);
       g3.snowSystem = snowPts;
+    }
+
+    /* === VIDA NAS PISTAS SEM CENÁRIO ANIMADO PRÓPRIO ===
+       Critério: só onde não havia bicho/gente animada — Praia
+       (caranguejos), Calçadão (gente acenando), Colinas (ovelhas),
+       Floresta (veadinhos), Serra (cabritas) e Festa Junina
+       (dançarinos). As demais já têm animação própria (gaivotas,
+       balões, moinhos, neve, bichos do espaço etc.). Fora da pista
+       (ROAD_HALF+172), assentados no terreno e com colisor. */
+    var lifeCfg = {
+      praia: ["crab", ["#ff6b4a", "#ff4757", "#ff9f43"]],
+      calcadao: ["person", ["#37c8ff", "#ffd93b", "#ff7eb6"]],
+      colinas: ["sheep", ["#ffffff", "#fff3d6", "#e8f4ff"]],
+      floresta: ["deer", ["#c98a4b", "#a9713d", "#e0aa6e"]],
+      serra: ["goat", ["#f2ede4", "#d9cfc0", "#ffffff"]],
+      festajunina: ["dancer", ["#e63946", "#ffd93b", "#37c8ff"]]
+    }[currentTrack.id];
+    if (lifeCfg) {
+      if (!g3.spaceCritters) g3.spaceCritters = [];
+      for (var li3 = 0; li3 < 6; li3++) {
+        var lu = (0.09 + li3 * 0.15) % 1;
+        var lside = li3 % 2 ? 1 : -1;
+        var lp = pointAt(lu * TRACK_LEN);
+        var llat = ROAD_HALF + 200;
+        var lx = lp.x + (-Math.sin(lp.ang)) * lside * llat;
+        var lz = lp.y + Math.cos(lp.ang) * lside * llat;
+        var lspot = new THREE.Group();
+        lspot.position.set(lx, terrainHeightAt(llat, g3Elev(lu * TRACK_LEN)) - 1, lz);
+        lspot.rotation.y = Math.atan2(lp.x - lx, lp.y - lz);
+        g3.trackGroup.add(lspot);
+        var critter = new THREE.Group();
+        var lcol = g3Mat(lifeCfg[1][li3 % 3], 0.6);
+        var lcol2 = g3Mat(lifeCfg[1][(li3 + 1) % 3], 0.6);
+        var armsL = [];
+        if (lifeCfg[0] === "crab") {
+          g3Part(critter, "sph", 42, 24, 34, 0, 26, 0, lcol, true);
+          [-1, 1].forEach(function (sd) {
+            g3Tube(critter, sd * 12, 42, 16, sd * 16, 66, 20, 4, lcol);
+            g3Part(critter, "sph", 9, 10, 8, sd * 17, 70, 21, g3Mat("#ffffff", 0.35), true);
+            g3Part(critter, "sph", 4, 5, 4, sd * 17, 71, 28, g3Mat("#1b1b2b", 0.35));
+            var claw = new THREE.Group(); claw.position.set(sd * 38, 34, 10);
+            g3Part(claw, "sph", 17, 15, 17, sd * 10, 12, 6, lcol, true);
+            g3Part(claw, "cone", 10, 24, 10, sd * 18, 26, 8, lcol2, true);
+            critter.add(claw); armsL.push(claw);
+            for (var lg = 0; lg < 3; lg++)
+              g3Tube(critter, sd * 34, 18, -14 + lg * 14, sd * 58, 2, -22 + lg * 18, 5, lcol);
+          });
+        } else if (lifeCfg[0] === "person" || lifeCfg[0] === "dancer") {
+          var dancer = lifeCfg[0] === "dancer";
+          if (dancer) g3Part(critter, "cone", 34, 62, 34, 0, 34, 0, lcol, true);
+          else {
+            g3Part(critter, "cyl", 20, 48, 17, 0, 52, 0, lcol, true);
+            [-1, 1].forEach(function (sd) {
+              g3Tube(critter, sd * 10, 30, 0, sd * 13, 2, 4, 7, g3Mat("#2b3a55", 0.65));
+            });
+          }
+          g3Part(critter, "sph", 19, 20, 19, 0, dancer ? 84 : 92, 0,
+                 g3Mat("#f2c79b", 0.6), true);
+          if (dancer) {
+            g3Part(critter, "cyl", 30, 5, 30, 0, 102, 0, g3Mat("#f2d38a", 0.8), true);
+            g3Part(critter, "cyl", 17, 16, 17, 0, 110, 0, g3Mat("#e8c877", 0.8), true);
+          } else {
+            g3Part(critter, "sph", 20, 11, 20, 0, 104, -2, lcol2, true);
+            g3Part(critter, "box", 26, 4, 18, 0, 100, 18, lcol2);
+          }
+          [-1, 1].forEach(function (sd) {
+            g3Part(critter, "sph", 3.4, 4.2, 3, sd * 7, dancer ? 86 : 94, 17,
+                   g3Mat("#1b1b2b", 0.35));
+            var armL = new THREE.Group();
+            armL.position.set(sd * 20, dancer ? 66 : 70, 2);
+            g3Tube(armL, 0, 0, 0, sd * 26, 30, 8, 7, dancer ? lcol2 : g3Mat("#f2c79b", 0.6), true);
+            g3Part(armL, "sph", 8, 8, 8, sd * 28, 34, 9, g3Mat("#f2c79b", 0.6), true);
+            critter.add(armL); armsL.push(armL);
+          });
+        } else { // sheep / deer / goat
+          var quadruped = lifeCfg[0];
+          g3Part(critter, "sph", 42, 34, 34, 0, 46, -4, lcol, true);
+          if (quadruped === "sheep")
+            [[-24, 62, -14], [0, 72, -18], [24, 62, -14], [-16, 58, 14], [16, 58, 14]]
+            .forEach(function (fl) { g3Part(critter, "sph", 19, 17, 19, fl[0], fl[1], fl[2], lcol, true); });
+          var headCol = quadruped === "sheep" ? g3Mat("#4a3a30", 0.65) : lcol;
+          g3Part(critter, "sph", 20, 19, 22, 0, 72, 34, headCol, true);
+          g3Part(critter, "sph", 11, 9, 13, 0, 64, 52,
+                 quadruped === "sheep" ? headCol : g3Mat("#fff3e0", 0.6), true);
+          [-1, 1].forEach(function (sd) {
+            g3Part(critter, "sph", 3.6, 4.4, 3, sd * 8, 78, 50, g3Mat("#1b1b2b", 0.35));
+            var earL = g3Part(critter, "sph", 7, 13, 5, sd * 20, 82, 30, headCol, true);
+            earL.rotation.z = sd * 0.5;
+            if (quadruped === "deer") {
+              g3Tube(critter, sd * 9, 88, 28, sd * 20, 118, 20, 3.5, g3Mat("#8a5a2b", 0.7));
+              g3Tube(critter, sd * 15, 104, 24, sd * 28, 112, 28, 3, g3Mat("#8a5a2b", 0.7));
+            }
+            if (quadruped === "goat") {
+              var hornL = g3Part(critter, "cone", 6, 26, 6, sd * 13, 98, 28,
+                                 g3Mat("#cbb99e", 0.7), true);
+              hornL.rotation.z = -sd * 0.45;
+            }
+            g3Tube(critter, sd * 22, 34, 18, sd * 24, 2, 20, 6,
+                   quadruped === "sheep" ? headCol : lcol);
+            g3Tube(critter, sd * 22, 34, -26, sd * 24, 2, -28, 6,
+                   quadruped === "sheep" ? headCol : lcol);
+          });
+          if (quadruped === "goat")
+            g3Part(critter, "cone", 8, 24, 8, 0, 48, 54, g3Mat("#ffffff", 0.7), true)
+              .rotation.x = Math.PI;
+          g3Part(critter, "sph", 10, 12, 10, 0, 58, -40, lcol2, true); // rabinho
+        }
+        critter.scale.setScalar(1.05);
+        lspot.add(critter);
+        g3.spaceCritters.push({ grp: critter, arms: armsL, phase: li3 * 1.91,
+                                baseY: 0, hop: 1 });
+      }
     }
 
     // farol do jogador (acende mais nos temas escuros)
@@ -12630,25 +13172,78 @@ canvas#game { width: 100%; height: 100%; }
     return g.root;
   }
 
-  // 15. GELÃO DA MONTANHA (Chefão: Coroa de cristais de gelo e barba branca)
+  // 15. GELÃO DA MONTANHA (Chefão: velho da neve de barba branca,
+  // gorro azul, casaco de pele e cajado de cristal — sem bico)
   function g3BuildReiGelo(meta) {
-    const g = g3DriverHelper(meta, '#bdeaff');
-    g3AddStandardEyes(g.headGroup, 0.3, 1.85, 0.75);
-
-    const iceMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.65 });
-    [-0.95, 0, 0.95].forEach((cx, i) => {
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.45, i === 1 ? 1.95 : 1.4, 6), iceMat);
-      spike.position.set(cx, 2.45, 0.1);
-      g.headGroup.add(spike);
+    const root = new THREE.Group();
+    const matCoat = new THREE.MeshStandardMaterial({ color: 0x1d6fe0, roughness: 0.65 });
+    const matFur = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xf2c79b, roughness: 0.55 });
+    const matWood = new THREE.MeshStandardMaterial({ color: 0x7a4a21, roughness: 0.8 });
+    const matCrystal = new THREE.MeshStandardMaterial({ color: 0x7ef0ff, roughness: 0.15,
+      metalness: 0.2, emissive: 0x37c8ff, emissiveIntensity: 0.75 });
+    function part(geo, mat, x, y, z, parent) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); m.castShadow = true;
+      (parent || root).add(m);
+      return m;
+    }
+    // casaco azul de pele com gola e barra brancas
+    part(new THREE.CylinderGeometry(1.75, 2.15, 3.9, 16), matCoat, 0, 1.95, 0);
+    const collar = part(new THREE.TorusGeometry(1.55, 0.52, 10, 22), matFur, 0, 3.85, 0.1);
+    collar.rotation.x = Math.PI / 2;
+    const hem = part(new THREE.TorusGeometry(2.02, 0.42, 10, 22), matFur, 0, 0.35, 0);
+    hem.rotation.x = Math.PI / 2;
+    part(new THREE.BoxGeometry(0.55, 3.4, 0.3), matFur, 0, 2.0, 1.92); // faixa de pele
+    // braços do casaco com luvas brancas segurando volante/cajado
+    [-1, 1].forEach(side => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 1.75, 3.2, 0),
+        new THREE.Vector3(side * 2.45, 2.5, 1.7),
+        new THREE.Vector3(side * 1.4, 2.45, 3.3)
+      ]);
+      part(new THREE.TubeGeometry(curve, 12, 0.55, 10, false), matCoat, 0, 0, 0);
+      part(new THREE.SphereGeometry(0.66, 12, 12), matFur, side * 1.35, 2.45, 3.5);
     });
-
-    g3AddMouth(g.headGroup, -0.85, 2.02, 1.0, 0x155e75);
-    g3AddCheeks(g.headGroup, -0.4, 1.85, 1.3, 0xffc2d1);
-    const beard = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.2, 10), g.matWhite);
+    // cajado de madeira com cristal de gelo brilhando na ponta
+    const staff = part(new THREE.CylinderGeometry(0.17, 0.2, 8.6, 10), matWood, 2.65, 3.6, 2.7);
+    staff.rotation.z = -0.1;
+    part(new THREE.OctahedronGeometry(0.85), matCrystal, 3.08, 8.35, 2.7)
+      .scale.set(0.8, 1.5, 0.8);
+    part(new THREE.SphereGeometry(0.3, 10, 10), matCrystal, 2.35, 7.45, 2.7);
+    // cabeça do velho: pele, nariz redondo (sem bico), olhos e sobrancelhas brancas
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 5.75, 0.25);
+    root.add(headGroup);
+    part(new THREE.SphereGeometry(2.1, 22, 20), matSkin, 0, 0, 0, headGroup);
+    g3AddStandardEyes(headGroup, 0.32, 1.82, 0.72, 0x144a96);
+    [-0.78, 0.78].forEach(ex => {
+      const brow = part(new THREE.BoxGeometry(1.05, 0.3, 0.28), matFur, ex, 1.02, 1.92, headGroup);
+      brow.rotation.z = ex > 0 ? -0.16 : 0.16;
+    });
+    part(new THREE.SphereGeometry(0.46, 12, 12),
+         new THREE.MeshStandardMaterial({ color: 0xf2a98a, roughness: 0.6 }),
+         0, -0.18, 2.02, headGroup); // nariz redondo
+    g3AddMouth(headGroup, -0.72, 1.95, 0.9, 0x8a4a3a);
+    g3AddCheeks(headGroup, -0.48, 1.8, 1.25, 0xffb3a0);
+    // barba branca comprida com fios
+    const beard = part(new THREE.ConeGeometry(1.65, 3.4, 12), matFur, 0, -1.95, 1.05, headGroup);
     beard.rotation.x = Math.PI;
-    beard.position.set(0, -1.65, 1.25);
-    g.headGroup.add(beard);
-    return g.root;
+    [-1.05, 1.05].forEach(bx => {
+      const strand = part(new THREE.ConeGeometry(0.62, 2.9, 10), matFur, bx, -1.75, 0.95, headGroup);
+      strand.rotation.x = Math.PI;
+    });
+    const moustache = part(new THREE.TorusGeometry(0.72, 0.3, 8, 18, Math.PI), matFur,
+                           0, -0.62, 1.95, headGroup);
+    moustache.rotation.z = Math.PI;
+    // gorro azul de pele com barra branca e pompom
+    const cap = part(new THREE.ConeGeometry(2.05, 3.1, 18), matCoat, 0, 2.35, -0.15, headGroup);
+    cap.rotation.z = 0.14;
+    const capBrim = part(new THREE.TorusGeometry(1.95, 0.42, 10, 24), matFur, 0, 1.18, 0, headGroup);
+    capBrim.rotation.x = Math.PI / 2;
+    part(new THREE.SphereGeometry(0.62, 12, 12), matFur, 0.48, 3.95, -0.15, headGroup);
+    root.userData = { headGroup };
+    return root;
   }
 
   // 16. IMPERADOR DO ESPAÇO (Chefão final: Capacete galáctico e ombreiras douradas)
@@ -13008,16 +13603,26 @@ canvas#game { width: 100%; height: 100%; }
           ray.rotation.z = ra - Math.PI / 2;
         }
         break;
-      case "reigelo": // coroa de gelo + barba larga de estalactites
-        for (var ii = -2; ii <= 2; ii++)
-          g3Part(gr, "cone", 1.25, 5.4 - Math.abs(ii), 1.25, ii * 2.1, 16.8, 0,
-                 g3Mat("#bdeaff", 0.2, 0.1, "glow"));
-        [-3.2, -1.6, 0, 1.6, 3.2].forEach(function (bx, bi) {
-          var icicle = g3Part(gr, "cone", 0.85, 3.6 - Math.abs(bi - 2) * 0.5, 0.85,
-                              bx, 7.6, 3.1, g3Mat(bi % 2 ? "#d9f2ff" : "#ffffff", 0.3, 0, "glow"));
-          icicle.rotation.x = Math.PI;
+      case "reigelo": // velho da neve: gorro azul, barba branca, gola de pele, cajado de cristal (sem bico)
+        g3Part(gr, "tor", 4.4, 4.4, 4.4, 0, 7.8, 0.2, g3Mat("#ffffff", 0.85)).rotation.x = Math.PI / 2;
+        var beardB = g3Part(gr, "cone", 3.6, 7.5, 3.2, 0, 6.2, 3.0, g3Mat("#ffffff", 0.85), true);
+        beardB.rotation.x = Math.PI;
+        [-2.6, 2.6].forEach(function (bx) {
+          var strand = g3Part(gr, "cone", 1.3, 6.2, 1.3, bx, 7.0, 2.9, g3Mat("#eef7ff", 0.85), true);
+          strand.rotation.x = Math.PI;
         });
-        g3Part(gr, "box", 3.4, 0.5, 0.5, 0, 9.7, 4.35, g3Mat("#144a96", 0.6)); // boca
+        g3Part(gr, "sph", 1.05, 0.95, 0.95, 0, 11.0, 4.25, g3Mat("#f2a98a", 0.6)); // nariz redondo
+        g3Part(gr, "box", 3.2, 0.55, 0.5, 0, 10.0, 4.45, g3Mat("#8a4a3a", 0.6));  // boca
+        [-1.7, 1.7].forEach(function (bx) {
+          var browB = g3Part(gr, "box", 2.2, 0.55, 0.5, bx, 13.5, 4.05, g3Mat("#ffffff", 0.85));
+          browB.rotation.z = bx > 0 ? -0.16 : 0.16;
+        });
+        var capB = g3Part(gr, "cone", 4.5, 6.4, 4.5, 0, 17.6, -0.4, g3Mat("#1d6fe0", 0.7), true);
+        capB.rotation.z = 0.14;
+        g3Part(gr, "tor", 4.35, 4.35, 4.35, 0, 14.9, -0.2, g3Mat("#ffffff", 0.85)).rotation.x = Math.PI / 2;
+        g3Part(gr, "sph", 1.35, 1.35, 1.35, 1.0, 20.7, -0.4, g3Mat("#ffffff", 0.85), true);
+        g3Tube(gr, 6.4, 1.5, 3.4, 7.4, 17.5, 3.0, 0.55, g3Mat("#7a4a21", 0.8), true); // cajado
+        g3Part(gr, "oct", 1.7, 2.6, 1.7, 7.5, 19.6, 3.0, g3Mat("#7ef0ff", 0.2, 0.1, "glow"), true);
         break;
       case "imperador": // coroa imperial grande + capa + olhos vermelhos
         g3Part(gr, "cyl", 5.2, 3.0, 5.2, 0, 15.4, 0, g3Mat("#ffd93b", 0.25, 0.8), true);
@@ -14160,6 +14765,19 @@ canvas#game { width: 100%; height: 100%; }
         var waveA = Math.sin(asSec * 5.2 + astro.phase * 3) * 0.6;
         astro.arms[0].rotation.z = waveA;
         astro.arms[1].rotation.z = -waveA;
+      });
+    }
+    if (g3.spaceCritters && g3.spaceCritters.length) {
+      var crSec = now * 0.001;
+      g3.spaceCritters.forEach(function (cr) {
+        cr.grp.position.y = cr.baseY + (cr.hop
+          ? Math.abs(Math.sin(crSec * 3.4 + cr.phase)) * 10
+          : Math.sin(crSec * 1.6 + cr.phase) * 18);
+        cr.grp.rotation.z = Math.sin(crSec * 2.2 + cr.phase) * 0.13;
+        cr.grp.rotation.y = Math.sin(crSec * 1.1 + cr.phase * 2) * 0.3;
+        var waveC = Math.sin(crSec * 6 + cr.phase * 3) * 0.65;
+        if (cr.arms[0]) cr.arms[0].rotation.z = waveC;
+        if (cr.arms[1]) cr.arms[1].rotation.z = -waveC;
       });
     }
     if (g3.rocket) {
