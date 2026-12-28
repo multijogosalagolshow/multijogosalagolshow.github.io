@@ -7659,7 +7659,18 @@
   function startRace() {   // corrida avulsa; com sala online aberta, leva todos juntos
     if (typeof onlineRequestTrackChange === "function" &&
         onlineRequestTrackChange(currentTrack)) return;
-    cup = null; beginRace();
+    cup = null;
+    try { beginRace(); }
+    catch (err) {
+      /* CORRER nunca pode ficar sem entrar: se algo do estado salvo
+         quebrar a largada, volta para a pista/corredor padrão e entra */
+      try {
+        playerMeta = RACERS[0]; selectedIdx = 0;
+        buildTrack(TRACKS[0]); selectedTrackIdx = 0;
+        beginRace();
+        itemMsg = "🏁 DE VOLTA À PISTA!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.6;
+      } catch (err2) { showSelect("racers"); }
+    }
   }
   function showSelect(tab) {
     screen = "select"; paused = false; cup = null; p2Confirmed = false;
