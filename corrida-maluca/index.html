@@ -915,8 +915,11 @@
   }
   function pointAt(s) { // s em unidades de mundo ao longo da pista
     var wrapped = ((s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
-    var acc = 0, i = 0;
-    while (i < NPTS && acc + SEG_LEN[i] < wrapped) { acc += SEG_LEN[i]; i++; }
+    /* busca binaria no CUM: pointAt e chamado centenas de vezes por quadro
+       (drawGround ~140 fatias x3) e a varredura linear travava a largada */
+    var lo = 0, hi = NPTS;
+    while (lo < hi) { var mid = (lo + hi) >> 1; if (CUM[mid + 1] < wrapped) lo = mid + 1; else hi = mid; }
+    var i = lo, acc = CUM[i];
     var a = CENTER[i % NPTS], b = CENTER[(i + 1) % NPTS];
     var t = SEG_LEN[i % NPTS] > 0 ? (wrapped - acc) / SEG_LEN[i % NPTS] : 0;
     var x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t;
