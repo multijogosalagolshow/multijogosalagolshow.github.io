@@ -617,8 +617,8 @@
 /* No celular em modo retrato, deixa o espelho ainda mais compacto para não tampar a pista */
 @media (max-width: 640px) {
   #rearMirrorWrap {
-    width: 120px;
-    height: 40px;
+    width: 110px;
+    height: 34px;
     top: 6px;
   }
 }
@@ -2563,7 +2563,16 @@ canvas#game { width: 100%; height: 100%; }
     player.y = cp.y + Math.sin(cp.ang) * along + ny * maxLat * side;
     var vn = (player.vx * nx + player.vy * ny) * side;
     if (vn > 0) { player.vx -= nx * side * vn; player.vy -= ny * side * vn; }
-    if (vn > 46 && player.crashCd <= 0) {
+    if (currentTrack.id === "casteloareia" && vn > 30) {
+      /* bateu na muralha de areia: perde velocidade de verdade e
+         desliza pela parede, sem prender nem atravessar */
+      player.vx *= 0.72; player.vy *= 0.72;
+      if (player.crashCd <= 0) {
+        player.crashCd = 0.55;
+        spawnSparks(player.x, player.y, player.ang, 2, 14);
+        crashSound(vn);
+      }
+    } else if (vn > 46 && player.crashCd <= 0) {
       player.crashCd = 0.55;
       spawnSparks(player.x, player.y, player.ang, 1, 8);
       crashSound(vn);
@@ -2750,7 +2759,10 @@ canvas#game { width: 100%; height: 100%; }
         break;
       case "casteloareia": {
         circle(512, 512, 630);                                  // torreão central (base visível)
-        bothSides(0, 0.999, 0.014, 126, 26);                    // muralhas laterais do castelo
+        /* muralha lateral: o guarda-corpo contínuo (guardrailLat =
+           ROAD_HALF + 8 na volta toda) segura rente ao parapeito
+           visível de areia; círculos espaçados aqui brigavam com ele
+           e deixavam o kart entrar/sair da parede (efeito recortado) */
         [0.0, 0.146, 0.301, 0.456, 0.549, 0.62, 0.788, 0.928].forEach(function (u) {
           offsetCircles(u, u, 1, 132, 20);                      // ameias das torres
           offsetCircles(u, u, 1, -132, 20);
@@ -7792,7 +7804,10 @@ canvas#game { width: 100%; height: 100%; }
     ctx.restore();
   }
   function drawItemSlot() {
-    var cx = W / 2, cy = wide ? 30 : 34, s = wide ? 44 : 54;
+    /* retrovisor no topo central: o poder fica ao lado dele, nunca embaixo */
+    var mirrorShift = (typeof rearMirrorOn !== "undefined" && rearMirrorOn)
+      ? (wide ? 168 : 138) : 0;
+    var cx = W / 2 + mirrorShift, cy = wide ? 30 : 34, s = wide ? 44 : 54;
     var rolling = itemRollT > 0;
     ctx.fillStyle = "rgba(10,16,38,.62)";
     rr(cx - s / 2, cy - s / 2, s, s, 12); ctx.fill();
@@ -8576,11 +8591,19 @@ canvas#game { width: 100%; height: 100%; }
       var wall = g3Part(grp, "box", ROAD_HALF * 2 + 88, wallH, 76,
                         0, -18 - wallH / 2, 0, segN % 2 ? sand : sand3, e > 24);
       wall.receiveShadow = true;
-      if (segN % 2 === 0 && e > 10) {
-        [-1, 1].forEach(function (side) {
-          g3Part(grp, "box", 30, 7, 30, side * (ROAD_HALF + 36), 1, 0, sand2, true); // areia rasteira
-        });
-      }
+      /* PARAPEITO DA MURALHA nos dois lados da volta toda: centro em
+         ROAD_HALF + 39, largura 28, face interna em ROAD_HALF + 25 =
+         limite do centro do kart (ROAD_HALF + 8) + meia-largura dele
+         (17). Quem bate encosta rente na areia visível, em trecho
+         baixo ou alto, dos dois lados. Ameias alternadas por cima. */
+      [-1, 1].forEach(function (side) {
+        var parapet = g3Part(grp, "box", 28, 15, 76,
+                             side * (ROAD_HALF + 39), 5.5, 0,
+                             segN % 2 ? sand2 : sand, true);
+        parapet.receiveShadow = true;
+        if (segN % 2 === 0) // ameia/merlão do castelo
+          g3Part(grp, "box", 28, 9, 32, side * (ROAD_HALF + 39), 17.5, 0, sand3, true);
+      });
       if (segN % 9 === 4 && e > 26) { // concha/estrela decorando a muralha por fora
         var out = (p.x - 512) * (-Math.sin(p.ang)) + (p.y - 512) * Math.cos(p.ang) > 0 ? 1 : -1;
         if (segN % 18 === 4)
@@ -8613,7 +8636,7 @@ canvas#game { width: 100%; height: 100%; }
         var ca = ci / 12 * Math.PI * 2;
         var cx = Math.cos(ca), cz = Math.sin(ca);
         if (Math.abs(cx * tx + cz * tz) > 0.74) continue; // abertura p/ a pista passar
-        var cren = g3Part(tower, "box", 32, 10, 22, cx * 132, e + 3, cz * 132, sand2, true);
+        var cren = g3Part(tower, "box", 32, 16, 22, cx * 132, e + 14, cz * 132, sand2, true);
         cren.rotation.y = -ca;
       }
       // janela + estandarte virado para fora do castelo
@@ -11986,9 +12009,9 @@ canvas#game { width: 100%; height: 100%; }
       // lateral: guia baixa onde pode sair p/ o terreno; mureta alta
       // visível só onde o guarda-corpo segura (ponte/precipício/túnel)
       var gu = gt, gid = currentTrack.id;
-      var wallH = (yBase - 0.35 > 34 || gid === "cavernagelo" ||
+      var wallH = (gid !== "casteloareia" && (yBase - 0.35 > 34 || gid === "cavernagelo" ||
         (gid === "cachoeira" && gu > 0.40 && gu < 0.62) ||
-        ((gid === "vilaneve" || gid === "asteroides") && gu > 0.43 && gu < 0.57)) ? 8 : 1.2;
+        ((gid === "vilaneve" || gid === "asteroides") && gu > 0.43 && gu < 0.57))) ? 8 : 1.2;
       wallPos.push(
         lCurbX, yBase, lCurbZ,
         lCurbX, yBase + wallH, lCurbZ,
@@ -15919,7 +15942,9 @@ canvas#game { width: 100%; height: 100%; }
     if (wide) pixelText(ord, 14, 32, 28, pos === 1 ? "#ffd93b" : "#ffffff");
     else pixelText(ord, 14, TOP - 66, 46, pos === 1 ? "#ffd93b" : "#ffffff");
     updateSpeedo();
-    var msgY = wide ? 104 : 72;
+    /* TURBO/mensagem abaixo do retrovisor (em pe ele desce ate ~76) */
+    var msgY = wide ? 104
+      : ((typeof rearMirrorOn !== "undefined" && rearMirrorOn) ? 88 : 72);
     if (itemMsgT > 0) pixelText(itemMsg, W / 2, msgY, 17, itemMsgColor, "center");
     else if (player.boostT > 0) pixelText("TURBO!", W / 2, msgY, 18, player.boostLevel >= 2 ? "#37c8ff" : "#ff9f1a", "center");
     else if (player.drifting && player.driftTime > 1.25) pixelText("TURBO AZUL PRONTO!", W / 2, msgY, 14, "#37c8ff", "center");
