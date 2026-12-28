@@ -1300,7 +1300,7 @@ canvas#game { width: 100%; height: 100%; }
         road: "#bd7c43", roadLight: "#d19458", edge: ["#ffffff", "#e63946"], hill: "#37c8ff", hill2: "#1598c9",
         mapBg: "#7a4a21", deco: ["umbrella", "palm", "barrel", "umbrella"], offTop: 52 }) },
     { id: "naviopirata", name: "Navio Pirata", cap: "Cap. 1 · Praia", vehicle: "jetski", boss: null,
-      ctrl: [[512, 850], [690, 825], [820, 715], [838, 562], [735, 420], [615, 300], [512, 198], [409, 300], [289, 420], [186, 562], [205, 718], [335, 828]], /* tracado: gota (proa do navio) */
+      ctrl: [[512, 905], [720, 890], [875, 800], [905, 650], [800, 520], [860, 390], [760, 250], [600, 150], [470, 190], [350, 110], [205, 190], [150, 350], [260, 470], [175, 610], [210, 770], [350, 880]], /* tracado maior (previa navio gigante): volta ~34% mais longa, navio atravessa os trechos em 0.265 e 0.749 da volta */
       theme: th({ horizon: "sea", skyTop: "#1464a8", skyMid: "#37a8d9", skyBot: "#bdeaff",
         ground: ["#075985", "#064e73"], groundRGB: [[7, 89, 133], [6, 78, 115]],
         road: "#0ea5c6", roadLight: "#38c8e8", edge: ["#ffd93b", "#ffffff"], line: "rgba(255,255,255,.88)",
@@ -6883,7 +6883,7 @@ canvas#game { width: 100%; height: 100%; }
     sun: null, hemi: null, head: null, headTarget: null,
     vehicles: new Map(), items: [], coins: [], pads: [], hazards: [],
     projs: [], points: null, skids: null, lights: [],
-    waterTex: null, waterAnim: null, seagulls: [],
+    waterTex: null, waterAnim: null, seagulls: [], pirateMonkeys: [],
     balloons: [], windmills: [], snowSystem: null, skyGroup: null, fov: [62, 62], w: 0, h: 0,
     matCache: {}, geoCache: {}
   };
@@ -7302,6 +7302,302 @@ canvas#game { width: 100%; height: 100%; }
     gr.rotation.y = g3Yaw(p.ang);
     gr.rotation.x = g3Pitch(sPos);
     return gr;
+  }
+
+  /* === NAVIO PIRATA GIGANTE QUEBRADO (Cap. 1, pista Navio Pirata) ===
+     Previa pedida pelo Alair: navio enorme, quase afundado, pegando
+     DOIS trechos da pista (0.265 e 0.749 da volta) — os corredores
+     passam POR DENTRO do casco quebrado nos dois lados, com os
+     macacos torcendo no conves. O casco tem aberturas alinhadas ao
+     canal nos dois cruzamentos e o conves passa por cima. */
+  function g3PirateSignTexture() {
+    return g3CanvasTex(512, 96, function (c, W2, H2) {
+      c.fillStyle = "#5d3d22"; c.fillRect(0, 0, W2, H2);
+      c.fillStyle = "rgba(0,0,0,.25)";
+      for (var i = 0; i < 5; i++) c.fillRect(0, i * 20 + 16, W2, 3);
+      c.strokeStyle = "#2e1c0e"; c.lineWidth = 8; c.strokeRect(4, 4, W2 - 8, H2 - 8);
+      c.font = "900 52px system-ui, sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.lineWidth = 10; c.strokeStyle = "rgba(20,10,0,.85)";
+      c.strokeText("☠ NAVIO PIRATA ☠", W2 / 2, H2 / 2 + 2);
+      c.fillStyle = "#ffd93b";
+      c.fillText("☠ NAVIO PIRATA ☠", W2 / 2, H2 / 2 + 2);
+    });
+  }
+  function g3PirateFlagTexture() {
+    return g3CanvasTex(256, 160, function (c, W2, H2) {
+      c.fillStyle = "#14141c"; c.fillRect(0, 0, W2, H2);
+      c.fillStyle = "#f8fafc";
+      c.beginPath(); c.arc(W2 / 2, 62, 34, 0, Math.PI * 2); c.fill();
+      c.fillRect(W2 / 2 - 20, 82, 40, 24);
+      c.fillStyle = "#14141c";
+      c.beginPath(); c.arc(W2 / 2 - 14, 60, 8, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(W2 / 2 + 14, 60, 8, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(W2 / 2, 68); c.lineTo(W2 / 2 - 6, 82); c.lineTo(W2 / 2 + 6, 82); c.fill();
+      c.strokeStyle = "#f8fafc"; c.lineWidth = 9; c.lineCap = "round";
+      c.beginPath(); c.moveTo(58, 128); c.lineTo(198, 104); c.stroke();
+      c.beginPath(); c.moveTo(58, 104); c.lineTo(198, 128); c.stroke();
+    });
+  }
+  function g3BuildPirateShip() {
+    g3.pirateMonkeys = [];
+    if (currentTrack.id !== "naviopirata") return;
+    var c1 = pointAt(TRACK_LEN * 0.265);   // trecho da direita
+    var c2 = pointAt(TRACK_LEN * 0.749);   // trecho da esquerda
+    var midX = (c1.x + c2.x) / 2, midZ = (c1.y + c2.y) / 2;
+    var ax = c1.x - c2.x, az = c1.y - c2.y;
+    var crossDist = Math.hypot(ax, az);
+    var ship = new THREE.Group();
+    ship.position.set(midX, -7, midZ);    // quase afundado: linha d'agua no casco
+    ship.rotation.y = Math.atan2(-az, ax);
+    var hull = new THREE.Group();
+    hull.rotation.x = 0.09;                // adernado (inclinado de lado)
+    hull.rotation.z = -0.035;              // popa afundando, proa levantada
+    ship.add(hull);
+    g3.trackGroup.add(ship);
+
+    var L = crossDist + 560;               // comprimento total (proa+popa alem dos trechos)
+    var halfL = L / 2, halfW = 155;        // largura do casco
+    var gapX = crossDist / 2;              // cruzamentos em x = -gapX e +gapX
+    var gapHalf = 155;                     // abertura p/ o canal (172 + margem)
+    var woods = ["#6b4423", "#7a4a21", "#5d3d22", "#835a30"].map(function (c) { return g3Mat(c, 0.88); });
+    var woodDark = g3Mat("#3f2812", 0.92);
+    var woodRed = g3Mat("#8c2f22", 0.8);
+    var goldM = g3Mat("#c9971c", 0.35, 0.75);
+    var ironM = g3Mat("#23242e", 0.45, 0.7);
+    var sailM = new THREE.MeshStandardMaterial({ color: 0xf3ead2, roughness: 0.95, side: THREE.DoubleSide });
+    var sailRedM = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.95, side: THREE.DoubleSide });
+    var i, x, sd;
+
+    function nearGap(xv) { return Math.abs(Math.abs(xv) - gapX) < gapHalf; }
+
+    /* casco: paredes laterais em tabuas, com abertura quebrada nos
+       dois cruzamentos (o canal passa por dentro) */
+    [-1, 1].forEach(function (side) {
+      for (x = -halfL + 30; x < halfL - 20; x += 58) {
+        if (nearGap(x)) continue;
+        var taper = 1 - Math.max(0, (Math.abs(x) - halfL * 0.72) / (halfL * 0.28)) * 0.55;
+        var wz = side * halfW * taper;
+        // tabuas horizontais do costado
+        for (var row = 0; row < 4; row++) {
+          var plank = g3Part(hull, "box", 60, 26, 10, x, -8 + row * 27, wz - side * row * 4,
+                             row === 3 ? woodRed : woods[(Math.round(x / 58) + row + (side > 0 ? 2 : 0)) % 4]);
+          plank.rotation.x = side * 0.10;
+          if (row === 3) plank.castShadow = true;
+        }
+        // costela vertical
+        if (Math.round(x / 58) % 2 === 0)
+          g3Part(hull, "box", 12, 112, 14, x, 42, wz + side * 4, woodDark, true);
+        // vigia redonda com aro dourado
+        if (Math.round(x / 58) % 3 === 1) {
+          var port = g3Part(hull, "cyl", 13, 6, 13, x, 58, wz + side * 7, ironM);
+          port.rotation.x = Math.PI / 2;
+          var ringP = g3Part(hull, "tor", 13.5, 13.5, 13.5, x, 58, wz + side * 9, goldM);
+          ringP.scale.z = 0.35;
+        }
+      }
+      // borda do conves (amurada) + corrimão
+      for (x = -halfL + 30; x < halfL - 20; x += 58) {
+        if (nearGap(x)) continue;
+        var taper2 = 1 - Math.max(0, (Math.abs(x) - halfL * 0.72) / (halfL * 0.28)) * 0.55;
+        g3Part(hull, "box", 60, 16, 12, x, 102, side * halfW * taper2, woods[1], true);
+      }
+    });
+    /* fundo do casco submerso + quilha quebrada */
+    var bottom = g3Part(hull, "box", L * 0.86, 26, halfW * 1.55, 0, -26, 0, woodDark);
+    bottom.rotation.z = 0.01;
+    for (i = 0; i < 9; i++) {
+      var rib = g3Part(hull, "box", 10, 66, 12, -halfL * 0.62 + i * 150, 6, (i % 2 ? 1 : -1) * (halfW - 18), woodDark);
+      rib.rotation.z = (i % 2 ? 1 : -1) * 0.35; rib.rotation.x = (i % 2 ? -1 : 1) * 0.3;
+    }
+    /* proa levantada com figura de proa dourada + gurupes */
+    var bow = new THREE.Group(); bow.position.set(halfL + 80, 78, 0); bow.rotation.z = 0.30; hull.add(bow);
+    g3Part(bow, "cone", 52, 230, 82, 170, 34, 0, woods[3], true).rotation.z = -Math.PI / 2;
+    g3Part(bow, "sph", 30, 40, 27, 238, 84, 0, goldM, true);            // figura de proa
+    g3Part(bow, "cone", 18, 64, 18, 262, 132, 0, goldM, true).rotation.z = -0.5;
+    var bowsprit = g3Part(bow, "cyl", 7, 330, 7, 272, 138, 0, woodDark, true);
+    bowsprit.rotation.z = -1.12;
+    /* popa alta (castelo) com janelas douradas, afundando */
+    var stern = new THREE.Group(); stern.position.set(-halfL + 18, 0, 0); hull.add(stern);
+    g3Part(stern, "box", 230, 150, halfW * 1.7, -40, 62, 0, woods[2], true);
+    g3Part(stern, "box", 250, 18, halfW * 1.85, -40, 142, 0, woodRed, true);
+    for (i = -2; i <= 2; i++) {
+      g3Part(stern, "box", 8, 52, 34, -158, 82, i * 52, g3Mat("#ffd93b", 0.3, 0.2, "glow"));
+      g3Part(stern, "box", 10, 60, 42, -156, 82, i * 52, woodDark);
+    }
+    g3Part(stern, "box", 190, 70, halfW * 1.45, -20, 176, 0, woods[1], true);
+    g3Part(stern, "box", 210, 14, halfW * 1.6, -20, 214, 0, woodRed, true);
+
+    /* conves: tabuas por cima do canal (passa por baixo, por dentro
+       do navio), com um rombo quebrado no meio */
+    for (x = -halfL + 150; x < halfL - 60; x += 54) {
+      var brokenMid = Math.abs(x - 120) < 190;
+      if (brokenMid && Math.round(x / 54) % 2 === 0) continue;   // rombo
+      var deckTaper = 1 - Math.max(0, (Math.abs(x) - halfL * 0.70) / (halfL * 0.30)) * 0.58;
+      var deckPlank = g3Part(hull, "box", 56, 9, (halfW * 2 - 14) * deckTaper, x, 94, 0,
+                             woods[Math.abs(Math.round(x / 54)) % 4]);
+      deckPlank.receiveShadow = true;
+      if (brokenMid) { deckPlank.rotation.z = 0.16; deckPlank.position.y = 82; }
+    }
+    // tabuas caidas no rombo, inclinadas para dentro
+    for (i = 0; i < 6; i++) {
+      var fallen = g3Part(hull, "box", 120, 7, 34, -40 + i * 62, 66 - (i % 3) * 9, (i % 2 ? 70 : -70), woods[i % 4]);
+      fallen.rotation.z = (i % 2 ? -1 : 1) * 0.5; fallen.rotation.y = i * 0.35;
+    }
+    /* vigas do teto do tunel nos cruzamentos + placa NAVIO PIRATA */
+    var signTex = g3PirateSignTexture();
+    [-gapX, gapX].forEach(function (gx, gi) {
+      [-1, 1].forEach(function (side) {
+        g3Part(hull, "box", gapHalf * 2 + 40, 20, 16, gx, 92, side * (halfW + 2), woodDark, true);
+        var sign = new THREE.Mesh(new THREE.PlaneGeometry(330, 52),
+          new THREE.MeshBasicMaterial({ map: signTex }));
+        sign.position.set(gx, 124, side * (halfW + 14));
+        if (side < 0) sign.rotation.y = Math.PI;
+        sign.userData.ownGeo = true; sign.userData.ownMat = true;
+        hull.add(sign);
+        // farois pendurados na entrada do tunel
+        [-120, 120].forEach(function (off) {
+          g3Part(hull, "cyl", 3, 26, 3, gx + off, 78, side * (halfW - 16), ironM);
+          g3Part(hull, "sph", 11, 13, 11, gx + off, 60, side * (halfW - 16),
+                 g3Mat("#ffb703", 0.3, 0.1, "glow"));
+        });
+        // tabuas quebradas espetadas na borda da abertura
+        for (var bi = 0; bi < 5; bi++) {
+          var splinter = g3Part(hull, "box", 12, 42, 8,
+            gx + (bi % 2 ? 1 : -1) * (gapHalf + 30), 58 + bi * 8, side * halfW, woods[bi % 4]);
+          splinter.rotation.z = (bi % 2 ? -1 : 1) * (0.22 + bi * 0.05);
+        }
+      });
+      // costelas internas do tunel
+      for (var ri = -2; ri <= 2; ri++) {
+        [-1, 1].forEach(function (side) {
+          var rib2 = g3Part(hull, "box", 12, 96, 12, gx + ri * 62, 44, side * (halfW - 22), woodDark);
+          rib2.rotation.x = side * 0.14;
+        });
+        g3Part(hull, "box", 12, 12, halfW * 2 - 30, gx + ri * 62, 88, 0, woodDark);
+      }
+    });
+
+    /* mastros: um em pe com vela rasgada + bandeira pirata, um caido */
+    function mast(mx, height, fallen) {
+      var m = new THREE.Group(); m.position.set(mx, 96, 0);
+      if (fallen) { m.rotation.z = 1.18; m.rotation.y = 0.4; }
+      hull.add(m);
+      g3Part(m, "cyl", 11, height, 11, 0, height / 2, 0, woodDark, true);
+      g3Part(m, "cyl", 8, 40, 8, 0, height + 14, 0, woodDark, true);
+      [0.52, 0.78].forEach(function (fy, yi) {
+        var yardLen = height * (yi ? 0.52 : 0.66);
+        var yard = g3Part(m, "cyl", 6, yardLen, 6, 0, height * fy, 0, woodDark, true);
+        yard.rotation.x = Math.PI / 2;
+        // vela rasgada: dois retalhos triangulares
+        [-1, 1].forEach(function (side) {
+          var shape = new THREE.Shape();
+          shape.moveTo(0, 0); shape.lineTo(side * yardLen * 0.46, -6);
+          shape.lineTo(side * yardLen * 0.30, -height * 0.20);
+          shape.lineTo(side * yardLen * 0.10, -height * 0.13); shape.closePath();
+          var sail = new THREE.Mesh(new THREE.ShapeGeometry(shape), yi ? sailRedM : sailM);
+          sail.position.set(0, height * fy - 4, side * 3);
+          sail.rotation.y = Math.PI / 2;
+          sail.castShadow = true;
+          sail.userData.ownGeo = true; sail.userData.ownMat = true;
+          m.add(sail);
+        });
+      });
+      // cesta da gavia
+      g3Part(m, "cyl", 30, 22, 30, 0, height * 0.86, 0, woods[1], true);
+      return m;
+    }
+    var mainMast = mast(-260, 430, false);
+    mast(430, 360, true);                       // mastro caido no conves
+    mast(-halfL + 300, 300, false);
+    var flag = new THREE.Mesh(new THREE.PlaneGeometry(120, 74),
+      new THREE.MeshBasicMaterial({ map: g3PirateFlagTexture(), side: THREE.DoubleSide }));
+    flag.position.set(62, 452, 0); flag.rotation.y = 0.25;
+    flag.userData.ownGeo = true; flag.userData.ownMat = true;
+    mainMast.add(flag);
+    g3.pirateFlag = flag;
+
+    /* canhoes, barris, caixas e bau do tesouro no conves */
+    [-620, -420, 240, 640].forEach(function (cx, ci) {
+      [-1, 1].forEach(function (side) {
+        if (ci % 2 && side < 0) return;
+        var cannon = new THREE.Group(); cannon.position.set(cx, 100, side * (halfW - 42)); hull.add(cannon);
+        g3Part(cannon, "box", 44, 20, 36, 0, 10, 0, woods[2], true);
+        var barrel = g3Part(cannon, "cyl", 13, 74, 13, 0, 30, side * 16, ironM, true);
+        barrel.rotation.x = Math.PI / 2 - side * 0.16;
+        g3Part(cannon, "sph", 15, 15, 15, 0, 30, side * -20, ironM, true);
+        [-16, 16].forEach(function (wx) {
+          var wheel = g3Part(cannon, "cyl", 15, 7, 15, wx, 6, 0, woodDark, true);
+          wheel.rotation.z = Math.PI / 2;
+        });
+      });
+    });
+    [[-520, 90], [-470, -96], [90, 104], [560, -90], [700, 70]].forEach(function (bp, bi) {
+      g3Part(hull, "cyl", 27, 52, 27, bp[0], 124, bp[1], woods[bi % 4], true);
+      g3Part(hull, "tor", 27.5, 27.5, 27.5, bp[0], 112, bp[1], ironM).rotation.x = Math.PI / 2;
+      g3Part(hull, "tor", 27.5, 27.5, 27.5, bp[0], 138, bp[1], ironM).rotation.x = Math.PI / 2;
+    });
+    [[-140, -104], [330, 100], [760, -60]].forEach(function (cp, ci) {
+      var crate = g3Part(hull, "box", 54, 54, 54, cp[0], 125, cp[1], woods[(ci + 1) % 4], true);
+      crate.rotation.y = ci * 0.4;
+    });
+    var chest = new THREE.Group(); chest.position.set(-350, 98, 86); chest.rotation.y = 0.5; hull.add(chest);
+    g3Part(chest, "box", 74, 38, 48, 0, 19, 0, woodDark, true);
+    g3Part(chest, "box", 78, 16, 52, 0, 46, 0, woods[0], true).rotation.x = -0.5;
+    g3Part(chest, "box", 64, 14, 40, 0, 42, 0, g3Mat("#ffd93b", 0.25, 0.8, "glow"));
+    g3Part(chest, "box", 16, 22, 8, 0, 30, 26, goldM, true);
+
+    /* espuma e destrocos boiando ao redor do casco quase afundado */
+    for (i = 0; i < 8; i++) {
+      var debris = g3Part(ship, "box", 90, 8, 22, -700 + i * 190, 16, (i % 2 ? 1 : -1) * (halfW + 120 + (i % 3) * 46), woods[i % 4]);
+      debris.rotation.y = i * 0.7; debris.rotation.z = 0.05;
+      if (i % 3 === 0) g3Part(ship, "cyl", 24, 46, 24, -640 + i * 190, 18, (i % 2 ? -1 : 1) * (halfW + 150), woods[(i + 2) % 4]);
+    }
+
+    /* MACACOS TORCENDO no conves: pulando e abanando os bracos,
+       virados para os dois trechos da pista */
+    var macacoMeta = null;
+    for (i = 0; i < RACERS.length; i++) if (RACERS[i].id === "macaco") macacoMeta = RACERS[i];
+    var bandanas = ["#e63946", "#ffd93b", "#37c8ff", "#35c95f", "#ff7eb6"];
+    var spots = [];
+    [-gapX, gapX].forEach(function (gx) {
+      [-190, -70, 60, 185].forEach(function (off, oi) {
+        spots.push({ x: gx + off, z: (oi % 2 ? -1 : 1) * (halfW - 34), face: (oi % 2 ? Math.PI : 0) });
+      });
+    });
+    spots.push({ x: -halfL + 150, z: 60, face: 0.6, captain: true });
+    spots.push({ x: halfL - 210, z: -50, face: -0.6 });
+    spots.push({ x: -260, z: 0, face: 0, nest: true });
+    spots.forEach(function (sp, si) {
+      var monk = new THREE.Group();
+      var body = g3SculptBust(macacoMeta);
+      if (!body) return;
+      body.scale.set(3.1, 3.1, 3.1);
+      monk.add(body);
+      // lenco pirata na cabeca
+      var band = g3Part(monk, "tor", 14, 14, 14, 0, 46, 0.5, g3Mat(bandanas[si % 5], 0.7));
+      band.rotation.x = Math.PI / 2 - 0.18; band.scale.z = 0.55;
+      g3Part(monk, "box", 9, 20, 4, 12, 36, -2, g3Mat(bandanas[si % 5], 0.7)).rotation.z = 0.3;
+      if (sp.captain) {  // chapeu do capitao
+        g3Part(monk, "cyl", 23, 5, 18, 0, 51, 0, ironM, true);
+        g3Part(monk, "box", 30, 13, 22, 0, 57, 0, ironM, true);
+        g3Part(monk, "sph", 7, 7, 4, 0, 57, 11.5, g3Mat("#ffffff", 0.5));
+        monk.scale.set(1.25, 1.25, 1.25);
+      }
+      // bracos levantados torcendo (animados)
+      var arms = [-1, 1].map(function (side) {
+        var armG = new THREE.Group(); armG.position.set(side * 12, 32, 2); monk.add(armG);
+        var armMesh = g3Part(armG, "cyl", 4.2, 32, 4.2, side * 8, 15, 0, g3Mat("#7f4f24", 0.6), true);
+        armMesh.rotation.z = side * -0.5;
+        g3Part(armG, "sph", 6, 6, 6, side * 16, 30, 0, g3Mat("#f3d5b5", 0.55), true);
+        return armG;
+      });
+      monk.position.set(sp.x, sp.nest ? 96 + 430 * 0.86 + 8 : 98, sp.z);
+      monk.rotation.y = sp.face;
+      hull.add(monk);
+      g3.pirateMonkeys.push({ grp: monk, baseY: monk.position.y, phase: si * 1.37,
+                              armL: arms[0], armR: arms[1] });
+    });
   }
 
   function g3BuildTrack() {
@@ -7777,6 +8073,8 @@ canvas#game { width: 100%; height: 100%; }
       });
     }
 
+    g3BuildPirateShip();
+
     // linha de largada/chegada quadriculada em 3D
     var startTex = g3CheckerTexture();
     var startLine = new THREE.Mesh(new THREE.PlaneGeometry(roadHalfW * 2, 16),
@@ -7797,6 +8095,10 @@ canvas#game { width: 100%; height: 100%; }
 
     // objetos laterais (coqueiros, pinheiros, cactos, cristais, boias, postes...)
     deco.forEach(function (d) {
+      if (currentTrack.id === "naviopirata") {
+        var shipDx = d.x - 566, shipDz = d.y - 461;
+        if (Math.abs(shipDx) < 1120 && Math.abs(shipDz) < 235) return;
+      }
       var mesh = g3DecoMesh(d);
       var cp = pointAt(d.s);
       var lat = Math.hypot(d.x - cp.x, d.y - cp.y);
@@ -10205,6 +10507,17 @@ canvas#game { width: 100%; height: 100%; }
       }
     }
 
+    if (g3.pirateMonkeys && g3.pirateMonkeys.length) {
+      var pSec = now * 0.001;
+      for (var pmk = 0; pmk < g3.pirateMonkeys.length; pmk++) {
+        var pm = g3.pirateMonkeys[pmk];
+        pm.grp.position.y = pm.baseY + Math.abs(Math.sin(pSec * 5.2 + pm.phase)) * 9;
+        pm.grp.rotation.z = Math.sin(pSec * 5.2 + pm.phase) * 0.09;
+        pm.armL.rotation.z = Math.sin(pSec * 7.4 + pm.phase) * 0.55 - 0.25;
+        pm.armR.rotation.z = -Math.sin(pSec * 7.4 + pm.phase + 1.2) * 0.55 + 0.25;
+      }
+      if (g3.pirateFlag) g3.pirateFlag.rotation.y = 0.25 + Math.sin(pSec * 3.1) * 0.22;
+    }
     if (g3.balloons && g3.balloons.length) {
       // balões do Cap. 2: sobem/descem e derivam devagar no céu
       for (var bk = 0; bk < g3.balloons.length; bk++) {
@@ -14326,6 +14639,28 @@ canvas#game { width: 100%; height: 100%; }
       track3dDeco(model, deco[k % deco.length], dx, 0, dz, theme, k + 1);
     }
 
+    if (track.id === "naviopirata") {
+      var miniShip = new THREE.Group();
+      var hullM = track3dMesh(miniShip, new THREE.BoxGeometry(19, 1.7, 3.4),
+        track3dMat("#6b4423", 0.85), 0, 0.75, 0);
+      track3dMesh(miniShip, new THREE.BoxGeometry(19.4, 0.5, 3.8),
+        track3dMat("#8c2f22", 0.8), 0, 1.8, 0);
+      track3dMesh(miniShip, new THREE.BoxGeometry(3.4, 2.6, 3.2),
+        track3dMat("#5d3d22", 0.85), -8.2, 2.2, 0);
+      var bowM = track3dMesh(miniShip, new THREE.ConeGeometry(1.8, 4.4, 4),
+        track3dMat("#7a4a21", 0.85), 11, 1.1, 0);
+      bowM.rotation.z = -Math.PI / 2; bowM.rotation.y = Math.PI / 4;
+      track3dMesh(miniShip, new THREE.CylinderGeometry(0.16, 0.2, 7.5, 8),
+        track3dMat("#3f2812", 0.9), -2.5, 5.4, 0);
+      var sailM2 = track3dMesh(miniShip, new THREE.BoxGeometry(0.14, 3.6, 5.2),
+        track3dMat("#f3ead2", 0.95), -2.5, 6.4, 0);
+      sailM2.rotation.x = 0.12;
+      track3dMesh(miniShip, new THREE.BoxGeometry(2.2, 1.3, 0.12),
+        track3dMat("#14141c", 0.9), -1.3, 9.6, 0);
+      miniShip.rotation.z = 0.045; miniShip.rotation.x = 0.06;
+      miniShip.position.set(0.4, 0.1, -0.6);
+      model.add(miniShip);
+    }
     /* veículo do corredor escolhido esperando na largada */
     try {
       var mini = g3VehicleMesh(playerMeta, veh);
