@@ -574,6 +574,66 @@
     body:has(.select.show) .controls,
     body:has(.finish.show) .controls { display: none; }
   }
+/* === ESPELHO RETROVISOR DISCRETO NO TOPO === */
+#rearMirrorWrap {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: clamp(135px, 24vw, 210px);
+  height: clamp(44px, 7.5vw, 66px);
+  border-radius: 10px 10px 16px 16px;
+  border: 2.5px solid #1e293b;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+  background: #0f172a;
+  overflow: hidden;
+  z-index: 18;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.2s;
+}
+#rearMirrorWrap.hidden-mirror {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(-14px);
+}
+#rearMirrorCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform: scaleX(-1); /* Inverte horizontalmente como um espelho real! */
+}
+#rearMirrorLabel {
+  position: absolute;
+  bottom: 2px;
+  right: 6px;
+  font: 800 8px system-ui, sans-serif;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+  letter-spacing: 0.5px;
+}
+
+/* No celular em modo retrato, deixa o espelho ainda mais compacto para não tampar a pista */
+@media (max-width: 640px) {
+  #rearMirrorWrap {
+    width: 120px;
+    height: 40px;
+    top: 6px;
+  }
+}
+
+/* === VELOCÍMETRO DIGITAL === */
+#speedoWrap{position:absolute;right:12px;bottom:calc(27.5% + 10px);z-index:18;pointer-events:none;
+  min-width:104px;padding:6px 10px 7px;border-radius:12px;border:2.5px solid #1e293b;
+  background:rgba(15,23,42,.88);box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 0 0 1.5px rgba(255,255,255,.22);
+  text-align:right;transition:opacity .2s,transform .2s}
+#speedoWrap.hidden-speedo{opacity:0;transform:translateY(10px)}
+#speedoValue{font:900 30px/1 "Courier New",monospace;color:#7CFC00;text-shadow:0 0 8px rgba(124,252,0,.75);letter-spacing:1px}
+#speedoUnit{font:800 10px system-ui,sans-serif;color:rgba(255,255,255,.8);letter-spacing:1px;margin-left:3px}
+#speedoBar{height:5px;margin-top:5px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden}
+#speedoFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#facc15,#ef4444);transition:width .12s linear}
+@media (max-width:640px){#speedoWrap{min-width:84px;right:8px;padding:5px 8px}#speedoValue{font-size:23px}}
 </style>
 <style>
 /* Palco 3D do Corredor em Pé no Menu (bloco enviado por Alair, palco maior) */
@@ -989,6 +1049,14 @@ canvas#game { width: 100%; height: 100%; }
     <div class="frame">
       <canvas id="game3d" aria-hidden="true"></canvas>
       <canvas id="game" width="960" height="720" aria-label="O Guardião — Corrida Maluca: 40 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 24 corredores jogáveis"></canvas>
+      <div id="rearMirrorWrap" class="hidden-mirror" title="Retrovisor (clique para esconder · tecla R mostra/esconde)" aria-label="Espelho retrovisor">
+        <canvas id="rearMirrorCanvas" aria-hidden="true"></canvas>
+        <span id="rearMirrorLabel">RETROVISOR</span>
+      </div>
+      <div id="speedoWrap" class="hidden-speedo" aria-label="Velocímetro digital">
+        <span id="speedoValue">0</span><span id="speedoUnit">KM/H</span>
+        <div id="speedoBar"><div id="speedoFill"></div></div>
+      </div>
       <button id="micBtn" type="button" aria-label="Microfone desligado (aperta p/ ligar e falar)" title="Microfone">🔇</button>
       <button id="camToggleBtn" type="button" class="hud-btn" onclick="toggleFrontCam()" aria-pressed="false" title="Câmera Frontal / Traseira (tecla C)">👁️ FRENTE</button>
       <div class="finish" id="finish">
@@ -15529,6 +15597,7 @@ canvas#game { width: 100%; height: 100%; }
           g3CameraFor(views[0], cw / ch, 0, now));
       }
       g3HudOnly = true;
+      g3RenderRearMirror(now);
       return true;
     } catch (err) {
       // qualquer falha do 3D: volta para o renderizador 2.5D original
@@ -15540,6 +15609,68 @@ canvas#game { width: 100%; height: 100%; }
   }
 
 
+
+  /* === ESPELHO RETROVISOR: segunda câmera olhando para trás === */
+  var rearMirrorOn = true, rearMirrorLast = 0;
+  function rearMirrorEl(){ return document.getElementById("rearMirrorWrap"); }
+  function setRearMirror(on){
+    rearMirrorOn = !!on;
+    var el = rearMirrorEl();
+    if (el) el.classList.toggle("hidden-mirror", !rearMirrorOn || screen !== "race");
+  }
+  function g3RenderRearMirror(now){
+    var el = rearMirrorEl();
+    if (!el) return;
+    var show = rearMirrorOn && screen === "race" && !storyOpen && !finished && g3.ok && player && CENTER.length;
+    el.classList.toggle("hidden-mirror", !show);
+    if (!show || now - rearMirrorLast < 33) return;
+    rearMirrorLast = now;
+    try {
+      var cv = document.getElementById("rearMirrorCanvas");
+      if (!g3.mirrorRenderer) {
+        g3.mirrorRenderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false,
+          powerPreference: "low-power" });
+        g3.mirrorRenderer.outputColorSpace = THREE.SRGBColorSpace;
+        g3.mirrorRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        g3.mirrorRenderer.toneMappingExposure = 1.06;
+        g3.mirrorRenderer.shadowMap.enabled = false;
+      }
+      var mw = el.clientWidth, mh = el.clientHeight;
+      if (!mw || !mh) return;
+      if (cv.width !== mw || cv.height !== mh) g3.mirrorRenderer.setSize(mw, mh, false);
+      var dir = (camAng != null) ? camAng : player.ang;
+      var fx = Math.cos(dir), fy = Math.sin(dir);
+      var baseY = (player._gy != null ? player._gy : g3Elev(player.progress));
+      var cam = new THREE.PerspectiveCamera(72, mw / mh, 2.5, 4200);
+      cam.position.set(player.x + fx * 18, baseY + 34, player.y + fy * 18);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(player.x - fx * 260, g3Elev(player.progress - 260) + 18,
+                 player.y - fy * 260);
+      g3.mirrorRenderer.render(g3.scene, cam);
+    } catch (err) {
+      try { window.__rearMirrorError = String(err && err.stack || err); } catch (e) {}
+      el.classList.add("hidden-mirror");
+    }
+  }
+  document.addEventListener("DOMContentLoaded", function(){
+    var el = rearMirrorEl();
+    if (el) el.addEventListener("click", function(){ setRearMirror(false); });
+  });
+  document.addEventListener("keydown", function(e){
+    if ((e.key === "r" || e.key === "R") && screen === "race" &&
+        !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || ""))
+      setRearMirror(!rearMirrorOn);
+  });
+
+
+  function updateSpeedo(){
+    var el=document.getElementById("speedoWrap"); if(!el) return;
+    var show=screen==="race"&&player&&!storyOpen&&!finished;
+    el.classList.toggle("hidden-speedo",!show); if(!show) return;
+    var kmh=Math.max(0,Math.round(player.speed*1.4));
+    document.getElementById("speedoValue").textContent=kmh;
+    document.getElementById("speedoFill").style.width=Math.min(100,kmh/2.2)+"%";
+  }
   function drawRace() {
     var fx = Math.cos(camAng), fy = Math.sin(camAng);
     var rx = -fy, ry = fx;
@@ -15787,8 +15918,7 @@ canvas#game { width: 100%; height: 100%; }
     var ord = pos + "º";
     if (wide) pixelText(ord, 14, 32, 28, pos === 1 ? "#ffd93b" : "#ffffff");
     else pixelText(ord, 14, TOP - 66, 46, pos === 1 ? "#ffd93b" : "#ffffff");
-    if (wide) pixelText(Math.max(0, Math.round(player.speed * 1.4)) + "KM/H", W - 14, 30, 12, "#ffffff", "right");
-    else pixelText(Math.max(0, Math.round(player.speed * 1.4)) + "KM/H", W - 14, TOP - 42, 15, "#ffffff", "right");
+    updateSpeedo();
     var msgY = wide ? 104 : 72;
     if (itemMsgT > 0) pixelText(itemMsg, W / 2, msgY, 17, itemMsgColor, "center");
     else if (player.boostT > 0) pixelText("TURBO!", W / 2, msgY, 18, player.boostLevel >= 2 ? "#37c8ff" : "#ff9f1a", "center");
