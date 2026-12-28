@@ -11967,6 +11967,46 @@ canvas#game { width: 100%; height: 100%; }
     });
     const tatStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), tattooMat);
     tatStar.scale.set(1, 1, 0.4); tatStar.position.set(2.62, 2.72, 1.05); g.root.add(tatStar);
+    // Referência da galeria: óculos escuros bem grandes, sandália azul na mão
+    const darkLens = new THREE.MeshStandardMaterial({ color: 0x0b1220, transparent: true, opacity: 0.72, roughness: 0.12, metalness: 0.25 });
+    [-0.84, 0.84].forEach(gx => {
+      const shade = new THREE.Mesh(new THREE.CircleGeometry(0.74, 24), darkLens);
+      shade.scale.set(1.18, 0.98, 1); shade.position.set(gx, 0.32, 2.24); g.headGroup.add(shade);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.17, 10, 24), frameMat);
+      rim.scale.set(1.18, 0.98, 1); rim.position.set(gx, 0.32, 2.26); g.headGroup.add(rim);
+    });
+    // bochechas/rosto mais cheio e brilho forte da careca
+    [-1.35, 1.35].forEach(cx => {
+      const cheekFull = new THREE.Mesh(new THREE.SphereGeometry(0.95, 14, 12), g.matSkin);
+      cheekFull.scale.set(0.85, 0.95, 0.75); cheekFull.position.set(cx, -0.75, 1.35); g.headGroup.add(cheekFull);
+    });
+    const shine2 = new THREE.Mesh(new THREE.SphereGeometry(0.72, 14, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfff3d6 }));
+    shine2.scale.set(1.25, 0.32, 0.9); shine2.position.set(-0.55, 2.08, 0.75); g.headGroup.add(shine2);
+    // alças da regata branca e pochete maior com zíper
+    [-1.05, 1.05].forEach(sx => {
+      const strapTop = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.5, 0.35), g.matWhite);
+      strapTop.position.set(sx, 3.65, 1.15); strapTop.rotation.x = -0.25; g.root.add(strapTop);
+    });
+    const pouchZip = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.16, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.6 }));
+    pouchZip.position.set(0.9, 1.82, 2.08); pouchZip.rotation.z = -0.25; g.root.add(pouchZip);
+    // sandália azul segurada na mão direita (a esquerda tem a tatuagem)
+    const sandal = new THREE.Group();
+    const sole = new THREE.Mesh(new THREE.SphereGeometry(1.0, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x1d6fe0, roughness: 0.45 }));
+    sole.scale.set(0.62, 1.35, 0.22); sandal.add(sole);
+    const soleEdge = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.1, 8, 20),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }));
+    soleEdge.scale.set(0.62, 1.35, 0.5); soleEdge.position.z = 0.12; sandal.add(soleEdge);
+    [-0.28, 0.28].forEach(sx => {
+      const thong = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.15, 8),
+        new THREE.MeshStandardMaterial({ color: 0x0b3d91, roughness: 0.4 }));
+      thong.position.set(sx, 0.45, 0.3); thong.rotation.z = sx * 1.1; sandal.add(thong);
+    });
+    sandal.position.set(-2.15, 3.55, 3.65);
+    sandal.rotation.set(-0.25, 0.35, 0.45);
+    g.root.add(sandal);
     return g.root;
   }
 
@@ -12119,30 +12159,77 @@ canvas#game { width: 100%; height: 100%; }
     return g.root;
   }
 
-  // 7. TUBARÃO (Focinho hidrodinâmico, barbatana dorsal e dentes)
+  // 7. TUBARÃO (Focinho arredondado de tubarão, sem bico pontudo, com dentes afiados)
   function g3BuildTubarao(meta) {
     const g = g3DriverHelper(meta, '#64748b');
-    g3AddStandardEyes(g.headGroup, 0.35, 1.75, 0.95);
+    const matShark = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.1 });
+    const matBelly = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
 
-    const snout = new THREE.Mesh(new THREE.ConeGeometry(1.85, 3.2, 18), g.matSkin);
-    snout.rotation.x = Math.PI / 2;
-    snout.position.set(0, 0.1, 1.85);
-    g.headGroup.add(snout);
+    // Oculta as luvas brancas redondas e coloca nadadeiras nas pontas dos braços
+    g.root.traverse(o => {
+      if (o.isMesh && o.geometry && o.geometry.type === 'SphereGeometry' && Math.abs(o.position.z - 3.5) < 0.2) {
+        o.visible = false;
+      }
+    });
+    [-1, 1].forEach(side => {
+      const handFin = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 10), matShark);
+      handFin.scale.set(0.45, 0.75, 1.45);
+      handFin.position.set(side * 1.35, 2.4, 3.7);
+      handFin.rotation.y = side * -0.3;
+      g.root.add(handFin);
+    });
 
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12), g.matWhite);
-    jaw.scale.set(1.25, 0.55, 1.5); jaw.position.set(0, -0.95, 2.2); g.headGroup.add(jaw);
-    g3AddMouth(g.headGroup, -0.72, 3.35, 1.5, 0x7f1d1d);
+    // Cabeça hidrodinâmica larga (sem cone pontudo de bico!)
+    g.head.scale.set(1.22, 0.96, 1.15);
+    g3AddStandardEyes(g.headGroup, 0.42, 1.85, 0.98, 0x0ea5e9);
+    g3AddBrows(g.headGroup, 1.12, 1.92, 0.96, 0x1e293b);
+
+    // Parte inferior clara rente ao rosto (queixo de tubarão, sem projetar para fora)
+    const lowerFace = new THREE.Mesh(new THREE.SphereGeometry(1.88, 18, 14), matBelly);
+    lowerFace.scale.set(1.16, 0.62, 1.08);
+    lowerFace.position.set(0, -0.58, 0.32);
+    g.headGroup.add(lowerFace);
+
+    // Boca larga de tubarão rente ao rosto com fileira de dentes triangulares
+    const mouthCavity = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.22, 8, 20, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 })
+    );
+    mouthCavity.rotation.z = Math.PI;
+    mouthCavity.scale.set(1.25, 0.72, 0.5);
+    mouthCavity.position.set(0, -0.32, 2.18);
+    g.headGroup.add(mouthCavity);
+
     for (let ti = -3; ti <= 3; ti++) {
-      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), g.matWhite);
-      tooth.rotation.x = Math.PI; tooth.position.set(ti * 0.34, -0.82, 3.42 - Math.abs(ti) * 0.14);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 5), g.matWhite);
+      tooth.rotation.x = Math.PI;
+      tooth.position.set(ti * 0.32, -0.42, 2.28 - Math.abs(ti) * 0.08);
       g.headGroup.add(tooth);
     }
+
+    // Guelras laterais
+    [-1, 1].forEach(side => {
+      for (let gi = 0; gi < 3; gi++) {
+        const gill = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.55, 0.14), g.matDark);
+        gill.position.set(side * 2.48, -0.25, -0.2 - gi * 0.32);
+        gill.rotation.z = side * -0.15;
+        g.headGroup.add(gill);
+      }
+    });
+
     // Barbatana dorsal no topo da cabeça e nas costas
-    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.4, 10), g.matSkin);
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.4, 10), matShark);
     fin.scale.set(0.45, 1, 1.3);
-    fin.position.set(0, 2.5, -0.3);
+    fin.position.set(0, 2.45, -0.25);
     fin.rotation.x = -0.35;
     g.headGroup.add(fin);
+
+    const backFin = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.8, 10), matShark);
+    backFin.scale.set(0.42, 1, 1.4);
+    backFin.position.set(0, 2.8, -2.0);
+    backFin.rotation.x = -0.45;
+    g.root.add(backFin);
+
     return g.root;
   }
 
@@ -12834,7 +12921,7 @@ canvas#game { width: 100%; height: 100%; }
         gr.add(claw);
       });
 
-    } else if (id === "tartaruga" || id === "sapao_lago") {
+    } else if (id === "tartaruga" || id === "sapao" || id === "sapao_lago") {
       // Escudo/casco blindado curvo na traseira
       var shell = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
         new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35 }));
@@ -12842,9 +12929,9 @@ canvas#game { width: 100%; height: 100%; }
       shell.position.set(0, rearY - 1.2, rearZ);
       gr.add(shell);
 
-    } else if (id === "gaivota" || id === "morcegao" || id === "galo_bravo") {
+    } else if (id === "gaivota" || id === "morcegao" || id === "galo" || id === "galo_bravo") {
       // Aerofólio alado nas laterais traseiras
-      var wingCol = id === "morcegao" ? 0x581c87 : id === "galo_bravo" ? 0xfacc15 : 0xffffff;
+      var wingCol = id === "morcegao" ? 0x581c87 : (id === "galo" || id === "galo_bravo") ? 0xfacc15 : 0xffffff;
       var wMat = new THREE.MeshStandardMaterial({ color: wingCol, roughness: 0.35 });
       [-1, 1].forEach(function (sd) {
         var wing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 2.8), wMat);
@@ -12854,8 +12941,8 @@ canvas#game { width: 100%; height: 100%; }
         gr.add(wing);
       });
 
-    } else if (id === "cachorrinho" || id === "macaco" || id === "castor_represa") {
-      if (id === "castor_represa") {
+    } else if (id === "cachorrinho" || id === "macaco" || id === "castor" || id === "castor_represa") {
+      if (id === "castor" || id === "castor_represa") {
         // Para-choque de tronco de madeira
         var logBumper = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 15.5, 12),
           new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 }));
@@ -12879,7 +12966,7 @@ canvas#game { width: 100%; height: 100%; }
         gr.add(ribbon);
       });
 
-    } else if (id === "pinguim" || id === "bonecao_neve" || id === "reigelo") {
+    } else if (id === "pinguim" || id === "bonecao" || id === "bonecao_neve" || id === "reigelo") {
       // Cristais de gelo nas laterais
       var iceMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.1, metalness: 0.65 });
       [-6.8, 6.8].forEach(function (ix) {
@@ -12901,7 +12988,7 @@ canvas#game { width: 100%; height: 100%; }
         gr.add(orb);
       });
 
-    } else if (id === "carvao" || id === "ciclope" || id === "aranha_gigante") {
+    } else if (id === "carvao" || id === "ciclope" || id === "aranha" || id === "aranha_gigante") {
       // Chifres/espinhos na dianteira
       [-3.8, 3.8].forEach(function (hx) {
         var horn = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.6, 10),
