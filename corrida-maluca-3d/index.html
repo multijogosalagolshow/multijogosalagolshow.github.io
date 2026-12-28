@@ -1778,6 +1778,23 @@ canvas#game { width: 100%; height: 100%; }
 
   /* ---------------- objetos na beira da pista ---------------- */
   var deco = [];
+  /* distância até QUALQUER trecho do traçado (a pista serpenteia e
+     passa perto dela mesma: cenário ao lado de um trecho pode cair
+     no meio de outro — varredura pedida pelo Alair em todas) */
+  function trackDistAt(x, y, ownS) {
+    var best = Infinity;
+    for (var ci = 0; ci < NPTS; ci += 2) {
+      if (ownS != null) { // ignora o próprio trecho, mede os outros
+        var arcD = Math.abs(CUM[ci] - ownS);
+        arcD = Math.min(arcD, TRACK_LEN - arcD);
+        if (arcD < 320) continue;
+      }
+      var dx = CENTER[ci][0] - x, dy = CENTER[ci][1] - y;
+      var d = dx * dx + dy * dy;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
   function buildDeco() {
     deco = [];
     var kinds = currentTrack.theme.deco, n = 0;
@@ -1801,8 +1818,7 @@ canvas#game { width: 100%; height: 100%; }
           });
         }
       }
-      return;
-    }
+    } else {
     for (var s2 = 60; s2 < TRACK_LEN; s2 += 64, n++) {
       var p2 = pointAt(s2);
       var side3 = n % 2 ? 1 : -1;
@@ -1823,6 +1839,18 @@ canvas#game { width: 100%; height: 100%; }
         });
       }
     }
+    }
+    /* VARREDURA (todas as pistas): poste, barraca, árvore, pedra,
+       cristal, barril, boia... só fica se estiver fora de TODOS os
+       trechos do traçado, com folga pelo tamanho do objeto. */
+    var decoClearR = { stall: 40, tree: 30, palm: 30, pine: 30, rock: 28,
+      umbrella: 24, snowman: 22, alien: 22, crystal: 22, cactus: 20,
+      tires: 20, barrel: 18, lamp: 16, flag: 16, buoy: 8, reed: 10 };
+    deco = deco.filter(function (d) {
+      var need = d.kind === "buoy" ? ROAD_HALF + 4
+        : ROAD_HALF + (decoClearR[d.kind] || 22) + 14;
+      return trackDistAt(d.x, d.y, d.s) > need;
+    });
   }
   function buildTrack(track) {
     currentTrack = track;
@@ -2224,6 +2252,7 @@ canvas#game { width: 100%; height: 100%; }
         if (dx * dx + dy * dy < 21 * 21) { hz.cool = 1.3; slipPlayer(hz); }
       }
       rivals.forEach(function (r) {
+        if (r.raceDone) return;
         if (r.hazardCd > 0) r.hazardCd -= dt;
         if (hz.cool > 0 || r.hazardCd > 0 || r.speed < 18 || r.stunT > 0 || r.starT > 0) return;
         var dx = r.x - hz.x, dy = r.y - hz.y;
@@ -2258,7 +2287,7 @@ canvas#game { width: 100%; height: 100%; }
     itemMsgColor = isP2 ? "#7fe3f7" : "#ffd93b"; itemMsgT = 0.8;
     if (!isP2 && typeof onlineSendHorn === "function") onlineSendHorn();
     rivals.forEach(function (r) {
-      if (r.isP2) return;
+      if (r.isP2 || r.raceDone) return;
       var gap = r.progress - from.progress;
       if (gap > -15 && gap < 145 && Math.abs(r.lat - from.lat) < 58) {
         r.hornDodgeT = 0.9; r.reactT = Math.max(r.reactT, 0.7);
@@ -2653,6 +2682,12 @@ canvas#game { width: 100%; height: 100%; }
         [-304, -228, 228, 304].forEach(function (lat) {
           circle(bp.x + (-Math.sin(bp.ang)) * lat, bp.y + Math.cos(bp.ang) * lat, 54);
         });
+        // ponte circular (u=0.52): só os pés do arco, fora do canal,
+        // colidem — o meio é livre p/ os corredores passarem debaixo
+        var cp = pointAt(TRACK_LEN * 0.52);
+        [-152, 152].forEach(function (lat) {
+          circle(cp.x + (-Math.sin(cp.ang)) * lat, cp.y + Math.cos(cp.ang) * lat, 30);
+        });
         break;
       }
       case "ilhacaranguejos":
@@ -2748,7 +2783,7 @@ canvas#game { width: 100%; height: 100%; }
       list = list.concat(marteRoverArmColliders(performance.now()));
     if (!list.length || !rivals) return;
     rivals.forEach(function (r) {
-      if (r.onlineId) return;
+      if (r.onlineId || r.raceDone) return;
       for (var i = 0; i < list.length; i++) {
         var c = list[i];
         var dx = r.x - c.x, dy = r.y - c.y;
@@ -2918,7 +2953,7 @@ canvas#game { width: 100%; height: 100%; }
 
     /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
     var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top + Math.min(coinCount, 10) * 0.9 + (profile ? profile.upgrades.motor * 3 : 0) + diffPlayerTop();
-    if (player.boostT > 0) topSpeed = player.offRoad ? 92 : 180; // fora da pista continua lento
+    if (player.boostT > 0) topSpeed = player.offRoad ? 92 : 210; // turbo do chao bem mais rapido; fora da pista continua lento
     if (player.starT > 0) {
       player.starT -= dt;
       topSpeed = Math.max(topSpeed, player.offRoad ? 104 : 174);
@@ -2927,7 +2962,7 @@ canvas#game { width: 100%; height: 100%; }
     var force = 0;
     if (player.stunT > 0) { player.stunT -= dt; player.ang += Math.sin(raceTime * 16) * 0.9 * dt; }
     if (player.starHitCd > 0) player.starHitCd -= dt;
-    if (keys.gas) force = (player.stunT > 0 ? 0.25 : 1) * (148 * Math.max(0, 1 - fSpeed / topSpeed) + 20) * playerMeta.accel * (1 + Math.min(coinCount, 10) * 0.008) + (player.boostT > 0 ? 95 : 0) + (player.drifting ? 42 : 0) + (player.starT > 0 ? 55 : 0);
+    if (keys.gas) force = (player.stunT > 0 ? 0.25 : 1) * (148 * Math.max(0, 1 - fSpeed / topSpeed) + 20) * playerMeta.accel * (1 + Math.min(coinCount, 10) * 0.008) + (player.boostT > 0 ? 155 : 0) + (player.drifting ? 42 : 0) + (player.starT > 0 ? 55 : 0);
     if (keys.brake) force = fSpeed > 6 ? -165 : -72;
     player.vx += fx * force * dt;
     player.vy += fy * force * dt;
@@ -2996,8 +3031,11 @@ canvas#game { width: 100%; height: 100%; }
       if (pad.cool > 0) pad.cool -= dt;
       var ds = Math.abs(playerS - pad.s); if (ds > TRACK_LEN / 2) ds = TRACK_LEN - ds;
       if (pad.cool <= 0 && ds < 17 && Math.abs(player.lat - pad.lat) < 30 && player.speed > 25) {
-        pad.cool = 2.5;
-        player.boostT = Math.max(player.boostT, 0.95 * boostMul()); player.boostLevel = Math.max(player.boostLevel, 1);
+        pad.cool = 1.2;
+        player.boostT = Math.max(player.boostT, 1.65 * boostMul());
+        player.boostLevel = 2;
+        player.vx += Math.cos(player.ang) * 36;   // empurrao na hora
+        player.vy += Math.sin(player.ang) * 36;
         itemMsg = "FAIXA DE TURBO!"; itemMsgColor = "#37c8ff"; itemMsgT = 1.1;
         boostPadSound(); spawnSparks(player.x, player.y, player.ang, 2, 10);
       }
@@ -3034,7 +3072,9 @@ canvas#game { width: 100%; height: 100%; }
 
     /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
     rivals.forEach(function (r) {
+      if (r.raceDone) return;   // ja terminou: saiu da pista, sem contato
       if (r.onlineId) {
+        if (r.progress >= TRACK_LEN * TOTAL_LAPS) { markRivalFinished(r); return; }
         /* jogador online: posicao vem da rede (onlineTick), mas o CONTATO
            com ele e daqui: estrela atropelando e encostao tem que pegar */
         if (r.starHitCd > 0) r.starHitCd -= dt;
@@ -3094,7 +3134,7 @@ canvas#game { width: 100%; height: 100%; }
       }
       var other = null, otherGap = 1e9;
       rivals.forEach(function (o) {
-        if (o === r) return;
+        if (o === r || o.raceDone) return;
         var og = o.progress - r.progress;
         if (og > -24 && og < 135 && Math.abs(r.lat - o.lat) < 36 && Math.abs(og) < Math.abs(otherGap)) {
           other = o; otherGap = og;
@@ -3119,14 +3159,21 @@ canvas#game { width: 100%; height: 100%; }
       }
       if (!r.isP2) { var rb = diffRubber(); if (gap < -720) target += 13 * rb; else if (gap < -400) target += 7 * rb; else if (gap > 440) target -= 7; }  // borracha leve, sem juntar o pelotão
 
-      if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 30); }
+      if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 60); if (r.boostT <= 0) r.boostLevel = 0; }
       if (r.collideCd > 0) r.collideCd -= dt;
       /* faixa de turbo também vale para os rivais */
       var rivalS = ((r.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
       boostPads.forEach(function (pad) {
         var pds = Math.abs(rivalS - pad.s); if (pds > TRACK_LEN / 2) pds = TRACK_LEN - pds;
-        if (pds < 16 && Math.abs(r.lat - pad.lat) < 30 && r.speed > 30 && r.boostT <= 0) {
-          r.boostT = 0.9; spawnSparks(r.x, r.y, r.ang, 2, 5);
+        if (pds < 16 && Math.abs(r.lat - pad.lat) < 30 && r.speed > 30 && r.boostT <= 0.25) {
+          // mesmo turbo forte do jogador: rivais E Jogador 2
+          r.boostT = 1.65 * boostMul(); r.boostLevel = 2;
+          r.speed = Math.min(r.top + 60, r.speed + 32);
+          spawnSparks(r.x, r.y, r.ang, 2, 8);
+          if (r.isP2) {
+            itemMsg = "P2 \u00B7 FAIXA DE TURBO!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.1;
+            boostPadSound();
+          }
         }
       });
       /* reação: jogador de turbo/estrela colado atrás -> rival acelera e sai da linha */
@@ -3184,6 +3231,14 @@ canvas#game { width: 100%; height: 100%; }
       r.speed += clamp(target - r.speed, -accel * dt, accel * dt);
       r.s += r.speed * dt;
       r.progress = r.s;
+      if (!r.isP2 && r.progress >= TRACK_LEN * TOTAL_LAPS) {
+        var fp = pointAt(r.s);
+        r.x = fp.x + (-Math.sin(fp.ang)) * r.lat;
+        r.y = fp.y + (Math.cos(fp.ang)) * r.lat;
+        r.ang = fp.ang;
+        markRivalFinished(r);
+        return;   // some da pista; o jogador continua dando as voltas dele
+      }
 
       // troca de faixa suave, com velocidade lateral própria
       r.latVel += ((latTarget - r.lat) * (r.isP2 ? 6.2 : 5.2) - r.latVel * (r.isP2 ? 3.9 : 3.5)) * dt;
@@ -3344,9 +3399,9 @@ canvas#game { width: 100%; height: 100%; }
     heldItem = null;
     syncItemButton();
     var throwAng = player.ang + (backwards ? Math.PI : 0);
-    var ahead = rivals.filter(function (r) { return r.progress > player.progress; })
+    var ahead = rivals.filter(function (r) { return !r.raceDone && r.progress > player.progress; })
                       .sort(function (a, b) { return a.progress - b.progress; });
-    var behind = rivals.filter(function (r) { return r.progress < player.progress; })
+    var behind = rivals.filter(function (r) { return !r.raceDone && r.progress < player.progress; })
                        .sort(function (a, b) { return b.progress - a.progress; });
     if (kind === "turbo") {
       player.boostT = 1.5 * boostMul(); player.boostLevel = 2;
@@ -3405,7 +3460,7 @@ canvas#game { width: 100%; height: 100%; }
     } else {   // sandália persegue o alvo da frente — ou o de trás, com S+G no P2
       var target = "player";
       if (r.isP2) {
-        var pool = rivals.filter(function (o) { return o !== r; })
+        var pool = rivals.filter(function (o) { return o !== r && !o.raceDone; })
           .map(function (o) { return { o: o, gap: o.progress - r.progress }; });
         pool.push({ o: "player", gap: gapP });
         pool = pool.filter(function (e) { return backwards ? e.gap < -8 : e.gap > 8; })
@@ -3484,7 +3539,7 @@ canvas#game { width: 100%; height: 100%; }
       if (pr.target === "player") {
         var desiredP = Math.atan2(player.y - pr.y, player.x - pr.x);
         pr.ang += clamp(normAng(desiredP - pr.ang), -3.1 * dt, 3.1 * dt);
-      } else if (pr.target && pr.target.stunT <= 0) {
+      } else if (pr.target && !pr.target.raceDone && pr.target.stunT <= 0) {
         var aimX = pr.target.x, aimY = pr.target.y;
         if (pr.target.onlineId && !pr.visualOnly) {
           /* a posicao do jogador online que eu vejo vem atrasada pela rede;
@@ -3524,7 +3579,7 @@ canvas#game { width: 100%; height: 100%; }
       }
       for (var i = 0; i < rivals.length; i++) {
         var r = rivals[i];
-        if (pr.owner === r) continue;
+        if (pr.owner === r || r.raceDone) continue;
         var dx = r.x - pr.x, dy = r.y - pr.y;
         var rHitR = (r.onlineId && pr.owner === "player") ? 34 : 20;
         if (dx * dx + dy * dy < rHitR * rHitR) {
@@ -3567,15 +3622,41 @@ canvas#game { width: 100%; height: 100%; }
   }
 
   function normAng(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+  /* Corredor que completa as voltas SAI da pista (some): nao fica dando
+     voltas atrapalhando quem ainda esta correndo. A posicao dele fica
+     guardada na ordem de chegada; o jogador continua ate terminar. */
+  function markRivalFinished(r) {
+    if (!r || r.raceDone || r.isP2) return false;
+    r.raceDone = true;
+    r.finishOrder = rivals.filter(function (o) { return o.raceDone; }).length;
+    r.finishTime = raceTime;
+    r.speed = 0; r.item = null; r.starT = 0; r.boostT = 0; r.stunT = 0;
+    spawnSparks(r.x, r.y, r.ang, 2, 16);
+    if (!finished) {
+      itemMsg = "\u{1F3C1} " + r.meta.name.toUpperCase() + " TERMINOU E SAIU DA PISTA!";
+      itemMsgColor = "#7fe3f7"; itemMsgT = 1.8;
+    }
+    return true;
+  }
   function standings() {
-    var list = [{ meta: playerMeta, progress: player.progress }];
-    rivals.forEach(function (r) { list.push({ meta: r.meta, progress: r.progress }); });
-    list.sort(function (a, b) { return b.progress - a.progress; });
+    var doneCount = rivals.filter(function (r) { return r.raceDone; }).length;
+    var list = [{ meta: playerMeta, progress: player.progress,
+                  raceDone: !!finished, finishOrder: finished ? doneCount + 1 : 0 }];
+    rivals.forEach(function (r) {
+      list.push({ meta: r.meta, progress: r.progress,
+                  raceDone: !!r.raceDone, finishOrder: r.finishOrder || 0 });
+    });
+    list.sort(function (a, b) {
+      if (a.raceDone && b.raceDone) return a.finishOrder - b.finishOrder;
+      if (a.raceDone) return -1;
+      if (b.raceDone) return 1;
+      return b.progress - a.progress;
+    });
     return list;
   }
   function positionOf(prog) {
     var pos = 1;
-    rivals.forEach(function (r) { if (r.progress > prog) pos++; });
+    rivals.forEach(function (r) { if (r.raceDone || r.progress > prog) pos++; });
     return pos;
   }
   function finishRace() {
@@ -7978,6 +8059,19 @@ canvas#game { width: 100%; height: 100%; }
     var mat = g3Mat(col, 0.5, 0.15, neon ? "glow" : "");
     var gr = new THREE.Group();
     var R = ROAD_HALF + 20;
+    /* poste do pórtico fora de qualquer outro trecho (varredura):
+       se outro pedaço da pista passa ali, abre o pórtico */
+    (function () {
+      var ap0 = pointAt(sPos);
+      var anx = -Math.sin(ap0.ang), anz = Math.cos(ap0.ang);
+      for (var widen = 0; widen < 8; widen++) {
+        var clear = [-1, 1].every(function (sd) {
+          return trackDistAt(ap0.x + anx * sd * R, ap0.y + anz * sd * R, sPos) > ROAD_HALF + 24;
+        });
+        if (clear) break;
+        R += 42;
+      }
+    })();
     [-R, R].forEach(function (off) {
       g3Part(gr, "cyl", 2.6, 48, 2.6, off, 24, 0, mat, true);
       g3Part(gr, "box", 13, 6, 13, off, 3, 0, g3Mat("#39414f", 0.7), true);
@@ -8004,6 +8098,10 @@ canvas#game { width: 100%; height: 100%; }
       }
       // arquibancada com torcida perto da chegada
       [-1, 1].forEach(function (side) {
+        var sp0 = pointAt(sPos);
+        var stx = sp0.x + (-Math.sin(sp0.ang)) * side * (R + 62) - Math.cos(sp0.ang) * 34;
+        var sty = sp0.y + Math.cos(sp0.ang) * side * (R + 62) - Math.sin(sp0.ang) * 34;
+        if (trackDistAt(stx, sty, sPos) < ROAD_HALF + 80) return; // arquibancada fora da pista
         var stand = new THREE.Group();
         g3Part(stand, "box", 90, 34, 26, 0, 17, 0, g3Mat("#232a44", 0.8), true);
         var cols = ["#ffd93b", "#37c8ff", "#ff7eb6", "#35c95f", "#ffffff"];
@@ -9466,6 +9564,76 @@ canvas#game { width: 100%; height: 100%; }
       var hutRoof = g3Part(hut, "cone", 92, 52, 82, 0, 92, 0, g3Mat("#c96f2e", 0.8), true);
       hutRoof.rotation.y = Math.PI / 4;
       g3Part(hut, "box", 30, 52, 6, 0, 22, 48, woodD);
+
+      /* PONTE CIRCULAR sobre o canal (pedido do Alair): arco redondo de
+         pedra/madeira atravessando a pista — os corredores passam
+         DEBAIXO dela. Pés fora do canal (x=±152, ROAD_HALF=86), meio
+         livre e alto (topo do arco ~160, vão central bem acima do
+         jet ski e da câmera). */
+      var circ = grpAt(0.52, 0);
+      var archR = 152, archCY = 8;
+      [-38, 38].forEach(function (zz) {
+        var arch = new THREE.Mesh(
+          new THREE.TorusGeometry(archR, 15, 10, 40, Math.PI), stoneM);
+        arch.position.set(0, archCY, zz);
+        arch.castShadow = true; arch.receiveShadow = true;
+        arch.userData.ownGeo = true;
+        circ.add(arch);
+        var archTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(archR + 15, 5, 8, 40, Math.PI),
+          g3Mat("#c96f2e", 0.8));
+        archTrim.position.set(0, archCY, zz);
+        archTrim.userData.ownGeo = true;
+        circ.add(archTrim);
+      });
+      // tabuleiro curvo acompanhando o arco (tábuas tangentes)
+      for (var ai = 0; ai <= 18; ai++) {
+        var aa = (ai / 18) * Math.PI;
+        var ax = Math.cos(aa) * archR, ay = archCY + Math.sin(aa) * archR;
+        var plank = g3Part(circ, "box", 34, 9, 92, ax, ay + 13, 0,
+                           ai % 2 ? woodM : g3Mat("#a06a3a", 0.85), true);
+        plank.rotation.z = aa - Math.PI / 2;
+        // corrimão acompanhando a curva, dos dois lados do tabuleiro
+        [-44, 44].forEach(function (zz) {
+          var post = g3Part(circ, "cyl", 5, 30, 5,
+                            Math.cos(aa) * (archR + 16),
+                            archCY + Math.sin(aa) * (archR + 16) + 12, zz, woodD, true);
+          post.rotation.z = aa - Math.PI / 2;
+        });
+        if (ai > 0) {
+          var pa = ((ai - 1) / 18) * Math.PI;
+          [-44, 44].forEach(function (zz) {
+            g3Tube(circ,
+              Math.cos(pa) * (archR + 16), archCY + Math.sin(pa) * (archR + 16) + 27, zz,
+              Math.cos(aa) * (archR + 16), archCY + Math.sin(aa) * (archR + 16) + 27, zz,
+              3.2, woodM);
+          });
+        }
+      }
+      // pés/pilares de pedra na água, fora do canal, com base larga
+      [-1, 1].forEach(function (side) {
+        g3Part(circ, "box", 58, 74, 104, side * archR, -16, 0, stoneD, true);
+        g3Part(circ, "box", 76, 16, 122, side * archR, -46, 0, stoneM, true);
+        g3Part(circ, "box", 66, 14, 112, side * archR, 24, 0, stoneM, true);
+        // lamparina no pé da ponte
+        g3Tube(circ, side * (archR - 18), 28, 52, side * (archR - 18), 76, 52, 4, woodD, true);
+        g3Part(circ, "sph", 17, 17, 17, side * (archR - 18), 84, 52,
+               g3Mat("#ffe9a8", 0.4, 0, "glow"));
+      });
+      // bandeirinhas no topo do arco + plaquinha
+      for (var bi = -3; bi <= 3; bi++) {
+        var ba = Math.PI / 2 + bi * 0.16;
+        var bx = Math.cos(ba) * (archR + 24), by = archCY + Math.sin(ba) * (archR + 24);
+        g3Tube(circ, bx, by, 44, bx, by + 34, 44, 2.2, woodD);
+        var flag = g3Part(circ, "box", 30, 17, 3, bx + 15, by + 26, 44,
+                          g3Mat(["#e63946", "#ffd93b", "#2ed573", "#37c8ff"][(bi + 3) % 4], 0.7));
+        flag.rotation.z = ba - Math.PI / 2;
+      }
+      var circSign = new THREE.Mesh(new THREE.BoxGeometry(150, 34, 6),
+        new THREE.MeshBasicMaterial({ map: g3SignTexture("PONTE CIRCULAR", "#7c4a12", "#fff3d6") }));
+      circSign.position.set(0, archCY + archR + 34, 48);
+      circSign.userData.ownGeo = true; circSign.userData.ownMat = true;
+      circ.add(circSign);
     }
 
     if (id === "riosaofrancisco") {
@@ -9492,14 +9660,15 @@ canvas#game { width: 100%; height: 100%; }
       // correnteza forte: riscos compridos de água correndo pelo canal,
       // sem círculos arredondados (pedido do Alair)
       var foamM = new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true,
-        opacity: 0.55, depthWrite: false });
-      for (var fi = 0; fi < 72; fi++) {
+        opacity: 0.72, depthWrite: false });
+      for (var fi = 0; fi < 150; fi++) {
         var foam = new THREE.Mesh(g3Geo("box"), foamM);
-        foam.scale.set(5 + (fi % 3) * 2.5, 1.8, 86 + (fi % 4) * 34);
+        foam.scale.set(6 + (fi % 3) * 3, 2, 110 + (fi % 4) * 46);
         foam.userData.ownMat = fi === 0;
         g3.trackGroup.add(foam);
-        g3.currentFoam.push({ mesh: foam, s: (fi / 72) * TRACK_LEN,
-                              lat: ((fi * 37) % 7 - 3) * 21, speed: 540 + (fi % 3) * 110 });
+        g3.currentFoam.push({ mesh: foam, s: (fi / 150) * TRACK_LEN,
+                              lat: ((fi * 53) % 11 - 5) * 15,
+                              speed: 1020 + (fi % 4) * 130 });
       }
       // carranca do Velho Chico guardando a largada + placa
       var car = grpAt(0.02, -(ROAD_HALF + 118));
@@ -9855,7 +10024,17 @@ canvas#game { width: 100%; height: 100%; }
     var snowM = g3Mat("#ffffff", 0.75);
     var coalM = g3Mat("#171a21", 0.6);
 
-    function sideGrp(u, lat) {
+    function sideGrp(u, lat, clearR) {
+      /* cenário lateral FORA de todos os trechos (varredura do Alair):
+         se outro pedaço da pista passa ali, afasta até sair */
+      var need = ROAD_HALF + (clearR || 64) + 24;
+      for (var t = 0; t < 10; t++) {
+        var p0 = pointAt(u * TRACK_LEN);
+        var cx = p0.x + (-Math.sin(p0.ang)) * lat;
+        var cy = p0.y + Math.cos(p0.ang) * lat;
+        if (trackDistAt(cx, cy, u * TRACK_LEN) > need) break;
+        lat += (lat >= 0 ? 1 : -1) * 78;
+      }
       var p = pointAt(u * TRACK_LEN);
       var grp = new THREE.Group();
       grp.position.set(p.x + (-Math.sin(p.ang)) * lat, g3Elev(u * TRACK_LEN),
@@ -10011,7 +10190,21 @@ canvas#game { width: 100%; height: 100%; }
       for (var fi = 0; fi < 12; fi++) {
         var u2 = (fi / 12 + 0.04) % 1;
         var side2 = fi % 2 ? 1 : -1;
-        var pond = sideGrp(u2, side2 * (ROAD_HALF + 215)); // lago bem fora da pista
+        /* lago FORA da pista (pedido do Alair): procura lado/distância
+           onde o lago inteiro (raio 98) não alcança nenhum trecho */
+        var pondSpot = null;
+        for (var tryI = 0; tryI < 12 && !pondSpot; tryI++) {
+          var tu = (u2 + tryI * 0.017) % 1;
+          var tside = tryI % 2 ? -side2 : side2;
+          var tlat = tside * (ROAD_HALF + 215 + Math.floor(tryI / 2) * 95);
+          var tp = pointAt(tu * TRACK_LEN);
+          var tx2 = tp.x + (-Math.sin(tp.ang)) * tlat;
+          var ty2 = tp.y + Math.cos(tp.ang) * tlat;
+          if (trackDistAt(tx2, ty2, tu * TRACK_LEN) > ROAD_HALF + 98 + 30)
+            pondSpot = { u: tu, lat: tlat };
+        }
+        if (!pondSpot) continue;
+        var pond = sideGrp(pondSpot.u, pondSpot.lat);
         var water = new THREE.Mesh(new THREE.CylinderGeometry(92, 92, 7, 24),
           new THREE.MeshStandardMaterial({ color: 0x0b5f8a, roughness: 0.15,
             emissive: 0x083a5c, emissiveIntensity: 0.5 }));
@@ -10231,7 +10424,17 @@ canvas#game { width: 100%; height: 100%; }
     var greyM = g3Mat("#9aa7b8", 0.55, 0.45);
     var darkM = g3Mat("#2b3444", 0.6, 0.3);
 
-    function sideGrp(u, lat) {
+    function sideGrp(u, lat, clearR) {
+      /* cenário lateral FORA de todos os trechos (varredura do Alair):
+         se outro pedaço da pista passa ali, afasta até sair */
+      var need = ROAD_HALF + (clearR || 64) + 24;
+      for (var t = 0; t < 10; t++) {
+        var p0 = pointAt(u * TRACK_LEN);
+        var cx = p0.x + (-Math.sin(p0.ang)) * lat;
+        var cy = p0.y + Math.cos(p0.ang) * lat;
+        if (trackDistAt(cx, cy, u * TRACK_LEN) > need) break;
+        lat += (lat >= 0 ? 1 : -1) * 78;
+      }
       var p = pointAt(u * TRACK_LEN);
       var grp = new THREE.Group();
       grp.position.set(p.x + (-Math.sin(p.ang)) * lat, g3Elev(u * TRACK_LEN),
@@ -11773,6 +11976,7 @@ canvas#game { width: 100%; height: 100%; }
         g3.waterAnim = {
           seaTex: waterTex, trackTex: trackWaterTex, foamTex: foamTex, seaGeo: seaGeo,
           storm: storm,
+          fast: currentTrack.id === "riosaofrancisco", // fase 20: agua TODA correndo rapido
           baseZ: Float32Array.from(seaGeo.attributes.position.array), last: 0
         };
         g3.waterTex = null; // quem anima agora é o waterAnim (mar + canal)
@@ -12200,6 +12404,7 @@ canvas#game { width: 100%; height: 100%; }
         var llat = ROAD_HALF + 200;
         var lx = lp.x + (-Math.sin(lp.ang)) * lside * llat;
         var lz = lp.y + Math.cos(lp.ang) * lside * llat;
+        if (trackDistAt(lx, lz, lu * TRACK_LEN) < ROAD_HALF + 70) continue; // fora de outro trecho
         var lspot = new THREE.Group();
         lspot.position.set(lx, terrainHeightAt(llat, g3Elev(lu * TRACK_LEN)) - 1, lz);
         lspot.rotation.y = Math.atan2(lp.x - lx, lp.y - lz);
@@ -14515,6 +14720,7 @@ canvas#game { width: 100%; height: 100%; }
     seen.add(player);
     g3SyncVehicle(player, playerMeta, true, now);
     (rivals || []).forEach(function (r) {
+      if (r.raceDone) return;   // terminou: some do 3D tambem
       seen.add(r);
       g3SyncVehicle(r, r.meta, false, now);
     });
@@ -14630,15 +14836,24 @@ canvas#game { width: 100%; height: 100%; }
     if (g3.waterAnim) {
       // água animada: textura do mar e do canal correndo + ondulação 3D
       var wa = g3.waterAnim;
-      wa.seaTex.offset.x = (now / 42000) % 1;
-      wa.seaTex.offset.y = (now / 31000) % 1;
-      wa.trackTex.offset.y = (-now / 9000) % 1;
-      wa.trackTex.offset.x = Math.sin(now / 5200) * 0.05;
-      if (wa.foamTex) wa.foamTex.offset.y = (-now / (wa.storm ? 1300 : 2600)) % 1;
+      if (wa.fast) {
+        // Rio Sao Francisco: mar/cenario, canal e espuma — tudo correndo
+        wa.seaTex.offset.x = (now / 8500) % 1;
+        wa.seaTex.offset.y = (now / 6800) % 1;
+        wa.trackTex.offset.y = (-now / 2400) % 1;
+        wa.trackTex.offset.x = Math.sin(now / 1800) * 0.06;
+        if (wa.foamTex) wa.foamTex.offset.y = (-now / 820) % 1;
+      } else {
+        wa.seaTex.offset.x = (now / 42000) % 1;
+        wa.seaTex.offset.y = (now / 31000) % 1;
+        wa.trackTex.offset.y = (-now / 9000) % 1;
+        wa.trackTex.offset.x = Math.sin(now / 5200) * 0.05;
+        if (wa.foamTex) wa.foamTex.offset.y = (-now / (wa.storm ? 1300 : 2600)) % 1;
+      }
       if (now - wa.last > 50) {
         wa.last = now;
         var wp = wa.seaGeo.attributes.position, warr = wp.array, wbase = wa.baseZ;
-        var wAmp = wa.storm ? 6.2 : 1, wSpd = wa.storm ? 2.1 : 1;
+        var wAmp = wa.storm ? 6.2 : wa.fast ? 2.7 : 1, wSpd = wa.storm ? 2.1 : wa.fast ? 3.4 : 1;
         for (var wi = 0; wi < wp.count; wi++) {
           var wlx = wbase[wi * 3], wly = wbase[wi * 3 + 1];
           warr[wi * 3 + 2] = (Math.sin(wlx * 0.004 + now * 0.0011 * wSpd) * 0.55 +
@@ -15323,7 +15538,7 @@ canvas#game { width: 100%; height: 100%; }
       if (p && p.d > 72 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed, variant: d.variant, deco: true });
     });
     rivals.forEach(function (r) {
-      if (r === hideRival) return;
+      if (r === hideRival || r.raceDone) return;
       var p = project(r.x, r.y, camX, camY, fx, fy, rx, ry, r.progress);
       if (p) sprites.push({ p: p, kind: r.meta.id, rival: r });
     });
@@ -15500,6 +15715,7 @@ canvas#game { width: 100%; height: 100%; }
     alertKind = "";
     if (countdown <= 0 && !finished) {
       rivals.forEach(function (r) {
+        if (r.raceDone) return;
         var g = r.progress - player.progress;
         if (g < -6 && g > -105 && Math.abs(r.lat - player.lat) < 48 && r.speed > player.speed - 6)
           alertKind = "rival";
@@ -15602,7 +15818,7 @@ canvas#game { width: 100%; height: 100%; }
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(label, mx(x), my(y) + 0.5);
     }
-    rivals.forEach(function (r) { dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
+    rivals.forEach(function (r) { if (!r.raceDone) dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
     dot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
 
     var list = standings();
@@ -15622,7 +15838,7 @@ canvas#game { width: 100%; height: 100%; }
       ctx.fillStyle = isPlayer ? "#ffd93b" : "#fff";
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.font = "800 11px system-ui, sans-serif";
-      ctx.fillText(entry.meta.name, lx + 32, cy + 0.5, lw - 58);
+      ctx.fillText(entry.meta.name + (entry.raceDone ? " \u{1F3C1}" : ""), lx + 32, cy + 0.5, lw - 58);
       drawPortrait(lx + lw - 13, cy, 7, entry.meta.id);
     });
   }
@@ -15695,7 +15911,7 @@ canvas#game { width: 100%; height: 100%; }
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(label, mx(x), my(y) + 0.5);
     }
-    rivals.forEach(function (r) { dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
+    rivals.forEach(function (r) { if (!r.raceDone) dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
     dot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
 
     /* classificação ao lado do mapa: cartões encolhem conforme a pista lota (4 a 11) */
@@ -15720,7 +15936,7 @@ canvas#game { width: 100%; height: 100%; }
       ctx.fillStyle = "#fff";
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.font = "800 " + (entry.meta.name.length > 10 || cw < 130 ? 11 : 13.5) + "px system-ui, sans-serif";
-      ctx.fillText(entry.meta.name, cx + (idx >= 9 ? 35 : 29), cy + ch / 2 + 1, cw - (idx >= 9 ? 64 : 58));
+      ctx.fillText(entry.meta.name + (entry.raceDone ? " \u{1F3C1}" : ""), cx + (idx >= 9 ? 35 : 29), cy + ch / 2 + 1, cw - (idx >= 9 ? 64 : 58));
     });
   }
 
