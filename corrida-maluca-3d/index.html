@@ -1298,7 +1298,7 @@ canvas#game { width: 100%; height: 100%; }
         road: "#5b5470", roadLight: "#6d6484", edge: ["#37c8ff", "#b197fc"], hill: "#1d1236", hill2: "#150c28",
         mapBg: "#170d2e", deco: ["crystal", "rock", "crystal", "lamp"], offTop: 56 }) },
     { id: "cachoeira", name: "Cachoeira das Colinas", cap: "Cap. 2 · Colinas", vehicle: "kart", boss: null,
-      ctrl: [[512, 850], [720, 825], [845, 698], [832, 505], [725, 415], [660, 470], [512, 535], [364, 470], [299, 415], [192, 505], [182, 700], [305, 828]], /* tracado: ferradura (queda em U) */
+      ctrl: [[430, 870], [640, 850], [760, 740], [640, 640], [770, 530], [680, 420], [560, 350], [430, 320], [310, 300], [215, 370], [300, 480], [205, 590], [330, 680], [250, 790], [360, 860]], /* tracado: serpente, tunel reto e saida em S */
       theme: th({ horizon: "falls", ground: ["#2fae5f", "#279854"], groundRGB: [[47, 174, 95], [39, 152, 84]],
         road: "#7d8894", roadLight: "#8b97a3", edge: ["#37c8ff", "#ffffff"], mapBg: "#0a3d33",
         deco: ["tree", "reed", "tree", "tires"], grip: 0.88, offTop: 56 }) },
@@ -1425,7 +1425,7 @@ canvas#game { width: 100%; height: 100%; }
 
   
     ,{ id: "calcadao", name: "Calçadão da Barra", cap: "Cap. 1 · Praia", vehicle: "kart", boss: null,
-      ctrl: makeCtrl([340,355,330,300,330,355,340,320,300,320], 0, 0.82),
+      ctrl: [[512,858],[692,822],[572,712],[708,612],[592,502],[736,402],[642,286],[764,206],[604,146],[468,238],[348,158],[238,248],[362,358],[248,468],[382,568],[266,676],[372,768]], /* mapa novo: serpente cheia de curvas p/ os dois lados, nada de circular */
       theme: th({ horizon: "beach", ground: ["#f2d492", "#e9c46a"], groundRGB: [[242,212,146],[233,196,106]],
         road: "#9aa3ad", roadLight: "#aeb6bf", edge: ["#111111", "#ffffff"], hill: "#37c8ff", hill2: "#1598c9",
         mapBg: "#5b4326", deco: ["palm", "lamp", "umbrella", "tires"], offTop: 52 }) },
@@ -1791,8 +1791,8 @@ canvas#game { width: 100%; height: 100%; }
         if (n % 3 === 1) {
           var side2 = n % 8 === 2 ? 1 : -1;
           deco.push({
-            x: p.x + (-Math.sin(p.ang)) * (ROAD_HALF + 92) * side2,
-            y: p.y + (Math.cos(p.ang)) * (ROAD_HALF + 92) * side2,
+            x: p.x + (-Math.sin(p.ang)) * (ROAD_HALF + 132) * side2,
+            y: p.y + (Math.cos(p.ang)) * (ROAD_HALF + 132) * side2,
             kind: kinds[n % kinds.length], s: s, seed: s * 3, variant: n % 3
           });
         }
@@ -1803,14 +1803,14 @@ canvas#game { width: 100%; height: 100%; }
       var p2 = pointAt(s2);
       var side3 = n % 2 ? 1 : -1;
       var kind = kinds[n % kinds.length];
-      var off = ROAD_HALF + 28 + ((s2 * 7) % 18);
+      var off = ROAD_HALF + 50 + ((s2 * 7) % 24); // cenário fora do traçado, sem tapar a visão
       deco.push({
         x: p2.x + (-Math.sin(p2.ang)) * off * side3,
         y: p2.y + (Math.cos(p2.ang)) * off * side3,
         kind: kind, s: s2, seed: s2, variant: n % 3
       });
       if (n % 3 === 0) { // segunda fileira mais longe, cenário cheio dos dois lados
-        var off2 = ROAD_HALF + 105 + ((s2 * 11) % 36);
+        var off2 = ROAD_HALF + 158 + ((s2 * 11) % 44);
         deco.push({
           x: p2.x + (-Math.sin(p2.ang)) * off2 * -side3,
           y: p2.y + (Math.cos(p2.ang)) * off2 * -side3,
@@ -1990,9 +1990,10 @@ canvas#game { width: 100%; height: 100%; }
        28 de distância entre fileiras), jogador atrás no centro */
     var rivalCount = totalRacers - 1;
     var slots = [];
+    var gridLats = [-52, 20, -18, 52, -38, 40, -56, 14, -12, 56, -44, 34, -24, 48, -50, 26];
     for (var row = 0; row < 8; row++) {
-      slots.push({ s: 84 - row * 28, lat: -40, phase: row * 1.7 });
-      slots.push({ s: 84 - row * 28, lat: 40, phase: row * 1.7 + 2.4 });
+      slots.push({ s: 88 - row * 34, lat: gridLats[row * 2], phase: row * 1.93 });
+      slots.push({ s: 88 - row * 34 - 15, lat: gridLats[row * 2 + 1], phase: row * 1.93 + 2.71 });
     }
     slots = slots.slice(0, rivalCount);
     /* rivais: o chefão da pista sempre entra (libera só vencendo a copa dele);
@@ -2013,11 +2014,19 @@ canvas#game { width: 100%; height: 100%; }
     others = others.slice(0, rivalCount);
     var grid = slots.map(function (sl, i) {
       var diff = Math.min(4, selectedTrackIdx * 0.35);
-      return { meta: others[i], s: sl.s, lat: sl.lat,
-               top: others[i].top - 10 + (others[i].boss ? 3 : 0) + diff + diffTop(), phase: sl.phase };
+      /* cada rival com ritmo próprio: ritmo (pace), linha preferida
+         (lane) e agressividade diferentes — pelotão espalhado,
+         ultrapassando, sem virar trenzinho amontoado */
+      var pace = 0.945 + ((i * 37 + selectedTrackIdx * 13) % 11) * 0.0095;
+      var lane = [-46, 30, -14, 48, -32, 12, -52, 40, -22, 54, -40, 18, -8, 44, -50, 26][i % 16];
+      return { meta: others[i], s: sl.s, lat: sl.lat, pace: pace, lane: lane,
+               aggr: 0.35 + ((i * 29) % 10) / 14,
+               top: (others[i].top - 10 + (others[i].boss ? 3 : 0) + diff + diffTop()) * pace,
+               phase: sl.phase };
     });
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
+               pace: g.pace, lane: g.lane, aggr: g.aggr,
                phase: g.phase, progress: g.s, lean: 0, yawVis: 0, coinCount: 0, hornDodgeT: 0, hazardCd: 0, shield: false,
                bob: g.phase, stunT: 0, starT: 0, boostLevel: 0, wheelAng: 0, item: null, itemT: 3 + Math.random() * 5, boostT: 0, reactT: 0, collideCd: 0 };
     });
@@ -2038,7 +2047,20 @@ canvas#game { width: 100%; height: 100%; }
        participantes pegarem ao mesmo tempo. Cada caixa some e
        reaparece sozinha (respawnT), IA/P2/online pegam igual. */
     items = [];
-    [[0.08, 4], [0.24, 3], [0.40, 4], [0.56, 3], [0.72, 4], [0.88, 3]]
+    /* fileiras em trecho livre e visível: nada em cima do caranguejo,
+       atrás da parede do navio nem dentro de túnel (pedido do Alair) */
+    var itemRows = [[0.08, 4], [0.24, 3], [0.40, 4], [0.56, 3], [0.72, 4], [0.88, 3]];
+    if (currentTrack.id === "ilhacaranguejos")
+      itemRows = [[0.04, 4], [0.50, 3], [0.58, 4], [0.66, 3], [0.71, 4], [0.96, 3]];
+    else if (currentTrack.id === "naviopirata")
+      itemRows = [[0.06, 4], [0.16, 3], [0.38, 4], [0.50, 3], [0.62, 4], [0.90, 3]];
+    else if (currentTrack.id === "cachoeira")
+      itemRows = [[0.08, 4], [0.24, 3], [0.36, 4], [0.68, 3], [0.80, 4], [0.93, 3]];
+    else if (currentTrack.id === "vilaneve" || currentTrack.id === "asteroides")
+      itemRows = [[0.08, 4], [0.24, 3], [0.37, 4], [0.64, 3], [0.78, 4], [0.92, 3]];
+    else if (currentTrack.id === "casteloareia")
+      itemRows = [[0.04, 4], [0.20, 3], [0.36, 4], [0.52, 3], [0.68, 4], [0.86, 3]];
+    itemRows
     .forEach(function (row, ri) {
       var lats = row[1] === 4 ? [-57, -19, 19, 57] : [-38, 0, 38];
       var bp = pointAt(row[0] * TRACK_LEN);
@@ -2320,6 +2342,72 @@ canvas#game { width: 100%; height: 100%; }
      feitos para atravessar (aberturas, túneis, garra/casco, pontes)
      continuam livres. Rivais/P2 andam presos à pista (lat limitado),
      então nunca alcançam os marcos. */
+  /* Altura do terreno fora da pista (mesmo perfil do barranco 3D):
+     na pista = relevo; saindo, desce suave até o chão/água. O veículo
+     segue essa altura (sem flutuar) e a sombra fica colada. */
+  function terrainHeightAt(dist, elev) {
+    var jetski = currentTrack.vehicle === "jetski";
+    var floorY = jetski ? -2.2 : -26;
+    var d = Math.abs(dist);
+    if (d <= ROAD_HALF) return elev;
+    if (d <= ROAD_HALF + 26) return elev + (elev - 1.2 - elev) * (d - ROAD_HALF) / 26;
+    if (d <= ROAD_HALF + 84) {
+      var mid = Math.max(floorY, elev * 0.45 - 4);
+      return (elev - 1.2) + (mid - (elev - 1.2)) * (d - ROAD_HALF - 26) / 58;
+    }
+    if (d <= ROAD_HALF + 214) {
+      var mid2 = Math.max(floorY, elev * 0.45 - 4);
+      return mid2 + (floorY - mid2) * (d - ROAD_HALF - 84) / 130;
+    }
+    return floorY;
+  }
+  /* Trechos onde sair da pista é queda/túnel: guarda-corpo visível
+     (mureta alta) segura o veículo deslizando, sem prender. */
+  function guardrailLat() {
+    var id = currentTrack.id;
+    var u = (((player.progress % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) / TRACK_LEN;
+    if (id === "cavernagelo") return 138;
+    if (id === "cachoeira" && u > 0.40 && u < 0.62) return 140;
+    if ((id === "vilaneve" || id === "asteroides") && u > 0.43 && u < 0.57) return 140;
+    if (hillYAtS(player.progress) > 34) return ROAD_HALF + 8;
+    return 0;
+  }
+  function resolveGuardrail() {
+    var maxLat = guardrailLat();
+    if (!maxLat) return;
+    var cp = pointAt(player.progress);
+    var nx = -Math.sin(cp.ang), ny = Math.cos(cp.ang);
+    var lat = (player.x - cp.x) * nx + (player.y - cp.y) * ny;
+    if (Math.abs(lat) <= maxLat) return;
+    var side = lat > 0 ? 1 : -1;
+    var along = (player.x - cp.x) * Math.cos(cp.ang) + (player.y - cp.y) * Math.sin(cp.ang);
+    player.x = cp.x + Math.cos(cp.ang) * along + nx * maxLat * side;
+    player.y = cp.y + Math.sin(cp.ang) * along + ny * maxLat * side;
+    var vn = (player.vx * nx + player.vy * ny) * side;
+    if (vn > 0) { player.vx -= nx * side * vn; player.vy -= ny * side * vn; }
+    if (vn > 46 && player.crashCd <= 0) {
+      player.crashCd = 0.55;
+      spawnSparks(player.x, player.y, player.ang, 1, 8);
+      crashSound(vn);
+    }
+  }
+  /* Travou de verdade (acelerando sem sair do lugar) ou foi longe
+     demais do traçado: volta para o centro da pista, no mesmo
+     progresso/volta, já andando devagar na direção da pista. */
+  function checkStuckRespawn(dt) {
+    var near = nearestIdx(player.x, player.y, player.idx);
+    var spd = Math.hypot(player.vx, player.vy);
+    if (keys.gas && spd < 5 && raceTime > 1) player.stuckT = (player.stuckT || 0) + dt;
+    else player.stuckT = 0;
+    if (near.dist > 760 || (player.stuckT || 0) > 2.2) {
+      var cp = pointAt(player.progress);
+      player.x = cp.x; player.y = cp.y; player.ang = cp.ang;
+      player.vx = Math.cos(cp.ang) * 30; player.vy = Math.sin(cp.ang) * 30;
+      player.idx = cp.idx; player.stuckT = 0; player._gy = null;
+      itemMsg = "DE VOLTA À PISTA!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.2;
+      spawnSparks(player.x, player.y, player.ang, 2, 10);
+    }
+  }
   function landmarkColliders() {
     var id = currentTrack.id;
     var list = [];
@@ -2336,9 +2424,55 @@ canvas#game { width: 100%; height: 100%; }
       offsetCircles(u0, u1, stepU, lat, r, cond);
       offsetCircles(u0, u1, stepU, -lat, r, cond);
     }
+    /* cenário sólido de todas as pistas: decoração lateral (árvore,
+       cacto, pedra, cristal, barraca, poste, boia...), pilares dos
+       arcos, arquibancada e moinhos. Só entra colisor que não alcança
+       nenhum trecho do traçado (nada de bater invisível na pista). */
+    function minTrackDist(x, y) {
+      var best = Infinity;
+      for (var ci = 0; ci < NPTS; ci += 3) {
+        var dx = CENTER[ci][0] - x, dy = CENTER[ci][1] - y;
+        var d = dx * dx + dy * dy;
+        if (d < best) best = d;
+      }
+      return Math.sqrt(best);
+    }
+    function addSolid(x, y, r) {
+      if (minTrackDist(x, y) > ROAD_HALF + r + 20) circle(x, y, r);
+    }
+    var decoR = { tree: 13, palm: 12, pine: 13, cactus: 11, rock: 16,
+      crystal: 13, lamp: 8, stall: 24, barrel: 11, umbrella: 9,
+      tires: 13, snowman: 13, alien: 13, flag: 7, buoy: 5 };
+    signPostColliders.forEach(function (sp2) { addSolid(sp2.x, sp2.y, 8); });
+    deco.forEach(function (d) {
+      if (d.kind === "reed") return; // junco é macio, passa por cima
+      var r = decoR[d.kind] || 12;
+      if (d.kind === "buoy") { circle(d.x, d.y, r); return; }
+      addSolid(d.x, d.y, r);
+    });
+    for (var ai = 0; ai < 6; ai++) { // pilares dos arcos + arquibancada
+      var ap = pointAt(ai * TRACK_LEN / 6);
+      var anx = -Math.sin(ap.ang), any = Math.cos(ap.ang);
+      [-1, 1].forEach(function (sd) {
+        addSolid(ap.x + anx * sd * (ROAD_HALF + 20), ap.y + any * sd * (ROAD_HALF + 20), 8);
+      });
+      if (ai === 0) [-1, 1].forEach(function (sd) {
+        addSolid(ap.x + anx * sd * (ROAD_HALF + 82) - Math.cos(ap.ang) * 34,
+                 ap.y + any * sd * (ROAD_HALF + 82) - Math.sin(ap.ang) * 34, 46);
+      });
+    }
+    if (currentTrack.cap && currentTrack.cap.indexOf("Cap. 3") >= 0) {
+      for (var wi = 0; wi < 10; wi++) { // moinhos do Sertão
+        var wt = (wi / 10 + 0.04) % 1, wp = pointAt(wt * TRACK_LEN);
+        var wSide = wi % 2 === 0 ? 1 : -1;
+        var wDist = ROAD_HALF + 105 + (wi % 3) * 45;
+        addSolid(wp.x + (-Math.sin(wp.ang)) * wSide * wDist,
+                 wp.y + Math.cos(wp.ang) * wSide * wDist, 14);
+      }
+    }
     switch (id) {
       case "montanhaverde":
-        circle(512, 512, 648); // a montanha gigante
+        circle(512, 512, 560); // a montanha gigante (longe do traçado)
         // mureta do precipício (lado de fora)
         for (var u = 0; u < 1; u += 0.016) {
           var s = u * TRACK_LEN, p = pointAt(s);
@@ -2347,12 +2481,15 @@ canvas#game { width: 100%; height: 100%; }
           circle(p.x + nx * out * (ROAD_HALF + 34), p.y + nz * out * (ROAD_HALF + 34), 46);
         }
         break;
-      case "casteloareia": circle(512, 512, 562); break;      // torreão central
-      case "feira": circle(512, 512, 562); break;              // galo de ouro + barracas
-      case "farolbarra":
-        circle(380, 420, 340);                                  // Farol da Barra
-        circle(700, 700, 330);                                  // Cristo da Barra
+      case "casteloareia": circle(512, 512, 630); break;      // torreão central (base visível)
+      case "feira": circle(512, 512, 600); break;              // galo de ouro + barracas
+      case "farolbarra": {
+        circle(380, 420, 330);                                  // Farol da Barra
+        var crp = pointAt(1400);                                 // Cristo: lado direito da largada
+        circle(crp.x + (-Math.sin(crp.ang)) * 650,
+               crp.y + Math.cos(crp.ang) * 650, 165);
         break;
+      }
       case "neve": circle(512, 512, 486); break;               // árvore de Natal
       case "vilaneve":
         [[512, 512, 222], [300, 380, 160], [724, 380, 172], [330, 664, 150],
@@ -2385,25 +2522,27 @@ canvas#game { width: 100%; height: 100%; }
         bothSides(0, 0.999, 0.014, 196, 58);                    // paredes da caverna toda
         break;
       case "acudeseco":
-        bothSides(0.225, 0.375, 0.014, 112, 42);                // guarda-corpo das pontes
-        bothSides(0.625, 0.775, 0.014, 112, 42);
+        bothSides(0.225, 0.375, 0.014, 126, 26);                // guarda-corpo das pontes
+        bothSides(0.625, 0.775, 0.014, 126, 26);
         break;
       case "pedrasertao":
-        bothSides(0.305, 0.515, 0.014, 112, 42);
-        bothSides(0.785, 0.895, 0.014, 112, 42);
+        bothSides(0.305, 0.515, 0.014, 126, 26);
+        bothSides(0.785, 0.895, 0.014, 126, 26);
         break;
       case "sertao":
-        bothSides(0.185, 0.335, 0.014, 112, 42);
-        bothSides(0.665, 0.795, 0.014, 112, 42);
+        bothSides(0.185, 0.335, 0.014, 126, 26);
+        bothSides(0.665, 0.795, 0.014, 126, 26);
         break;
       case "riosaofrancisco":
-        bothSides(0, 0.999, 0.016, 172, 54, function (s) { return g3Elev(s) > 14; });
+        bothSides(0, 0.999, 0.016, 196, 40, function (s) { return g3Elev(s) > 14; }); // cânion visível, longe do canal
         break;
       case "acude": {
         // barragem atrás da largada
-        var bp = pointAt(-110);
-        for (var lat = -330; lat <= 330; lat += 82)
-          circle(bp.x + (-Math.sin(bp.ang)) * lat, bp.y + Math.cos(bp.ang) * lat, 66);
+        var bp = pointAt(-185);
+        // só as torres laterais colidem: o meio é a rampa por cima da parede
+        [-304, -228, 228, 304].forEach(function (lat) {
+          circle(bp.x + (-Math.sin(bp.ang)) * lat, bp.y + Math.cos(bp.ang) * lat, 54);
+        });
         break;
       }
       case "ilhacaranguejos":
@@ -2414,31 +2553,31 @@ canvas#game { width: 100%; height: 100%; }
         });
         break;
       case "naviopirata": {
-        // costado do casco, menos nas aberturas dos cruzamentos
+        /* Só o costado VISÍVEL do casco colide, rente à madeira, e
+           só onde há tábua: nas aberturas dos dois cruzamentos a
+           passagem é livre. Mastro/canhão ficam no convés (alto),
+           então NÃO têm colisor no nível da água. */
         var c1 = pointAt(TRACK_LEN * 0.265), c2 = pointAt(TRACK_LEN * 0.749);
         var ax = c1.x - c2.x, az = c1.y - c2.y;
         var alen = Math.hypot(ax, az) || 1; ax /= alen; az /= alen;
         var midX = (c1.x + c2.x) / 2, midZ = (c1.y + c2.y) / 2;
-        var halfL = (alen + 560) / 2;
-        for (var d = -halfL + 40; d < halfL - 20; d += 92) {
+        var halfL = (alen + 560) / 2, gapX = alen / 2, gapHalf = 188;
+        for (var d = -halfL + 30; d < halfL - 20; d += 46) {
+          if (Math.abs(Math.abs(d) - gapX) < gapHalf + 34) continue; // abertura livre
+          var taper = 1 - Math.max(0, (Math.abs(d) - halfL * 0.72) / (halfL * 0.28)) * 0.55;
           [-1, 1].forEach(function (side) {
-            var wx = midX + ax * d + (-az) * side * 155;
-            var wz = midZ + az * d + ax * side * 155;
-            if (Math.hypot(wx - c1.x, wz - c1.y) < 245) return; // abertura
-            if (Math.hypot(wx - c2.x, wz - c2.y) < 245) return; // abertura
-            circle(wx, wz, 58);
+            circle(midX + ax * d + (-az) * side * 155 * taper,
+                   midZ + az * d + ax * side * 155 * taper, 22);
           });
         }
-        // mastros e canhões sólidos (fora das aberturas)
-        [-260, 430, -halfL + 300].forEach(function (mx) {
-          circle(midX + ax * mx, midZ + az * mx, 46);
+        // popa (castelo) e proa visíveis, fora dos cruzamentos
+        [-70, 70].forEach(function (off) {
+          circle(midX + ax * (-halfL - 20) + (-az) * off,
+                 midZ + az * (-halfL - 20) + ax * off, 58);
         });
-        [-620, -420, 240, 640].forEach(function (cx) {
-          [-1, 1].forEach(function (side) {
-            circle(midX + ax * cx + (-az) * side * 113,
-                   midZ + az * cx + ax * side * 113, 44);
-          });
-        });
+        circle(midX + ax * (-halfL - 115), midZ + az * (-halfL - 115), 66);
+        circle(midX + ax * (halfL + 95), midZ + az * (halfL + 95), 46);
+        circle(midX + ax * (halfL + 195), midZ + az * (halfL + 195), 32);
         break;
       }
     }
@@ -2452,6 +2591,7 @@ canvas#game { width: 100%; height: 100%; }
     var list = colliderCache.list;
     if (!list.length) return;
     var vehicleR = 17;
+    for (var pass = 0; pass < 2; pass++)
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       var dx = player.x - c.x, dy = player.y - c.y;
@@ -2614,10 +2754,10 @@ canvas#game { width: 100%; height: 100%; }
 
     /* aceleração progressiva: empurrão forte no começo, afinando perto do topo */
     var topSpeed = player.offRoad ? currentTrack.theme.offTop : playerMeta.top + Math.min(coinCount, 10) * 0.9 + (profile ? profile.upgrades.motor * 3 : 0) + diffPlayerTop();
-    if (player.boostT > 0) topSpeed = 180;
+    if (player.boostT > 0) topSpeed = player.offRoad ? 92 : 180; // fora da pista continua lento
     if (player.starT > 0) {
       player.starT -= dt;
-      topSpeed = Math.max(topSpeed, player.offRoad ? 128 : 174);   // estrela voa até na grama
+      topSpeed = Math.max(topSpeed, player.offRoad ? 104 : 174);
       if (Math.random() < dt * 22) spawnSparks(player.x, player.y, player.ang, 1, 1);
     }
     var force = 0;
@@ -2628,7 +2768,7 @@ canvas#game { width: 100%; height: 100%; }
     player.vx += fx * force * dt;
     player.vy += fy * force * dt;
 
-    var drag = player.starT > 0 ? 0.08 : (player.offRoad ? 0.5 : 0.10);
+    var drag = player.starT > 0 ? (player.offRoad ? 0.55 : 0.08) : (player.offRoad ? 0.85 : 0.10);
     if (!keys.gas && !keys.brake) drag += 0.30;
     var dragK = Math.exp(-drag * dt);
     player.vx *= dragK; player.vy *= dragK;
@@ -2651,7 +2791,9 @@ canvas#game { width: 100%; height: 100%; }
 
     player.x += player.vx * dt;
     player.y += player.vy * dt;
-    resolveLandmarkCollisions(); // marcos sólidos: bate e desliza, não atravessa
+    resolveLandmarkCollisions(); // cenário sólido: bate e desliza, não atravessa
+    resolveGuardrail();          // ponte/precipício/túnel: não cai nem atravessa
+    checkStuckRespawn(dt);       // travou ou foi longe: volta à pista
     player.speed = player.vx * fx + player.vy * fy;
     player.wheelAng += player.speed * dt / 9;
     player.bobPhase += dt * (5 + Math.abs(player.speed) * 0.15);
@@ -2766,9 +2908,12 @@ canvas#game { width: 100%; height: 100%; }
       var here = pointAt(r.s), ahead = pointAt(r.s + 150);
       var bendSigned = normAng(ahead.ang - here.ang);
       var bend = Math.abs(bendSigned);
-      // linha de corrida: aponta para dentro da curva que vem
-      var latTarget = clamp(bendSigned * 66, -46, 46) + Math.sin(raceTime * 0.35 + r.phase) * 7;
-      var target = r.top * (1 - Math.min(0.26, bend * 0.38));
+      // linha própria de cada rival + curva + balanço de ritmo:
+      // ninguém anda na mesma linha nem no mesmo ritmo
+      var latTarget = clamp(bendSigned * 40 + (r.lane || 0) * 0.82 +
+                            Math.sin(raceTime * 0.21 + r.phase * 1.7) * 12, -58, 58);
+      var target = r.top * (1 - Math.min(0.30, bend * (0.48 - (r.meta.turn || 1) * 0.09))) *
+                   (1 + 0.02 * Math.sin(raceTime * 0.13 + r.phase * 2.3));
       var gap = r.progress - player.progress;
 
       if (r.isP2) { /* Jogador 2 dirige este kart (WASD / controle 2) */
@@ -2783,13 +2928,24 @@ canvas#game { width: 100%; height: 100%; }
       } else if (gap >= 14 && gap < 90 && player.speed > r.speed + 4) {
         latTarget = clamp(player.lat * 0.75, -46, 46);  // defesa: cobre a linha do jogador
       }
-      var other = null;
+      var other = null, otherGap = 1e9;
       rivals.forEach(function (o) {
-        if (o !== r && Math.abs(r.progress - o.progress) < 58 && Math.abs(r.lat - o.lat) < 28) other = o;
+        if (o === r) return;
+        var og = o.progress - r.progress;
+        if (og > -24 && og < 135 && Math.abs(r.lat - o.lat) < 36 && Math.abs(og) < Math.abs(otherGap)) {
+          other = o; otherGap = og;
+        }
       });
+      if (other && !r.isP2) {
+        // ultrapassagem: sai para o lado livre e acelera, sem enfileirar
+        var passSide = (r.lane || 0) >= other.lat ? 1 : -1;
+        if (other.lat > 34) passSide = -1;
+        if (other.lat < -34) passSide = 1;
+        latTarget = clamp(other.lat + passSide * 54, -58, 58);
+        if (otherGap > 0) target = Math.max(target + 5 + (r.aggr || 0.5) * 7, other.speed + 5);
+      }
       if (other) {
-        latTarget = other.lat >= 0 ? -48 : 48;    // não bate no outro rival
-        if (r.progress < other.progress) target += 4;
+        if (r.isP2) latTarget = clamp(r.lat, -63, 63);
         if (Math.abs(r.progress - other.progress) < 17 && Math.abs(r.lat - other.lat) < 17 && r.collideCd <= 0) {
           r.collideCd = 0.6; other.collideCd = 0.6;
           var push = (r.lat >= other.lat ? 1 : -1) * (16 + Math.abs(r.speed - other.speed) * 0.35);
@@ -2797,7 +2953,7 @@ canvas#game { width: 100%; height: 100%; }
           spawnSparks((r.x + other.x) / 2, (r.y + other.y) / 2, r.ang, 1, 6);
         }
       }
-      if (!r.isP2) { var rb = diffRubber(); if (gap < -460) target += 19 * rb; else if (gap < -220) target += 11 * rb; else if (gap > 320) target -= 10; }  // borracha suave
+      if (!r.isP2) { var rb = diffRubber(); if (gap < -720) target += 13 * rb; else if (gap < -400) target += 7 * rb; else if (gap > 440) target -= 7; }  // borracha leve, sem juntar o pelotão
 
       if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 30); }
       if (r.collideCd > 0) r.collideCd -= dt;
@@ -2860,7 +3016,7 @@ canvas#game { width: 100%; height: 100%; }
       if (r.starT > 0) { r.starT -= dt; target = Math.max(target, r.top + 26); }
       if (r.stunT > 0) { r.stunT -= dt; target = 14; }   // sandalhada: gira e perde velocidade
       // aceleração progressiva igual à do jogador
-      var accel = target > r.speed ? Math.max(30, 112 * (1 - r.speed / (r.top + 24))) : 124;
+      var accel = target > r.speed ? Math.max(30, 112 * (r.meta.accel || 1) * (0.88 + (r.pace || 1) * 0.14) * (1 - r.speed / (r.top + 24))) : 124;
       r.speed += clamp(target - r.speed, -accel * dt, accel * dt);
       r.s += r.speed * dt;
       r.progress = r.s;
@@ -4262,6 +4418,9 @@ canvas#game { width: 100%; height: 100%; }
       [0, 0], [0.084, 16], [0.146, 38], [0.218, 60], [0.301, 82], [0.385, 102],
       [0.456, 116], [0.549, 120], [0.62, 100], [0.704, 70], [0.788, 42],
       [0.864, 18], [0.928, 6], [1, 0]]);
+    if (track.id === "acude") return keys([
+      [0, 44], [0.035, 44], [0.09, 0], [0.88, 0], [0.945, 44], [1, 44]]);
+      // rampa/ponte por cima da barragem: largada no topo da parede
     if (track.id === "riosaofrancisco") {
       // sobe e desce quase sempre: ondulação forte de rio
       var rad3 = u * Math.PI * 2;
@@ -7711,12 +7870,33 @@ canvas#game { width: 100%; height: 100%; }
       c.fillStyle = fg; c.fillText(text, W2 / 2, H2 / 2 + 2);
     });
   }
+  var signPostColliders = [];
   function g3TrackSign(text, u, sideSign, bg, fg) {
     var p = pointAt(u * TRACK_LEN);
     var nx = -Math.sin(p.ang), nz = Math.cos(p.ang);
+    // placa bem fora da pista e longe de qualquer outro trecho (pedido do Alair)
+    var signLat = ROAD_HALF + 175;
+    for (var tryLat = ROAD_HALF + 175; tryLat <= ROAD_HALF + 445; tryLat += 90) {
+      var sx = p.x + nx * tryLat * sideSign, sy = p.y + nz * tryLat * sideSign;
+      var clear = true;
+      for (var ci = 0; ci < CENTER.length; ci += 4) {
+        var cs = CUM[ci];
+        var ds = Math.abs(cs - u * TRACK_LEN);
+        ds = Math.min(ds, TRACK_LEN - ds);
+        if (ds < 420) continue; // o proprio trecho
+        if (Math.hypot(CENTER[ci][0] - sx, CENTER[ci][1] - sy) < 245) { clear = false; break; }
+      }
+      signLat = tryLat;
+      if (clear) break;
+    }
     var grp = new THREE.Group();
-    grp.position.set(p.x + nx * (ROAD_HALF + 105) * sideSign, g3Elev(u * TRACK_LEN),
-                     p.y + nz * (ROAD_HALF + 105) * sideSign);
+    grp.position.set(p.x + nx * signLat * sideSign, g3Elev(u * TRACK_LEN),
+                     p.y + nz * signLat * sideSign);
+    [-120, 120].forEach(function (off) {
+      signPostColliders.push({
+        x: grp.position.x + Math.cos(p.ang) * off,
+        y: grp.position.z + Math.sin(p.ang) * off });
+    });
     grp.rotation.y = Math.atan2(-Math.cos(p.ang), -Math.sin(p.ang)); // placa de frente p/ quem vem
     var postM = g3Mat("#5d3d22", 0.9);
     [-120, 120].forEach(function (off) {
@@ -7930,11 +8110,11 @@ canvas#game { width: 100%; height: 100%; }
       grp.rotation.x = g3Pitch(s);
       var wallH = e + 30;
       var wall = g3Part(grp, "box", ROAD_HALF * 2 + 88, wallH, 76,
-                        0, -72 - wallH / 2, 0, segN % 2 ? sand : sand3, e > 24);
+                        0, -18 - wallH / 2, 0, segN % 2 ? sand : sand3, e > 24);
       wall.receiveShadow = true;
       if (segN % 2 === 0 && e > 10) {
         [-1, 1].forEach(function (side) {
-          g3Part(grp, "box", 36, 22, 34, side * (ROAD_HALF + 28), 9, 0, sand2, true);
+          g3Part(grp, "box", 30, 7, 30, side * (ROAD_HALF + 36), 1, 0, sand2, true); // areia rasteira
         });
       }
       if (segN % 9 === 4 && e > 26) { // concha/estrela decorando a muralha por fora
@@ -7955,21 +8135,21 @@ canvas#game { width: 100%; height: 100%; }
       var p = pointAt(u * TRACK_LEN), e = g3Elev(u * TRACK_LEN);
       var tower = new THREE.Group();
       tower.position.set(p.x, 0, p.y);
-      var bodyGeo = new THREE.CylinderGeometry(122, 140, e + 36, 18);
+      var bodyGeo = new THREE.CylinderGeometry(122, 140, e + 18, 18);
       var body = new THREE.Mesh(bodyGeo, ti % 2 ? sand2 : sand);
-      body.position.y = (e + 36) / 2 - 30;
+      body.position.y = (e + 18) / 2 - 18; // topo rente à pista, sem furar o traçado
       body.castShadow = e > 24; body.receiveShadow = true;
       body.userData.ownGeo = true;
       tower.add(body);
       var topDisc = new THREE.Mesh(new THREE.CylinderGeometry(140, 140, 16, 18), sand3);
-      topDisc.position.y = e - 72; topDisc.receiveShadow = true; topDisc.userData.ownGeo = true;
+      topDisc.position.y = e - 9; topDisc.receiveShadow = true; topDisc.userData.ownGeo = true;
       tower.add(topDisc);
       var tx = Math.cos(p.ang), tz = Math.sin(p.ang);
       for (var ci = 0; ci < 12; ci++) {
         var ca = ci / 12 * Math.PI * 2;
         var cx = Math.cos(ca), cz = Math.sin(ca);
         if (Math.abs(cx * tx + cz * tz) > 0.74) continue; // abertura p/ a pista passar
-        var cren = g3Part(tower, "box", 34, 26, 22, cx * 128, e + 14, cz * 128, sand2, true);
+        var cren = g3Part(tower, "box", 32, 10, 22, cx * 132, e + 3, cz * 132, sand2, true);
         cren.rotation.y = -ca;
       }
       // janela + estandarte virado para fora do castelo
@@ -8180,7 +8360,7 @@ canvas#game { width: 100%; height: 100%; }
     farol.position.set(380, 0, 420);
     farol.scale.set(2.0, 2.0, 2.0);
     g3.trackGroup.add(farol);
-    g3Part(farol, "dod", 218, 58, 218, 0, -8, 0, stoneD, true); // pedra da fortaleza
+    g3Part(farol, "dod", 155, 58, 155, 0, -8, 0, stoneD, true); // pedra da fortaleza
     var fort = new THREE.Mesh(new THREE.CylinderGeometry(152, 168, 62, 20), stone);
     fort.position.y = 26; fort.castShadow = true; fort.receiveShadow = true;
     fort.userData.ownGeo = true; farol.add(fort);
@@ -8250,15 +8430,18 @@ canvas#game { width: 100%; height: 100%; }
     farol.add(lampLight);
     g3.farolBeam = beamGrp;
 
-    // ---- Cristo da Barra: braços abertos sobre pedestal ----
+    // ---- Cristo da Barra: GRANDE, do lado DIREITO da reta da
+    // largada, de frente para a pista (pedido do Alair) ----
     var cristo = new THREE.Group();
-    cristo.position.set(700, 0, 700);
-    cristo.rotation.y = Math.atan2(-0.55, 1); // olhando para a largada/orla
-    cristo.scale.set(2.0, 2.0, 2.0);
+    var crp2 = pointAt(1400);
+    var crNx = -Math.sin(crp2.ang), crNz = Math.cos(crp2.ang); // direita de quem corre
+    cristo.position.set(crp2.x + crNx * 650, -18, crp2.y + crNz * 650);
+    cristo.rotation.y = Math.atan2(-crNx, -crNz); // olhando para a pista
+    cristo.scale.set(1.15, 1.15, 1.15);
     g3.trackGroup.add(cristo);
-    g3Part(cristo, "dod", 196, 66, 196, 0, -10, 0, g3Mat("#5d8a4a", 0.95, 0, "flat"), true);
-    g3Part(cristo, "box", 190, 34, 190, 0, 30, 0, stone, true);
-    g3Part(cristo, "box", 148, 34, 148, 0, 62, 0, stoneD, true);
+    g3Part(cristo, "dod", 122, 52, 122, 0, -6, 0, g3Mat("#5d8a4a", 0.95, 0, "flat"), true);
+    g3Part(cristo, "box", 150, 34, 150, 0, 30, 0, stone, true);
+    g3Part(cristo, "box", 118, 34, 118, 0, 62, 0, stoneD, true);
     var ped = new THREE.Mesh(new THREE.CylinderGeometry(58, 76, 118, 14), stone);
     ped.position.y = 138; ped.castShadow = true; ped.receiveShadow = true;
     ped.userData.ownGeo = true; cristo.add(ped);
@@ -8288,11 +8471,11 @@ canvas#game { width: 100%; height: 100%; }
     // palmeiras ao redor dos dois monumentos
     [[150, 120], [-170, 60], [60, -190], [-90, -160]].forEach(function (off, i) {
       var palmD = g3DecoMesh({ kind: "palm", seed: 40 + i, variant: i % 3 });
-      palmD.position.set(311 + off[0], -4, 341 + off[1]);
+      palmD.position.set(farol.position.x + off[0], -4, farol.position.z + off[1]);
       palmD.scale.multiplyScalar(2.1);
       g3.trackGroup.add(palmD);
       var palmC = g3DecoMesh({ kind: "palm", seed: 60 + i, variant: (i + 1) % 3 });
-      palmC.position.set(881 + off[1], -4, 851 + off[0]);
+      palmC.position.set(cristo.position.x + off[1] * 1.4, -20, cristo.position.z + off[0] * 1.4);
       palmC.scale.multiplyScalar(2.1);
       g3.trackGroup.add(palmC);
     });
@@ -8365,11 +8548,11 @@ canvas#game { width: 100%; height: 100%; }
       if (segI % 2 === 1) {
         [-1, 1].forEach(function (side) {
           var cm = g3Mat(crystalCols[(segI + (side > 0 ? 1 : 0)) % 4], 0.18, 0.1, "glow");
-          var c1 = g3Part(grp, "oct", 17, 58, 17, side * 130, 34, 0, cm, true);
+          var c1 = g3Part(grp, "oct", 17, 58, 17, side * 162, 34, 0, cm, true);
           c1.rotation.z = side * -0.22;
-          var c2 = g3Part(grp, "oct", 11, 38, 11, side * 140, 22, 24, cm);
+          var c2 = g3Part(grp, "oct", 11, 38, 11, side * 172, 22, 24, cm);
           c2.rotation.z = side * 0.3;
-          g3Part(grp, "dod", 30, 16, 28, side * 132, 2, 6, rockD);
+          g3Part(grp, "dod", 30, 16, 28, side * 164, 2, 6, rockD);
         });
       }
     }
@@ -8452,27 +8635,8 @@ canvas#game { width: 100%; height: 100%; }
       exitGrp.add(curtain);
       fallsMats.push(tex);
     });
-    // espuma e lagoa na base da queda
-    var pool = new THREE.Mesh(new THREE.CircleGeometry(252, 28),
-      new THREE.MeshStandardMaterial({ color: 0x22b8e6, roughness: 0.1, metalness: 0.15,
-        transparent: true, opacity: 0.55, emissive: 0x0b5f8a, emissiveIntensity: 0.35 }));
-    pool.rotation.x = -Math.PI / 2;
-    pool.position.set(0, 3, 150);
-    pool.userData.ownGeo = true; pool.userData.ownMat = true;
-    exitGrp.add(pool);
-    var foamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true,
-      opacity: 0.75, depthWrite: false });
-    var foamRing = new THREE.Mesh(g3Geo("tor"), foamM);
-    foamRing.scale.set(196, 196, 196); foamRing.scale.z = 0.045;
-    foamRing.rotation.x = Math.PI / 2;
-    foamRing.position.set(0, 7, 118);
-    foamRing.userData.ownMat = true;
-    exitGrp.add(foamRing);
-    for (var fi = 0; fi < 16; fi++) {
-      var fa = fi / 16 * Math.PI * 2;
-      g3Part(exitGrp, "sph", 26 + (fi % 3) * 9, 13, 22,
-             Math.cos(fa) * 168, 8, 118 + Math.sin(fa) * 92, g3Mat("#ffffff", 0.4));
-    }
+    // sem bolas brancas nem espuma gigante sobre a pista (pedido do Alair):
+    // a saída da caverna fica limpa, só a cortina de água e a névoa leve
     // névoa da queda (pontos brancos subindo)
     var mistN = PERF_MOBILE ? 90 : 160;
     var mistPos = new Float32Array(mistN * 3);
@@ -8484,21 +8648,47 @@ canvas#game { width: 100%; height: 100%; }
     var mistGeo = new THREE.BufferGeometry();
     mistGeo.setAttribute("position", new THREE.BufferAttribute(mistPos, 3));
     var mist = new THREE.Points(mistGeo, new THREE.PointsMaterial({ color: 0xffffff,
-      size: 15, transparent: true, opacity: 0.34, depthWrite: false }));
+      size: 7, transparent: true, opacity: 0.20, depthWrite: false }));
     mist.frustumCulled = false;
     mist.userData.ownGeo = true; mist.userData.ownMat = true;
     exitGrp.add(mist);
     // arco-íris sobre a saída
     var rainbowCols = ["#e63946", "#ff9f1a", "#ffd93b", "#35c95f", "#37c8ff", "#8a3ffc"];
-    rainbowCols.forEach(function (col, i) {
-      var arcGeo = new THREE.TorusGeometry(318 - i * 17, 8.5, 8, 40, Math.PI);
-      var arc = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: col,
-        transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
-      arc.position.set(0, 26, 210);
-      arc.userData.ownGeo = true; arc.userData.ownMat = true;
-      exitGrp.add(arc);
+    var rainbowMats = [];
+    [[0, 1], [46, 0.42]].forEach(function (ring) { // arco principal + arco gemeo atras
+      rainbowCols.forEach(function (col, i) {
+        var arcGeo = new THREE.TorusGeometry(330 - i * 16 + ring[0] * 0.7, 9.5, 8, 44, Math.PI);
+        var arcMat = new THREE.MeshBasicMaterial({ color: col,
+          transparent: true, opacity: 0.68 * ring[1], depthWrite: false, fog: false,
+          blending: THREE.AdditiveBlending });
+        arcMat.userData.baseOp = 0.68 * ring[1];
+        var arc = new THREE.Mesh(arcGeo, arcMat);
+        arc.position.set(0, 18, 150 + ring[0]);
+        arc.renderOrder = 8;
+        arc.userData.ownGeo = true; arc.userData.ownMat = true;
+        exitGrp.add(arc);
+        rainbowMats.push(arcMat);
+      });
     });
-    g3.falls = { texs: fallsMats, mist: mist, mistSeed: mistSeed, foam: foamRing, last: 0 };
+    // brilinhos subindo pelo arco
+    var sparkN = 70, sparkPos = new Float32Array(sparkN * 3), sparkSeed = [];
+    for (var spi = 0; spi < sparkN; spi++) {
+      var spa = Math.random() * Math.PI;
+      sparkSeed.push({ a: spa, r: 292 + Math.random() * 44, v: 0.05 + Math.random() * 0.1 });
+      sparkPos[spi * 3] = Math.cos(spa) * sparkSeed[spi].r;
+      sparkPos[spi * 3 + 1] = 22 + Math.sin(spa) * sparkSeed[spi].r;
+      sparkPos[spi * 3 + 2] = 152 + Math.random() * 30;
+    }
+    var sparkGeo = new THREE.BufferGeometry();
+    sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
+    var sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ color: 0xfff6c9,
+      size: 9, transparent: true, opacity: 0.85, depthWrite: false,
+      blending: THREE.AdditiveBlending }));
+    sparks.frustumCulled = false;
+    sparks.userData.ownGeo = true; sparks.userData.ownMat = true;
+    exitGrp.add(sparks);
+    g3.falls = { texs: fallsMats, mist: mist, mistSeed: mistSeed, foam: null, last: 0,
+      rainbowMats: rainbowMats, sparks: sparks, sparkSeed: sparkSeed };
     g3TrackSign("CACHOEIRA DAS COLINAS", 0.035, 1, "#14532d", "#d8ffd2");
   }
 
@@ -8533,17 +8723,7 @@ canvas#game { width: 100%; height: 100%; }
                              Math.round(s / 56) % 2 ? rock : rockD, true);
           cliff.rotation.y = s * 0.01 + side;
           g3Part(grp, "sph", 66, 18, 54, side * (ROAD_HALF + 70), e * 0.08, 0, moss);
-          // faixa de espuma branca correndo na beira da queda
-          var foam = g3Part(grp, "box", 30, 5, 60, side * (ROAD_HALF - 12), 3.2, 0, foamM);
-          foam.userData.ownMat = false;
         });
-        // véu de espuma no meio do tobogã
-        if (range[0] === 0 && e > 18) {
-          var veil = g3Part(grp, "box", ROAD_HALF * 1.25, 3.5, 58, 0, 2.6, 0,
-            new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true,
-              opacity: 0.38, depthWrite: false }));
-          veil.userData.ownMat = true;
-        }
         g3.trackGroup.add(grp);
       }
     });
@@ -8553,11 +8733,7 @@ canvas#game { width: 100%; height: 100%; }
     footGrp.position.set(foot.x, g3Elev(TRACK_LEN * 0.125), foot.y);
     footGrp.rotation.y = g3Yaw(foot.ang);
     g3.trackGroup.add(footGrp);
-    for (var fi = 0; fi < 18; fi++) {
-      var fa = fi / 18 * Math.PI * 2;
-      g3Part(footGrp, "sph", 30 + (fi % 3) * 11, 14, 24,
-             Math.cos(fa) * 150, 6, Math.sin(fa) * 96, g3Mat("#ffffff", 0.4));
-    }
+    // sem bolas brancas nem espuma gigante no pé da queda (pedido do Alair)
     ["#e63946", "#ffd93b", "#37c8ff"].forEach(function (col, i) {
       var arcGeo = new THREE.TorusGeometry(268 - i * 18, 8, 8, 36, Math.PI);
       var arc = new THREE.Mesh(arcGeo, new THREE.MeshBasicMaterial({ color: col,
@@ -8936,17 +9112,17 @@ canvas#game { width: 100%; height: 100%; }
     // manchas de pedra e pinheiros na encosta
     for (var i = 0; i < 26; i++) {
       var a = i / 26 * Math.PI * 2 + (i % 3) * 0.2;
-      var rr = 330 + (i % 5) * 92;
+      var rr = 300 + (i % 5) * 62;
       var y = 398 - rr * 0.52;
-      var patch = g3Part(g3.trackGroup, "dod", 92, 52, 80,
+      var patch = g3Part(g3.trackGroup, "dod", 62, 34, 54,
                          512 + Math.cos(a) * rr, y, 512 + Math.sin(a) * rr,
                          i % 2 ? rock : rockD, true);
       patch.rotation.y = a;
       if (i % 2 === 0) {
         var pine = g3DecoMesh({ kind: "pine", seed: 120 + i, variant: i % 3 });
-        pine.position.set(512 + Math.cos(a + 0.24) * (rr + 60), y - 26,
-                          512 + Math.sin(a + 0.24) * (rr + 60));
-        pine.scale.multiplyScalar(2.6);
+        pine.position.set(512 + Math.cos(a + 0.24) * (rr + 34), y - 18,
+                          512 + Math.sin(a + 0.24) * (rr + 34));
+        pine.scale.multiplyScalar(1.7);
         g3.trackGroup.add(pine);
       }
     }
@@ -8964,15 +9140,15 @@ canvas#game { width: 100%; height: 100%; }
       grp.rotation.y = g3Yaw(p.ang);
       grp.rotation.x = g3Pitch(s);
       var cliffH = e + 26;
-      var cliff = g3Part(grp, "box", 58, cliffH, 70, out * (ROAD_HALF + 52),
-                         -cliffH / 2 - 2, 0, Math.round(s / 62) % 2 ? rock : rockD);
+      var cliff = g3Part(grp, "box", 64, cliffH, 70, out * (ROAD_HALF + 82),
+                         -cliffH / 2 - 7, 0, Math.round(s / 62) % 2 ? rock : rockD);
       cliff.receiveShadow = true;
       if (Math.round(s / 62) % 3 === 0)
-        g3Part(grp, "sph", 54, 17, 46, out * (ROAD_HALF + 58), -34 - (Math.round(s / 62) % 5) * 22, 0, greenD);
+        g3Part(grp, "sph", 40, 12, 36, out * (ROAD_HALF + 92), -40 - (Math.round(s / 62) % 5) * 22, 0, greenD);
       // mureta só do lado do precipício: postes + duas barras
-      g3Part(grp, "cyl", 4.2, 30, 4.2, out * (ROAD_HALF + 17), 15, 0, woodD, true);
-      g3Part(grp, "box", 5, 6, 66, out * (ROAD_HALF + 17), 27, 0, woodM);
-      g3Part(grp, "box", 4, 5, 66, out * (ROAD_HALF + 17), 15, 0, woodM);
+      g3Part(grp, "cyl", 4.2, 19, 4.2, out * (ROAD_HALF + 30), 9, 0, woodD, true);
+      g3Part(grp, "box", 5, 5, 66, out * (ROAD_HALF + 30), 17, 0, woodM);
+      g3Part(grp, "box", 4, 4, 66, out * (ROAD_HALF + 30), 9, 0, woodM);
       g3.trackGroup.add(grp);
     }
 
@@ -9068,15 +9244,21 @@ canvas#game { width: 100%; height: 100%; }
     if (id === "acude") {
       // barragem de concreto atrás da largada + pórtico de madeira
       var dam = grpAt(-0.018, 0);
-      g3Part(dam, "box", ROAD_HALF * 2 + 420, 96, 54, 0, 20, -30, g3Mat("#b8bec9", 0.9), true);
-      g3Part(dam, "box", ROAD_HALF * 2 + 420, 16, 74, 0, 74, -30, g3Mat("#8f97a5", 0.9));
+      dam.position.y -= 44; // parede fica embaixo da rampa da pista
+      // tabuleiro da ponte/rampa sobre a barragem, com corrimão
+      g3Part(dam, "box", ROAD_HALF * 2 + 26, 10, 190, 0, 40, -60, g3Mat("#8a5a2b", 0.9), true);
       [-1, 1].forEach(function (side) {
-        var tower = g3Part(dam, "cyl", 42, 150, 42, side * (ROAD_HALF + 150), 48, -30,
+        g3Part(dam, "box", 12, 16, 190, side * (ROAD_HALF + 8), 52, -60, g3Mat("#c96f2e", 0.85), true);
+      });
+      g3Part(dam, "box", ROAD_HALF * 2 + 420, 62, 54, 0, 6, -95, g3Mat("#b8bec9", 0.9), true);
+      g3Part(dam, "box", ROAD_HALF * 2 + 420, 14, 74, 0, 42, -95, g3Mat("#8f97a5", 0.9));
+      [-1, 1].forEach(function (side) {
+        var tower = g3Part(dam, "cyl", 42, 118, 42, side * (ROAD_HALF + 150), 34, -95,
                            g3Mat("#a7aebc", 0.9), true);
-        g3Part(dam, "cone", 52, 44, 52, side * (ROAD_HALF + 150), 145, -30,
+        g3Part(dam, "cone", 52, 44, 52, side * (ROAD_HALF + 150), 112, -95,
                g3Mat("#c96f2e", 0.8), true);
         for (var wi = 0; wi < 3; wi++)
-          g3Part(dam, "box", 20, 26, 6, side * (ROAD_HALF + 150), 30 + wi * 42, 14,
+          g3Part(dam, "box", 20, 26, 6, side * (ROAD_HALF + 150), 18 + wi * 34, -51,
                  g3Mat("#ffe9a8", 0.4, 0, "glow"));
       });
       var portal = grpAt(0.012, 0);
@@ -9090,10 +9272,10 @@ canvas#game { width: 100%; height: 100%; }
       sign.position.set(0, 94, 4); sign.userData.ownGeo = true; sign.userData.ownMat = true;
       portal.add(sign);
       // margem com junco e casinha do pescador perto da largada
-      [0.05, 0.09, 0.93, 0.97].forEach(function (u, i) {
+      [0.10, 0.14, 0.82, 0.86].forEach(function (u, i) {
         var side = i % 2 ? 1 : -1;
-        var bank = grpAt(u, side * (ROAD_HALF + 92));
-        g3Part(bank, "sph", 96, 22, 70, 0, -8, 0, g3Mat("#c9a86a", 0.95, 0, "flat"));
+        var bank = grpAt(u, side * (ROAD_HALF + 112));
+        g3Part(bank, "sph", 60, 13, 52, 0, -9, 0, g3Mat("#c9a86a", 0.95, 0, "flat")); // areia bem rasteira
         for (var ri = 0; ri < 7; ri++)
           g3Tube(bank, -50 + ri * 16, 0, (ri % 3) * 14 - 14,
                  -54 + ri * 16, 52 + (ri % 3) * 12, (ri % 3) * 14 - 14, 2.4,
@@ -9117,26 +9299,27 @@ canvas#game { width: 100%; height: 100%; }
         grp.rotation.y = g3Yaw(p.ang);
         grp.rotation.x = g3Pitch(s);
         [-1, 1].forEach(function (side) {
-          var wall = g3Part(grp, "dod", 92, Math.max(52, e * 0.92), 78,
-                            side * (ROAD_HALF + 66), -e * 0.36, 0,
+          var wall = g3Part(grp, "dod", 56, Math.max(38, e * 0.8), 64,
+                            side * (ROAD_HALF + 96), -e * 0.46, 0,
                             Math.round(s / 64) % 2 ? rockM : rockD, true);
           wall.rotation.y = s * 0.013 + side * 0.7;
           if (Math.round(s / 64) % 4 === 0)
-            g3Part(grp, "sph", 46, 15, 38, side * (ROAD_HALF + 70), e * 0.1, 0,
+            g3Part(grp, "sph", 36, 10, 30, side * (ROAD_HALF + 100), -e * 0.08, 0,
                    g3Mat("#5d8a3a", 0.95, 0, "flat"));
         });
         g3.trackGroup.add(grp);
       }
-      // espuma de correnteza correndo pelo canal (só visual, sem empurrão)
-      var foamM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true,
-        opacity: 0.75, depthWrite: false });
-      for (var fi = 0; fi < 44; fi++) {
-        var foam = new THREE.Mesh(g3Geo("sph"), foamM);
-        foam.scale.set(20 + (fi % 3) * 9, 2.6, 44 + (fi % 4) * 14);
+      // correnteza forte: riscos compridos de água correndo pelo canal,
+      // sem círculos arredondados (pedido do Alair)
+      var foamM = new THREE.MeshBasicMaterial({ color: 0xeaf9ff, transparent: true,
+        opacity: 0.55, depthWrite: false });
+      for (var fi = 0; fi < 72; fi++) {
+        var foam = new THREE.Mesh(g3Geo("box"), foamM);
+        foam.scale.set(5 + (fi % 3) * 2.5, 1.8, 86 + (fi % 4) * 34);
         foam.userData.ownMat = fi === 0;
         g3.trackGroup.add(foam);
-        g3.currentFoam.push({ mesh: foam, s: (fi / 44) * TRACK_LEN,
-                              lat: ((fi * 37) % 5 - 2) * 30, speed: 300 + (fi % 3) * 70 });
+        g3.currentFoam.push({ mesh: foam, s: (fi / 72) * TRACK_LEN,
+                              lat: ((fi * 37) % 7 - 3) * 21, speed: 540 + (fi % 3) * 110 });
       }
       // carranca do Velho Chico guardando a largada + placa
       var car = grpAt(0.02, -(ROAD_HALF + 118));
@@ -9168,14 +9351,14 @@ canvas#game { width: 100%; height: 100%; }
         grp.rotation.x = g3Pitch(s);
         [-1, 1].forEach(function (side) {
           if (style === "stone") {
-            g3Part(grp, "box", 26, 34, 64, side * (ROAD_HALF + 8), 8, 0,
+            g3Part(grp, "box", 18, 14, 64, side * (ROAD_HALF + 24), 3, 0,
                    Math.round(s / 58) % 2 ? stoneM : stoneD, true);
-            g3Part(grp, "box", 32, 9, 64, side * (ROAD_HALF + 8), 29, 0, stoneD);
+            g3Part(grp, "box", 24, 5, 64, side * (ROAD_HALF + 24), 12, 0, stoneD);
           } else {
-            g3Part(grp, "box", 16, 20, 64, side * (ROAD_HALF + 6), -4, 0, woodD);
-            g3Part(grp, "cyl", 4.4, 34, 4.4, side * (ROAD_HALF + 10), 17, 0, woodD, true);
-            g3Part(grp, "box", 6, 7, 64, side * (ROAD_HALF + 10), 32, 0, woodM);
-            g3Part(grp, "box", 5, 6, 64, side * (ROAD_HALF + 10), 18, 0, woodM);
+            g3Part(grp, "box", 16, 18, 64, side * (ROAD_HALF + 18), -5, 0, woodD);
+            g3Part(grp, "cyl", 4.4, 23, 4.4, side * (ROAD_HALF + 22), 11, 0, woodD, true);
+            g3Part(grp, "box", 6, 6, 64, side * (ROAD_HALF + 22), 21, 0, woodM);
+            g3Part(grp, "box", 5, 5, 64, side * (ROAD_HALF + 22), 11, 0, woodM);
           }
         });
         g3.trackGroup.add(grp);
@@ -9243,10 +9426,10 @@ canvas#game { width: 100%; height: 100%; }
       if (id === "pedrasertao") {
         // formações rochosas guardando o cânion
         [-560, -380, 400, 580].forEach(function (xo, i) {
-          var form = g3Part(bed, "dod", 150, 190 + (i % 2) * 80, 130, xo, 78, (i % 2 ? 150 : -150),
+          var form = g3Part(bed, "dod", 118, 82 + (i % 2) * 34, 102, xo, 30, (i % 2 ? 170 : -170),
                             i % 2 ? rockM : rockD, true);
           form.rotation.y = i * 0.9;
-          g3Part(bed, "sph", 74, 26, 60, xo, 196 + (i % 2) * 80, (i % 2 ? 150 : -150),
+          g3Part(bed, "sph", 56, 16, 46, xo, 76 + (i % 2) * 34, (i % 2 ? 170 : -170),
                  g3Mat("#5d8a3a", 0.95, 0, "flat"));
         });
       }
@@ -9292,7 +9475,7 @@ canvas#game { width: 100%; height: 100%; }
     var galo = new THREE.Group();
     galo.position.set(512, 0, 512);
     galo.rotation.y = 0.6;
-    galo.scale.set(1.9, 1.9, 1.9);
+    galo.scale.set(1.55, 1.55, 1.55); // barracas fora do traçado
     g3.trackGroup.add(galo);
     // pedestal de pedra + barraca da feira em volta da base
     var base = new THREE.Mesh(new THREE.CylinderGeometry(210, 238, 54, 22),
@@ -9311,7 +9494,8 @@ canvas#game { width: 100%; height: 100%; }
     for (var si = 0; si < 8; si++) {
       var sa = si / 8 * Math.PI * 2 + 0.4;
       var stall = new THREE.Group();
-      stall.position.set(Math.cos(sa) * 330, 0, Math.sin(sa) * 330);
+      stall.position.set(Math.cos(sa) * 295, 0, Math.sin(sa) * 295);
+      stall.scale.set(0.55, 0.55, 0.55); // barraca menor, longe da pista (pedido do Alair)
       stall.rotation.y = Math.atan2(-Math.cos(sa), -Math.sin(sa)) + Math.PI;
       [-1, 1].forEach(function (side) {
         g3Tube(stall, side * 62, 0, 30, side * 62, 92, 30, 5, g3Mat("#5d3d22", 0.9), true);
@@ -9405,13 +9589,13 @@ canvas#game { width: 100%; height: 100%; }
                           n % 2 ? ice : iceD);
         wall.receiveShadow = true;
         if (n % 2 === 0) {
-          var bulge = g3Part(grp, "dod", 74, 150, 66, side * 168, 54, 0,
+          var bulge = g3Part(grp, "dod", 56, 150, 66, side * 212, 54, 0,
                              n % 4 ? iceW : ice);
           bulge.rotation.y = s * 0.01 + side;
         }
         // pilar de gelo encostado na parede
         if (n % 5 === 2) {
-          var pillar = g3Part(grp, "cone", 34, 210, 34, side * 152, 92, 0, iceW, true);
+          var pillar = g3Part(grp, "cone", 30, 210, 30, side * 176, 92, 0, iceW, true);
           pillar.rotation.z = side * 0.06;
         }
         // cristais brilhando na parede
@@ -9419,7 +9603,7 @@ canvas#game { width: 100%; height: 100%; }
           var cm = g3Mat(crystalCols[n % crystalCols.length], 0.25, 0.1, "glow");
           for (var ci = 0; ci < 3; ci++) {
             var cry = g3Part(grp, "cone", 11 - ci * 2, 52 - ci * 11, 11 - ci * 2,
-                             side * (150 - ci * 12), 26 + ci * 9, -18 + ci * 17, cm, true);
+                             side * (172 - ci * 10), 26 + ci * 9, -18 + ci * 17, cm, true);
             cry.rotation.z = side * (0.5 + ci * 0.16);
           }
         }
@@ -10333,7 +10517,7 @@ canvas#game { width: 100%; height: 100%; }
                             n % 2 ? wallMat : ceilMat);
           wall.receiveShadow = true;
           if (n % 2 === 0) {
-            var bulge = g3Part(grp, "dod", 78, 150, 64, side * 176, 52, 0, ceilMat);
+            var bulge = g3Part(grp, "dod", 60, 150, 64, side * 214, 52, 0, ceilMat);
             bulge.rotation.y = s * 0.011 + side;
           }
         });
@@ -10601,13 +10785,8 @@ canvas#game { width: 100%; height: 100%; }
         g3Part(hull, "box", 60, 16, 12, x, 184, side * halfW * taper2, woods[1], true);
       }
     });
-    /* fundo do casco submerso + quilha quebrada */
-    var bottom = g3Part(hull, "box", L * 0.86, 26, halfW * 1.55, 0, -26, 0, woodDark);
-    bottom.rotation.z = 0.01;
-    for (i = 0; i < 9; i++) {
-      var rib = g3Part(hull, "box", 10, 66, 12, -halfL * 0.62 + i * 150, 6, (i % 2 ? 1 : -1) * (halfW - 18), woodDark);
-      rib.rotation.z = (i % 2 ? 1 : -1) * 0.35; rib.rotation.x = (i % 2 ? -1 : 1) * 0.3;
-    }
+    /* sem plataforma de madeira na água/chão do navio: o canal passa
+       livre por dentro do casco, só água embaixo do jet ski */
     /* proa levantada com figura de proa dourada + gurupes */
     var bow = new THREE.Group(); bow.position.set(halfL + 80, 78, 0); bow.rotation.z = 0.30; hull.add(bow);
     g3Part(bow, "cone", 52, 230, 82, 170, 34, 0, woods[3], true).rotation.z = -Math.PI / 2;
@@ -10637,11 +10816,7 @@ canvas#game { width: 100%; height: 100%; }
       deckPlank.receiveShadow = true;
       if (brokenMid) { deckPlank.rotation.z = 0.16; deckPlank.position.y = 164; }
     }
-    // tabuas caidas no rombo, inclinadas para dentro
-    for (i = 0; i < 6; i++) {
-      var fallen = g3Part(hull, "box", 120, 7, 34, -40 + i * 62, 66 - (i % 3) * 9, (i % 2 ? 70 : -70), woods[i % 4]);
-      fallen.rotation.z = (i % 2 ? -1 : 1) * 0.5; fallen.rotation.y = i * 0.35;
-    }
+    // (tábuas caídas sobre o canal removidas: passagem livre e visível)
     /* vigas do teto do tunel nos cruzamentos + placa NAVIO PIRATA */
     var signTex = g3PirateSignTexture();
     [-gapX, gapX].forEach(function (gx, gi) {
@@ -10659,7 +10834,7 @@ canvas#game { width: 100%; height: 100%; }
         hull.add(tunnelLight);
         // farois pendurados na entrada do tunel
         [-120, 120].forEach(function (off) {
-          g3Part(hull, "cyl", 3, 26, 3, gx + off, 158, side * (halfW - 16), ironM);
+          g3Part(hull, "cyl", 3, 104, 3, gx + off, 120, side * (halfW - 16), ironM);
           g3Part(hull, "sph", 11, 13, 11, gx + off, 60, side * (halfW - 16),
                  g3Mat("#ffb703", 0.3, 0.1, "glow"));
         });
@@ -10810,6 +10985,7 @@ canvas#game { width: 100%; height: 100%; }
     var dark = neon;
     g3DisposeGroup(g3.trackGroup);
     g3.waterAnim = null;
+    signPostColliders = [];
     g3.trackGroup = new THREE.Group();
     g3.scene.add(g3.trackGroup);
     g3.lights = [];
@@ -10936,14 +11112,12 @@ canvas#game { width: 100%; height: 100%; }
     // ombro dos dois lados da pista (faixa de acostamento clara junto à
     // zebra, depois o barranco até o chão) — sem atravessar a pista
     [-1, 1].forEach(function (sideS) {
-      var offs = [ROAD_HALF + 11, ROAD_HALF + 26, ROAD_HALF + 72, ROAD_HALF + 152]
+      var offs = [ROAD_HALF + 11, ROAD_HALF + 26, ROAD_HALF + 84, ROAD_HALF + 214]
         .map(function (o) { return o * sideS; });
       if (sideS < 0) offs.reverse();
       var shGeo = g3Ribbon(offs, function (sPos, off) {
-        var e = g3Elev(sPos), a = Math.abs(off);
-        if (a <= ROAD_HALF + 26) return e - 0.9;
-        if (a <= ROAD_HALF + 72) return e * 0.55 - 7;
-        return jetski ? -2.4 : -26;
+        // mesmo perfil de terrainHeightAt: descida suave e rasteira
+        return terrainHeightAt(Math.abs(off), g3Elev(sPos)) - 0.4;
       }, function (sPos, off, cj, ri) {
         if (Math.abs(off) <= ROAD_HALF + 26) // acostamento: areia/cascalho claro (espuma no canal)
           return new THREE.Color(jetski ? "#bdf3ff" : ice ? "#ffffff" :
@@ -10999,8 +11173,12 @@ canvas#game { width: 100%; height: 100%; }
         rCurbX, yBase + 0.06, rCurbZ
       );
       for (var gk = 0; gk < 4; gk++) curbCol.push(cc.r, cc.g, cc.b);
-      // muretas externas (altura 4.5)
-      var wallH = 4.5;
+      // lateral: guia baixa onde pode sair p/ o terreno; mureta alta
+      // visível só onde o guarda-corpo segura (ponte/precipício/túnel)
+      var gu = gt, gid = currentTrack.id;
+      var wallH = (yBase - 0.35 > 34 || gid === "cavernagelo" ||
+        (gid === "cachoeira" && gu > 0.40 && gu < 0.62) ||
+        ((gid === "vilaneve" || gid === "asteroides") && gu > 0.43 && gu < 0.57)) ? 8 : 1.2;
       wallPos.push(
         lCurbX, yBase, lCurbZ,
         lCurbX, yBase + wallH, lCurbZ,
@@ -11248,14 +11426,14 @@ canvas#game { width: 100%; height: 100%; }
               // viga lateral sob o tabuleiro
               g3Part(seg, "box", 8, 8, 46, sd * (ROAD_HALF + 8), -4.5, 0, woodDark);
               // corrimão: duas barras de madeira
-              g3Part(seg, "box", 4.5, 4.5, 46, sd * (ROAD_HALF + 11), 15, 0, woodMats[1]);
-              g3Part(seg, "box", 3.5, 3.5, 46, sd * (ROAD_HALF + 11), 8.5, 0, woodMats[0]);
+              g3Part(seg, "box", 4.5, 4.5, 46, sd * (ROAD_HALF + 18), 13, 0, woodMats[1]);
+              g3Part(seg, "box", 3.5, 3.5, 46, sd * (ROAD_HALF + 18), 7, 0, woodMats[0]);
             });
           }
           if (plankN % 3 === 0) {
             [-1, 1].forEach(function (sd) {
               // poste do corrimão
-              g3Part(seg, "cyl", 2.4, 17, 2.4, sd * (ROAD_HALF + 11), 8, 0, woodDark, true);
+              g3Part(seg, "cyl", 2.4, 15, 2.4, sd * (ROAD_HALF + 18), 7, 0, woodDark, true);
             });
           }
           g3.trackGroup.add(seg);
@@ -11340,26 +11518,20 @@ canvas#game { width: 100%; height: 100%; }
         var mcp = pointAt(d.s);
         var mlat = Math.hypot(d.x - mcp.x, d.y - mcp.y);
         var mout = (d.x - 512) * (d.x - mcp.x) + (d.y - 512) * (d.y - mcp.y) > 0;
-        if (mout && mlat > ROAD_HALF + 60) return;
+        if (mlat > ROAD_HALF + 62) return; // encosta livre: nada tapando a visão
       }
       if (currentTrack.id === "cachoeira") {
         var du = ((d.s / TRACK_LEN) % 1 + 1) % 1;
         if (du > 0.39 && du < 0.625) return;
       }
       if (currentTrack.id === "farolbarra" &&
-          (Math.hypot(d.x - 311, d.y - 341) < 300 || Math.hypot(d.x - 881, d.y - 851) < 290)) return;
+          (Math.hypot(d.x - 380, d.y - 420) < 320 || Math.hypot(d.x - 2038, d.y - 867) < 300)) return;
       var mesh = g3DecoMesh(d);
       var cp = pointAt(d.s);
       var lat = Math.hypot(d.x - cp.x, d.y - cp.y);
       var elevD = g3Elev(d.s), y;
       if (d.kind === "buoy") y = -1;
-      else if (jetski) y = -2;
-      else if (lat <= ROAD_HALF + 26) y = elevD - 2;
-      else if (lat <= ROAD_HALF + 72)
-        y = elevD - 2 + ((elevD * 0.55 - 9) - (elevD - 2)) * (lat - ROAD_HALF - 26) / 46;
-      else if (lat <= ROAD_HALF + 152)
-        y = (elevD * 0.55 - 9) + (-28 - (elevD * 0.55 - 9)) * (lat - ROAD_HALF - 72) / 80;
-      else y = -28;
+      else y = terrainHeightAt(lat, elevD) - 1.5; // assentado no terreno, sem flutuar
       mesh.position.set(d.x, y, d.y);
       g3.trackGroup.add(mesh);
       if (storm && (d.kind === "palm" || d.kind === "buoy"))
@@ -11514,20 +11686,14 @@ canvas#game { width: 100%; height: 100%; }
         var wt3 = (wi3 / 10 + 0.04) % 1;
         var wPt3 = pointAt(wt3 * TRACK_LEN);
         var wSide = wi3 % 2 === 0 ? 1 : -1;
-        var wDist = roadHalfW + 75 + (wi3 % 3) * 45;
+        var wDist = roadHalfW + 105 + (wi3 % 3) * 45;
 
         var millGrp = new THREE.Group();
         var wx3 = wPt3.x + (-Math.sin(wPt3.ang)) * wSide * wDist;
         var wz3 = wPt3.y + (Math.cos(wPt3.ang)) * wSide * wDist;
         // base assentada no barranco/chão naquela distância da pista
         // (mesma conta dos objetos laterais, para não flutuar nem afundar)
-        var elevW = g3Elev(wt3 * TRACK_LEN), wy3;
-        if (jetski) wy3 = -2;
-        else if (wDist <= ROAD_HALF + 72)
-          wy3 = elevW - 2 + ((elevW * 0.55 - 9) - (elevW - 2)) * (wDist - ROAD_HALF - 26) / 46;
-        else if (wDist <= ROAD_HALF + 152)
-          wy3 = (elevW * 0.55 - 9) + (-28 - (elevW * 0.55 - 9)) * (wDist - ROAD_HALF - 72) / 80;
-        else wy3 = -28;
+        var wy3 = terrainHeightAt(wDist, g3Elev(wt3 * TRACK_LEN)) - 1;
         millGrp.position.set(wx3, wy3, wz3);
         millGrp.rotation.y = Math.atan2(wPt3.x - wx3, wPt3.y - wz3);
 
@@ -13012,6 +13178,12 @@ canvas#game { width: 100%; height: 100%; }
     var ud = { wheels: [], front: [], brakeMat: brakeMat, flames: [], foam: null, waterJet: null, snowSpray: null, kartTrail: null, steering: null,
                metaId: meta.id, vehicle: vehicle, name: null, nameSpr: null };
     gr.userData.g3 = ud;
+    // sombra colada no chão/terreno (acompanha a altura real fora da pista)
+    var blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true,
+      opacity: 0.34, depthWrite: false });
+    var blob = g3Part(gr, "sph", 13.5, 0.7, 17.5, 0, 0.55, 0, blobMat);
+    blob.userData.ownMat = true; blob.renderOrder = 3;
+    ud.blob = blob;
     function brake(x, y, z, w) {
       var b = g3Part(gr, "box", w || 3.4, 1.7, 0.9, x, y, z, brakeMat);
       b.userData.ownMat = true;
@@ -13578,17 +13750,28 @@ canvas#game { width: 100%; height: 100%; }
     var steer = isPlayer ? (ent.steerVis || 0)
                          : clamp((ent.latVel || 0) / 62, -1, 1);
     var baseY = g3Elev(ent.progress);
+    /* altura segue o TERRENO: na pista é o relevo; fora dela desce
+       pelo barranco/areia/água até o chão — sem flutuar em nenhuma
+       das 40 pistas. Suavizada p/ não dar tranco na borda. */
+    var cpT = pointAt(ent.progress);
+    var distT = Math.hypot(ent.x - cpT.x, ent.y - cpT.y);
+    var groundY = terrainHeightAt(distT, baseY);
+    if (ent._gy == null || Math.abs(ent._gy - groundY) > 90) ent._gy = groundY;
+    else ent._gy += (groundY - ent._gy) * 0.38;
+    ent._distT = distT;
     if (vehicle === "ship" || vehicle === "nave" || vehicle === "space") {
-      // Levitação constante da nave, com flutuação lenta e elegante.
-      // ent.phase é a fase fixa de cada rival (o jogador usa 0); ent.idx aqui
-      // é o índice do traçado e mudaria a onda a cada trecho da pista.
       var hoverWave = Math.sin(now * 0.0028 + (ent.phase || 0)) * 1.15;
-      mesh.position.set(ent.x, baseY + 6.5 + hoverWave + hop, ent.y);
+      mesh.position.set(ent.x, ent._gy + 6.5 + hoverWave + hop, ent.y);
     } else {
-      // Kart, jet ski e trenó continuam assentados no relevo da pista.
       var hover = vehicle === "jetski"
         ? 0.7 + Math.sin(now / 210 + (ent.phase || 0)) * 0.45 : 0;
-      mesh.position.copy(g3World(ent.x, ent.y, ent.progress, hop + hover));
+      mesh.position.set(ent.x, ent._gy + hop + hover, ent.y);
+    }
+    if (ud.blob) { // sombra sempre colada no terreno, mesmo pulando
+      ud.blob.position.y = (groundY - mesh.position.y) + 0.55;
+      var bs = Math.max(0.62, 1 - hop / 34);
+      ud.blob.scale.set(13.5 * bs, 0.7, 17.5 * bs);
+      ud.blob.material.opacity = 0.34 * bs;
     }
     var lean = isPlayer ? (ent.steerVis || 0) * (ent.drifting ? 0.34 : 0.2) -
                           (ent.slideVis || 0) * 0.14
@@ -13605,7 +13788,13 @@ canvas#game { width: 100%; height: 100%; }
         Math.cos(now * 0.0028) * 0.03;
     } else {
       mesh.rotation.x = g3Pitch(ent.progress);
-      mesh.rotation.z = lean;
+      // fora da pista, inclina acompanhando a ladeira do terreno
+      var offF = clamp(((ent._distT || 0) - 70) / 70, 0, 1);
+      var latSign = ((ent.x - cpT.x) * (-Math.sin(cpT.ang)) +
+                     (ent.y - cpT.y) * Math.cos(cpT.ang)) >= 0 ? 1 : -1;
+      var slopeT = (terrainHeightAt((ent._distT || 0) + 20, baseY) -
+                    terrainHeightAt(Math.max(0, (ent._distT || 0) - 20), baseY)) / 40;
+      mesh.rotation.z = lean + clamp(-slopeT * latSign * 0.5, -0.3, 0.3) * offF;
     }
     ud.wheels.forEach(function (w) { w.rotation.x = (ent.wheelAng || 0); });
     ud.front.forEach(function (p) { p.rotation.y = -steer * 0.48; });
@@ -14179,7 +14368,19 @@ canvas#game { width: 100%; height: 100%; }
       });
       mAttr.needsUpdate = true;
       var fp = 1 + Math.sin(now * 0.0035) * 0.05;
-      fl.foam.scale.set(196 * fp, 196 * fp, 0.045);
+      if (fl.foam) fl.foam.scale.set(196 * fp, 196 * fp, 0.045);
+      if (fl.rainbowMats) fl.rainbowMats.forEach(function (m, mi) {
+        m.opacity = m.userData.baseOp * (0.82 + 0.18 * Math.sin(now * 0.0016 + mi * 0.7));
+      });
+      if (fl.sparks) {
+        var sAttr = fl.sparks.geometry.getAttribute("position"), sArr = sAttr.array;
+        fl.sparkSeed.forEach(function (ss, si) {
+          ss.a += ss.v * fdt; if (ss.a > Math.PI) ss.a = 0;
+          sArr[si * 3] = Math.cos(ss.a) * ss.r;
+          sArr[si * 3 + 1] = 22 + Math.sin(ss.a) * ss.r;
+        });
+        sAttr.needsUpdate = true;
+      }
     }
     if (g3.storm && player) {
       // TEMPESTADE: chuva inclinada pelo vento, raios, flash e trovão
@@ -14231,6 +14432,7 @@ canvas#game { width: 100%; height: 100%; }
     // sol acompanha o jogador (sombra sempre perto da ação)
     if (g3.sun && player) {
       var focus = g3World(player.x, player.y, player.progress, 0);
+      if (player._gy != null) focus.y = player._gy; // sombra acompanha o terreno
       if (profile && profile.twoP && p2Rival)
         focus.lerp(g3World(p2Rival.x, p2Rival.y, p2Rival.progress, 0), 0.5);
       g3.sun.position.copy(focus).addScaledVector(g3.sun.userData.dir, 720);
@@ -14321,15 +14523,16 @@ canvas#game { width: 100%; height: 100%; }
       var ffx = Math.cos(ent.ang), ffy = Math.sin(ent.ang);
       cam.position.set(ent.x + ffx * frontDist,
         Math.max(g3Elev(ent.progress + frontDist) + 30,
-                 g3Elev(ent.progress) + 26) + shY,
+                 (ent._gy != null ? ent._gy : g3Elev(ent.progress)) + 26) + shY,
         ent.y + ffy * frontDist);
       cam.up.set(0, 1, 0);
-      cam.lookAt(ent.x, g3Elev(ent.progress) + 12, ent.y);
+      cam.lookAt(ent.x, (ent._gy != null ? ent._gy : g3Elev(ent.progress)) + 12, ent.y);
       return cam;
     }
     var camH = 46 * (0.72 + 0.28 * distMul);
     cam.position.set(camX + shX,
-      Math.max(g3Elev(camProg) + camH, g3Elev(ent.progress) + camH - 8) + shY,
+      Math.max(g3Elev(camProg) + camH,
+               (ent._gy != null ? ent._gy : g3Elev(ent.progress)) + camH - 8) + shY,
       camY2);
     cam.up.set(0, 1, 0);
     if (wide) {
@@ -14341,7 +14544,7 @@ canvas#game { width: 100%; height: 100%; }
          fica no centro horizontal exato em qualquer curva e
          distancia. Mirar num ponto a frente jogava o jogador
          para a direita nas curvas (foto dele, jogador a ~67%). */
-      cam.lookAt(ent.x, g3Elev(ent.progress) + 16, ent.y);
+      cam.lookAt(ent.x, (ent._gy != null ? ent._gy : g3Elev(ent.progress)) + 16, ent.y);
     }
     return cam;
   }
