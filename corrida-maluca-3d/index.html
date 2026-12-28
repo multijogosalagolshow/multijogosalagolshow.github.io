@@ -1737,22 +1737,10 @@ canvas#game { width: 100%; height: 100%; }
     for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
     return TRACKS[0];
   }
-  /* chefões só liberam vencendo a copa de cada um, nesta ordem:
-     Seu Carvão → Ciclope Olhão → Solzão do Sertão → Gelão da Montanha → Imperador do Espaço */
+  /* Todos os 16 corredores liberados para escolher, inclusive os 5 chefões,
+     sem precisar vencer copa: menu, 2 jogadores, online e copas. */
   var BOSS_ORDER = ["carvao", "ciclope", "reisol", "reigelo", "imperador"];
-  var unlockedBosses = [];
-  try {
-    unlockedBosses = JSON.parse(localStorage.getItem("corridaMalucaUnlocked") || "[]");
-    if (!Array.isArray(unlockedBosses)) unlockedBosses = [];
-  } catch (e) { unlockedBosses = []; }
-  (function () {   // vale só a sequência desde o 1º chefão, sem pular ordem
-    var seq = [];
-    for (var i = 0; i < BOSS_ORDER.length; i++) {
-      if (unlockedBosses.indexOf(BOSS_ORDER[i]) < 0) break;
-      seq.push(BOSS_ORDER[i]);
-    }
-    unlockedBosses = seq;
-  })();
+  var unlockedBosses = BOSS_ORDER.slice();
   function bossOrderIdx(id) { return BOSS_ORDER.indexOf(id); }
   function bossCupName(id) {
     var i = bossOrderIdx(id);
@@ -1763,7 +1751,7 @@ canvas#game { width: 100%; height: 100%; }
       if (unlockedBosses.indexOf(BOSS_ORDER[i]) < 0) return racerById(BOSS_ORDER[i]);
     return null;
   }
-  function isUnlocked(meta) { return !meta.boss || unlockedBosses.indexOf(meta.id) >= 0; }
+  function isUnlocked(meta) { return true; }   // todos os corredores liberados
   function saveUnlocks() {
     try { localStorage.setItem("corridaMalucaUnlocked", JSON.stringify(unlockedBosses)); } catch (e) {}
   }
@@ -1786,7 +1774,7 @@ canvas#game { width: 100%; height: 100%; }
     return galleryCupPrefix() > CUP_TRACK_ORDER.indexOf(tr.id);
   }
   function gallerySeen(meta) {
-    if (meta.boss) return unlockedBosses.indexOf(meta.id) >= 0;
+    if (meta.boss) return true;   // chefões liberados também na galeria
     return galleryCupPrefix() > RACERS.indexOf(meta);
   }
   function cupOfTrack(id) {
