@@ -97,11 +97,21 @@
     text-align:center; font-size:12px; line-height:1.35; }
   .galCard img, .galLocked { display:block; width:100%; aspect-ratio:3/4; border-radius:9px; }
   .galCard img { object-fit:cover; }
+  .galCard img.galOpen { cursor:zoom-in; }
+  .galCard img.galOpen:focus-visible { outline:4px solid #ffd93b; outline-offset:2px; }
+  #galLightbox { position:fixed; inset:0; z-index:99990; display:none; align-items:center; justify-content:center; background:rgba(3,8,20,.94); padding:14px; box-sizing:border-box; }
+  #galLightbox.show { display:flex; }
+  .galLightboxCard { width:min(96vw,760px); max-height:96dvh; text-align:center; color:#fff; font-family:"Baloo 2","Nunito",system-ui,sans-serif; }
+  .galLightboxCard img { display:block; width:100%; max-height:78dvh; object-fit:contain; border:3px solid #ffd93b; border-radius:18px; background:#0b1530; box-sizing:border-box; }
+  .galLightboxName { font-size:clamp(20px,4vw,30px); font-weight:900; color:#ffd93b; margin:10px 0 8px; }
+  .galLightboxBtns { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+  .galLightboxBtns button { border:2.5px solid #fff; background:#1d6fd1; color:#fff; border-radius:999px; font:inherit; font-weight:900; font-size:17px; padding:10px 18px; min-height:48px; cursor:pointer; }
   .galLocked { display:flex; align-items:center; justify-content:center; font-size:44px;
     background:radial-gradient(circle at 50% 38%, #39406e, #141830 72%);
     border:2px dashed rgba(255,217,59,.55); }
   .galCard .galHint { display:block; opacity:.82; font-size:11px; margin-top:2px; }
   @media (max-width:640px) { .galGrid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; } }
+  @media (orientation:landscape) and (max-height:600px) { .galLightboxCard img { max-height:60dvh; } .galLightboxName { font-size:20px; margin:5px 0 4px; } .galLightboxBtns button { min-height:38px; padding:6px 14px; font-size:15px; } }
   .flagBtn { font-size:19px !important; padding:4px 8px !important; background:rgba(255,255,255,.14) !important;
     box-shadow:none !important; color:#fff !important; }
   .flagBtn.on { background:#ffd93b !important; }
@@ -408,6 +418,13 @@
     .btn .ico { font-size: 34px; }
     .restart { min-height: 44px; padding: 10px 22px; font-size: 15px; }
   }
+
+  /* Controles iguais a foto do 3D: botoes grandes nos cantos; barra do meio so Pausa.
+     Reiniciar/Som/Virar ficam em Configuracoes (pause), sem tapar a corrida. */
+  #restartBtn, #soundBtn, #wideBtn { display:none !important; }
+  #pauseBtn { min-width:118px; min-height:42px; font-size:15px; font-weight:900;
+    background:rgba(35,41,70,.92); color:#fff; border:2px solid rgba(255,255,255,.35); }
+  #btnItem { font-weight:900; }
   /* ---------- celular deitado (horizontal): tela toda, sem faixas ---------- */
   @media (orientation: landscape) and (max-height: 600px) {
     body { padding-bottom: 0; }
@@ -462,7 +479,7 @@
     .controls {
       position: fixed; inset: 0; z-index: 5; display: block;
       padding: 0; max-width: none; margin: 0; pointer-events: none;
-      --btn: clamp(70px, 21vmin, 94px);
+      --btn: clamp(76px, 23vmin, 104px);
       --padB: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
       --padL: calc(10px + env(safe-area-inset-left, 0px));
       --padR: calc(10px + env(safe-area-inset-right, 0px));
@@ -472,8 +489,8 @@
     .btn {
       position: fixed; min-width: 0; min-height: 0;
       width: var(--btn); height: var(--btn);
-      padding: 6px 4px; font-size: 12.5px; border-radius: 20px;
-      opacity: .88; border: 2px solid rgba(255,255,255,.45);
+      padding: 6px 4px; font-size: 13.5px; font-weight:900; border-radius: 22px;
+      opacity: .94; border: 2px solid rgba(255,255,255,.45);
     }
     .btn .ico { font-size: 30px; margin-bottom: 1px; }
     #btnLeft  { left: var(--padL); bottom: var(--padB); }
@@ -504,8 +521,8 @@
     #btnItem {
       position: fixed; right: var(--padR);
       bottom: calc(var(--padB) + var(--btn) * 1.08 + 10px);
-      width: calc(var(--btn) * 1.18); min-height: 46px;
-      font-size: 13.5px; border-radius: 16px;
+      width: calc(var(--btn) * 1.18); min-height: 58px;
+      font-size: 14.5px; border-radius: 18px; background:rgba(35,41,70,.92); color:#fff; border:2px solid rgba(255,255,255,.45);
     }
     /* no menu, no pódio e na pausa os botões saem da frente */
     body:has(.select.show) .controls,
@@ -600,6 +617,7 @@
           <button id="pauseTrackBtn" type="button" class="alt">Trocar pista</button>
           <button id="pauseChangeBtn" type="button" class="alt">Trocar corredor</button>
           <button id="pauseRestartBtn" type="button" class="alt">↺ Reiniciar Corrida</button>
+          <button id="pauseConfigBtn" type="button" class="alt">⚙️ Configurações</button>
           <button id="pauseMicBtn" type="button" class="alt" style="display:none">🔇 Microfone desligado</button>
           <button id="pauseOnlineExit" type="button" class="alt" style="display:none">🌐 Sair do Online</button>
         </div>
@@ -6209,6 +6227,71 @@
     }
     ctx.restore();
   }
+
+  /* Retrovisor ao lado da caixinha de poder: pista e rivais atras, sem shadowBlur. */
+  function drawRearMirror(cx, cy, slotSize) {
+    var mw = wide ? 168 : 132, mh = slotSize;
+    var mx = cx + slotSize / 2 + 8, my = cy - mh / 2;
+    if (mx + mw > W - 8) mx = cx - slotSize / 2 - 8 - mw;
+    var theme = currentTrack.theme;
+    ctx.save();
+    ctx.fillStyle = "rgba(10,16,38,.78)";
+    rr(mx - 3, my - 3, mw + 6, mh + 6, 12); ctx.fill();
+    ctx.beginPath(); rr(mx, my, mw, mh, 9); ctx.clip();
+    var sky = ctx.createLinearGradient(0, my, 0, my + mh);
+    sky.addColorStop(0, theme.skyTop); sky.addColorStop(.48, theme.skyBot);
+    sky.addColorStop(.5, theme.ground[0]); sky.addColorStop(1, theme.ground[1]);
+    ctx.fillStyle = sky; ctx.fillRect(mx, my, mw, mh);
+    var horizon = my + mh * .46, center = mx + mw / 2;
+    /* curva atras desloca o fundo da pista no espelho */
+    var backPt = pointAt(player.progress - 150);
+    var bend = clamp(normAng(backPt.ang - camAng) * 34, -24, 24);
+    ctx.beginPath();
+    ctx.moveTo(center - mw * .42, my + mh);
+    ctx.lineTo(center + bend - mw * .10, horizon);
+    ctx.lineTo(center + bend + mw * .10, horizon);
+    ctx.lineTo(center + mw * .42, my + mh);
+    ctx.closePath(); ctx.fillStyle = theme.road; ctx.fill();
+    ctx.strokeStyle = theme.edge[0]; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(center - mw * .42, my + mh); ctx.lineTo(center + bend - mw * .10, horizon); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(center + mw * .42, my + mh); ctx.lineTo(center + bend + mw * .10, horizon); ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+    ctx.lineDashOffset = -(player.progress % 10);
+    ctx.beginPath(); ctx.moveTo(center, my + mh); ctx.lineTo(center + bend, horizon); ctx.stroke();
+    ctx.setLineDash([]);
+    var behind = [];
+    rivals.forEach(function (r) {
+      if (r === hideRival) return;
+      var gap = player.progress - r.progress;
+      if (gap > 2 && gap < 280) behind.push({ r: r, gap: gap });
+    });
+    if (viewOther && typeof viewOther.progress === "number") {
+      var vgap = player.progress - viewOther.progress;
+      if (vgap > 2 && vgap < 280) behind.push({ r: viewOther, gap: vgap });
+    }
+    behind.sort(function (a, b) { return b.gap - a.gap; });
+    behind.forEach(function (e) {
+      var t = 1 - e.gap / 280;                 /* perto = maior e mais baixo */
+      var scale = .28 + t * .72;
+      var lat = (typeof e.r.lat === "number" ? e.r.lat : player.lat) - player.lat;
+      var x = center + bend * (1 - t) - lat * .42 * scale;
+      var y = horizon + (mh * .52) * t;
+      var kw = 34 * scale, kh = 17 * scale;
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.beginPath(); ctx.ellipse(x, y + kh * .42, kw * .52, kh * .22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = e.r.meta.color;
+      rr(x - kw / 2, y - kh / 2, kw, kh, Math.max(2, kh * .28)); ctx.fill();
+      ctx.lineWidth = Math.max(1, scale * 2); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke();
+      ctx.fillStyle = "#14161c";
+      ctx.fillRect(x - kw * .48, y + kh * .22, kw * .20, kh * .30);
+      ctx.fillRect(x + kw * .28, y + kh * .22, kw * .20, kh * .30);
+      if (scale > .48) drawPortrait(x, y - kh * .62, 11 * scale, e.r.meta.id);
+    });
+    ctx.restore();
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.92)";
+    rr(mx, my, mw, mh, 9); ctx.stroke();
+    pixelText("RETROVISOR", mx + 7, my + 4, 7, "rgba(255,255,255,.92)");
+  }
   function drawItemSlot() {
     var cx = W / 2, cy = wide ? 30 : 34, s = wide ? 44 : 54;
     var rolling = itemRollT > 0;
@@ -6231,6 +6314,7 @@
     } else {
       pixelText("?", cx, cy - 11, 22, "rgba(255,255,255,.55)", "center");
     }
+    drawRearMirror(cx, cy, s);
   }
 
   function pixelText(text, x, y, size, color, align) {
@@ -6722,7 +6806,7 @@
       camAng = p2Rival.ang; camBackCur = CAM_BACK; focalCur = FOCAL;
       heldItem = p2Rival.item; itemRollT = 0;
       hideRival = p2Rival;
-      viewOther = { meta: saved.meta, x: saved.player.x, y: saved.player.y, ang: saved.player.ang,
+      viewOther = { meta: saved.meta, x: saved.player.x, y: saved.player.y, ang: saved.player.ang, progress: saved.player.progress, lat: saved.player.lat,
                     lean: 0, yawVis: 0, latVel: 0, speed: Math.abs(saved.player.speed),
                     wheelAng: saved.player.wheelAng, bob: saved.player.bobPhase };
       ctx.save(); ctx.beginPath(); ctx.rect(0, half, W, half); ctx.clip();
@@ -8296,7 +8380,7 @@
     openPanel("🖼 Galeria " + (seenCount + racedCount) + "/" + (RACERS.length + TRACKS.length),
       "<p>Tudo começa com cadeado e abre <b>em ordem</b>, a cada pista nova " +
       "corrida no <b>modo Copa</b>: a ilustração 1 abre na corrida 1, a 2 na " +
-      "corrida 2, e assim por diante. Chefão só abre vencendo a copa dele, " +
+      "corrida 2, e assim por diante. Toque numa foto aberta para ver grande. Chefão só abre vencendo a copa dele, " +
       "na ordem dos chefões.</p>" +
       "<h3>Ilustrações dos participantes (" + seenCount + "/" + RACERS.length + ")</h3>" +
       "<div class='galGrid'>" + RACERS.map(function (r, i) {
@@ -8312,7 +8396,7 @@
           return "<div class='galCard'><div class='galLocked' aria-label='Ilustração trancada'>🔒</div>" +
             "<b>???</b><span class='galHint'>" + esc(hint) + "</span></div>";
         }
-        return "<div class='galCard'><img alt='" + esc(r.name) + "' src='" + ILUSTRACOES[r.id] +
+        return "<div class='galCard'><img class='galOpen' tabindex='0' role='button' aria-label='Abrir foto de " + esc(r.name) + "' data-gal-name='" + esc(r.name) + "' alt='" + esc(r.name) + "' src='" + ILUSTRACOES[r.id] +
           "' /><b>" + esc(r.name) + "</b><span class='galHint'>" + esc(r.desc) + "</span></div>";
       }).join("") + "</div><h3>Ilustrações das pistas (" + racedCount + "/" + TRACKS.length + ")</h3>" +
       "<div class='galGrid'>" + TRACKS.map(function (tr, i) {
@@ -8320,7 +8404,7 @@
           return "<div class='galCard'><div class='galLocked' aria-label='Ilustração trancada'>🔒</div>" +
             "<b>???</b><span class='galHint'>Abre na corrida " + (i + 1) +
             " do modo Copa · " + esc(cupOfTrack(tr.id).name) + "</span></div>";
-        return "<div class='galCard'><img alt='" + esc(tr.name) + "' src='" +
+        return "<div class='galCard'><img class='galOpen' tabindex='0' role='button' aria-label='Abrir foto de " + esc(tr.name) + "' data-gal-name='" + esc(tr.name) + "' alt='" + esc(tr.name) + "' src='" +
           ILUSTRACOES_PISTAS[tr.id] + "' /><b>" + esc(tr.name) +
           "</b><span class='galHint'>" + esc(tr.cap) + " · " + vehicleLabel(tr) +
           (tr.boss && gallerySeen(racerById(tr.boss))
@@ -8329,6 +8413,53 @@
       }).join("") + "</div>");
     var body = document.getElementById("panelBody");
     if (body) body.scrollTop = 0;
+    bindGalleryPhotos();
+  }
+  function bindGalleryPhotos() {
+    var photos = Array.prototype.slice.call(document.querySelectorAll("#panelBody img.galOpen"));
+    var box = document.getElementById("galLightbox");
+    if (!box) {
+      box = document.createElement("div"); box.id = "galLightbox";
+      box.innerHTML = "<div class='galLightboxCard' role='dialog' aria-modal='true' aria-label='Foto da galeria'>" +
+        "<img id='galLightboxImg' alt='' /><div class='galLightboxName' id='galLightboxName'></div>" +
+        "<div class='galLightboxBtns'><button type='button' id='galPrevBtn'>⬅ Anterior</button>" +
+        "<button type='button' id='galCloseBtn'>✖ Fechar</button>" +
+        "<button type='button' id='galNextBtn'>Próxima ➡</button></div></div>";
+      document.body.appendChild(box);
+      box.addEventListener("pointerdown", function (e) { if (e.target === box) box.classList.remove("show"); });
+      document.getElementById("galCloseBtn").addEventListener("click", function () { box.classList.remove("show"); });
+      document.getElementById("galPrevBtn").addEventListener("click", function () { showGalleryPhoto(-1); });
+      document.getElementById("galNextBtn").addEventListener("click", function () { showGalleryPhoto(1); });
+      document.addEventListener("keydown", function (e) {
+        if (!box.classList.contains("show")) return;
+        if (e.code === "Escape") { e.preventDefault(); e.stopPropagation(); box.classList.remove("show"); }
+        else if (e.code === "ArrowLeft") { e.preventDefault(); showGalleryPhoto(-1); }
+        else if (e.code === "ArrowRight") { e.preventDefault(); showGalleryPhoto(1); }
+      }, true);
+    }
+    box._photos = photos; box._idx = 0;
+    function showGalleryPhoto(delta) {
+      var list = box._photos || []; if (!list.length) return;
+      box._idx = ((box._idx + delta) % list.length + list.length) % list.length;
+      var img = list[box._idx];
+      document.getElementById("galLightboxImg").src = img.src;
+      document.getElementById("galLightboxImg").alt = img.alt || "";
+      document.getElementById("galLightboxName").textContent = img.getAttribute("data-gal-name") || img.alt || "";
+      box.classList.add("show");
+      document.getElementById("galCloseBtn").focus();
+    }
+    box._show = showGalleryPhoto;
+    photos.forEach(function (img, idx) {
+      function openPhoto() { box._idx = idx; showGalleryPhoto(0); }
+      img.addEventListener("click", openPhoto);
+      img.addEventListener("keydown", function (e) {
+        if (e.code === "Enter" || e.code === "Space") { e.preventDefault(); openPhoto(); }
+      });
+    });
+  }
+  function showGalleryPhoto(delta) {
+    var box = document.getElementById("galLightbox");
+    if (box && box._show) box._show(delta);
   }
   function panelAch() {
     var got = ACH.filter(function (a) { return profile.ach[a[0]]; }).length;
@@ -9612,6 +9743,7 @@
 .guardiao-config-open{cursor:pointer}
 #cfgRow{position:relative;z-index:30}
 #controlsScreen,#screenSizeScreen,#cap2ControlsOverlay{z-index:100001!important}
+@media (orientation:landscape) and (max-height:600px){.guardiao-config-card{padding:10px 14px}.guardiao-config-card h2{font-size:22px;margin:0 0 7px}#guardiaoConfigBtns{gap:6px}#guardiaoConfigBtns button{min-height:38px;padding:6px 14px;font-size:16px}.guardiao-config-back{min-height:36px;margin-top:7px;padding:6px 14px}}
 </style>
 <script>
 (function(){
@@ -9626,7 +9758,7 @@
   var btns=overlay.querySelector('#guardiaoConfigBtns');
   var sub=overlay.querySelector('#guardiaoConfigSub');
   var back=overlay.querySelector('#guardiaoConfigBack');
-  function open(){sub.hidden=true;sub.innerHTML='';btns.hidden=false;overlay.classList.add('show');var b=btns.querySelector('button');if(b)b.focus();}
+  function open(){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var sb=document.getElementById('guardiaoCfgSom');if(sb){var so=document.getElementById('soundBtn');sb.textContent='🔊 '+(so?so.textContent:'Som ligado');}var rb=document.getElementById('guardiaoCfgRestart');if(rb)rb.style.display=(document.getElementById('pause')&&document.getElementById('pause').classList.contains('show'))?'':'none';overlay.classList.add('show');var b=btns.querySelector('button');if(b)b.focus();}
   function close(){overlay.classList.remove('show');}
   window.__guardiaoAbrirConfiguracoes=open;
   back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var b=btns.querySelector('button');if(b)b.focus();}else close();});
@@ -9684,6 +9816,23 @@
    });
    btns.appendChild(bCtrl);btns.appendChild(bTela);
   }
+
+  /* Corrida: Virar tela sempre; Reiniciar corrida só dentro da pista (pause aberto). */
+  var bVirar=document.createElement('button');bVirar.type='button';bVirar.id='guardiaoCfgVirar';
+  bVirar.textContent='↔ Virar tela';
+  bVirar.addEventListener('click',function(){close();var w=document.getElementById('wideBtn');if(w)w.click();});
+  btns.appendChild(bVirar);
+
+  var bSom=document.createElement('button');bSom.type='button';bSom.id='guardiaoCfgSom';
+  bSom.textContent='🔊 Som ligado';
+  bSom.addEventListener('click',function(){var so=document.getElementById('soundBtn');if(so){so.click();bSom.textContent='🔊 '+so.textContent;}});
+  btns.appendChild(bSom);
+  var bRestart=document.createElement('button');bRestart.type='button';bRestart.id='guardiaoCfgRestart';
+  bRestart.textContent='↺ Reiniciar corrida';bRestart.style.display='none';
+  bRestart.addEventListener('click',function(){close();var r=document.getElementById('pauseRestartBtn');if(r)r.click();});
+  btns.appendChild(bRestart);
+  var pauseCfg=document.getElementById('pauseConfigBtn');
+  if(pauseCfg)pauseCfg.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();});
   /* Capítulo 2: Controle tem que abrir mesmo se a renderização falhar com save antigo */
   if(typeof window.__cap2OpenControls==='function'&&!window.__cap2OpenControls.__cfgWrap){
    var orig=window.__cap2OpenControls;
