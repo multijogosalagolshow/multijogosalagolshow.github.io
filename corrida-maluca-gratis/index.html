@@ -1477,6 +1477,51 @@
   var PlayStoreBridge = {
     testDriveId: null,
     testDriveUsedDate: localStorage.getItem("corridaMalucaGratisTestDriveDate") || "",
+    vipAtivo: (function () {
+      try { return localStorage.getItem("corridaMalucaGratisVip") === "1"; }
+      catch (e) { return false; }
+    })(),
+    corridasConcluidas: (function () {
+      try {
+        return Math.max(0, parseInt(
+          localStorage.getItem("corridaMalucaGratisCorridasAnuncio"), 10) || 0);
+      } catch (e) { return 0; }
+    })(),
+
+    aplicarEstadoVip: function () {
+      var banner = document.getElementById("adBanner");
+      if (banner) banner.style.display = this.vipAtivo ? "none" : "";
+      if (this.vipAtivo) {
+        document.documentElement.style.setProperty("--ad-banner-h", "0px");
+      } else {
+        document.documentElement.style.removeProperty("--ad-banner-h");
+      }
+      if (document.body) document.body.classList.toggle("vip-sem-anuncios", !!this.vipAtivo);
+      if (window.GuardiaoAds) window.GuardiaoAds.enabled = !this.vipAtivo;
+    },
+
+    // Intersticial só entre corridas: a cada 2 corridas concluídas.
+    // VIP não vê banner nem intersticial. No navegador, sem AndroidBridge,
+    // o fallback é silencioso para não atrapalhar os testes.
+    registrarCorridaConcluida: function () {
+      if (this.vipAtivo) {
+        this.aplicarEstadoVip();
+        return false;
+      }
+      this.corridasConcluidas++;
+      try {
+        localStorage.setItem("corridaMalucaGratisCorridasAnuncio",
+          String(this.corridasConcluidas));
+      } catch (e) {}
+      if (this.corridasConcluidas % 2 !== 0) return false;
+      try {
+        if (window.AndroidBridge && window.AndroidBridge.showInterstitialAd) {
+          window.AndroidBridge.showInterstitialAd();
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    },
 
     canTestDrive: function () {
       var hoje = new Date().toISOString().slice(0, 10);
@@ -1533,6 +1578,9 @@
     // Callback chamado pelo Android quando a compra no Google Play é aprovada
     onPurchaseSuccess: function (sku) {
       if (sku === "vip_all") {
+        this.vipAtivo = true;
+        try { localStorage.setItem("corridaMalucaGratisVip", "1"); } catch (e) {}
+        this.aplicarEstadoVip();
         RACERS.forEach(function (r) {
           if (r.unlockType !== "free" && unlockedBosses.indexOf(r.id) < 0) unlockedBosses.push(r.id);
         });
@@ -1552,6 +1600,7 @@
     }
   };
   window.PlayStoreBridge = PlayStoreBridge;
+  PlayStoreBridge.aplicarEstadoVip();
 
   function tentarDesbloquearCorredor(r) {
     if (!r || isUnlocked(r)) return;
@@ -2797,6 +2846,7 @@
     if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
     saveRecords();
     justUnlocked = null;
+    var primeiraConclusaoDestaCorrida = !countedThisRace;
     if (!countedThisRace) {
       countedThisRace = true;
       racesDone++;
@@ -2971,6 +3021,8 @@
     if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1 &&
         BOSS_ORDER.every(function (id) { return unlockedBosses.indexOf(id) >= 0; }))
       setTimeout(function () { showStory(STORY_FINAL, "🏆 O Troféu Sandália de Ouro"); }, 1100);
+    if (primeiraConclusaoDestaCorrida)
+      PlayStoreBridge.registrarCorridaConcluida();
   }
   function drawPortraitTo(cv, kind) {
     var mainCtx = ctx;
@@ -8812,8 +8864,9 @@
         '<button type="button" id="btnWatchAd" class="srcOn">Assistir (+25 🪙)</button>' +
       '</div>' +
       '<div class="row" style="border:2px solid #ffd93b">' +
-        '<span>👑 <b>Pacote VIP Completo</b> · Libera TODOS os 12 corredores e chefões!</span>' +
-        (allOwned ? '<span class="bossShopOwned">✅ Todos liberados</span>'
+        '<span>👑 <b>Pacote VIP Completo</b> · Libera TODOS os 12 corredores e chefões e tira os anúncios!</span>' +
+        (PlayStoreBridge.vipAtivo ? '<span class="bossShopOwned">✅ VIP ativo · sem anúncios</span>'
+         : allOwned ? '<span class="bossShopOwned">✅ Todos liberados</span>'
                   : '<button type="button" id="btnBuyVip">R$ 7,90</button>') +
       '</div>' +
       '<h3 class="shopSectionTitle">🛠 Melhorias do kart</h3>';
@@ -10470,11 +10523,18 @@
    - interstitial: só ENTRE corridas, nunca no meio da pista
    - rewarded: vídeo opcional para ganhar moedas */
 window.GuardiaoAds = {
-  enabled: false,            // o pacote Android muda para true
+  enabled: !(window.PlayStoreBridge && window.PlayStoreBridge.vipAtivo),
   bannerEl: function () { return document.getElementById("adBanner"); },
-  showInterstitialBetweenRaces: function () { /* AdMob interstitial entra aqui */ },
+  showInterstitialBetweenRaces: function () {
+    if (window.PlayStoreBridge && window.PlayStoreBridge.vipAtivo) return;
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.showInterstitialAd)
+        window.AndroidBridge.showInterstitialAd();
+    } catch (e) {}
+  },
   showRewardedForCoins: function (onReward) { /* AdMob rewarded entra aqui */ }
 };
+if (window.PlayStoreBridge) window.PlayStoreBridge.aplicarEstadoVip();
 </script>
 
 <style id="celular-deitado-ajuste">
