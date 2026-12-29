@@ -8350,7 +8350,7 @@
   function defaultProfile(name) {
     return { name: name || "Jogador", coins: 0, lang: "pt", res: 100, twoP: false, p2Racer: "caranguejo", diff: "normal",
              upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {}, cupWins: { easy: {}, normal: {}, hard: {} },
-             gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true,
+             gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true, achRetroDone: true,
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
                          drift: "Numpad5", item: "Numpad4", pause: "p" },
              padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
@@ -8380,6 +8380,7 @@
     }
     delete profile.controls.horn; delete profile.controls2.horn;
     delete profile.padControls.horn; delete profile.padControls2.horn;
+    var achRetroDone = !!profile.achRetroDone;
     var d = defaultProfile(profile.name);
     for (var k in d) if (profile[k] === undefined) profile[k] = d[k];
     for (var u in d.upgrades) if (profile.upgrades[u] === undefined) profile.upgrades[u] = 0;
@@ -8405,21 +8406,24 @@
     /* reconciliação: copa vencida em qualquer dificuldade abre a conquista
        daquela copa, mesmo se a vitória foi antes do registro por dificuldade
        (cupBest guarda o melhor resultado de cada copa neste aparelho) */
-    ["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"].forEach(function (achId, i) {
-      var cid = CUPS[i].id;
-      var won = (cupBest[cid] && cupBest[cid].pos === 1) ||
-        ["easy", "normal", "hard"].some(function (df) {
-          return profile.cupWins[df] && profile.cupWins[df][cid];
-        });
-      if (won) profile.ach[achId] = true;
-    });
-    ["easy", "normal", "hard"].forEach(function (df) {
-      if (CUPS.every(function (c) { return profile.cupWins[df] && profile.cupWins[df][c.id]; }))
-        profile.ach["zerar-" + df] = true;
-    });
-    if (CUPS.every(function (c, i) {
-          return profile.ach[["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][i]];
-        })) profile.ach.sandalia = true;
+    if (!achRetroDone) {
+      ["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"].forEach(function (achId, i) {
+        var cid = CUPS[i].id;
+        var won = (cupBest[cid] && cupBest[cid].pos === 1) ||
+          ["easy", "normal", "hard"].some(function (df) {
+            return profile.cupWins[df] && profile.cupWins[df][cid];
+          });
+        if (won) profile.ach[achId] = true;
+      });
+      ["easy", "normal", "hard"].forEach(function (df) {
+        if (CUPS.every(function (c) { return profile.cupWins[df] && profile.cupWins[df][c.id]; }))
+          profile.ach["zerar-" + df] = true;
+      });
+      if (CUPS.every(function (c, i) {
+            return profile.ach[["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][i]];
+          })) profile.ach.sandalia = true;
+      profile.achRetroDone = true;
+    }
     saveProfile();
     if (!profile.galleryV2) {   // galeria nova: tudo com cadeado, abrindo em ordem nas copas
       profile.gallerySeen = []; profile.galleryTracks = []; profile.galleryCupTracks = [];
@@ -8562,7 +8566,8 @@
         window.__guardiaoAbrirConfiguracoes();
     }
   }
-  function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+  function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function panelLang() {
     openPanel(t("lang"), '<div class="langGrid">' + LANGS.map(function (l) {
       return '<div class="row"><button type="button" class="flagBtn' + (profile.lang === l[0] ? " on" : "") +
@@ -8574,27 +8579,155 @@
       });
     });
   }
-  function panelProfile() {
+  function refreshProfileUi(notice) {
+    if (!isUnlocked(playerMeta)) { playerMeta = RACERS[0]; selectedIdx = 0; }
+    ensureP2Meta();
+    saveProfile(); applyLang(); applyRes(); syncPkgBar();
+    buildRacerCards(); buildTrackCards(); buildCupCards(); syncMenu(); resetRace();
+    panelFocusIdx = 0;
+    panelProfile(notice);
+  }
+  function resetOneProfile(name) {
+    if (!profilesData.list[name]) return;
+    profilesData.list[name] = defaultProfile(name);
+    if (profile.name === name) profile = profilesData.list[name];
+    refreshProfileUi("♻ Perfil \"" + name + "\" resetado: moedas, upgrades, conquistas e galeria zerados.");
+  }
+  function deleteOneProfile(name) {
+    if (!profilesData.list[name]) return;
+    var wasCurrent = profile.name === name;
+    delete profilesData.list[name];
+    if (wasCurrent) {
+      var rest = Object.keys(profilesData.list);
+      if (rest.length) {
+        profile = profilesData.list[rest[0]];
+      } else {
+        profilesData = { current: "Jogador", list: { "Jogador": defaultProfile("Jogador") } };
+        profile = profilesData.list["Jogador"];
+      }
+    }
+    refreshProfileUi("🗑 Perfil \"" + name + "\" deletado.");
+  }
+  function wipeWholeSave() {
+    /* Apaga TODO o save da Corrida Maluca Grátis neste aparelho:
+       perfis, copas, corredores liberados, ranking, recordes,
+       test drive, contador de anuncio e VIP local. */
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf("corridaMalucaGratis") === 0) keys.push(k);
+      }
+      keys.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+    profilesData = { current: "Jogador", list: { "Jogador": defaultProfile("Jogador") } };
+    profile = profilesData.list["Jogador"];
+    cupBest = {}; unlockedBosses = []; racesDone = 0;
+    bestLap = 0; bestTotal = 0; justUnlocked = null;
+    cup = null; selectedCupIdx = 0; selectedTrackIdx = 0; currentTrack = TRACKS[0];
+    playerMeta = RACERS[0]; selectedIdx = 0;
+    p2Meta = RACERS[1]; selected2Idx = 1; p2Confirmed = false;
+    PlayStoreBridge.testDriveId = null;
+    PlayStoreBridge.testDriveUsedDate = "";
+    PlayStoreBridge.vipAtivo = false;
+    PlayStoreBridge.corridasConcluidas = 0;
+    PlayStoreBridge.aplicarEstadoVip();
+    refreshProfileUi("🧹 Save apagado! O jogo voltou do zero neste aparelho.");
+  }
+  function panelProfileConfirm(action, name) {
+    var title, body, yes;
+    if (action === "reset") {
+      title = "⚠ Resetar perfil?";
+      yes = "♻ Sim, resetar";
+      body = "<p>Resetar o perfil <b>" + esc(name) + "</b>?</p>" +
+        "<p>Apaga deste perfil: moedas, upgrades do kart, conquistas, galeria, " +
+        "vitórias nas copas, idioma, controles, tela, dificuldade e 2 jogadores " +
+        "(tudo volta ao padrão). O nome do perfil fica.</p>" +
+        "<p>Os outros perfis ficam. Copas/corredores já liberados, ranking e " +
+        "recordes deste aparelho continuam — para zerar tudo, use " +
+        "<b>Apagar todo o save</b>.</p>";
+    } else if (action === "delete") {
+      title = "⚠ Deletar perfil?";
+      yes = "🗑 Sim, deletar";
+      body = "<p>Deletar o perfil <b>" + esc(name) + "</b>?</p>" +
+        "<p>Apaga o perfil e tudo dele: moedas, upgrades do kart, conquistas, " +
+        "galeria, vitórias nas copas, idioma, controles, tela, dificuldade e " +
+        "2 jogadores. Não dá para desfazer.</p>" +
+        (Object.keys(profilesData.list).length <= 1
+          ? "<p>É o único perfil: o jogo cria um perfil <b>Jogador</b> zerado.</p>"
+          : "<p>Os outros perfis ficam.</p>") +
+        "<p>Copas/corredores já liberados, ranking e recordes deste aparelho " +
+        "continuam — para zerar tudo, use <b>Apagar todo o save</b>.</p>";
+    } else {
+      title = "⚠ Apagar todo o save?";
+      yes = "🧹 Sim, apagar tudo";
+      body = "<p>Apagar <b>todo o save</b> da Corrida Maluca Grátis neste aparelho?</p>" +
+        "<p>Apaga: todos os perfis, moedas, upgrades, conquistas, galeria, " +
+        "copas liberadas, corredores/chefões liberados, ranking, recordes, " +
+        "test drive do dia, contador de anúncio e o VIP salvo aqui. " +
+        "O jogo volta do zero, só com a Copa da Praia e os 4 corredores grátis. " +
+        "Não dá para desfazer.</p>" +
+        "<p>Compra feita na Play Store não some da sua conta Google: no app, " +
+        "ela é restaurada ao reabrir. Neste navegador, VIP e compras locais somem.</p>";
+    }
+    panelFocusIdx = 0;   // foco inicial no Cancelar (seguro)
+    openPanel(title, body +
+      '<div class="row profileConfirmBtns">' +
+      '<button type="button" id="profConfirmNo">↩ Cancelar</button>' +
+      '<button type="button" id="profConfirmYes" class="dangerBtn">' + yes + "</button></div>");
+    document.getElementById("profConfirmNo").addEventListener("click", function () {
+      panelFocusIdx = 0; panelProfile();
+    });
+    document.getElementById("profConfirmYes").addEventListener("click", function () {
+      if (action === "reset") resetOneProfile(name);
+      else if (action === "delete") deleteOneProfile(name);
+      else wipeWholeSave();
+    });
+  }
+  function panelProfile(notice) {
     var names = Object.keys(profilesData.list);
     openPanel("👤 Perfil — " + esc(profile.name) + " · 🪙 " + profile.coins,
+      (notice ? '<div class="row profileNotice"><span>' + esc(notice) + "</span></div>" : "") +
       names.map(function (n) {
-        return '<div class="row"><span>' + (n === profile.name ? "▶ " : "") + esc(n) + "</span>" +
-          (n === profile.name ? "" : '<button type="button" data-prof="' + esc(n) + '">Usar</button>') + "</div>";
+        return '<div class="row profileRow"><span class="profileName">' +
+          (n === profile.name ? "▶ " : "") + esc(n) +
+          (n === profile.name ? " (atual)" : "") + "</span>" +
+          '<span class="profileActions">' +
+          (n === profile.name ? "" : '<button type="button" data-prof="' + esc(n) + '">Usar</button>') +
+          '<button type="button" class="warnBtn" data-prof-reset="' + esc(n) + '">♻ Resetar</button>' +
+          '<button type="button" class="dangerBtn" data-prof-delete="' + esc(n) + '">🗑 Deletar</button>' +
+          "</span></div>";
       }).join("") +
       '<div class="row"><input id="newProf" maxlength="12" placeholder="Novo perfil" />' +
       '<button type="button" id="createProf">Criar</button></div>' +
+      '<div class="row dangerZone"><span>🧹 Zerar copas, corredores, ranking e recordes também:</span>' +
+      '<button type="button" id="wipeSave" class="dangerBtn">Apagar todo o save</button></div>' +
       "<p>O save fica neste aparelho: moedas, upgrades, conquistas, idioma, controles, tela, dificuldade e 2 jogadores.</p>");
     document.querySelectorAll("[data-prof]").forEach(function (b) {
       b.addEventListener("click", function () {
         profile = profilesData.list[b.getAttribute("data-prof")];
-        saveProfile(); applyLang(); applyRes(); syncPkgBar(); syncMenu(); resetRace(); panelProfile();
+        refreshProfileUi();
       });
+    });
+    document.querySelectorAll("[data-prof-reset]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        panelProfileConfirm("reset", b.getAttribute("data-prof-reset"));
+      });
+    });
+    document.querySelectorAll("[data-prof-delete]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        panelProfileConfirm("delete", b.getAttribute("data-prof-delete"));
+      });
+    });
+    document.getElementById("wipeSave").addEventListener("click", function () {
+      panelProfileConfirm("wipe", "");
     });
     document.getElementById("createProf").addEventListener("click", function () {
       var n = document.getElementById("newProf").value.trim().slice(0, 12);
       if (!n) return;
       if (!profilesData.list[n]) profilesData.list[n] = defaultProfile(n);
-      profile = profilesData.list[n]; saveProfile(); applyLang(); applyRes(); syncPkgBar(); syncMenu(); resetRace(); panelProfile();
+      profile = profilesData.list[n];
+      refreshProfileUi();
     });
   }
   var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
@@ -10635,6 +10768,24 @@ if (window.PlayStoreBridge) window.PlayStoreBridge.aplicarEstadoVip();
   .cupBest { font-size: 11.5px !important; line-height: 1 !important; }
   #menuSummary { font-size: 15.5px !important; }
   .panelBody .bossShopActions button { font-size: 12px !important; letter-spacing: 0 !important; }
+}
+</style>
+
+<style id="perfil-resetar-deletar">
+/* Perfil: resetar/deletar + apagar todo o save (pedido do Alair 29/12) */
+.panelBody .profileRow { justify-content: space-between; }
+.panelBody .profileName { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.panelBody .profileActions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.panelBody button.warnBtn { background: #ff9f1a !important; color: #3a1e00 !important; box-shadow: 0 3px 0 #b96a00 !important; }
+.panelBody button.dangerBtn { background: #e63946 !important; color: #ffffff !important; box-shadow: 0 3px 0 #8f1d28 !important; }
+.panelBody .profileNotice { border-color: #2ed573 !important; }
+.panelBody .dangerZone { border-color: #e63946 !important; justify-content: space-between; }
+.panelBody .profileConfirmBtns { justify-content: center; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .panelBody .profileRow, .panelBody .dangerZone { padding: 4px 8px !important; margin: 4px 0 !important; }
+  .panelBody .profileActions button, .panelBody .dangerZone button,
+  .panelBody .profileConfirmBtns button { min-height: 32px !important; padding: 2px 10px !important; font-size: 18px !important; }
+  .panelBody p { font-size: 17px !important; line-height: 1.15 !important; margin: 4px 0 !important; }
 }
 </style>
 </body>
