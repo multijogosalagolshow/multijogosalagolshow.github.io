@@ -75,6 +75,19 @@
   }
   .finish.show { display: flex; }
   .finish.story { z-index: 6; background: linear-gradient(#0a1e3c, #080a18); cursor: pointer; }
+  /* vídeo de introdução na abertura (pedido do Alair): cobre a tela do jogo,
+     PULAR sempre visível, foco amarelo p/ teclado/controle */
+  .finish.introVideo { z-index: 7; background: #000; padding: 0; gap: 0; }
+  .introVideo video { position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; background: #000; }
+  .introVideo .introBtns { position: absolute; left: 0; right: 0; bottom: 14px;
+    display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; z-index: 2; }
+  .introVideo .introBtns .alt { background: #3457c9; color: #fff; box-shadow: 0 4px 0 #1e357c; }
+  .introVideo button.focus { outline: 4px solid #fff; outline-offset: 3px;
+    box-shadow: 0 0 0 3px #111827, 0 0 22px rgba(255,255,255,.98); transform: scale(1.08); }
+  .introVideo .introHint { position: absolute; top: 10px; left: 0; right: 0; z-index: 2;
+    margin: 0; font-size: clamp(12px, 2.2vw, 16px); font-weight: 800; color: #fff;
+    text-shadow: 0 2px 6px #000; pointer-events: none; }
   .storyEmoji { font-size: clamp(56px, 14vw, 104px); line-height: 1.15; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
   .storyImgs { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; max-width: 92%; }
   .storyImgs img { height: clamp(150px, 38vh, 300px); max-width: 92vw; object-fit: cover; border-radius: 16px; border: 3px solid #ffd93b; box-shadow: 0 10px 28px rgba(0,0,0,.55); animation: storyZoom 3.6s ease both; }
@@ -1114,6 +1127,7 @@ canvas#game { width: 100%; height: 100%; }
           <button type="button" data-pkg="rank">🏅 Ranking</button>
           <button type="button" id="twoPBtn">👥 2 Jogadores: NÃO</button>
           <button type="button" id="diffBtn" class="alt">🎚 Normal</button>
+          <button type="button" data-pkg="intro">🎬 Intro</button>
           <button type="button" id="creditsBtn">🎬 Créditos</button>
         </div>
         <p class="sub" id="menuSummary"></p>
@@ -1166,7 +1180,7 @@ canvas#game { width: 100%; height: 100%; }
         <div class="panelBody" id="panelBody"></div>
         <div class="finishBtns"><button id="panelClose" type="button">⬅ Voltar</button></div>
       </div>
-      <div class="finish story show" id="story">
+      <div class="finish story" id="story">
         <h2 id="storyTitle">🏁 A Corrida Maluca</h2>
         <div class="storyImgs" id="storyImgs"></div>
         <div class="storyEmoji" id="storyEmoji" style="display:none">🏖️</div>
@@ -1174,6 +1188,14 @@ canvas#game { width: 100%; height: 100%; }
         <div class="storyBtns">
           <button id="storyNext" type="button">Continuar ▶</button>
           <button id="storySkip" type="button" class="alt">PULAR ⏭</button>
+        </div>
+      </div>
+      <div class="finish introVideo show" id="introVideo" role="dialog" aria-label="Vídeo de introdução">
+        <video id="introVideoEl" playsinline preload="auto" aria-label="Introdução da Corrida Maluca 3D Deluxe"></video>
+        <p class="introHint">🎬 O Guardião — Corrida Maluca: 3D Deluxe</p>
+        <div class="introBtns">
+          <button id="introPlayBtn" type="button">▶ ASSISTIR INTRO</button>
+          <button id="introSkipBtn" type="button" class="alt">PULAR ⏭</button>
         </div>
       </div>
   </div>
@@ -1217,6 +1239,7 @@ canvas#game { width: 100%; height: 100%; }
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="intro-video.js"></script>
 <script>
 (function () {
   "use strict";
@@ -16335,7 +16358,7 @@ canvas#game { width: 100%; height: 100%; }
   }
   function updateMusic() {
     if (!audioCtx) return;
-    if (!soundOn || paused) { if (musicMode) { stopMusicBus(); musicMode = ""; } return; }
+    if (!soundOn || paused || introVideoOpen) { if (musicMode) { stopMusicBus(); musicMode = ""; } return; }
     var mode = screen === "select" ? "menu" : (screen === "race" && !finished) ? "race" : "";
     if (!mode) { if (musicMode) { stopMusicBus(); musicMode = ""; } return; }
     var now = audioCtx.currentTime;
@@ -16599,6 +16622,19 @@ canvas#game { width: 100%; height: 100%; }
     }
     var k2 = keyAction2(e);
     if (k2 && kbKeys2[k2] !== undefined && profile && profile.twoP && screen === "race") { kbKeys2[k2] = true; syncInputKeys(); }
+    if (introVideoOpen) {
+      if (e.key === "Escape") { e.preventDefault(); closeIntroVideo(); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp" ||
+               e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "Tab") {
+        e.preventDefault();
+        if (!e.repeat) moveIntroFocus(e.key === "ArrowLeft" || e.key === "ArrowUp" ||
+          (e.key === "Tab" && e.shiftKey) ? -1 : 1);
+      }
+      else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault(); if (!e.repeat) activateIntroFocus();
+      }
+      return;
+    }
     if (storyOpen) {
       if (e.key === "Escape") { e.preventDefault(); closeStory(); }
       else if (e.key === "ArrowLeft" || e.key === "ArrowUp" ||
@@ -18179,7 +18215,7 @@ canvas#game { width: 100%; height: 100%; }
   function pollGamepads() {
     if (!navigator.getGamepads) return;
     var pads = Array.prototype.filter.call(navigator.getGamepads(), function (p) { return !!p; });
-    if (storyOpen) {
+    if (storyOpen || introVideoOpen) {
       /* introdução/final: direcional/analógico anda entre Continuar e PULAR
          com foco visível, A escolhe a opção destacada e B pula tudo */
       var padState = pads.slice(0, 2).map(function (pad) {
@@ -18191,7 +18227,7 @@ canvas#game { width: 100%; height: 100%; }
       if (!storyPadPrev) { storyPadPrev = padState; return; }
       var acted = false;
       padState.forEach(function (st, idx) {
-        if (!storyOpen) return;   // o controle 1 já fechou a introdução: não lê o 2
+        if (!storyOpen && !introVideoOpen) return;   // o controle 1 já fechou a introdução: não lê o 2
         var prev = (storyPadPrev && storyPadPrev[idx]) || { buttons: [], axes: [0, 0] };
         var navBtn = [14, 15, 12, 13].filter(function (bi) {
           return st.buttons.indexOf(bi) >= 0 && prev.buttons.indexOf(bi) < 0;
@@ -18203,14 +18239,15 @@ canvas#game { width: 100%; height: 100%; }
           axisNav = st.axes[1] > 0 ? 1 : -1;
         if (!acted && (navBtn !== undefined || axisNav)) {
           acted = true;
-          moveStoryFocus(navBtn !== undefined
+          (introVideoOpen ? moveIntroFocus : moveStoryFocus)(navBtn !== undefined
             ? (navBtn === 15 || navBtn === 13 ? 1 : -1) : axisNav);
         }
         st.buttons.forEach(function (bi) {
           if (!acted && prev.buttons.indexOf(bi) < 0 && [12, 13, 14, 15].indexOf(bi) < 0) {
             acted = true;
             initAudio();
-            if (bi === 1) closeStory(); else activateStoryFocus();
+            if (bi === 1) { if (introVideoOpen) closeIntroVideo(); else closeStory(); }
+            else if (introVideoOpen) activateIntroFocus(); else activateStoryFocus();
           }
         });
         var pad = pads[idx];
@@ -18220,7 +18257,7 @@ canvas#game { width: 100%; height: 100%; }
                            nav: "", navAt: 0, a: bb(0), b: bb(1), lb: bb(4), rb: bb(5) };
         }
       });
-      storyPadPrev = storyOpen ? padState : null;
+      storyPadPrev = (storyOpen || introVideoOpen) ? padState : null;
       clearPadKeys(); syncInputKeys();
       return;
     }
@@ -18509,6 +18546,7 @@ canvas#game { width: 100%; height: 100%; }
         else if (k === "controls") panelControls(); else if (k === "screen") panelScreen();
         else if (k === "gallery") panelGallery(); else if (k === "ach") panelAch();
         else if (k === "shop") panelShop(); else if (k === "rank") panelRank();
+        else if (k === "intro") showIntroVideo();
       });
     });
     document.getElementById("panelClose").addEventListener("click", closePanel);
@@ -19449,8 +19487,85 @@ canvas#game { width: 100%; height: 100%; }
   document.getElementById("storyNext").addEventListener("mouseenter", function () { storyFocusIdx = 0; syncStoryFocus(); });
   document.getElementById("storySkip").addEventListener("mouseenter", function () { storyFocusIdx = 1; syncStoryFocus(); });
   document.getElementById("story").addEventListener("click", storyAdvance);
+
+  /* ---------------- vídeo de introdução na abertura ----------------
+     Vídeo embutido no próprio arquivo (toca no link, no executável e sem
+     internet). O navegador segura som automático: tenta tocar com som e,
+     se segurar, fica o botão ▶ ASSISTIR INTRO. PULAR/Esc/B do controle
+     vai direto ao menu. Rever depois: botão 🎬 Intro na barra do menu. */
+  var INTRO_VIDEO_SRC = window.GUARDIAO_INTRO_VIDEO || "";
+  var INTRO_POSTER_SRC = window.GUARDIAO_INTRO_POSTER || "";
+  var introVideoOpen = false, introFocusIdx = 0;
+  function introEl() { return document.getElementById("introVideoEl"); }
+  function syncIntroFocus() {
+    document.getElementById("introPlayBtn").classList.toggle("focus", introFocusIdx === 0);
+    document.getElementById("introSkipBtn").classList.toggle("focus", introFocusIdx === 1);
+  }
+  function moveIntroFocus(delta) {
+    introFocusIdx = ((introFocusIdx + delta) % 2 + 2) % 2;
+    syncIntroFocus(); initAudio(); beep(700, 0.06, 0, "square", 0.05);
+  }
+  function activateIntroFocus() {
+    if (introFocusIdx === 1) closeIntroVideo(); else playIntroVideo();
+  }
+  function playIntroVideo() {
+    var v = introEl(); if (!v) return;
+    initAudio();
+    v.muted = !soundOn;
+    var pr = v.play();
+    if (pr && pr.catch) pr.catch(function () { syncIntroPlayBtn(); });
+  }
+  function syncIntroPlayBtn() {
+    var v = introEl(), b = document.getElementById("introPlayBtn");
+    if (!v || !b) return;
+    b.style.display = (!v.paused && !v.ended) ? "none" : "";
+    b.textContent = (v.currentTime > 0.2 && !v.ended) ? "▶ CONTINUAR" : "▶ ASSISTIR INTRO";
+  }
+  function showIntroVideo() {
+    var box = document.getElementById("introVideo"), v = introEl();
+    if (!box || !v || !INTRO_VIDEO_SRC) {
+      if (box) box.classList.remove("show");
+      introVideoOpen = false;
+      showStory(STORY_OPEN, "🏁 A Corrida Maluca"); return;
+    }
+    introVideoOpen = true; introFocusIdx = 0; storyPadPrev = null;
+    if (!v.getAttribute("src")) { v.poster = INTRO_POSTER_SRC; v.src = INTRO_VIDEO_SRC; }
+    try { v.currentTime = 0; } catch (e) {}
+    box.classList.add("show");
+    syncIntroFocus(); syncIntroPlayBtn();
+    playIntroVideo();   // com som se o aparelho deixar; senão espera o ▶
+  }
+  function closeIntroVideo() {
+    var box = document.getElementById("introVideo"), v = introEl();
+    introVideoOpen = false; storyPadPrev = null;
+    if (v) { try { v.pause(); } catch (e) {} }
+    if (box) box.classList.remove("show");
+    initAudio(); jingle();
+  }
+  document.getElementById("introPlayBtn").addEventListener("click", function (e) {
+    e.stopPropagation(); introFocusIdx = 0; syncIntroFocus(); playIntroVideo();
+  });
+  document.getElementById("introSkipBtn").addEventListener("click", function (e) {
+    e.stopPropagation(); closeIntroVideo();
+  });
+  document.getElementById("introPlayBtn").addEventListener("mouseenter", function () {
+    introFocusIdx = 0; syncIntroFocus();
+  });
+  document.getElementById("introSkipBtn").addEventListener("mouseenter", function () {
+    introFocusIdx = 1; syncIntroFocus();
+  });
+  introEl().addEventListener("click", function () {
+    var v = introEl();
+    if (v.paused || v.ended) playIntroVideo(); else v.pause();
+  });
+  introEl().addEventListener("play", syncIntroPlayBtn);
+  introEl().addEventListener("pause", syncIntroPlayBtn);
+  introEl().addEventListener("ended", closeIntroVideo);
+  introEl().addEventListener("error", function () {
+    if (introVideoOpen) closeIntroVideo();   // sem vídeo, não trava a abertura
+  }, true);
   initPackage();
-  showStory(STORY_OPEN, "🏁 A Corrida Maluca");
+  showIntroVideo();
 
 
   /* === PALCO 3D DO MENU: CORREDOR EM PÉ + VEÍCULO MINIATURA ===
