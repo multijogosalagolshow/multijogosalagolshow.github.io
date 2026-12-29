@@ -1441,10 +1441,17 @@
     syncItemButton();
     goT = 0; countStage = 3; itemMsg = ""; itemMsgT = 0; itemMsgColor = "#ffd93b";
     projectiles = [];
-    items = [[0.12, -30], [0.38, 28], [0.62, -6], [0.86, 30]].map(function (spot, i) {
+    /* caixas de poder: fileira de 3 lado a lado em cada ponto, em todas
+       as pistas (pedido do Alair) — esquerda, meio e direita da pista */
+    items = [];
+    [[0.12, -30], [0.38, 28], [0.62, -6], [0.86, 30]].forEach(function (spot, i) {
       var p = pointAt(spot[0] * TRACK_LEN);
-      return { x: p.x + (-Math.sin(p.ang)) * spot[1], y: p.y + (Math.cos(p.ang)) * spot[1], s: spot[0] * TRACK_LEN,
-               active: true, respawnT: 0, phase: i * 1.7 };
+      [-40, 0, 40].forEach(function (off, j) {
+        var lat = Math.max(-(ROAD_HALF - 14), Math.min(ROAD_HALF - 14, spot[1] + off));
+        items.push({ x: p.x + (-Math.sin(p.ang)) * lat, y: p.y + (Math.cos(p.ang)) * lat,
+                     s: spot[0] * TRACK_LEN, active: true, respawnT: 0,
+                     phase: i * 1.7 + j * 0.9 });
+      });
     });
     skidMarks = []; rainbowTrail = []; finalLapT = 0; alertKind = ""; focalCur = FOCAL;
     /* faixas de turbo luminosas em pontos estratégicos das 24 pistas */
