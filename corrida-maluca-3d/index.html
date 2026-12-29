@@ -17699,6 +17699,14 @@ canvas#game { width: 100%; height: 100%; }
     document.getElementById("panel").classList.remove("show");
     syncPkgBar(); syncMenu();
     if (paused) syncOverlayFocus();   // voltou p/ o pause: foco no botao de onde saiu
+    /* Controles/Tela abertos de dentro de Configurações: fechar (B/Esc/
+       botão) volta para Configurações, não cai direto no pause/menu. */
+    if (window.__guardiaoConfigVoltar) {
+      window.__guardiaoConfigVoltar = false;
+      if ((screen === "select" || (screen === "race" && paused)) &&
+          typeof window.__guardiaoAbrirConfiguracoes === "function")
+        window.__guardiaoAbrirConfiguracoes();
+    }
   }
   function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function panelLang() {
@@ -18379,10 +18387,23 @@ canvas#game { width: 100%; height: 100%; }
       var els = ov ? Array.prototype.filter.call(ov.querySelectorAll("button"), function (el) {
         return el.getClientRects().length > 0;
       }) : [];
+      function cfgFocusEl(el) {   // foco SEMPRE visível, mesmo abrindo com mouse
+        els.forEach(function (e) { e.classList.toggle("focus", e === el); });
+        if (el && document.activeElement !== el) el.focus();
+      }
+      if (els.length && els.indexOf(document.activeElement) >= 0)
+        cfgFocusEl(document.activeElement);
+      var lb = b(4), rb = b(5);
       if (els.length && nav && (nav !== prev.nav || now - (prev.navAt || 0) > 280)) {
         var i = els.indexOf(document.activeElement);
-        els[((i + (dx || dy)) % els.length + els.length) % els.length].focus();
+        var base = i >= 0 ? i : ((dx || dy) > 0 ? -1 : 0);
+        cfgFocusEl(els[((base + (dx || dy)) % els.length + els.length) % els.length]);
         prev.navAt = now; initAudio(); beep(700, 0.06, 0, "square", 0.05);
+      } else if (els.length && ((lb && !prev.lb) || (rb && !prev.rb))) {
+        var j = els.indexOf(document.activeElement);
+        var base2 = j >= 0 ? j : (rb ? -1 : 0);
+        cfgFocusEl(els[((base2 + (rb ? 1 : -1)) % els.length + els.length) % els.length]);
+        initAudio(); beep(700, 0.06, 0, "square", 0.05);
       }
       if (a && !prev.a) {
         var cur = els.indexOf(document.activeElement) >= 0 ? document.activeElement : els[0];
@@ -20243,7 +20264,7 @@ canvas#game { width: 100%; height: 100%; }
 .guardiao-config-card h2{margin:0 0 14px;font-size:30px;color:#ffd93b;text-shadow:0 2px 0 #7c4a00}
 #guardiaoConfigBtns{display:flex;flex-direction:column;gap:10px;align-items:stretch}
 #guardiaoConfigBtns button,.guardiao-config-back{border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:19px;padding:11px 18px;cursor:pointer;min-height:52px}
-#guardiaoConfigBtns button:hover,#guardiaoConfigBtns button:focus-visible,.guardiao-config-back:hover,.guardiao-config-back:focus-visible{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
+#guardiaoConfigBtns button:hover,#guardiaoConfigBtns button:focus-visible,#guardiaoConfigBtns button.focus,#guardiaoConfigSub button.focus,.guardiao-config-back:hover,.guardiao-config-back:focus-visible,.guardiao-config-back.focus{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
 .guardiao-config-back{margin-top:12px;background:#3457c9;font-size:16px;min-height:46px;width:100%}
 .guardiao-config-info{font-weight:800;font-size:16px;line-height:1.55;text-align:left;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.45);border-radius:16px;padding:12px 14px}
 .guardiao-config-open{cursor:pointer}
@@ -20263,19 +20284,21 @@ canvas#game { width: 100%; height: 100%; }
   var btns=overlay.querySelector('#guardiaoConfigBtns');
   var sub=overlay.querySelector('#guardiaoConfigSub');
   var back=overlay.querySelector('#guardiaoConfigBack');
-  function open(){sub.hidden=true;sub.innerHTML='';btns.hidden=false;overlay.classList.add('show');var b=btns.querySelector('button');if(b)b.focus();}
-  function close(){overlay.classList.remove('show');
+  function cfgMark(b){Array.prototype.forEach.call(overlay.querySelectorAll('button'),function(e){e.classList.toggle('focus',e===b);});if(b)b.focus();}
+  function open(){window.__guardiaoConfigVoltar=false;sub.hidden=true;sub.innerHTML='';btns.hidden=false;overlay.classList.add('show');cfgMark(btns.querySelector('button'));}
+  function close(){overlay.classList.remove('show');Array.prototype.forEach.call(overlay.querySelectorAll('button.focus'),function(b){b.classList.remove('focus');});
    var p=document.getElementById('pauseConfigBtn'),pause=document.getElementById('pause');
    if(p&&pause&&pause.classList.contains('show'))setTimeout(function(){
     var panel=document.getElementById('panel');
     if(!panel||!panel.classList.contains('show'))p.focus();
    },0);}
   window.__guardiaoAbrirConfiguracoes=open;
-  back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var b=btns.querySelector('button');if(b)b.focus();}else close();});
+  back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;cfgMark(btns.querySelector('button'));}else close();});
+  overlay.addEventListener('mouseover',function(e){var b=e.target&&e.target.closest?e.target.closest('button'):null;if(b&&overlay.contains(b)&&!b.classList.contains('focus'))cfgMark(b);});
   overlay.addEventListener('pointerdown',function(e){if(e.target===overlay)close();});
   window.addEventListener('click',function(e){
    var b=e.target&&e.target.closest?e.target.closest('#controlsBtn,#screenBtn,[data-pkg="controls"],[data-pkg="screen"]'):null;
-   if(b&&overlay.contains(b))close();
+   if(b&&overlay.contains(b)){window.__guardiaoConfigVoltar=true;close();}
   },true);
   document.addEventListener('keydown',function(e){
    if(!overlay.classList.contains('show'))return;
@@ -20284,8 +20307,8 @@ canvas#game { width: 100%; height: 100%; }
    var els=Array.prototype.filter.call(overlay.querySelectorAll('button'),function(el){return el.getClientRects().length>0;});
    if(!els.length)return;
    var i=els.indexOf(document.activeElement);
-   if(['ArrowLeft','ArrowUp','KeyA','KeyW'].indexOf(e.code)>=0||(e.code==='Tab'&&e.shiftKey))els[((i-1)%els.length+els.length)%els.length].focus();
-   else if(['ArrowRight','ArrowDown','KeyD','KeyS','Tab'].indexOf(e.code)>=0)els[(i+1)%els.length].focus();
+   if(['ArrowLeft','ArrowUp','KeyA','KeyW'].indexOf(e.code)>=0||(e.code==='Tab'&&e.shiftKey))cfgMark(els[((i-1)%els.length+els.length)%els.length]);
+   else if(['ArrowRight','ArrowDown','KeyD','KeyS','Tab'].indexOf(e.code)>=0)cfgMark(els[(i+1)%els.length]);
    else if(e.code==='Enter'||e.code==='Space'){if(!e.repeat)(i>=0?els[i]:els[0]).click();}
   },true);
   function makeOpenBtn(cls){
@@ -20301,7 +20324,7 @@ canvas#game { width: 100%; height: 100%; }
    ctrl.parentNode.insertBefore(openBtn,ctrl);
    [ctrl,tela].forEach(function(b){
     b.classList.add('guardiao-config-item');
-    b.addEventListener('click',function(){close();},true);
+    b.addEventListener('click',function(){window.__guardiaoConfigVoltar=true;close();},true);
     btns.appendChild(b);
    });
    /* pausa dos capítulos: mesmo agrupamento, sem Controle/Tela soltos */
@@ -20317,7 +20340,7 @@ canvas#game { width: 100%; height: 100%; }
    if(host&&parts[1]==='after'&&host.after)host.after(openBtn2);
    else if(host)host.appendChild(openBtn2);
    else{document.body.appendChild(openBtn2);openBtn2.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9999;border:3px solid #083763;background:#ffd93b;color:#083763;border-radius:999px;font:inherit;font-weight:900;padding:10px 16px';}
-   function showSub(html){btns.hidden=true;sub.innerHTML=html;sub.hidden=false;back.focus();}
+   function showSub(html){btns.hidden=true;sub.innerHTML=html;sub.hidden=false;cfgMark(sub.querySelector('button')||back);}
    var bCtrl=document.createElement('button');bCtrl.type='button';bCtrl.textContent='🎮 Controle';
    bCtrl.addEventListener('click',function(){showSub('<div class="guardiao-config-info">'+INFO+'</div>');});
    var bTela=document.createElement('button');bTela.type='button';bTela.textContent='🖥️ Tela';
