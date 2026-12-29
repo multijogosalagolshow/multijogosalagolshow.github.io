@@ -1456,7 +1456,7 @@
         playerMeta = racerById(id);
         selectedIdx = RACERS.indexOf(playerMeta);
         buildRacerCards();
-        syncMenu();
+        if (panelOpen) closePanel(); else syncMenu();
       }
     },
 
@@ -1477,7 +1477,7 @@
       buildRacerCards();
       buildTrackCards();
       buildCupCards();
-      syncMenu();
+      if (panelOpen) panelShop(); else syncMenu();
       fanfare();
     }
   };
@@ -8390,7 +8390,9 @@
     if (!panelOpen) panelFocusIdx = 0;   // abrindo do zero; ao redesenhar, mantém o foco
     panelOpen = true;
     document.getElementById("panelTitle").textContent = title;
-    document.getElementById("panelBody").innerHTML = html;
+    var panelBodyEl = document.getElementById("panelBody");
+    panelBodyEl.innerHTML = html;
+    panelBodyEl.scrollTop = 0;
     document.getElementById("panel").classList.add("show");
     syncPanelFocus();
     initAudio(); beep(660, 0.08, 0, "square", 0.06);
@@ -8680,17 +8682,42 @@
       }).join(""));
   }
   function panelShop() {
+    var bossHtml =
+      '<h3 class="shopSectionTitle">👑 Comprar chefões</h3>' +
+      '<p class="shopSectionNote">Play Store ou vença a copa de cada um para liberar grátis.</p>' +
+      '<div class="bossShopGrid">' +
+      RACERS.filter(function (r) { return r.unlockType === "iap"; }).map(function (r) {
+        var owned = unlockedBosses.indexOf(r.id) >= 0;
+        var testing = PlayStoreBridge.testDriveId === r.id;
+        var actions = owned
+          ? '<span class="bossShopOwned">✅ Liberado</span>'
+          : '<button type="button" data-buy-boss="' + r.sku + '">Comprar ' + r.realPrice + '</button>' +
+            (testing ? '<span class="bossShopOwned">🏁 Test drive hoje</span>'
+              : PlayStoreBridge.canTestDrive()
+                ? '<button type="button" class="srcOn" data-test-boss="' + r.id + '">Test drive</button>'
+                : '');
+        return '<div class="row bossShopRow" style="border:2px solid ' + r.dot + '">' +
+          '<span class="bossShopInfo"><b class="bossShopName">👑 ' + esc(r.name) + '</b>' +
+          '<small class="bossShopDesc">' + esc(r.desc) + '</small></span>' +
+          '<span class="bossShopActions">' + actions + '</span></div>';
+      }).join("") + '</div>';
+    var allOwned = RACERS.every(function (r) {
+      return r.unlockType === "free" || unlockedBosses.indexOf(r.id) >= 0;
+    });
     var adHtml =
+      '<h3 class="shopSectionTitle">🎬 Moedas e VIP</h3>' +
       '<div class="row" style="border:2px solid #2ed573">' +
         '<span>🎬 <b>Vídeo Recompensado</b> · Ganhe +75 moedas grátis!</span>' +
         '<button type="button" id="btnWatchAd" class="srcOn">Assistir (+75 🪙)</button>' +
       '</div>' +
       '<div class="row" style="border:2px solid #ffd93b">' +
         '<span>👑 <b>Pacote VIP Completo</b> · Libera TODOS os 12 corredores e chefões!</span>' +
-        '<button type="button" id="btnBuyVip">R$ 14,90</button>' +
-      '</div>';
+        (allOwned ? '<span class="bossShopOwned">✅ Todos liberados</span>'
+                  : '<button type="button" id="btnBuyVip">R$ 14,90</button>') +
+      '</div>' +
+      '<h3 class="shopSectionTitle">🛠 Melhorias do kart</h3>';
     openPanel("🛒 Loja — 🪙 " + profile.coins + " moedas",
-      adHtml + SHOP.map(function (it) {
+      bossHtml + adHtml + SHOP.map(function (it) {
         var lvl = profile.upgrades[it[0]], max = it[3].length;
         var price = lvl < max ? it[3][lvl] : null;
         return '<div class="row"><span style="min-width:150px"><b>' + it[1] + "</b> Nv " + lvl + "/" + max +
@@ -8698,10 +8725,21 @@
           (price === null ? "<span>✅ MÁXIMO</span>"
             : '<button type="button" data-shop="' + it[0] + '">Comprar · 🪙 ' + price + "</button>") + "</div>";
       }).join("") + "<p>Ganhe moedas terminando corridas: quanto melhor a posição, mais moedas.</p>");
+    document.querySelectorAll("[data-buy-boss]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        initAudio(); PlayStoreBridge.comprarProduto(b.getAttribute("data-buy-boss"));
+      });
+    });
+    document.querySelectorAll("[data-test-boss]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        initAudio(); PlayStoreBridge.pedirTestDrive(b.getAttribute("data-test-boss"));
+      });
+    });
     document.getElementById("btnWatchAd").addEventListener("click", function () {
       initAudio(); PlayStoreBridge.pedirAnuncioMoedas();
     });
-    document.getElementById("btnBuyVip").addEventListener("click", function () {
+    var btnBuyVip = document.getElementById("btnBuyVip");
+    if (btnBuyVip) btnBuyVip.addEventListener("click", function () {
       initAudio(); PlayStoreBridge.comprarProduto("vip_all");
     });
     document.querySelectorAll("[data-shop]").forEach(function (b) {
@@ -10149,6 +10187,37 @@
     .card canvas { max-height: 48% !important; }
     .homeBtn .homeNm { font-size: 26px !important; }
     .homeBtn .homeDs { font-size: 17px !important; }
+  }
+
+  /* Loja Play Store: chefões primeiro, compactos e visíveis sem caçar na rolagem. */
+  .panelBody .shopSectionTitle { margin:2px 0 4px; color:#ffd93b; font-size:25px; line-height:1; }
+  .panelBody .shopSectionNote { margin:0 0 7px; font-size:18px; line-height:1.1; opacity:.92; }
+  .bossShopGrid { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; margin-bottom:10px; }
+  .panelBody .row.bossShopRow { flex-wrap:nowrap; justify-content:space-between; min-width:0; margin:0; padding:6px 8px; }
+  .bossShopInfo { min-width:0; flex:1 1 auto; line-height:1.05; }
+  .bossShopName { display:block; font-size:22px; line-height:1; }
+  .bossShopDesc { display:block; font-size:17px; line-height:1.05; opacity:.86; }
+  .bossShopActions { display:flex; flex:0 0 auto; flex-direction:column; gap:5px; align-items:stretch; }
+  .panelBody .bossShopActions button { min-height:40px !important; padding:5px 12px !important; font-size:20px !important; line-height:1; white-space:nowrap; }
+  .bossShopOwned { color:#2ed573; font-size:21px; font-weight:900; white-space:nowrap; }
+  @media (max-width:640px) {
+    .panelBody .row.bossShopRow { flex-direction:column; align-items:stretch; gap:4px; }
+    .bossShopName, .bossShopDesc { white-space:nowrap; }
+    .bossShopActions { flex-direction:row; width:100%; }
+    .panelBody .bossShopActions button { flex:1 1 0; min-width:0; font-size:16px !important; letter-spacing:0; padding:5px 4px !important; }
+  }
+  @media (orientation:landscape) and (max-height:600px) {
+    .finish.panel { gap:4px; padding:6px; }
+    #panelTitle { font-size:17px !important; line-height:1.2 !important; }
+    .panel .finishBtns button { min-height:36px !important; padding:4px 18px !important; font-size:20px !important; }
+    .panelBody .shopSectionTitle { font-size:21px; margin:0 0 2px; }
+    .panelBody .shopSectionNote { font-size:15px; margin-bottom:4px; }
+    .bossShopGrid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+    .panelBody .row.bossShopRow { flex-direction:column; align-items:stretch; gap:3px; padding:4px 7px; }
+    .bossShopName { font-size:18px; white-space:nowrap; }
+    .bossShopDesc { font-size:14px; white-space:nowrap; }
+    .bossShopActions { flex-direction:column; align-items:stretch; width:100%; gap:4px; }
+    .panelBody .bossShopActions button { flex:0 0 auto; min-width:0; min-height:30px !important; padding:2px 6px !important; font-size:18px !important; }
   }
 
   canvas {
