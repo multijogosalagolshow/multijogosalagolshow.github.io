@@ -627,7 +627,7 @@
         <div class="panelBody" id="panelBody"></div>
         <div class="finishBtns"><button id="panelClose" type="button">⬅ Voltar</button></div>
       </div>
-      <div class="finish story show" id="story">
+      <div class="finish story" id="story">
         <h2 id="storyTitle">🏁 A Corrida Maluca</h2>
         <div class="storyImgs" id="storyImgs"></div>
         <div class="storyEmoji" id="storyEmoji" style="display:none">🏖️</div>
@@ -709,7 +709,7 @@
       canvas.width = W; canvas.height = H;
       ctx.imageSmoothingEnabled = false;
       if (ground) {
-        ground.width = Math.max(320, Math.round(W * (wide ? 0.75 : 1)));
+        ground.width = wide ? 400 : 320; // Resolução retrô 16-bit nativa
         ground.height = TOP - HORIZON;
         groundImg = gctx.createImageData(ground.width, ground.height);
       }
@@ -1154,7 +1154,27 @@
       c.save(); c.translate(cxp, cyp); c.rotate(sp.ang);
       c.fillRect(-6.5, -6.5, 13, 13); c.restore();
     }
-    texData = c.getImageData(0, 0, TEX, TEX).data;
+    // Filtro de Paleta 16-bit SNES (BGR555 + Bayer Dithering 4x4)
+    var img = c.getImageData(0, 0, TEX, TEX);
+    var d = img.data;
+    var bayer = [
+       0,  8,  2, 10,
+      12,  4, 14,  6,
+       3, 11,  1,  9,
+      15,  7, 13,  5
+    ];
+    for (var py = 0; py < TEX; py++) {
+      for (var px = 0; px < TEX; px++) {
+        var idx = (py * TEX + px) * 4;
+        var threshold = (bayer[(py & 3) * 4 + (px & 3)] - 7.5) * 2.2;
+        // Quantiza cada canal RGB em degraus largos (estilo paleta reduzida 16/32 tons)
+        d[idx]     = clamp(Math.round((d[idx]     + threshold) / 36) * 36, 0, 255);
+        d[idx + 1] = clamp(Math.round((d[idx + 1] + threshold) / 36) * 36, 0, 255);
+        d[idx + 2] = clamp(Math.round((d[idx + 2] + threshold) / 36) * 36, 0, 255);
+      }
+    }
+    c.putImageData(img, 0, 0);
+    texData = d;
   }
 
   /* ---------------- objetos na beira da pista ---------------- */
@@ -2766,9 +2786,9 @@
 
   /* ---------------- desenho ---------------- */
   ground = document.createElement("canvas");
-  ground.width = W; ground.height = TOP - HORIZON;
+  ground.width = 320; ground.height = TOP - HORIZON;
   gctx = ground.getContext("2d");
-  groundImg = gctx.createImageData(W, TOP - HORIZON);
+  groundImg = gctx.createImageData(ground.width, ground.height);
   fitScreen();   // já abre no tamanho certo se o celular estiver deitado
 
   var roadClipProfile = [];
@@ -2793,131 +2813,77 @@
   }
   function smoothPulse(sPos, len) { var ph = ((sPos % len) + len) % len / len; return 0.5 - 0.5 * Math.cos(ph * Math.PI * 2); }
   function hillPitch(sPos) { return clamp((hillYAtS(sPos + 34) - hillYAtS(sPos - 34)) / 68, -0.28, 0.28); }
+  /* ---------------- Modo Clássico 16-bit (SNES Mode 7 plano) ---------------- */
+  function hillYAtS(sPos) {
+    return 0; // Pista totalmente plana, sem lombadas 3D
+  }
+
   function drawGround(camX, camY, fx, fy, rx, ry) {
-    /* Renderizador 2.5D por segmentos (pseudo-3D estilo Horizon Chase):
-       curvatura vem de CENTER/pointAt, relevo de hillYAtS(idx da pista). */
     var theme = currentTrack.theme;
-    var jetski = currentTrack.vehicle === "jetski";
-    var shiny = jetski || theme.horizon === "ice" || theme.horizon === "sea" || theme.horizon === "lake";
-    var neon = theme.horizon === "moon" || theme.horizon === "alien" || theme.horizon === "cave";
-    // base do chão até o horizonte
-    ctx.fillStyle = theme.ground[0];
-    ctx.fillRect(-8, HORIZON - 4, W + 16, TOP - HORIZON + 12);
-    /* Fatias ANCORADAS no mundo: cada fronteira fica num s fixo da pista e
-       vem em direcao a camera conforme o kart anda. Antes as fatias eram
-       fixas na TELA (dist geometrico) e so a textura mudava dentro delas:
-       zebra/guias/grao pulavam de fatia em fatia e a pista parecia se
-       mexer/tremendo, principalmente no PC (tela grande, HD 1.5x).
-       Degraus multiplos (1/3/9/27) alinhados: fronteira de longe nunca
-       muda de lugar quando a de perto avanca. */
-    var segs = [];
-    var sStart = Math.floor(player.progress - camBackCur + 14);
-    var sPos = sStart;
-    while (segs.length < 300) {
-      var dist = sPos - player.progress + camBackCur;
-      if (dist > 980) break;
-      if (dist >= 9) {
-        var pt = pointAt(sPos);
-        var dxS = pt.x - camX, dyS = pt.y - camY;
-        var latS = dxS * rx + dyS * ry;
-        var elevS = hillYAtS(sPos) - hillYAtS(player.progress);
-        segs.push({ d: dist, s: sPos,
-                    sx: W / 2 + latS * focalCur / dist,
-                    sy: HORIZON + (KPERSP - elevS * focalCur) / dist,
-                    scale: focalCur / dist,
-                    bend: normAng(pointAt(sPos + 90).ang - pointAt(sPos - 30).ang) });
-      }
-      var stepS = dist < 85 ? 1 : dist < 210 ? 3 : dist < 520 ? 9 : 27;
-      sPos = (Math.floor(sPos / stepS) + 1) * stepS;
+    var gw = ground.width, gh = ground.height;
+    if (!groundImg || groundImg.width !== gw || groundImg.height !== gh) {
+      groundImg = gctx.createImageData(gw, gh);
     }
-    function trap(x1, y1, w1, x2, y2, w2, fill) {
-      ctx.beginPath();
-      ctx.moveTo(x1 - w1, y1); ctx.lineTo(x1 + w1, y1);
-      ctx.lineTo(x2 + w2, y2 + 1.6); ctx.lineTo(x2 - w2, y2 + 1.6);
-      ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    var buf = groundImg.data;
+    var gRGB = theme.groundRGB || [[53, 181, 88], [45, 168, 78]];
+    var fogHex = parseInt(theme.skyBot.slice(1), 16);
+    var fogR = (fogHex >> 16) & 255, fogG = (fogHex >> 8) & 255, fogB = fogHex & 255;
+
+    roadClipProfile = [{ d: 0, clip: TOP + 6 }];
+
+    // Varredura linha a linha (Scanline Mode 7 estilo Super Mario Kart)
+    for (var y = 0; y < gh; y++) {
+      var dyScreen = y + 1;
+      var d = KPERSP / dyScreen; // distância no mundo para esta linha horizontal
+      var halfSpan = (W * 0.5) * d / focalCur;
+
+      var xLeft  = camX + fx * d - rx * halfSpan;
+      var yLeft  = camY + fy * d - ry * halfSpan;
+      var xRight = camX + fx * d + rx * halfSpan;
+      var yRight = camY + fy * d + ry * halfSpan;
+
+      var stepX = (xRight - xLeft) / gw;
+      var stepY = (yRight - yLeft) / gw;
+
+      var fogT = clamp((d - 280) / 680, 0, 0.52);
+      var invFog = 1 - fogT;
+      var rowOffset = y * gw * 4;
+
+      var wx = xLeft, wy = yLeft;
+      for (var x = 0; x < gw; x++) {
+        var r, g, b;
+        // Dentro do limite da textura 1024x1024 da pista: amostra o pixel exato (Nearest Neighbor)
+        if (wx >= 0 && wx < TEX && wy >= 0 && wy < TEX && texData) {
+          var ti = ((wy | 0) * TEX + (wx | 0)) * 4;
+          r = texData[ti];
+          g = texData[ti + 1];
+          b = texData[ti + 2];
+        } else {
+          // Fora do mapa: xadrez retrô infinito de 64x64
+          var checker = ((Math.floor(wx / 64) + Math.floor(wy / 64)) & 1);
+          var c = gRGB[checker];
+          r = c[0]; g = c[1]; b = c[2];
+        }
+
+        // Neblina 16-bit em degraus (sem degradê liso) + trava na paleta SNES
+        var rOut = (r * invFog + fogR * fogT) | 0;
+        var gOut = (g * invFog + fogG * fogT) | 0;
+        var bOut = (b * invFog + fogB * fogT) | 0;
+
+        buf[rowOffset]     = ((rOut + 18) / 36 | 0) * 36;
+        buf[rowOffset + 1] = ((gOut + 18) / 36 | 0) * 36;
+        buf[rowOffset + 2] = ((bOut + 18) / 36 | 0) * 36;
+        buf[rowOffset + 3] = 255;
+
+        wx += stepX;
+        wy += stepY;
+        rowOffset += 4;
+      }
     }
-    var clipY = TOP + 6; roadClipProfile = [{ d: 0, clip: clipY }];
-    for (var i = 0; i < segs.length - 1; i++) { // perto -> longe, clipY oclui atrás da lombada
-      var far = segs[i + 1], near = segs[i];
-      if (far.sy >= clipY) continue; // atrás da lombada: oclusão do relevo
-      var yTop = Math.min(far.sy, clipY), yBot = Math.min(near.sy, clipY);
-      if (yBot <= yTop) { clipY = Math.min(clipY, far.sy); continue; }
-      /* pista SUAVE: cores misturadas continuamente, sem traços/faixas artificiais */
-      var midS = (near.s + far.s) / 2;
-      var phase = smoothPulse(midS, 184);
-      var fogT = clamp((near.d - 260) / 720, 0, 0.55);
-      ctx.fillStyle = mixHex(mixHex(theme.ground[0], theme.ground[1], 0.5 + (phase - 0.5) * 0.35), theme.skyBot, fogT * 0.45);
-      ctx.fillRect(-8, yTop, W + 16, yBot - yTop + 1);
-      var wFar = ROAD_HALF * far.scale, wNear = ROAD_HALF * near.scale;
-      var rFar = (ROAD_HALF + 10) * far.scale, rNear = (ROAD_HALF + 10) * near.scale;
-      trap(far.sx + 7 * far.scale, yTop, rFar, near.sx + 7 * near.scale, yBot, rNear, "rgba(0,0,0,.20)");
-      var edgeT = 0.5 + 0.5 * Math.tanh(Math.sin(midS / 46 * Math.PI) * 2.2); // zebra com transição macia
-      trap(far.sx, yTop, rFar, near.sx, yBot, rNear, mixHex(theme.edge[1], theme.edge[0], edgeT));
-      trap(far.sx, yTop, rFar * 0.94, near.sx, yBot, rNear * 0.94, "rgba(255,255,255,.10)");
-      trap(far.sx, yTop, wFar, near.sx, yBot, wNear,
-           mixHex(mixHex(mixHex(theme.road, theme.roadLight, 0.42 + phase * 0.10), "#5d3715", theme.horizon === "beach" ? 0.20 : 0.06), theme.skyBot, fogT * 0.22));
-      if (shiny) {
-        var shineA = 0.05 + smoothPulse(midS + 40, 150) * 0.13;
-        trap(far.sx, yTop, wFar * 0.58, near.sx, yBot, wNear * 0.58, "rgba(255,255,255," + shineA + ")");
-        trap(far.sx - wFar * 0.35, yTop, wFar * 0.16, near.sx - wNear * 0.35, yBot, wNear * 0.16, "rgba(190,240,255," + (shineA * 0.8) + ")");
-      }
-      /* textura procedural: ondas / gelo / grao / energia */
-      var texPh = Math.sin(midS * 0.055 + Math.sin(midS * 0.013) * 2.2);
-      if (jetski) {
-        [-0.55, -0.18, 0.22, 0.58].forEach(function (off, oi) {
-          var wob = Math.sin(midS * 0.04 + oi * 1.7) * 0.06;
-          trap(far.sx + (off + wob) * wFar, yTop, Math.max(0.8, 2.6 * far.scale),
-               near.sx + (off + wob) * wNear, yBot, Math.max(0.8, 2.6 * near.scale),
-               "rgba(255,255,255," + (0.10 + 0.10 * Math.abs(texPh)) + ")");
-        });
-        trap(far.sx, yTop, wFar * 0.20, near.sx, yBot, wNear * 0.20, "rgba(255,215,120,.13)"); // reflexo dourado
-      } else if (theme.horizon === "ice" || theme.horizon === "snow") {
-        [-0.4, 0, 0.4].forEach(function (off) {
-          trap(far.sx + off * wFar, yTop, Math.max(0.6, 1.1 * far.scale),
-               near.sx + off * wNear, yBot, Math.max(0.6, 1.1 * near.scale), "rgba(255,255,255,.28)");
-        });
-        trap(far.sx - rFar, yTop, Math.max(1, 5 * far.scale), near.sx - rNear, yBot, Math.max(1, 5 * near.scale), "rgba(255,255,255,.55)");
-        trap(far.sx + rFar, yTop, Math.max(1, 5 * far.scale), near.sx + rNear, yBot, Math.max(1, 5 * near.scale), "rgba(255,255,255,.55)");
-      } else if (!neon) {
-        var grain = ((Math.floor(midS / 14) * 2654435761) % 100) / 100;
-        if (grain > 0.55) trap(far.sx + (grain - 0.75) * wFar, yTop, Math.max(0.6, 1.6 * far.scale),
-               near.sx + (grain - 0.75) * wNear, yBot, Math.max(0.6, 1.6 * near.scale), "rgba(0,0,0,.10)");
-      }
-      if (neon) {
-        /* sem shadowBlur aqui: roda em cada fatia (~140x/quadro) e trava */
-        ctx.save();
-        trap(far.sx - wFar, yTop, Math.max(1, 2.2 * far.scale), near.sx - wNear, yBot, Math.max(1, 2.2 * near.scale), theme.edge[0]);
-        trap(far.sx + wFar, yTop, Math.max(1, 2.2 * far.scale), near.sx + wNear, yBot, Math.max(1, 2.2 * near.scale), theme.edge[1]);
-        ctx.restore();
-      }
-      if (!jetski) { // guias centrais com alpha suave, nascem e somem sem corte
-        var guideA = Math.pow(smoothPulse(midS, 92), 1.35) * 0.88;
-        if (guideA > 0.03) [-0.48, 0, 0.48].forEach(function (off) {
-          ctx.save(); ctx.globalAlpha = guideA;
-          trap(far.sx + off * wFar, yTop, Math.max(0.7, 1.7 * far.scale), near.sx + off * wNear, yBot, Math.max(0.7, 1.7 * near.scale),
-               off === 0 ? "rgba(255,240,150,.9)" : theme.line);
-          ctx.restore();
-        });
-      }
-      if (jetski) {
-        var foamA = 0.25 + smoothPulse(midS + 25, 110) * 0.55;
-        [-0.82, 0.82].forEach(function (off) {
-          ctx.save(); ctx.globalAlpha = foamA;
-          trap(far.sx + off * wFar, yTop, Math.max(0.8, 2.3 * far.scale), near.sx + off * wNear, yBot, Math.max(0.8, 2.3 * near.scale), "rgba(255,255,255,.8)");
-          ctx.restore();
-        });
-      }
-      roadClipProfile.push({ d: far.d, clip: clipY }); // crista ANTES deste segmento
-      clipY = Math.min(clipY, far.sy);
-    }
-    /* neblina suave no horizonte */
-    var fog = ctx.createLinearGradient(0, HORIZON - 26, 0, HORIZON + 58);
-    fog.addColorStop(0, hexA(theme.skyBot, 0));
-    fog.addColorStop(0.38, hexA(theme.skyBot, 0.82));
-    fog.addColorStop(0.62, hexA(theme.skyBot, 0.45));
-    fog.addColorStop(1, hexA(theme.skyBot, 0));
-    ctx.fillStyle = fog;
-    ctx.fillRect(-8, HORIZON - 26, W + 16, 84);
+
+    gctx.putImageData(groundImg, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(ground, 0, HORIZON, W, TOP - HORIZON);
   }
 
   function drawAerialStructures(camX, camY, fx, fy, rx, ry) {
@@ -3015,364 +2981,192 @@
     return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
   }
 
+  /* ---------------- Céu e Horizonte 16-bit (Faixas HDMA estilo SNES) ---------------- */
   function drawSky(ang) {
     var theme = currentTrack.theme, hz = theme.horizon;
-    var grad = ctx.createLinearGradient(0, 0, 0, HORIZON + 6);
-    grad.addColorStop(0, theme.skyTop); grad.addColorStop(0.75, theme.skyMid); grad.addColorStop(1, theme.skyBot);
-    ctx.fillStyle = grad; ctx.fillRect(-8, -8, W + 16, HORIZON + 10);
-    var PAN = 1280;
-    /* céu volumétrico + paralaxe HD: nuvens lentas, montanhas médias,
-       silhuetas rápidas e raios de sol (god rays) de dia/pôr do sol */
-    (function () {
-      var darkSky = hz === "cave" || hz === "moon" || hz === "alien";
-      var sunX = W * (hz === "desert" || hz === "fair" || hz === "lake" ? 0.5 : 0.8) -
-                 ((ang * 60) % (W * 1.6)) + W * 0.3;
-      if (!darkSky) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        for (var rI = 0; rI < 7; rI++) {
-          var ra = -0.9 + rI * 0.3 + Math.sin(performance.now() / 2600 + rI) * 0.03;
-          var rg = ctx.createLinearGradient(sunX, 34, sunX + Math.sin(ra) * 340, HORIZON + 30);
-          rg.addColorStop(0, "rgba(255,244,180,.10)");
-          rg.addColorStop(1, "rgba(255,244,180,0)");
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.moveTo(sunX, 34);
-          ctx.lineTo(sunX + Math.sin(ra - 0.055) * 380, HORIZON + 34);
-          ctx.lineTo(sunX + Math.sin(ra + 0.055) * 380, HORIZON + 34);
-          ctx.closePath(); ctx.fill();
-        }
-        var halo = ctx.createRadialGradient(sunX, 38, 4, sunX, 38, 130);
-        halo.addColorStop(0, "rgba(255,250,200,.30)");
-        halo.addColorStop(1, "rgba(255,250,200,0)");
-        ctx.fillStyle = halo; ctx.fillRect(sunX - 140, -90, 280, 240);
-        // lens flare cinematografico conforme o angulo da camera
-        var flareT = clamp(0.5 + Math.cos(ang) * 0.5, 0, 1);
-        for (var fI = 1; fI <= 4; fI++) {
-          var fx3 = sunX + (W / 2 - sunX) * fI * 0.34, fy3 = 38 + (HORIZON * 0.55 - 38) * fI * 0.34;
-          var fr = (10 + fI * 13) * (0.5 + flareT * 0.7);
-          var fg = ctx.createRadialGradient(fx3, fy3, 1, fx3, fy3, fr);
-          fg.addColorStop(0, "rgba(255,240,190," + (0.20 - fI * 0.035) + ")");
-          fg.addColorStop(0.75, "rgba(140,220,255," + (0.10 - fI * 0.018) + ")");
-          fg.addColorStop(1, "rgba(140,220,255,0)");
-          ctx.fillStyle = fg;
-          ctx.beginPath(); ctx.arc(fx3, fy3, fr, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.restore();
-      }
-      // camada 1 (lenta): nuvens distantes
-      var offSlow = ((-ang * 70) % PAN + PAN) % PAN;
-      ctx.fillStyle = darkSky ? "rgba(255,255,255,.10)" : "rgba(255,255,255,.55)";
-      for (var k1 = -1; k1 < 2; k1++) {
-        cloud(k1 * PAN - offSlow + 240, 24, 1.5);
-        cloud(k1 * PAN - offSlow + 820, 14, 1.25);
-      }
-      // camada 2 (média): montanhas distantes translúcidas
-      var offMid = ((-ang * 130) % PAN + PAN) % PAN;
-      ctx.fillStyle = hexA(theme.hill, 0.45);
-      for (var k2 = -1; k2 < 2; k2++)
-        for (var mI = 0; mI < 7; mI++) {
-          var mx2 = k2 * PAN - offMid + mI * 196 + ((mI * 61) % 50);
-          var mh2 = 44 + (mI % 3) * 17;
-          ctx.beginPath();
-          ctx.moveTo(mx2 - 130, HORIZON + 4); ctx.lineTo(mx2, HORIZON - mh2);
-          ctx.lineTo(mx2 + 130, HORIZON + 4); ctx.closePath(); ctx.fill();
-        }
-    })();
-    var off = ((-ang * 210) % PAN + PAN) % PAN;
     var dark = hz === "cave" || hz === "moon" || hz === "alien";
-    for (var k = -1; k < 2; k++) {
-      var ox = k * PAN - off;
-      var i, hx, tx;
-      if (dark) { // nebulosas coloridas + estrelas cintilantes
-        [["rgba(138,63,252,.20)", 300, 42, 190], ["rgba(55,200,255,.15)", 760, 30, 230],
-         ["rgba(255,126,182,.14)", 1120, 56, 170]].forEach(function (nb) {
-          var ng = ctx.createRadialGradient(ox + nb[1], nb[2], 4, ox + nb[1], nb[2], nb[3]);
-          ng.addColorStop(0, nb[0]); ng.addColorStop(1, "rgba(0,0,0,0)");
-          ctx.fillStyle = ng; ctx.fillRect(ox + nb[1] - nb[3], nb[2] - nb[3], nb[3] * 2, nb[3] * 2);
-        });
-        ctx.fillStyle = "rgba(255,255,255,.9)";
-        ctx.fillStyle = "rgba(255,255,255,.9)";
-        for (i = 0; i < 70; i++) {
-          var sx = ox + ((i * 173) % PAN), sy = 6 + ((i * 97) % 104);
-          var ss = (i % 3 === 0) ? 2.6 : 1.6;
-          ctx.fillRect(sx, sy, ss, ss);
+
+    // 1. Degradê do céu em 8 faixas horizontais nítidas (estilo HDMA do SNES)
+    var BANDS = 8;
+    var bandH = Math.ceil((HORIZON + 4) / BANDS);
+    for (var bi = 0; bi < BANDS; bi++) {
+      var t = bi / (BANDS - 1);
+      ctx.fillStyle = t < 0.65
+        ? mixHex(theme.skyTop, theme.skyMid, t / 0.65)
+        : mixHex(theme.skyMid, theme.skyBot, (t - 0.65) / 0.35);
+      ctx.fillRect(-8, bi * bandH, W + 16, bandH + 1);
+    }
+
+    // Linha de transição pixelada (dithering quadriculado) perto do horizonte
+    ctx.fillStyle = theme.skyBot;
+    for (var dx = 0; dx < W; dx += 8) {
+      ctx.fillRect(dx, HORIZON - 10, 4, 2);
+      ctx.fillRect(dx + 4, HORIZON - 6, 4, 2);
+    }
+
+    var PAN = 1280;
+    var offFar  = ((-ang * 65) % PAN + PAN) % PAN;  // Camada 1: fundo distante
+    var offMid  = ((-ang * 130) % PAN + PAN) % PAN; // Camada 2: montanhas médias
+    var offNear = ((-ang * 210) % PAN + PAN) % PAN; // Camada 3: silhuetas perto
+
+    // Helper para nuvens retangulares 16-bit (estilo Super Mario World / Mario Kart)
+    function pixelCloud(x, y, s) {
+      var u = Math.max(2, Math.round(2 * s));
+      ctx.fillStyle = "rgba(0,0,0,.15)";
+      ctx.fillRect(x + u * 2, y + u * 5, u * 16, u * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x + u * 4, y,         u * 8,  u * 2);
+      ctx.fillRect(x + u * 2, y + u * 2, u * 14, u * 2);
+      ctx.fillRect(x,         y + u * 4, u * 18, u * 2);
+    }
+
+    // Sol ou Lua pixelados (camada mais distante)
+    var sunX = Math.max(44, Math.min(W - 96, Math.round(W * 0.78 - ((ang * 45) % (W * 1.4)) + W * 0.2)));
+    if (hz === "desert" || hz === "fair" || hz === "lake" || hz === "beach" || hz === "sea") {
+      ctx.fillStyle = "#fff3b0"; ctx.fillRect(sunX - 24, 18, 48, 48);
+      ctx.fillStyle = "#ffd93b"; ctx.fillRect(sunX - 20, 22, 40, 40);
+      ctx.fillStyle = "#ff9f1a"; ctx.fillRect(sunX - 16, 26, 32, 32);
+    } else if (hz === "moon") {
+      // Terra pixelada no céu da Lua
+      ctx.fillStyle = "#2f8bff"; ctx.fillRect(sunX - 22, 20, 44, 44);
+      ctx.fillStyle = "#35c95f";
+      ctx.fillRect(sunX - 16, 26, 16, 12);
+      ctx.fillRect(sunX + 2,  42, 14, 10);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(sunX - 12, 22, 20, 4);
+      ctx.fillRect(sunX - 6,  52, 18, 4);
+    } else if (hz === "alien") {
+      // Planeta com anel em blocos 16-bit
+      ctx.fillStyle = "#ff7eb6"; ctx.fillRect(sunX - 20, 22, 40, 40);
+      ctx.fillStyle = "#8a3ffc"; ctx.fillRect(sunX - 16, 36, 32, 8);
+      ctx.fillStyle = "#37c8ff"; ctx.fillRect(sunX - 42, 38, 84, 6);
+    }
+
+    // Camada 1: Estrelas quadradas ou Nuvens 16-bit
+    for (var k1 = -1; k1 < 2; k1++) {
+      var ox1 = Math.round(k1 * PAN - offFar);
+      if (dark) {
+        for (var si = 0; si < 55; si++) {
+          var sx = ox1 + ((si * 173) % PAN);
+          var sy = 6 + ((si * 97) % (HORIZON - 24));
+          ctx.fillStyle = si % 4 === 0 ? "#ffd93b" : si % 3 === 0 ? "#7fe3f7" : "#ffffff";
+          var sz = si % 5 === 0 ? 4 : 2;
+          ctx.fillRect(sx, sy, sz, sz);
         }
       } else {
-        ctx.fillStyle = "rgba(255,255,255,.95)";
-        cloud(ox + 150, 30, 1); cloud(ox + 560, 18, 0.8); cloud(ox + 980, 38, 1.15); cloud(ox + 1210, 22, 0.7);
+        pixelCloud(ox1 + 120, 22, 1.3);
+        pixelCloud(ox1 + 480, 14, 1.0);
+        pixelCloud(ox1 + 860, 28, 1.4);
+        pixelCloud(ox1 + 1140, 18, 0.9);
       }
-      if (hz === "desert" || hz === "fair" || hz === "lake") { // solzão do sertão
-        ctx.fillStyle = "#fff3b0";
-        ctx.beginPath(); ctx.arc(ox + 640, 52, 40, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ffd93b";
-        ctx.beginPath(); ctx.arc(ox + 640, 52, 31, 0, Math.PI * 2); ctx.fill();
-      }
-      if (hz === "beach" || hz === "sea") {
-        ctx.fillStyle = "#fff3b0";
-        ctx.beginPath(); ctx.arc(ox + 1040, 40, 27, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#ffd93b";
-        ctx.beginPath(); ctx.arc(ox + 1040, 40, 21, 0, Math.PI * 2); ctx.fill();
-      }
-      if (hz === "moon") { // Terra no céu
-        ctx.beginPath(); ctx.arc(ox + 980, 44, 27, 0, Math.PI * 2);
-        ctx.fillStyle = "#2f8bff"; ctx.fill();
-        ctx.fillStyle = "#35c95f";
-        ctx.beginPath(); ctx.ellipse(ox + 970, 36, 12, 8, 0.5, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(ox + 992, 54, 9, 6, -0.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,.85)";
-        ctx.beginPath(); ctx.ellipse(ox + 984, 30, 13, 4.5, 0.2, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(ox + 966, 56, 11, 4, -0.2, 0, Math.PI * 2); ctx.fill();
-      }
-      if (hz === "alien") { // planeta com anel
-        ctx.save();
-        ctx.translate(ox + 950, 48); ctx.rotate(-0.28);
-        ctx.beginPath(); ctx.ellipse(0, 0, 62, 15, 0, 0, Math.PI * 2);
-        ctx.lineWidth = 8; ctx.strokeStyle = "rgba(255,126,182,.75)"; ctx.stroke();
-        ctx.restore();
-        ctx.beginPath(); ctx.arc(ox + 950, 48, 30, 0, Math.PI * 2);
-        ctx.fillStyle = "#ff7eb6"; ctx.fill();
-        ctx.fillStyle = "rgba(255,255,255,.35)";
-        ctx.beginPath(); ctx.ellipse(ox + 938, 38, 13, 8, -0.4, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "rgba(138,63,252,.55)";
-        ctx.beginPath(); ctx.ellipse(ox + 962, 58, 12, 7, 0.3, 0, Math.PI * 2); ctx.fill();
-      }
-      if (hz === "cave") { // estalactites no teto da caverna
-        ctx.fillStyle = "#1d1236";
-        for (i = 0; i < 18; i++) {
-          var stx = ox + i * 74 + ((i * 41) % 30), stl = 26 + (i % 4) * 13;
-          ctx.beginPath();
-          ctx.moveTo(stx - 17, -8); ctx.lineTo(stx + 17, -8); ctx.lineTo(stx, stl);
-          ctx.closePath(); ctx.fill();
-        }
-      }
-      if (hz === "hills" || hz === "falls") {
-        castle(ox + 330, HORIZON);
-        castle(ox + 1080, HORIZON);
-      }
-      if (hz === "falls") { // cachoeira + arco-íris
-        var rainbow = ["#e63946", "#ff9f1a", "#ffd93b", "#35c95f", "#37c8ff"];
-        for (i = 0; i < rainbow.length; i++) {
-          ctx.beginPath();
-          ctx.arc(ox + 660, HORIZON + 4, 118 - i * 9, Math.PI * 1.08, Math.PI * 1.92);
-          ctx.lineWidth = 8; ctx.strokeStyle = rainbow[i]; ctx.stroke();
-        }
-        ctx.fillStyle = "#7fe3f7";
-        ctx.fillRect(ox + 626, 46, 68, HORIZON - 46);
-        ctx.fillStyle = "rgba(255,255,255,.75)";
-        for (i = 0; i < 5; i++) ctx.fillRect(ox + 634 + i * 13, 46, 5, HORIZON - 46);
-        ctx.fillStyle = "rgba(255,255,255,.9)";
-        ctx.beginPath(); ctx.ellipse(ox + 660, HORIZON - 2, 52, 11, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      if (hz === "fair") { // bandeirolas da feira
-        var flagCols = ["#e63946", "#ffd93b", "#35c95f", "#37c8ff", "#ff7eb6"];
-        for (var row = 0; row < 2; row++) {
-          ctx.strokeStyle = "rgba(90,50,16,.8)"; ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          for (i = 0; i <= 16; i++) {
-            var bx = ox + i * 80, by = 16 + row * 34 + Math.sin(i / 16 * Math.PI * 4) * 9;
-            if (i === 0) ctx.moveTo(bx, by); else ctx.lineTo(bx, by);
-          }
-          ctx.stroke();
-          for (i = 0; i < 32; i++) {
-            var fx2 = ox + i * 40 + 8, fy2 = 18 + row * 34 + Math.sin((i * 40 + 8) / 1280 * Math.PI * 4) * 9;
-            ctx.fillStyle = flagCols[i % 5];
-            ctx.beginPath();
-            ctx.moveTo(fx2, fy2); ctx.lineTo(fx2 + 17, fy2); ctx.lineTo(fx2 + 8.5, fy2 + 15);
-            ctx.closePath(); ctx.fill();
-          }
-        }
-      }
-      // morros / montanhas / mesas do horizonte
+    }
+
+    // Camada 2: Montanhas médias em degraus 16-bit
+    for (var k2 = -1; k2 < 2; k2++) {
+      var ox2 = Math.round(k2 * PAN - offMid);
       ctx.fillStyle = theme.hill;
-      if (hz === "desert" || hz === "fair" || hz === "lake") {
-        for (i = 0; i < 6; i++) { // mesas chapadas do sertão
-          hx = ox + i * 224 + ((i * 53) % 60);
-          ctx.fillRect(hx, HORIZON - 34 - (i % 3) * 9, 150, 40 + (i % 3) * 9);
-          ctx.beginPath();
-          ctx.moveTo(hx - 16, HORIZON + 4); ctx.lineTo(hx, HORIZON - 34 - (i % 3) * 9);
-          ctx.lineTo(hx + 150, HORIZON - 34 - (i % 3) * 9); ctx.lineTo(hx + 166, HORIZON + 4);
-          ctx.closePath(); ctx.fill();
-        }
-      } else if (hz === "snow" || hz === "ice") {
-        for (i = 0; i < 8; i++) { // montanhas nevadas
-          hx = ox + i * 168 + ((i * 37) % 40);
-          var mh = 52 + (i % 3) * 18;
-          ctx.beginPath();
-          ctx.moveTo(hx - 92, HORIZON + 4); ctx.lineTo(hx, HORIZON - mh); ctx.lineTo(hx + 92, HORIZON + 4);
-          ctx.closePath(); ctx.fill();
+      for (var m = 0; m < 8; m++) {
+        var mx = ox2 + m * 165 + ((m * 47) % 36);
+        var mh = 34 + (m % 3) * 14;
+        if (hz === "desert" || hz === "fair" || hz === "lake") {
+          // Mesas chapadas do sertão
+          ctx.fillRect(mx - 64, HORIZON - mh, 128, mh + 4);
+          ctx.fillRect(mx - 80, HORIZON - mh + 12, 160, mh - 8);
+        } else if (hz === "beach" || hz === "sea") {
+          // Faixa do mar no horizonte com ondas em pixel
+          ctx.fillRect(ox2, HORIZON - 18, PAN, 20);
           ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.moveTo(hx - 24, HORIZON - mh + 24); ctx.lineTo(hx, HORIZON - mh); ctx.lineTo(hx + 24, HORIZON - mh + 24);
-          ctx.lineTo(hx + 9, HORIZON - mh + 17); ctx.lineTo(hx, HORIZON - mh + 24); ctx.lineTo(hx - 9, HORIZON - mh + 17);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = theme.hill;
-        }
-      } else if (hz === "beach" || hz === "sea") {
-        ctx.fillRect(ox, HORIZON - 20, PAN, 24);   // faixa do mar no horizonte
-        ctx.fillStyle = "rgba(255,255,255,.8)";
-        for (i = 0; i < 16; i++) ctx.fillRect(ox + i * 82 + ((i * 29) % 34), HORIZON - 16 + (i % 3) * 5, 30, 3);
-        if (hz === "sea") { // barquinho à vela
-          var boatX = ox + 430;
-          ctx.fillStyle = "#ffffff";
-          ctx.beginPath();
-          ctx.moveTo(boatX, HORIZON - 52); ctx.lineTo(boatX, HORIZON - 20); ctx.lineTo(boatX + 26, HORIZON - 20);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#e63946";
-          ctx.beginPath();
-          ctx.moveTo(boatX - 24, HORIZON - 18); ctx.lineTo(boatX + 30, HORIZON - 18);
-          ctx.lineTo(boatX + 20, HORIZON - 8); ctx.lineTo(boatX - 14, HORIZON - 8);
-          ctx.closePath(); ctx.fill();
-        }
-      } else {
-        for (i = 0; i < 16; i++) {
-          hx = ox + i * 84 + ((i * 37) % 30);
-          ctx.beginPath(); ctx.arc(hx, HORIZON + 4, 30 + (i % 3) * 9, Math.PI, 0); ctx.fill();
-        }
-      }
-      // silhuetas da beira: árvores, pinheiros, cactos, cristais, plantas alien
-      ctx.fillStyle = theme.hill2;
-      for (i = 0; i < 22; i++) {
-        tx = ox + i * 60 + ((i * 53) % 26);
-        var ty = HORIZON - 4 - (i % 4) * 3;
-        if (hz === "snow" || hz === "ice" || hz === "hills" || hz === "falls") {
-          ctx.beginPath();
-          ctx.moveTo(tx - 11, ty + 4); ctx.lineTo(tx, ty - 26 - (i % 3) * 5); ctx.lineTo(tx + 11, ty + 4);
-          ctx.closePath(); ctx.fill();
-        } else if (hz === "desert" || hz === "fair" || hz === "lake") {
-          ctx.fillRect(tx - 3, ty - 24, 6, 28);
-          ctx.fillRect(tx - 11, ty - 18, 5, 12); ctx.fillRect(tx + 6, ty - 21, 5, 14);
-        } else if (hz === "cave" || hz === "alien") {
-          ctx.beginPath();
-          ctx.moveTo(tx - 8, ty + 4); ctx.lineTo(tx, ty - 30 - (i % 3) * 8); ctx.lineTo(tx + 8, ty + 4);
-          ctx.closePath();
-          ctx.fillStyle = i % 3 === 0 ? "#37c8ff" : i % 3 === 1 ? "#ff7eb6" : "#b197fc";
-          ctx.fill();
-          ctx.fillStyle = theme.hill2;
-        } else if (hz === "beach") {
-          ctx.fillRect(tx - 2, ty - 20, 4, 24);
-          ctx.beginPath(); ctx.arc(tx, ty - 22, 13, Math.PI, 0); ctx.fill();
-        } else if (hz !== "sea" && hz !== "moon") {
-          ctx.beginPath(); ctx.arc(tx, ty - 6, 11 + (i % 3) * 3, 0, Math.PI * 2); ctx.fill();
-        }
-      }
-      /* cenário rico de cada tema no horizonte */
-      (function () {
-        var tNow = performance.now() / 1000;
-        function house(hx2, col, roofCol) {
-          ctx.fillStyle = col; ctx.fillRect(ox + hx2, HORIZON - 30, 44, 32);
-          ctx.fillStyle = roofCol; ctx.beginPath();
-          ctx.moveTo(ox + hx2 - 5, HORIZON - 30); ctx.lineTo(ox + hx2 + 22, HORIZON - 50); ctx.lineTo(ox + hx2 + 49, HORIZON - 30);
-          ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#fff3b0"; ctx.fillRect(ox + hx2 + 8, HORIZON - 22, 9, 10); ctx.fillRect(ox + hx2 + 27, HORIZON - 22, 9, 10);
-        }
-        if (hz === "beach") { // farol listrado + guarda-sóis
-          ctx.fillStyle = "#ffffff"; ctx.fillRect(ox + 210, HORIZON - 92, 30, 94);
-          ctx.fillStyle = "#e63946"; [78, 52, 26].forEach(function (yy) { ctx.fillRect(ox + 210, HORIZON - yy, 30, 14); });
-          ctx.fillStyle = "#23262e"; ctx.fillRect(ox + 216, HORIZON - 106, 18, 15);
-          ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(ox + 225, HORIZON - 98, 6, 0, Math.PI * 2); ctx.fill();
-          [520, 760, 1040].forEach(function (ux, ui) {
-            ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(ox + ux, HORIZON + 2); ctx.lineTo(ox + ux + 4, HORIZON - 26); ctx.stroke();
-            ctx.fillStyle = ["#e63946", "#37c8ff", "#ffd93b"][ui];
-            ctx.beginPath(); ctx.arc(ox + ux + 4, HORIZON - 25, 27, Math.PI, 0); ctx.fill();
-          });
-        } else if (hz === "sea") { // ilhas + barcos
-          [180, 700, 1120].forEach(function (ix, ii) {
-            ctx.fillStyle = "#1e8449"; ctx.beginPath(); ctx.ellipse(ox + ix, HORIZON - 8, 78, 17, 0, Math.PI, 0); ctx.fill();
-            ctx.strokeStyle = "#145c34"; ctx.lineWidth = 4; ctx.lineCap = "round";
-            ctx.beginPath(); ctx.moveTo(ox + ix, HORIZON - 18); ctx.quadraticCurveTo(ox + ix + 6, HORIZON - 42, ox + ix + 14, HORIZON - 52); ctx.stroke();
-            ctx.beginPath(); ctx.arc(ox + ix + 14, HORIZON - 54, 17, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
-          });
-          ctx.fillStyle = "#ffffff"; ctx.beginPath();
-          ctx.moveTo(ox + 930, HORIZON - 58); ctx.lineTo(ox + 930, HORIZON - 22); ctx.lineTo(ox + 958, HORIZON - 22); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "#e63946"; ctx.fillRect(ox + 904, HORIZON - 21, 62, 9);
-        } else if (hz === "hills" || hz === "falls") { // moinho + casinhas
-          house(140, "#fff4d6", "#c6531a"); house(980, "#ffe9ec", "#8a3ffc");
-          ctx.fillStyle = "#f7e3b8"; ctx.beginPath();
-          ctx.moveTo(ox + 620, HORIZON + 2); ctx.lineTo(ox + 634, HORIZON - 74); ctx.lineTo(ox + 662, HORIZON - 74); ctx.lineTo(ox + 676, HORIZON + 2);
-          ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 5; ctx.lineCap = "round";
-          for (var wi = 0; wi < 4; wi++) { var wa = tNow * 0.5 + wi * Math.PI / 2;
-            ctx.beginPath(); ctx.moveTo(ox + 648, HORIZON - 78);
-            ctx.lineTo(ox + 648 + Math.cos(wa) * 38, HORIZON - 78 + Math.sin(wa) * 38); ctx.stroke(); }
-          if (hz === "falls") { ctx.fillStyle = "rgba(255,255,255,.55)";
-            [600, 660, 720].forEach(function (mx3) { ctx.beginPath(); ctx.ellipse(ox + mx3, HORIZON - 6, 42, 10, 0, 0, Math.PI * 2); ctx.fill(); }); }
-        } else if (hz === "desert") { // ossada/rochas + cactos grandes
-          [240, 880].forEach(function (cx3) {
-            ctx.fillStyle = "#2fa84e"; rr(ox + cx3, HORIZON - 62, 17, 64, 8); ctx.fill();
-            rr(ox + cx3 - 20, HORIZON - 46, 12, 28, 6); ctx.fill(); rr(ox + cx3 + 25, HORIZON - 54, 12, 34, 6); ctx.fill();
-            ell(ox + cx3 + 8, HORIZON - 66, 6, 6, "#ff7eb6", 0, 0);
-          });
-          ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 5; ctx.lineCap = "round";
-          for (var bi = 0; bi < 4; bi++) { ctx.beginPath();
-            ctx.arc(ox + 540 + bi * 24, HORIZON - 8, 17, Math.PI * 1.05, Math.PI * 1.9); ctx.stroke(); }
-        } else if (hz === "fair") { // roda-gigante da feira
-          ctx.strokeStyle = "#7a4a21"; ctx.lineWidth = 6; ctx.lineCap = "round";
-          ctx.beginPath(); ctx.moveTo(ox + 880, HORIZON + 2); ctx.lineTo(ox + 930, HORIZON - 72); ctx.lineTo(ox + 980, HORIZON + 2); ctx.stroke();
-          ctx.strokeStyle = "#e63946"; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.arc(ox + 930, HORIZON - 82, 58, 0, Math.PI * 2); ctx.stroke();
-          var fcols2 = ["#ffd93b", "#37c8ff", "#35c95f", "#ff7eb6"];
-          for (var fi2 = 0; fi2 < 8; fi2++) { var fa2 = tNow * 0.25 + fi2 * Math.PI / 4;
-            ell(ox + 930 + Math.cos(fa2) * 58, HORIZON - 82 + Math.sin(fa2) * 58, 10, 10, fcols2[fi2 % 4], 2.4, 0); }
-          house(180, "#fff4d6", "#e63946");
-        } else if (hz === "lake") { // barquinho de pescador + juncos
-          ctx.fillStyle = "#8a5a2b"; ctx.beginPath();
-          ctx.moveTo(ox + 820, HORIZON - 16); ctx.lineTo(ox + 896, HORIZON - 16); ctx.lineTo(ox + 880, HORIZON - 2); ctx.lineTo(ox + 836, HORIZON - 2);
-          ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = "#5b4a2f"; ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(ox + 858, HORIZON - 16); ctx.lineTo(ox + 858, HORIZON - 54); ctx.stroke();
-          ctx.fillStyle = "#ffffff"; ctx.beginPath();
-          ctx.moveTo(ox + 858, HORIZON - 54); ctx.lineTo(ox + 858, HORIZON - 20); ctx.lineTo(ox + 886, HORIZON - 20); ctx.closePath(); ctx.fill();
-        } else if (hz === "snow" || hz === "ice") { // vila nevada + aurora no gelo
-          house(170, "#eaf4ff", "#5b7a99"); house(1010, "#fff4d6", "#c6531a");
-          ctx.fillStyle = "rgba(255,255,255,.75)";
-          [0, 1, 2].forEach(function (si3) { ctx.beginPath();
-            ctx.arc(ox + 205 + Math.sin(tNow + si3) * 4, HORIZON - 58 - si3 * 14, 6 + si3 * 3, 0, Math.PI * 2); ctx.fill(); });
-          if (hz === "ice") { ctx.save(); ctx.globalCompositeOperation = "lighter";
-            ["rgba(80,255,190,.20)", "rgba(120,160,255,.18)", "rgba(255,140,230,.14)"].forEach(function (ac, ai) {
-              ctx.fillStyle = ac; ctx.beginPath(); ctx.moveTo(ox, 18 + ai * 22);
-              for (var ax2 = 0; ax2 <= 8; ax2++) ctx.lineTo(ox + ax2 * 160, 18 + ai * 22 + Math.sin(tNow * 0.7 + ax2 + ai) * 16);
-              ctx.lineTo(ox + PAN, 62 + ai * 22); ctx.lineTo(ox, 62 + ai * 22); ctx.closePath(); ctx.fill(); });
-            ctx.restore(); }
-        } else if (hz === "cave") { // cristais gigantes brilhando
-          [[220, "#37c8ff"], [620, "#ff7eb6"], [1020, "#b197fc"]].forEach(function (cr2) {
-            ctx.save(); ctx.shadowColor = cr2[1]; ctx.shadowBlur = 22;
-            ctx.fillStyle = cr2[1]; ctx.beginPath();
-            ctx.moveTo(ox + cr2[0] - 26, HORIZON + 2); ctx.lineTo(ox + cr2[0], HORIZON - 86); ctx.lineTo(ox + cr2[0] + 26, HORIZON + 2);
-            ctx.closePath(); ctx.fill(); ctx.restore();
-            ctx.fillStyle = "rgba(255,255,255,.65)"; ctx.beginPath();
-            ctx.moveTo(ox + cr2[0] - 8, HORIZON - 30); ctx.lineTo(ox + cr2[0], HORIZON - 86); ctx.lineTo(ox + cr2[0] + 7, HORIZON - 28);
-            ctx.closePath(); ctx.fill();
-          });
-        } else if (hz === "moon" || hz === "alien") { // foguete / cogumelos alien
-          if (hz === "moon") {
-            ctx.fillStyle = "#e8eef4"; ctx.beginPath(); ctx.ellipse(ox + 300, HORIZON - 62, 20, 52, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.ellipse(ox + 300, HORIZON - 106, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
-            ell(ox + 300, HORIZON - 72, 9, 9, "#37c8ff", 3, 0);
-            ctx.fillStyle = "#ff9f1a"; ctx.beginPath();
-            ctx.moveTo(ox + 286, HORIZON - 14); ctx.lineTo(ox + 300, HORIZON + 16 + Math.sin(tNow * 9) * 4); ctx.lineTo(ox + 314, HORIZON - 14);
-            ctx.closePath(); ctx.fill();
-          } else {
-            [[240, "#ff7eb6"], [640, "#37c8ff"], [1040, "#b197fc"]].forEach(function (mu) {
-              ctx.fillStyle = "#e8eef4"; ctx.fillRect(ox + mu[0] - 7, HORIZON - 38, 14, 40);
-              ctx.save(); ctx.shadowColor = mu[1]; ctx.shadowBlur = 18; ctx.fillStyle = mu[1];
-              ctx.beginPath(); ctx.arc(ox + mu[0], HORIZON - 38, 34, Math.PI, 0); ctx.fill(); ctx.restore();
-              ell(ox + mu[0] - 13, HORIZON - 52, 6, 5, "rgba(255,255,255,.8)", 0, 0);
-              ell(ox + mu[0] + 14, HORIZON - 46, 5, 4, "rgba(255,255,255,.8)", 0, 0);
-            });
+          for (var wv = 0; wv < 20; wv++) {
+            ctx.fillRect(ox2 + wv * 64 + ((wv * 23) % 24), HORIZON - 14 + (wv % 3) * 4, 24, 2);
           }
-        }
-      })();
-      if (hz === "snow" || hz === "ice") { // neve caindo
-        ctx.fillStyle = "rgba(255,255,255,.9)";
-        for (i = 0; i < 46; i++) {
-          var nx = ox + ((i * 149 + Math.floor(performance.now() / 28) * (1 + i % 3)) % PAN);
-          var ny = (i * 83 + Math.floor(performance.now() / 36) * (2 + i % 2)) % (HORIZON + 8);
-          ctx.beginPath(); ctx.arc(nx, ny, 1.8 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = theme.hill;
+        } else {
+          // Picos triangulares com topo de neve quando aplicável
+          ctx.beginPath();
+          ctx.moveTo(mx - 96, HORIZON + 2);
+          ctx.lineTo(mx, HORIZON - mh);
+          ctx.lineTo(mx + 96, HORIZON + 2);
+          ctx.closePath();
+          ctx.fill();
+          if (hz === "snow" || hz === "ice") {
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.moveTo(mx - 28, HORIZON - mh + 16);
+            ctx.lineTo(mx, HORIZON - mh);
+            ctx.lineTo(mx + 28, HORIZON - mh + 16);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = theme.hill;
+          }
         }
       }
     }
+
+    // Camada 3: Colinas/silhuetas próximas e elementos temáticos
+    for (var k3 = -1; k3 < 2; k3++) {
+      var ox3 = Math.round(k3 * PAN - offNear);
+
+      // Elementos especiais do capítulo em pixel art
+      if (hz === "hills" || hz === "falls") {
+        castle(ox3 + 330, HORIZON);
+        castle(ox3 + 1050, HORIZON);
+      }
+      if (hz === "falls") {
+        // Cachoeira em faixas verticais de pixel
+        ctx.fillStyle = "#37c8ff"; ctx.fillRect(ox3 + 630, 42, 60, HORIZON - 40);
+        ctx.fillStyle = "#ffffff";
+        for (var fi = 0; fi < 5; fi++) ctx.fillRect(ox3 + 636 + fi * 12, 42, 4, HORIZON - 40);
+      }
+      if (hz === "fair") {
+        // Bandeirolas triangulares da feira
+        var fCols = ["#e63946", "#ffd93b", "#35c95f", "#37c8ff"];
+        for (var bi2 = 0; bi2 < 32; bi2++) {
+          ctx.fillStyle = fCols[bi2 % 4];
+          var bx = ox3 + bi2 * 40;
+          ctx.fillRect(bx, 18 + (bi2 % 2) * 4, 24, 6);
+          ctx.fillRect(bx + 6, 24 + (bi2 % 2) * 4, 12, 6);
+        }
+      }
+      if (hz === "cave") {
+        // Estalactites no teto da caverna
+        ctx.fillStyle = theme.hill2;
+        for (var st = 0; st < 18; st++) {
+          var stx = ox3 + st * 72;
+          var sth = 22 + (st % 4) * 10;
+          ctx.fillRect(stx - 14, 0, 28, Math.round(sth * 0.4));
+          ctx.fillRect(stx - 8,  Math.round(sth * 0.4), 16, Math.round(sth * 0.35));
+          ctx.fillRect(stx - 3,  Math.round(sth * 0.75), 6, Math.round(sth * 0.25));
+        }
+      }
+
+      // Silhuetas da linha do horizonte
+      ctx.fillStyle = theme.hill2;
+      for (var t3 = 0; t3 < 20; t3++) {
+        var tx = ox3 + t3 * 64 + ((t3 * 31) % 24);
+        var th3 = 16 + (t3 % 3) * 8;
+        if (hz === "desert" || hz === "fair" || hz === "lake") {
+          // Cactos em blocos
+          ctx.fillRect(tx - 3, HORIZON - th3 - 6, 6, th3 + 8);
+          ctx.fillRect(tx - 10, HORIZON - th3, 7, 4);
+          ctx.fillRect(tx + 3, HORIZON - th3 - 3, 7, 4);
+        } else if (hz === "cave" || hz === "alien") {
+          // Cristais coloridos
+          ctx.fillStyle = t3 % 3 === 0 ? "#37c8ff" : t3 % 3 === 1 ? "#ff7eb6" : "#b197fc";
+          ctx.fillRect(tx - 6, HORIZON - th3, 12, th3 + 2);
+          ctx.fillRect(tx - 3, HORIZON - th3 - 6, 6, 6);
+          ctx.fillStyle = theme.hill2;
+        } else if (hz !== "sea" && hz !== "moon") {
+          // Arbustos / pinheiros em degraus
+          ctx.fillRect(tx - 14, HORIZON - 10, 28, 12);
+          ctx.fillRect(tx - 10, HORIZON - 18, 20, 8);
+          ctx.fillRect(tx - 5,  HORIZON - 24, 10, 6);
+        }
+      }
+    }
+
+    // Barra escura de 2px separando o céu da pista (clássico de SNES)
+    ctx.fillStyle = theme.hill2;
+    ctx.fillRect(-8, HORIZON - 2, W + 16, 3);
   }
   function cloud(x, y, s) {
     ctx.beginPath();
@@ -3406,15 +3200,7 @@
   }
 
   /* perfil de altitude 2.5D: derivado do índice da pista, periódico na volta */
-  function hillYAtS(sPos) {
-    if (!TRACK_LEN) return 0;
-    var idx = Math.max(0, TRACKS.indexOf(currentTrack));
-    var amp = currentTrack.vehicle === "jetski" ? 0.35 : 1; // água quase plana
-    var u = (((sPos % TRACK_LEN) + TRACK_LEN) % TRACK_LEN) / TRACK_LEN * Math.PI * 2;
-    var ph = idx * 1.37;
-    return amp * (7.5 * Math.sin(u * 3 + ph) + 4.5 * Math.sin(u * 5 - ph * 1.7) +
-                  2.6 * Math.sin(u * 9 + ph * 2.3));
-  }
+  /* hillYAtS plano (return 0) fica junto do drawGround Mode 7, acima */
   function project(x, y, camX, camY, fx, fy, rx, ry, sHint) {
     var dx = x - camX, dy = y - camY;
     var d = dx * fx + dy * fy;
@@ -6252,36 +6038,69 @@
   }
 
   /* Retrovisor ao lado da caixinha de poder: pista e rivais atras, sem shadowBlur. */
+  /* ---------------- HUD e Minimapa 16-bit SNES (Bordas retas + Press Start 2P) ---------------- */
+  function snesBox(x, y, w, h, bg, border) {
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    ctx.fillStyle = "#080b18";
+    ctx.fillRect(x + 3, y + 3, w, h); // sombra dura deslocada em pixel
+    ctx.fillStyle = bg || "#101830";
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = border || "#ffffff";
+    ctx.fillRect(x, y, w, 2);
+    ctx.fillRect(x, y + h - 2, w, 2);
+    ctx.fillRect(x, y, 2, h);
+    ctx.fillRect(x + w - 2, y, 2, h);
+    // cantinho interno escuro estilo janela de RPG/Arcade 16-bit
+    ctx.fillStyle = "#080b18";
+    ctx.fillRect(x + 2, y + 2, w - 4, 2);
+    ctx.fillRect(x + 2, y + h - 4, w - 4, 2);
+    ctx.fillRect(x + 2, y + 2, 2, h - 4);
+    ctx.fillRect(x + w - 4, y + 2, 2, h - 4);
+  }
+
+  function pixelText(text, x, y, size, color, align) {
+    var px = Math.max(8, Math.round(size * 0.78));
+    ctx.font = px + 'px "Press Start 2P", monospace';
+    ctx.textAlign = align || "left";
+    ctx.textBaseline = "top";
+    var rx = Math.round(x), ry = Math.round(y);
+    // Sombra dura preta de 2px estilo SNES
+    ctx.fillStyle = "#080a18";
+    ctx.fillText(text, rx + 2, ry + 2);
+    ctx.fillText(text, rx + 2, ry);
+    ctx.fillText(text, rx, ry + 2);
+    ctx.fillStyle = color;
+    ctx.fillText(text, rx, ry);
+  }
+
   function drawRearMirror(cx, cy, slotSize) {
-    var mw = wide ? 168 : 132, mh = slotSize;
-    var mx = cx + slotSize / 2 + 8, my = cy - mh / 2;
-    if (mx + mw > W - 8) mx = cx - slotSize / 2 - 8 - mw;
+    var mw = wide ? 156 : 124, mh = slotSize;
+    var mx = Math.round(cx + slotSize / 2 + 8), my = Math.round(cy - mh / 2);
+    if (mx + mw > W - 8) mx = Math.round(cx - slotSize / 2 - 8 - mw);
     var theme = currentTrack.theme;
     ctx.save();
-    ctx.fillStyle = "rgba(10,16,38,.78)";
-    rr(mx - 3, my - 3, mw + 6, mh + 6, 12); ctx.fill();
-    ctx.beginPath(); rr(mx, my, mw, mh, 9); ctx.clip();
-    var sky = ctx.createLinearGradient(0, my, 0, my + mh);
-    sky.addColorStop(0, theme.skyTop); sky.addColorStop(.48, theme.skyBot);
-    sky.addColorStop(.5, theme.ground[0]); sky.addColorStop(1, theme.ground[1]);
-    ctx.fillStyle = sky; ctx.fillRect(mx, my, mw, mh);
-    var horizon = my + mh * .46, center = mx + mw / 2;
-    /* curva atras desloca o fundo da pista no espelho */
+    snesBox(mx - 3, my - 3, mw + 6, mh + 6, "#080b18", "#ffffff");
+    ctx.beginPath(); ctx.rect(mx, my, mw, mh); ctx.clip();
+
+    // Céu e chão retos no retrovisor
+    var horizon = Math.round(my + mh * 0.45), center = Math.round(mx + mw / 2);
+    ctx.fillStyle = theme.skyTop; ctx.fillRect(mx, my, mw, Math.round(mh * 0.25));
+    ctx.fillStyle = theme.skyBot; ctx.fillRect(mx, my + Math.round(mh * 0.25), mw, horizon - (my + Math.round(mh * 0.25)));
+    ctx.fillStyle = theme.ground[0]; ctx.fillRect(mx, horizon, mw, my + mh - horizon);
+
     var backPt = pointAt(player.progress - 150);
-    var bend = clamp(normAng(backPt.ang - camAng) * 34, -24, 24);
+    var bend = Math.round(clamp(normAng(backPt.ang - camAng) * 34, -24, 24));
     ctx.beginPath();
-    ctx.moveTo(center - mw * .42, my + mh);
-    ctx.lineTo(center + bend - mw * .10, horizon);
-    ctx.lineTo(center + bend + mw * .10, horizon);
-    ctx.lineTo(center + mw * .42, my + mh);
+    ctx.moveTo(center - mw * 0.42, my + mh);
+    ctx.lineTo(center + bend - mw * 0.10, horizon);
+    ctx.lineTo(center + bend + mw * 0.10, horizon);
+    ctx.lineTo(center + mw * 0.42, my + mh);
     ctx.closePath(); ctx.fillStyle = theme.road; ctx.fill();
-    ctx.strokeStyle = theme.edge[0]; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(center - mw * .42, my + mh); ctx.lineTo(center + bend - mw * .10, horizon); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(center + mw * .42, my + mh); ctx.lineTo(center + bend + mw * .10, horizon); ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
-    ctx.lineDashOffset = -(player.progress % 10);
-    ctx.beginPath(); ctx.moveTo(center, my + mh); ctx.lineTo(center + bend, horizon); ctx.stroke();
-    ctx.setLineDash([]);
+
+    ctx.strokeStyle = theme.edge[0]; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(center - mw * 0.42, my + mh); ctx.lineTo(center + bend - mw * 0.10, horizon); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(center + mw * 0.42, my + mh); ctx.lineTo(center + bend + mw * 0.10, horizon); ctx.stroke();
+
     var behind = [];
     rivals.forEach(function (r) {
       if (r === hideRival) return;
@@ -6294,63 +6113,47 @@
     }
     behind.sort(function (a, b) { return b.gap - a.gap; });
     behind.forEach(function (e) {
-      var t = 1 - e.gap / 280;                 /* perto = maior e mais baixo */
-      var scale = .28 + t * .72;
+      var t = 1 - e.gap / 280;
+      var scale = 0.28 + t * 0.72;
       var lat = (typeof e.r.lat === "number" ? e.r.lat : player.lat) - player.lat;
-      var x = center + bend * (1 - t) - lat * .42 * scale;
-      var y = horizon + (mh * .52) * t;
-      var kw = 34 * scale, kh = 17 * scale;
-      ctx.fillStyle = "rgba(0,0,0,.35)";
-      ctx.beginPath(); ctx.ellipse(x, y + kh * .42, kw * .52, kh * .22, 0, 0, Math.PI * 2); ctx.fill();
+      var x = Math.round(center + bend * (1 - t) - lat * 0.42 * scale);
+      var y = Math.round(horizon + (mh * 0.52) * t);
+      var kw = Math.round(32 * scale), kh = Math.round(16 * scale);
+      ctx.fillStyle = "#080a18";
+      ctx.fillRect(x - (kw >> 1) - 2, y + (kh >> 2), kw + 4, (kh >> 2) + 2);
       ctx.fillStyle = e.r.meta.color;
-      rr(x - kw / 2, y - kh / 2, kw, kh, Math.max(2, kh * .28)); ctx.fill();
-      ctx.lineWidth = Math.max(1, scale * 2); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke();
-      ctx.fillStyle = "#14161c";
-      ctx.fillRect(x - kw * .48, y + kh * .22, kw * .20, kh * .30);
-      ctx.fillRect(x + kw * .28, y + kh * .22, kw * .20, kh * .30);
-      if (scale > .48) drawPortrait(x, y - kh * .62, 11 * scale, e.r.meta.id);
+      ctx.fillRect(x - (kw >> 1), y - (kh >> 1), kw, kh);
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+      ctx.strokeRect(x - (kw >> 1), y - (kh >> 1), kw, kh);
+      if (scale > 0.48) drawPortrait(x, y - kh * 0.62, 10 * scale, e.r.meta.id);
     });
     ctx.restore();
-    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,255,255,.92)";
-    rr(mx, my, mw, mh, 9); ctx.stroke();
-    pixelText("RETROVISOR", mx + 7, my + 4, 7, "rgba(255,255,255,.92)");
+    pixelText("TRAS", mx + 5, my + 4, 8, "#ffd93b");
   }
+
   function drawItemSlot() {
-    var cx = W / 2, cy = wide ? 30 : 34, s = wide ? 44 : 54;
+    var cx = Math.round(W / 2), cy = wide ? 30 : 34, s = wide ? 44 : 52;
     var rolling = itemRollT > 0;
-    ctx.fillStyle = "rgba(10,16,38,.62)";
-    rr(cx - s / 2, cy - s / 2, s, s, 12); ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = heldItem ? "#ffd93b" : "rgba(255,255,255,.75)";
-    ctx.stroke();
+    snesBox(cx - (s >> 1), cy - (s >> 1), s, s, "#0b132b", heldItem ? "#ffd93b" : "#ffffff");
     if (rolling) {
       var idx = Math.floor(performance.now() / 90) % ITEM_KINDS.length;
-      drawItemIcon(cx, cy, wide ? 34 : 42, ITEM_KINDS[idx]);
+      drawItemIcon(cx, cy, wide ? 32 : 40, ITEM_KINDS[idx]);
     } else if (heldItem) {
-      var pulse = 1 + Math.sin(performance.now() / 180) * 0.06;
-      drawItemIcon(cx, cy, (wide ? 34 : 42) * pulse, heldItem);
-      pixelText(ITEM_NAMES[heldItem], cx, cy + s / 2 + 3, 9, "#ffd93b", "center");
+      var pulse = 1 + Math.sin(performance.now() / 180) * 0.05;
+      drawItemIcon(cx, cy, (wide ? 32 : 40) * pulse, heldItem);
+      pixelText(ITEM_NAMES[heldItem], cx, cy + (s >> 1) + 5, 9, "#ffd93b", "center");
       if (isThrowable(heldItem)) {
-        if (keys.brake) pixelText("⬇ P/ TRÁS!", cx, cy + s / 2 + 32, 11, "#ff9f1a", "center");
-        else pixelText("segura ⬇ = p/ trás", cx, cy + s / 2 + 32, 8, "rgba(255,255,255,.85)", "center");
+        if (keys.brake) pixelText("P/ TRAS!", cx, cy + (s >> 1) + 22, 9, "#ff9f1a", "center");
+        else pixelText("SEGURA FREIO", cx, cy + (s >> 1) + 22, 8, "#dfe5ff", "center");
       }
     } else {
-      pixelText("?", cx, cy - 11, 22, "rgba(255,255,255,.55)", "center");
+      pixelText("?", cx, cy - 9, 20, "#7fe3f7", "center");
     }
     drawRearMirror(cx, cy, s);
   }
+  /* drawItemSlot 16-bit fica junto do HUD SNES, acima */
 
-  function pixelText(text, x, y, size, color, align) {
-    ctx.font = '900 ' + Math.round(size * 1.28) + 'px system-ui, "Segoe UI", sans-serif';
-    ctx.textAlign = align || "left";
-    ctx.textBaseline = "top";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(10,14,30,.85)";
-    ctx.lineWidth = Math.max(3, size / 4.5);
-    ctx.strokeText(text, x, y);
-    ctx.fillStyle = color;
-    ctx.fillText(text, x, y);
-  }
+  /* pixelText Press Start 2P fica junto do HUD SNES, acima */
 
   function drawRace() {
     var fx = Math.cos(camAng), fy = Math.sin(camAng);
@@ -6651,173 +6454,266 @@
   /* deitado: minimapa num quadrinho no topo esquerdo e a classificação
      numa listinha no topo direito, sem faixa embaixo da corrida */
   function drawMapWide() {
-    var px = 12, py = cup ? 80 : 70, pw = 132, ph = 104;
-    ctx.fillStyle = "rgba(8,14,32,.55)";
-    rr(px, py, pw, ph, 12); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.stroke();
-    pixelText("MAPA", px + 9, py + 6, 8, "#ffffff");
-    var mapX = px + 6, mapY = py + 20, mapW = pw - 12, mapH = ph - 26;
-    var bb = CENTER.reduce(function (a, pt) { return [Math.min(a[0], pt[0]), Math.min(a[1], pt[1]), Math.max(a[2], pt[0]), Math.max(a[3], pt[1])]; }, [1e9, 1e9, -1e9, -1e9]);
+    var px = 10, py = cup ? 82 : 70, pw = 128, ph = 100;
+    snesBox(px, py, pw, ph, "rgba(8,14,32,.88)", "#ffffff");
+    pixelText("MAPA", px + 8, py + 6, 8, "#ffd93b");
+    var mapX = px + 6, mapY = py + 18, mapW = pw - 12, mapH = ph - 24;
+    var bb = CENTER.reduce(function (a, pt) {
+      return [Math.min(a[0], pt[0]), Math.min(a[1], pt[1]), Math.max(a[2], pt[0]), Math.max(a[3], pt[1])];
+    }, [1e9, 1e9, -1e9, -1e9]);
     var bw = (bb[2] - bb[0]) + ROAD_HALF * 2, bh = (bb[3] - bb[1]) + ROAD_HALF * 2;
     var scale = Math.min(mapW / bw, mapH / bh);
     var ox = mapX + (mapW - bw * scale) / 2 - (bb[0] - ROAD_HALF) * scale;
     var oy = mapY + (mapH - bh * scale) / 2 - (bb[1] - ROAD_HALF) * scale;
-    function mx(x) { return ox + x * scale; }
-    function my(y) { return oy + y * scale; }
-    function mapStroke(width, style, dash) {
+    function mx(x) { return Math.round(ox + x * scale); }
+    function my(y) { return Math.round(oy + y * scale); }
+
+    function mapStroke(width, style) {
       ctx.beginPath();
       ctx.moveTo(mx(CENTER[0][0]), my(CENTER[0][1]));
       for (var k = 1; k <= NPTS; k += 2) ctx.lineTo(mx(CENTER[k % NPTS][0]), my(CENTER[k % NPTS][1]));
-      ctx.lineWidth = width; ctx.strokeStyle = style; ctx.lineJoin = "round"; ctx.lineCap = "round";
-      ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineWidth = Math.max(1, Math.round(width)); ctx.strokeStyle = style;
+      ctx.lineJoin = "miter"; ctx.lineCap = "square";
+      ctx.stroke();
     }
     mapStroke(ROAD_HALF * 2 * scale + 4, currentTrack.theme.edge[0]);
-    mapStroke(ROAD_HALF * 2 * scale + 1.5, currentTrack.theme.edge[1]);
-    mapStroke(ROAD_HALF * 2 * scale - 1.5, currentTrack.theme.road);
-    mapStroke(1.2, "#ffffff", [5, 6]);
-    raceCoins.forEach(function (c) {
-      if (!c.active) return;
-      ctx.beginPath(); ctx.arc(mx(c.x), my(c.y), 2.1, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffd93b"; ctx.fill();
-      ctx.lineWidth = 0.8; ctx.strokeStyle = "#8a5a00"; ctx.stroke();
-    });
-    hazards.forEach(function (hz) {
-      ctx.beginPath(); ctx.arc(mx(hz.x), my(hz.y), 2.6, 0, Math.PI * 2);
-      ctx.fillStyle = hz.kind === "ice" || hz.kind === "meteor" || hz.kind === "crater" ? "#b197fc" : "#ff2e3e";
-      ctx.fill(); ctx.lineWidth = 0.9; ctx.strokeStyle = "#fff"; ctx.stroke();
-    });
-    function dot(x, y, color, isPlayer, label) {
-      ctx.beginPath(); ctx.arc(mx(x), my(y), isPlayer ? 5.5 : 4.8, 0, Math.PI * 2);
-      ctx.fillStyle = color; ctx.fill();
-      ctx.lineWidth = isPlayer ? 2.2 : 1.6; ctx.strokeStyle = "#fff"; ctx.stroke();
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold 6.5px system-ui, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(label, mx(x), my(y) + 0.5);
+    mapStroke(ROAD_HALF * 2 * scale - 1, currentTrack.theme.road);
+
+    function sqDot(x, y, color, isPlayer) {
+      var sz = isPlayer ? 8 : 6, half = sz >> 1;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(mx(x) - half - 1, my(y) - half - 1, sz + 2, sz + 2);
+      ctx.fillStyle = color;
+      ctx.fillRect(mx(x) - half, my(y) - half, sz, sz);
     }
-    rivals.forEach(function (r) { dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
-    dot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
+    rivals.forEach(function (r) { sqDot(r.x, r.y, r.meta.dot, false); });
+    sqDot(player.x, player.y, playerMeta.dot, true);
 
     var list = standings();
-    var lw = 140, rowH = 17, lh = list.length * rowH + 10;
-    var lx = W - 12 - lw, ly = 64;
-    ctx.fillStyle = "rgba(8,14,32,.48)";
-    rr(lx, ly, lw, lh, 12); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.stroke();
+    var lw = 148, rowH = 16, lh = list.length * rowH + 10;
+    var lx = W - 10 - lw, ly = 64;
+    snesBox(lx, ly, lw, lh, "rgba(8,14,32,.88)", "#ffffff");
     list.forEach(function (entry, idx) {
-      var cy = ly + 5 + idx * rowH + rowH / 2;
+      var cy = ly + 5 + idx * rowH;
       var isPlayer = entry.meta.id === playerMeta.id;
       if (isPlayer) {
-        ctx.fillStyle = "rgba(255,217,59,.25)";
-        rr(lx + 3, cy - rowH / 2 + 1, lw - 6, rowH - 2, 7); ctx.fill();
+        ctx.fillStyle = "#3457c9";
+        ctx.fillRect(lx + 4, cy, lw - 8, rowH - 1);
       }
-      pixelText((idx + 1) + "º", lx + 7, cy - 5, 10, idx === 0 ? "#ffd93b" : "#ffffff");
-      ctx.fillStyle = isPlayer ? "#ffd93b" : "#fff";
-      ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      ctx.font = "800 11px system-ui, sans-serif";
-      ctx.fillText(entry.meta.name, lx + 32, cy + 0.5, lw - 58);
-      drawPortrait(lx + lw - 13, cy, 7, entry.meta.id);
+      pixelText((idx + 1) + "P", lx + 7, cy + 3, 9, idx === 0 ? "#ffd93b" : "#ffffff");
+      ctx.fillStyle = isPlayer ? "#ffd93b" : "#ffffff";
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.fillText(entry.meta.name.toUpperCase(), lx + 34, cy + 4, lw - 54);
+      drawPortrait(lx + lw - 12, cy + 7, 6, entry.meta.id);
     });
   }
 
-  /* ---------------- faixa de baixo: minimapa + classificação ---------------- */
   function drawMap() {
     if (wide) { drawMapWide(); return; }
     var y0 = TOP;
-    // faixa divisória xadrez
+    // Faixa divisória xadrez pixelada
     for (var i = 0; i < W / 16; i++) {
-      ctx.fillStyle = i % 2 ? "#111" : "#fff";
+      ctx.fillStyle = i % 2 ? "#080a18" : "#ffffff";
       ctx.fillRect(i * 16, y0, 16, 6);
-      ctx.fillStyle = i % 2 ? "#fff" : "#111";
+      ctx.fillStyle = i % 2 ? "#ffffff" : "#080a18";
       ctx.fillRect(i * 16, y0 + 6, 16, 6);
     }
     ctx.fillStyle = currentTrack.theme.mapBg;
     ctx.fillRect(0, y0 + 12, W, H - y0 - 12);
-    ctx.fillStyle = "rgba(255,255,255,.06)";
-    for (var gx = 20; gx < W; gx += 34) for (var gy = y0 + 26; gy < H - 8; gy += 34) {
-      ctx.beginPath(); ctx.arc(gx, gy, 2.4, 0, Math.PI * 2); ctx.fill();
-    }
 
-    pixelText("MAPA", 16, y0 + 18, 12, "#ffffff");
-    pixelText("POSIÇÃO", 164, y0 + 18, 12, "#ffd93b");
+    // Moldura reta do Minimapa à esquerda
+    snesBox(8, y0 + 16, 148, H - y0 - 22, "#080e20", "#ffffff");
+    pixelText("MAPA", 16, y0 + 22, 10, "#ffd93b");
 
-    // minimapa compacto à esquerda (mundo 150..950 x 140..920)
-    var mapX = 10, mapY = y0 + 38, mapW = 142, mapH = H - y0 - 46;
-    var bb = CENTER.reduce(function (a, pt) { return [Math.min(a[0], pt[0]), Math.min(a[1], pt[1]), Math.max(a[2], pt[0]), Math.max(a[3], pt[1])]; }, [1e9, 1e9, -1e9, -1e9]);
+    var mapX = 14, mapY = y0 + 38, mapW = 136, mapH = H - y0 - 48;
+    var bb = CENTER.reduce(function (a, pt) {
+      return [Math.min(a[0], pt[0]), Math.min(a[1], pt[1]), Math.max(a[2], pt[0]), Math.max(a[3], pt[1])];
+    }, [1e9, 1e9, -1e9, -1e9]);
     var bw = (bb[2] - bb[0]) + ROAD_HALF * 2, bh = (bb[3] - bb[1]) + ROAD_HALF * 2;
     var scale = Math.min(mapW / bw, mapH / bh);
     var ox = mapX + (mapW - bw * scale) / 2 - (bb[0] - ROAD_HALF) * scale;
     var oy = mapY + (mapH - bh * scale) / 2 - (bb[1] - ROAD_HALF) * scale;
-    function mx(x) { return ox + x * scale; }
-    function my(y) { return oy + y * scale; }
+    function mx(x) { return Math.round(ox + x * scale); }
+    function my(y) { return Math.round(oy + y * scale); }
 
-    function mapStroke(width, style, dash) {
+    function mapStroke(width, style) {
       ctx.beginPath();
       ctx.moveTo(mx(CENTER[0][0]), my(CENTER[0][1]));
       for (var k = 1; k <= NPTS; k += 2) ctx.lineTo(mx(CENTER[k % NPTS][0]), my(CENTER[k % NPTS][1]));
-      ctx.lineWidth = width; ctx.strokeStyle = style; ctx.lineJoin = "round"; ctx.lineCap = "round";
-      ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineWidth = Math.max(1, Math.round(width)); ctx.strokeStyle = style;
+      ctx.lineJoin = "miter"; ctx.lineCap = "square";
+      ctx.stroke();
     }
     mapStroke(ROAD_HALF * 2 * scale + 5, currentTrack.theme.edge[0]);
     mapStroke(ROAD_HALF * 2 * scale + 2, currentTrack.theme.edge[1]);
     mapStroke(ROAD_HALF * 2 * scale - 2, currentTrack.theme.road);
-    mapStroke(1.6, "#ffffff", [6, 7]);
+
     var sp = pointAt(0);
-    ctx.fillStyle = "#111";
-    ctx.save(); ctx.translate(mx(sp.x), my(sp.y)); ctx.rotate(sp.ang);
-    ctx.fillRect(-2, -ROAD_HALF * scale, 4, ROAD_HALF * 2 * scale);
-    ctx.restore();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(mx(sp.x) - 4, my(sp.y) - 4, 8, 8);
+
+    // Moedas e obstáculos em pixels quadrados
     raceCoins.forEach(function (c) {
       if (!c.active) return;
-      ctx.beginPath(); ctx.arc(mx(c.x), my(c.y), 3, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffd93b"; ctx.fill();
-      ctx.lineWidth = 1.1; ctx.strokeStyle = "#8a5a00"; ctx.stroke();
+      ctx.fillStyle = "#ffd93b";
+      ctx.fillRect(mx(c.x) - 2, my(c.y) - 2, 4, 4);
     });
     hazards.forEach(function (hz) {
-      ctx.beginPath(); ctx.arc(mx(hz.x), my(hz.y), 3.7, 0, Math.PI * 2);
-      ctx.fillStyle = hz.kind === "ice" || hz.kind === "meteor" || hz.kind === "crater" ? "#b197fc" : "#ff2e3e";
-      ctx.fill(); ctx.lineWidth = 1.2; ctx.strokeStyle = "#fff"; ctx.stroke();
+      ctx.fillStyle = "#ff2e3e";
+      ctx.fillRect(mx(hz.x) - 2, my(hz.y) - 2, 5, 5);
     });
-
-    function dot(x, y, color, isPlayer, label) {
-      ctx.beginPath(); ctx.arc(mx(x), my(y), isPlayer ? 8 : 7, 0, Math.PI * 2);
-      ctx.fillStyle = color; ctx.fill();
-      ctx.lineWidth = isPlayer ? 3 : 2.2; ctx.strokeStyle = "#fff"; ctx.stroke();
-      ctx.fillStyle = "#fff";
-      ctx.font = "bold " + (isPlayer ? 9 : 8) + "px system-ui, sans-serif";
+    // Corredores como marcadores quadrados 16-bit com letra
+    function sqDot(x, y, color, isPlayer, label) {
+      var sz = isPlayer ? 12 : 10, half = sz >> 1;
+      ctx.fillStyle = "#080a18";
+      ctx.fillRect(mx(x) - half - 1, my(y) - half - 1, sz + 3, sz + 3);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(mx(x) - half - 1, my(y) - half - 1, sz + 2, sz + 2);
+      ctx.fillStyle = color;
+      ctx.fillRect(mx(x) - half, my(y) - half, sz, sz);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = '7px "Press Start 2P", monospace';
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(label, mx(x), my(y) + 0.5);
+      ctx.fillText(label, mx(x), my(y) + 1);
     }
-    rivals.forEach(function (r) { dot(r.x, r.y, r.meta.dot, false, r.meta.label); });
-    dot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
-
-    /* classificação ao lado do mapa: cartões encolhem conforme a pista lota (4 a 11) */
+    rivals.forEach(function (r) { sqDot(r.x, r.y, r.meta.dot, false, r.meta.label); });
+    sqDot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
+    // Painel de Posição com caixas retangulares
+    pixelText("POSICAO", 164, y0 + 20, 10, "#ffd93b");
     var list = standings();
     var cols = list.length <= 6 ? 3 : 4;
     var rows = Math.ceil(list.length / cols);
-    var cw = Math.floor((W - 164 - 8 - (cols - 1) * 8) / cols);
+    var cw = Math.floor((W - 164 - 8 - (cols - 1) * 6) / cols);
     var ch = rows <= 2 ? 36 : 25;
     var rowStep = rows <= 2 ? 40 : 28;
     list.forEach(function (entry, idx) {
       var col = idx % cols, row = Math.floor(idx / cols);
-      var cx = 164 + col * (cw + 8), cy = y0 + 40 + row * rowStep;
+      var cx = 164 + col * (cw + 6), cy = y0 + 38 + row * rowStep;
       var isPlayer = entry.meta.id === playerMeta.id;
-      ctx.fillStyle = isPlayer ? "rgba(255,217,59,.20)" : "rgba(255,255,255,.07)";
-      rr(cx, cy, cw, ch, 10); ctx.fill();
-      ctx.lineWidth = isPlayer ? 3 : 1.5;
-      ctx.strokeStyle = isPlayer ? "#ffd93b" : "rgba(255,255,255,.18)";
-      ctx.stroke();
-      pixelText((idx + 1) + "º", cx + 7, cy + (ch - 16) / 2 + 1, ch > 30 ? 16 : 12,
-                idx === 0 ? "#ffd93b" : "#ffffff");
-      drawPortrait(cx + cw - 14, cy + ch / 2, ch > 30 ? 11 : 9, entry.meta.id);
-      ctx.fillStyle = "#fff";
+      snesBox(cx, cy, cw, ch, isPlayer ? "#263d85" : "#101830", isPlayer ? "#ffd93b" : "#6c7a9c");
+      pixelText((idx + 1) + "P", cx + 6, cy + (ch - 10) / 2, ch > 30 ? 11 : 9,
+        idx === 0 ? "#ffd93b" : "#ffffff");
+      drawPortrait(cx + cw - 14, cy + ch / 2, ch > 30 ? 10 : 8, entry.meta.id);
+      ctx.fillStyle = isPlayer ? "#ffd93b" : "#ffffff";
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      ctx.font = "800 " + (entry.meta.name.length > 10 || cw < 130 ? 11 : 13.5) + "px system-ui, sans-serif";
-      ctx.fillText(entry.meta.name, cx + (idx >= 9 ? 35 : 29), cy + ch / 2 + 1, cw - (idx >= 9 ? 64 : 58));
+      ctx.font = (cw < 130 ? 8 : 9) + 'px "Press Start 2P", monospace';
+      ctx.fillText(entry.meta.name.toUpperCase(), cx + (idx >= 9 ? 36 : 30), cy + ch / 2 + 1, cw - (idx >= 9 ? 64 : 58));
     });
   }
 
+  /* ---------------- faixa de baixo: minimapa + classificação ---------------- */
+  /* drawMap 16-bit fica junto do drawMapWide, acima */
+
+  /* ---------------- INTRO 16-BIT SNES (DEMO MODE 7 + TELA TÍTULO) ---------------- */
+  var introActive = true;
+  var introT = 0;
+
+  function drawSnesIntro(dt) {
+    introT += dt;
+    var theme = TRACKS[0].theme; // Praia da Barra como palco da abertura
+
+    // 1. Faz a câmera passear automaticamente pela pista em velocidade de demonstração
+    var demoS = (introT * 210) % TRACK_LEN;
+    var pt = pointAt(demoS);
+    var camX = pt.x - Math.cos(pt.ang) * 90;
+    var camY = pt.y - Math.sin(pt.ang) * 90;
+    var fx = Math.cos(pt.ang), fy = Math.sin(pt.ang);
+    var rx = -fy, ry = fx;
+
+    // Renderiza o céu em faixas HDMA + chão Mode 7 em movimento
+    // (esticado até embaixo: em pé o TOP é 348 e sobrava faixa preta)
+    ctx.fillStyle = "#080a18"; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.scale(1, H / TOP);
+    drawSky(pt.ang);
+    drawGround(camX, camY, fx, fy, rx, ry);
+    ctx.restore();
+
+    // 2. Cortina preta rápida de "ligando o console" nos primeiros 0.8s
+    if (introT < 0.8) {
+      var step = Math.floor((1 - introT / 0.8) * 5) / 5; // fade em degraus 16-bit
+      ctx.fillStyle = "rgba(8, 10, 24, " + step + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // 3. Logotipo Principal quicando (estilo Super Mario Kart)
+    var dropY = introT < 0.9
+      ? Math.round(-80 + (introT / 0.9) * (H * 0.24 + 80))
+      : Math.round(H * 0.24 + Math.sin(introT * 4) * 3);
+
+    var bw = Math.min(W - 32, 460), bh = 112;
+    var bx = Math.round((W - bw) / 2);
+
+    // Moldura dupla SNES do logotipo
+    snesBox(bx, dropY - 14, bw, bh, "rgba(12, 20, 48, 0.92)", "#ffd93b");
+
+    pixelText("O GUARDIAO", W / 2, dropY, 14, "#7fe3f7", "center");
+    pixelText("CORRIDA MALUCA", W / 2, dropY + 26, 20, "#ffd93b", "center");
+
+    // Faixa vermelha estilo cartucho Super Nintendo
+    ctx.fillStyle = "#e63946";
+    ctx.fillRect(bx + 18, dropY + 58, bw - 36, 22);
+    pixelText("16-BIT ARCADE EDITION", W / 2, dropY + 64, 10, "#ffffff", "center");
+
+    // 4. Desfile dos karts cruzando a tela na altura do horizonte
+    var paradeX = ((introT * 140) % (W + 260)) - 130;
+    drawPortrait(Math.round(paradeX), Math.round(HORIZON * H / TOP) - 14, 14, "guardiao");
+    drawPortrait(Math.round(paradeX - 42), Math.round(HORIZON * H / TOP) - 14, 14, "caranguejo");
+    drawPortrait(Math.round(paradeX - 84), Math.round(HORIZON * H / TOP) - 14, 14, "tubarao");
+
+    // 5. Texto piscando clássico ("PRESS START")
+    if (introT > 1.0 && Math.floor(introT * 2.5) % 2 === 0) {
+      var promptTxt = wide ? "APERTE ENTER OU ESPACO" : "TOQUE NA TELA PARA JOGAR";
+      pixelText(promptTxt, W / 2, Math.round(H * 0.72), 12, "#ffffff", "center");
+    }
+
+    pixelText("(C) 2026 O GUARDIAO - VERSAO CLASSICA", W / 2, H - 24, 8, "#dfe5ff", "center");
+  }
+
+  /* ligação da intro com o jogo: esconde menu/historinha até apertar Start */
+  var introLast = 0, introPadPrev = false;
+  function startSnesIntro() {
+    introActive = true; introT = 0; introLast = 0; introPadPrev = false;
+    if (currentTrack !== TRACKS[0]) { selectedTrackIdx = 0; buildTrack(TRACKS[0]); }
+    document.getElementById("story").classList.remove("show");
+    document.getElementById("select").classList.remove("show");
+  }
+  function dismissSnesIntro() {
+    if (!introActive) return;
+    introActive = false;
+    document.getElementById("select").classList.add("show");
+    initAudio(); jingle();
+  }
+  function introPadPressed() {
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    var pressed = false;
+    for (var i = 0; i < pads.length; i++) {
+      var p = pads[i];
+      if (!p || !p.buttons) continue;
+      if ((p.buttons[0] && p.buttons[0].pressed) || (p.buttons[9] && p.buttons[9].pressed)) pressed = true;
+    }
+    var edge = pressed && !introPadPrev;
+    introPadPrev = pressed;
+    return edge;
+  }
+  window.addEventListener("keydown", function (e) {
+    if (!introActive) return;
+    if (e.key === "Enter" || e.key === " " || e.key === "Escape") {
+      e.preventDefault(); e.stopPropagation(); dismissSnesIntro();
+    }
+  }, true);
+  window.addEventListener("pointerdown", function (e) {
+    if (!introActive) return;
+    e.preventDefault(); e.stopPropagation(); dismissSnesIntro();
+  }, true);
   function draw() {
+    if (introActive) {
+      var nowI = performance.now();
+      var dtI = introLast ? Math.min(0.05, (nowI - introLast) / 1000) : 0.016;
+      introLast = nowI;
+      if (introPadPressed()) { dismissSnesIntro(); }
+      else { drawSnesIntro(dtI); return; }
+    }
     if (profile && profile.twoP && p2Rival && screen === "race") {
       /* tela partida ao meio: cima Jogador 1, baixo Jogador 2 */
       var half = H / 2, sc = half / TOP;
@@ -6864,6 +6760,7 @@
     requestAnimationFrame(frame);   // agenda antes: um erro nunca mata o controle/menus
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (introActive) { draw(); return; }
     pollGamepads();
     update(dt);
     if (typeof onlineTick === "function") onlineTick(dt);
@@ -7303,7 +7200,7 @@
     for (var hb = 0; hb < homeBtns.length; hb++)
       homeBtns[hb].classList.toggle("focus", focusSection === "home" && hb === homeFocusIdx);
     document.getElementById("menuSub").textContent = menuPage === "home"
-      ? "24 pistas · 5 copas · 12 corredores · 🌐 online com microfone 🎙️"
+      ? "16 BITS · 24 pistas · 5 copas · 12 corredores · 🌐 online 🎙️"
       : menuTab === "cups" && focusSection === "cups"
       ? "Etapa 1 de 2: escolha a copa · depois o corredor · troféu no fim"
       : menuTab === "cups"
@@ -9778,7 +9675,7 @@
   document.getElementById("storySkip").addEventListener("mouseenter", function () { storyFocusIdx = 1; syncStoryFocus(); });
   document.getElementById("story").addEventListener("click", storyAdvance);
   initPackage();
-  showStory(STORY_OPEN, "🏁 A Corrida Maluca");
+  startSnesIntro(); // intro 16-bit no lugar da historinha inicial; a do final continua
 
   buildTrackCards();
   buildRacerCards();
@@ -9804,6 +9701,82 @@
 #cfgRow{position:relative;z-index:30}
 #controlsScreen,#screenSizeScreen,#cap2ControlsOverlay{z-index:100001!important}
 @media (orientation:landscape) and (max-height:600px){.guardiao-config-card{padding:10px 14px}.guardiao-config-card h2{font-size:22px;margin:0 0 7px}#guardiaoConfigBtns{gap:6px}#guardiaoConfigBtns button{min-height:38px;padding:6px 14px;font-size:16px}.guardiao-config-back{min-height:36px;margin-top:7px;padding:6px 14px}}
+  /* ================= TEMA 16-BIT SNES (BORDAS RETAS + CAIXA DE DIÁLOGO ARCADE) ================= */
+  body, button, input, .finish, .select, .panelBody {
+    font-family: "Press Start 2P", monospace !important;
+    letter-spacing: 0;
+  }
+
+  /* Moldura principal do jogo estilo TV de tubo / gabinete Arcade */
+  .frame {
+    border-radius: 0 !important;
+    border: 4px solid #ffffff !important;
+    box-shadow: 0 0 0 4px #080b18, 6px 6px 0 4px #080b18 !important;
+  }
+
+  /* Remove todos os cantos arredondados da interface */
+  .homeBtn, .tab, .pkgBar button, .card, .startBtn, .menuBack,
+  .finish button, .btn, .restart, .storyText, .storyImgs img,
+  .panelBody .row, .panelBody input, #rankEntry input,
+  .podBlock, #micBtn, .galCard, .galLocked, .galLightboxCard img,
+  .galLightboxBtns button, .card .pickBadge {
+    border-radius: 0 !important;
+  }
+
+  /* Estilo Caixa de Diálogo 16-bit SNES (borda dupla branca + sombra dura) */
+  .homeBtn, .card, .storyText, .panelBody .row, .galCard, .podBlock {
+    border: 3px solid #ffffff !important;
+    box-shadow: inset 0 0 0 2px #080b18, 4px 4px 0 #080b18 !important;
+  }
+
+  /* Botões de ação (Correr, Pódio, Pausa, Barra superior) */
+  .startBtn, .finish button, .menuBack, .pkgBar button, .tab, .restart {
+    border: 3px solid #ffffff !important;
+    box-shadow: inset 0 0 0 2px #080b18, 3px 3px 0 #080b18 !important;
+    text-shadow: 2px 2px 0 #080b18 !important;
+  }
+  .startBtn:active, .finish button:active, .pkgBar button:active, .tab:active {
+    transform: translate(2px, 2px) !important;
+    box-shadow: inset 0 0 0 2px #080b18, 1px 1px 0 #080b18 !important;
+  }
+
+  /* Cartão selecionado ou em foco no controle/teclado */
+  .card.sel, .homeBtn.focus, .homeBtn:hover, .card.focus,
+  .tab.sel, .pkgBar button.focus, .finishBtns button.focus {
+    border-color: #ffd93b !important;
+    box-shadow: inset 0 0 0 2px #080b18, 0 0 0 3px #ffd93b, 5px 5px 0 #080b18 !important;
+  }
+
+  /* Botões de toque (Esquerda, Direita, Freio, Derrapa, Acelera) estilo controle SNES */
+  .btn {
+    border: 3px solid #ffffff !important;
+    box-shadow: inset 0 0 0 2px #080b18, 0 5px 0 #080b18 !important;
+    text-shadow: 2px 2px 0 #080b18 !important;
+    font-size: 11px !important;
+  }
+  .btn:active, .btn.held {
+    transform: translateY(4px) !important;
+    box-shadow: inset 0 0 0 2px #080b18, 0 1px 0 #080b18 !important;
+    filter: brightness(1.2) !important;
+  }
+
+  /* Ajuste de escala da fonte pixelada para não quebrar o layout dos menus */
+  .select .sub, #menuSummary, #recordLine { font-size: clamp(8px, 1.5vw, 11px) !important; line-height: 1.5 !important; }
+  .homeBtn .homeNm { font-size: clamp(13px, 3vw, 20px) !important; line-height: 1.3 !important; }
+  .homeBtn .homeDs { font-size: clamp(8px, 1.7vw, 11px) !important; line-height: 1.4 !important; }
+  .card .nm { font-size: clamp(7.5px, 1.4vw, 10px) !important; line-height: 1.3 !important; }
+  .card .ds, .cupTracks, .cupBest { font-size: clamp(6.5px, 1.2vw, 8.5px) !important; line-height: 1.35 !important; }
+  .pkgBar button, .tab { font-size: clamp(8px, 1.5vw, 10px) !important; }
+  .pickSection h3 { font-size: clamp(9px, 1.8vw, 12px) !important; }
+  .startBtn { font-size: clamp(11px, 2vw, 15px) !important; }
+  .finish p, .standList { font-size: clamp(9px, 1.7vw, 12px) !important; line-height: 1.5 !important; }
+  .panelBody { font-size: 10.5px !important; line-height: 1.7 !important; }
+  .mid .hint { font-size: 8.5px !important; line-height: 1.5 !important; }
+
+  canvas {
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
 </style>
 <script>
 (function(){
