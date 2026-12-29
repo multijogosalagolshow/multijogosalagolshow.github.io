@@ -528,6 +528,29 @@
     body:has(.finish.show) .controls { display: none; }
   }
 
+
+  /* ===== Entrada horizontal (Play Store): no celular em pé, pede para virar
+     e o toque tenta tela cheia + trava deitada. Deitado, some sozinho. ===== */
+  #rotateGate { display:none; }
+  body.introOn .controls { display:none !important; }
+  @media (orientation: portrait) and (pointer: coarse) {
+    #rotateGate {
+      position:fixed; inset:0; z-index:99980; display:flex;
+      flex-direction:column; align-items:center; justify-content:center; gap:18px;
+      background:linear-gradient(#0a1e3c,#080a18); color:#fff; text-align:center;
+      padding:28px 22px calc(28px + env(safe-area-inset-bottom,0px));
+    }
+    #rotateGate .rgPhone { font-size:76px; line-height:1; animation:rgTurn 1.6s ease-in-out infinite; }
+    @keyframes rgTurn { 0%,25% { transform:rotate(0deg); } 55%,100% { transform:rotate(90deg); } }
+    #rotateGate h2 { margin:0; font-size:30px; line-height:1.15; color:#ffd93b; }
+    #rotateGate p { margin:0; max-width:340px; font-size:22px; line-height:1.25; color:#dfe5ff; }
+    #rotateGateBtn {
+      border:3px solid #fff; background:#1d9e4b; color:#fff; cursor:pointer;
+      font:inherit; font-weight:900; font-size:26px; line-height:1;
+      padding:16px 26px; min-height:64px; box-shadow:0 5px 0 #116b32;
+    }
+  }
+
   /* ===== Versão grátis (Play Store): faixa de anúncio reservada ===== */
   :root { --ad-banner-h: 56px; --bottom-padding: 0px; }
   .frame { width: min(100%, calc((100dvh - var(--ad-banner-h) - 100px) * 4 / 3), 980px); }
@@ -680,6 +703,15 @@
     </div>
   </div>
 
+
+  <!-- Entrada horizontal: só aparece no celular em pé; deitado some sozinho -->
+  <div id="rotateGate" role="dialog" aria-label="Vire o celular para jogar deitado">
+    <div class="rgPhone" aria-hidden="true">📱</div>
+    <h2>↔ Jogue deitado!</h2>
+    <p>Este jogo abre na horizontal. Toque no botão ou vire o celular.</p>
+    <button id="rotateGateBtn" type="button">↔ ENTRAR DEITADO</button>
+  </div>
+
   <!-- Faixa de anúncio da versão grátis: no Android/Play Store o AdMob ocupa este espaço.
        No navegador fica só a reserva, sem anúncio de verdade. -->
   <div id="adBanner" role="complementary" aria-label="Espaço de anúncio da versão grátis">
@@ -780,6 +812,50 @@
       }, 350);
     } catch (e) { fail(); }
   }
+
+
+  /* Entrada já horizontal no celular: tenta ao abrir e trava no primeiro
+     toque (o navegador só deixa tela cheia/trava com gesto do usuário).
+     No pacote Play Store o app já abre deitado; isto cobre o navegador. */
+  var landscapeTried = false;
+  function isPhoneLike() {
+    return !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches &&
+      Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 900);
+  }
+  function enterLandscape() {
+    if (!isPhoneLike()) return;
+    function lock() {
+      try {
+        if (window.screen.orientation && window.screen.orientation.lock) {
+          var q = window.screen.orientation.lock("landscape");
+          if (q && q.catch) q.catch(function () {});
+        }
+      } catch (e) {}
+      setTimeout(fitScreen, 120);
+    }
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) { lock(); return; }
+      var el = document.documentElement, p = null;
+      if (el.requestFullscreen) p = el.requestFullscreen({ navigationUI: "hide" });
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      if (p && p.then) p.then(lock).catch(function () {});
+      else setTimeout(lock, 350);
+    } catch (e) {}
+  }
+  enterLandscape();
+  document.addEventListener("pointerdown", function (e) {
+    if (landscapeTried) return;
+    landscapeTried = true;
+    enterLandscape();
+  }, true);
+  var rotateGateBtn = document.getElementById("rotateGateBtn");
+  if (rotateGateBtn) rotateGateBtn.addEventListener("click", function (e) {
+    e.preventDefault(); e.stopPropagation(); enterLandscape();
+  });
+  var rotateGate = document.getElementById("rotateGate");
+  if (rotateGate) rotateGate.addEventListener("pointerdown", function (e) {
+    e.stopPropagation(); enterLandscape();
+  }, true);
 
   /* ---------------- 24 pistas dos 5 capítulos da série ---------------- */
   function th(o) {
@@ -6834,7 +6910,7 @@
 
     // 5. Texto piscando clássico ("PRESS START")
     if (introT > 1.0 && Math.floor(introT * 2.5) % 2 === 0) {
-      var promptTxt = wide ? "APERTE ENTER OU ESPACO" : "TOQUE NA TELA PARA JOGAR";
+      var promptTxt = wide ? "TOQUE NA TELA PARA JOGAR" : (isPhoneLike() ? "VIRE O CELULAR" : "APERTE ENTER OU ESPACO");
       pixelText(promptTxt, W / 2, Math.round(H * 0.72), 12, "#ffffff", "center");
     }
 
@@ -6848,10 +6924,12 @@
     if (currentTrack !== TRACKS[0]) { selectedTrackIdx = 0; buildTrack(TRACKS[0]); }
     document.getElementById("story").classList.remove("show");
     document.getElementById("select").classList.remove("show");
+    document.body.classList.add("introOn");
   }
   function dismissSnesIntro() {
     if (!introActive) return;
     introActive = false;
+    document.body.classList.remove("introOn");
     document.getElementById("select").classList.add("show");
     initAudio(); jingle();
   }
@@ -6875,6 +6953,7 @@
   }, true);
   window.addEventListener("pointerdown", function (e) {
     if (!introActive) return;
+    if (e.target && e.target.closest && e.target.closest("#rotateGate")) return;
     e.preventDefault(); e.stopPropagation(); dismissSnesIntro();
   }, true);
   function draw() {
