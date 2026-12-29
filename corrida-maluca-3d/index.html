@@ -16365,7 +16365,13 @@ canvas#game { width: 100%; height: 100%; }
         if (m) beep(m, 0.19, delay, "square", 0.028);
         if (b) beep(b, 0.2, delay, "triangle", 0.05);
         musicStep++;
-        musicNext += (player && player.lap >= TOTAL_LAPS && !finished) ? 0.21 / 1.25 : 0.21;  // última volta: trilha 1.25x
+        /* velocidade boa: andamento acompanha o kart sem disparar
+           (0,21s por passo no cruzeiro, um pouco mais rápido no turbo,
+           última volta 1,25x) */
+        var stepDur = 0.225 - clamp(player ? Math.abs(player.speed) : 0, 0, 185) * 0.00012;
+        if (player && player.boostT > 0) stepDur -= 0.012;
+        if (player && player.lap >= TOTAL_LAPS && !finished) stepDur /= 1.25;
+        musicNext += Math.max(0.15, stepDur);
       }
     }
   }
