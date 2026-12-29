@@ -1338,12 +1338,12 @@
     { id: "macaco",      name: "Macaco",      color: "#2f9e44", dot: "#69db7c", label: "M", top: 142, turn: 0.97, accel: 1.04, desc: "Turbo arteiro", unlockType: "coins", coinPrice: 1200 },
     { id: "tubarao",     name: "Tubarão",     color: "#5b7a99", dot: "#9fc7e8", label: "B", top: 146, turn: 1.02, accel: 1.00, desc: "Rei do jet ski", unlockType: "coins", coinPrice: 2500 },
 
-    // 5 CHEFÕES (Compra direta barata em R$ OU vencendo a Copa)
-    { id: "carvao",      name: "Seu Carvão",          color: "#2b2b33", dot: "#ff6b35", label: "V", top: 147, turn: 1.00, accel: 1.02, desc: "Chefão da Praia",   boss: true, unlockTrack: "jetski",  unlockType: "iap", realPrice: "R$ 3,90", sku: "boss_carvao" },
-    { id: "ciclope",     name: "Ciclope Olhão",       color: "#37b558", dot: "#7be495", label: "O", top: 143, turn: 1.16, accel: 0.96, desc: "Chefão das Colinas",boss: true, unlockTrack: "caverna", unlockType: "iap", realPrice: "R$ 3,90", sku: "boss_ciclope" },
-    { id: "reisol",      name: "Solzão do Sertão",    color: "#ff9f1a", dot: "#ffd93b", label: "S", top: 147, turn: 0.95, accel: 1.05, desc: "Chefão do Sertão",  boss: true, unlockTrack: "sertao",  unlockType: "iap", realPrice: "R$ 4,90", sku: "boss_reisol" },
-    { id: "reigelo",     name: "Gelão da Montanha",   color: "#37c8ff", dot: "#bdeaff", label: "I", top: 145, turn: 1.10, accel: 1.00, desc: "Chefão da Neve",    boss: true, unlockTrack: "lago",    unlockType: "iap", realPrice: "R$ 4,90", sku: "boss_reigelo" },
-    { id: "imperador",   name: "Imperador do Espaço", color: "#8a3ffc", dot: "#d0bfff", label: "E", top: 149, turn: 1.05, accel: 1.08, desc: "Chefão final",      boss: true, unlockTrack: "planeta", unlockType: "iap", realPrice: "R$ 6,90", sku: "boss_imperador" }
+    // 5 CHEFÕES (compra direta/VIP OU vencendo a copa+dificuldade de cada um)
+    { id: "carvao",      name: "Seu Carvão",          color: "#2b2b33", dot: "#ff6b35", label: "V", top: 147, turn: 1.00, accel: 1.02, desc: "Chefão da Praia",   boss: true, unlockTrack: "jetski",  unlockCup: "copa-colinas", unlockDiffs: ["easy", "normal", "hard"], unlockType: "iap", realPrice: "R$ 3,90", sku: "boss_carvao" },
+    { id: "ciclope",     name: "Ciclope Olhão",       color: "#37b558", dot: "#7be495", label: "O", top: 143, turn: 1.16, accel: 0.96, desc: "Chefão das Colinas",boss: true, unlockTrack: "caverna", unlockCup: "copa-sertao", unlockDiffs: ["normal", "hard"], unlockType: "iap", realPrice: "R$ 3,90", sku: "boss_ciclope" },
+    { id: "reisol",      name: "Solzão do Sertão",    color: "#ff9f1a", dot: "#ffd93b", label: "S", top: 147, turn: 0.95, accel: 1.05, desc: "Chefão do Sertão",  boss: true, unlockTrack: "sertao",  unlockCup: "copa-espaco", unlockDiffs: ["normal", "hard"], unlockType: "iap", realPrice: "R$ 4,90", sku: "boss_reisol" },
+    { id: "reigelo",     name: "Gelão da Montanha",   color: "#37c8ff", dot: "#bdeaff", label: "I", top: 145, turn: 1.10, accel: 1.00, desc: "Chefão da Neve",    boss: true, unlockTrack: "lago",    unlockCup: "copa-neve", unlockDiffs: ["hard"], unlockType: "iap", realPrice: "R$ 4,90", sku: "boss_reigelo" },
+    { id: "imperador",   name: "Imperador do Espaço", color: "#8a3ffc", dot: "#d0bfff", label: "E", top: 149, turn: 1.05, accel: 1.08, desc: "Chefão final",      boss: true, unlockTrack: "planeta", unlockCup: "copa-espaco", unlockDiffs: ["hard"], unlockType: "iap", realPrice: "R$ 6,90", sku: "boss_imperador" }
   ];
   function racerById(id) {
     for (var i = 0; i < RACERS.length; i++) if (RACERS[i].id === id) return RACERS[i];
@@ -1353,8 +1353,11 @@
     for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
     return TRACKS[0];
   }
-  /* chefões só liberam vencendo a copa de cada um, nesta ordem:
-     Seu Carvão → Ciclope Olhão → Solzão do Sertão → Gelão da Montanha → Imperador do Espaço */
+  /* Chefões liberam grátis vencendo a copa+dificuldade de cada um
+     (unlockCup/unlockDiffs no RACERS), ou comprando na loja/Pacote VIP:
+     Seu Carvão = Colinas Verdes (qualquer) · Ciclope Olhão = Sertão (Normal/Difícil) ·
+     Solzão do Sertão = Espaço (Normal/Difícil) · Gelão da Montanha = Neve (Difícil) ·
+     Imperador do Espaço = Espaço (Difícil). */
   var BOSS_ORDER = ["carvao", "ciclope", "reisol", "reigelo", "imperador"];
   var unlockedBosses = [];
   try {
@@ -1370,9 +1373,76 @@
     unlockedBosses = valid;
   })();
   function bossOrderIdx(id) { return BOSS_ORDER.indexOf(id); }
+  function cupById(id) {
+    for (var i = 0; i < CUPS.length; i++) if (CUPS[i].id === id) return CUPS[i];
+    return null;
+  }
+  function diffLabel(diff) {
+    return diff === "easy" ? "Fácil" : diff === "hard" ? "Difícil" : "Normal";
+  }
   function bossCupName(id) {
-    var i = bossOrderIdx(id);
-    return i >= 0 ? CUPS[i].name : "";
+    var meta = racerById(id), cup = meta && cupById(meta.unlockCup);
+    return cup ? cup.name : "";
+  }
+  function bossDiffText(meta) {
+    var diffs = (meta && meta.unlockDiffs) || [];
+    if (diffs.length >= 3) return "em qualquer dificuldade (Fácil, Normal ou Difícil)";
+    if (diffs.length === 2) return "no " + diffLabel(diffs[0]) + " ou no " + diffLabel(diffs[1]);
+    if (diffs.length === 1) return "apenas no " + diffLabel(diffs[0]);
+    return "";
+  }
+  function bossUnlockRuleText(meta) {
+    if (!meta || !meta.unlockCup) return "";
+    return "vença a " + bossCupName(meta.id) + " " + bossDiffText(meta);
+  }
+  function bossDiffShortText(meta) {
+    var diffs = (meta && meta.unlockDiffs) || [];
+    return diffs.length >= 3 ? "qualquer dificuldade"
+      : diffs.length === 1 ? "só " + diffLabel(diffs[0])
+      : diffs.map(diffLabel).join("/");
+  }
+  function bossShortRuleText(meta) {
+    var diffs = (meta && meta.unlockDiffs) || [];
+    var d = diffs.length >= 3 ? "qualquer dificuldade"
+      : diffs.map(diffLabel).join("/");
+    return bossCupName(meta.id).replace(/^Copa (da|do|das) /, "") + " · " + d;
+  }
+  function bossesForCupWin(cupId, diff) {
+    return RACERS.filter(function (r) {
+      return r.boss && r.unlockCup === cupId &&
+        (r.unlockDiffs || []).indexOf(diff) >= 0;
+    });
+  }
+  function bossesTiedToCup(cupId) {
+    return RACERS.filter(function (r) { return r.boss && r.unlockCup === cupId; });
+  }
+  function unlockBossesForCupWin(cupId, diff) {
+    var newly = [];
+    bossesForCupWin(cupId, diff).forEach(function (r) {
+      if (unlockedBosses.indexOf(r.id) < 0) {
+        unlockedBosses.push(r.id);
+        newly.push(r);
+      }
+    });
+    if (newly.length) saveUnlocks();
+    return newly;
+  }
+  /* crédito retroativo: vitória antiga já registrada por dificuldade
+     (profile.cupWins) libera o chefão na regra nova; cupBest sem
+     dificuldade só vale p/ quem aceita qualquer dificuldade. */
+  function reconcileBossUnlocksFromHistory() {
+    if (typeof profile === "undefined" || !profile || !profile.cupWins) return [];
+    var newly = [];
+    RACERS.forEach(function (r) {
+      if (!r.boss || unlockedBosses.indexOf(r.id) >= 0) return;
+      var won = (r.unlockDiffs || []).some(function (df) {
+        return profile.cupWins[df] && profile.cupWins[df][r.unlockCup];
+      }) || ((r.unlockDiffs || []).length >= 3 &&
+             cupBest[r.unlockCup] && cupBest[r.unlockCup].pos === 1);
+      if (won) { unlockedBosses.push(r.id); newly.push(r); }
+    });
+    if (newly.length) saveUnlocks();
+    return newly;
   }
   function nextBossToUnlock() {
     for (var i = 0; i < BOSS_ORDER.length; i++)
@@ -1392,8 +1462,8 @@
       return "🔒 " + meta.name + ": desbloqueie por 🪙 " + meta.coinPrice +
         " moedas (toque/Enter nele). Sem moedas, dá para assistir a vídeo e ganhar +25.";
     if (meta.unlockType === "iap")
-      return "🔒 " + meta.name + " (" + meta.realPrice + "): compre na Play Store, vença a " +
-        bossCupName(meta.id) + " ou faça o test drive grátis de hoje (toque/Enter nele).";
+      return "🔒 " + meta.name + " (" + meta.realPrice + "): compre na Play Store/Pacote VIP, " +
+        bossUnlockRuleText(meta) + " ou faça o test drive grátis de hoje (toque/Enter nele).";
     return "🔒 " + meta.name + " bloqueado.";
   }
   function isCupUnlocked(cupIdx) {
@@ -1506,7 +1576,8 @@
       }
     } else if (r.unlockType === "iap") {
       if (PlayStoreBridge.canTestDrive()) {
-        if (confirm(r.name + " (" + r.realPrice + ")\n\nOK = Comprar na Play Store\nCancelar = Fazer TEST DRIVE grátis (1 corrida hoje)")) {
+        if (confirm(r.name + " (" + r.realPrice + ")\nGrátis: " + bossUnlockRuleText(r) +
+            ".\n\nOK = Comprar na Play Store\nCancelar = Fazer TEST DRIVE grátis (1 corrida hoje)")) {
           PlayStoreBridge.comprarProduto(r.sku);
         } else {
           PlayStoreBridge.pedirTestDrive(r.id);
@@ -1641,7 +1712,7 @@
           { s: -82, lat: -34, phase: 2.9 }
         ];
     slots = slots.slice(0, rivalCount);
-    /* rivais: o chefão da pista sempre entra (libera só vencendo a copa dele);
+    /* rivais: o chefão da pista sempre entra (jogável libera pela regra copa+dificuldade ou compra);
        no Planeta Final vêm todos os chefões; depois gira entre os 7 da turma
        e, com a pista cheia, os outros chefões também entram na corrida */
     var others = [];
@@ -2726,7 +2797,6 @@
     if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
     saveRecords();
     justUnlocked = null;
-    var bossOrderBlocked = null;
     if (!countedThisRace) {
       countedThisRace = true;
       racesDone++;
@@ -2760,24 +2830,22 @@
         }
       }
     }
-    /* chefão só libera vencendo a copa dele, e na ordem dos chefões */
+    /* chefões liberam pela regra copa+dificuldade (compra/VIP continua):
+       pode liberar mais de um na mesma vitória (Espaço no Difícil). */
+    var justUnlockedList = [];
+    var cupDiff = cup ? (cup.diff || (profile && profile.diff) || "normal") : "normal";
     if (cupFinal && cupPos === 1) {
-      var cupBoss = racerById(BOSS_ORDER[cup.idx]);
-      if (!isUnlocked(cupBoss)) {
-        var nextBoss = nextBossToUnlock();
-        if (nextBoss && nextBoss.id === cupBoss.id) {
-          unlockedBosses.push(cupBoss.id);
-          saveUnlocks();
-          if (typeof profile !== "undefined" && profile) {
-            if (!Array.isArray(profile.gallerySeen)) profile.gallerySeen = [];
-            if (profile.gallerySeen.indexOf(cupBoss.id) < 0) profile.gallerySeen.push(cupBoss.id);
-          }
-          if (typeof saveProfile === "function") saveProfile();
-          justUnlocked = cupBoss;
-          buildRacerCards(); buildTrackCards(); buildCupCards();
-        } else {
-          bossOrderBlocked = nextBoss;   // venceu fora de ordem: ainda não libera
+      justUnlockedList = unlockBossesForCupWin(CUPS[cup.idx].id, cupDiff);
+      if (justUnlockedList.length) {
+        if (typeof profile !== "undefined" && profile) {
+          if (!Array.isArray(profile.gallerySeen)) profile.gallerySeen = [];
+          justUnlockedList.forEach(function (r) {
+            if (profile.gallerySeen.indexOf(r.id) < 0) profile.gallerySeen.push(r.id);
+          });
         }
+        if (typeof saveProfile === "function") saveProfile();
+        justUnlocked = justUnlockedList[0];
+        buildRacerCards(); buildTrackCards(); buildCupCards();
       }
     }
     var medals = [" 🏆", " 🥈", " 🥉"];
@@ -2800,13 +2868,24 @@
       finishMsgs.push(cupPos === 1
         ? "🎉 Você levantou o troféu da " + CUPS[cup.idx].name + "!"
         : "🏆 Fim da " + CUPS[cup.idx].name + " — jogue de novo p/ levantar o troféu!");
-    if (justUnlocked) finishMsgs.push("🔓 DESBLOQUEOU: " + justUnlocked.name + " agora é jogável!");
-    else if (bossOrderBlocked)
-      finishMsgs.push("🔒 Na ordem dos chefões, o próximo é " + bossOrderBlocked.name +
-        ": vença a " + bossCupName(bossOrderBlocked.id) + " para liberá-lo!");
-    else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss)))
-      finishMsgs.push("Vença a " + bossCupName(currentTrack.boss) + " para desbloquear " +
-        racerById(currentTrack.boss).name + "!");
+    if (justUnlockedList.length)
+      finishMsgs.push("🔓 DESBLOQUEOU: " +
+        justUnlockedList.map(function (r) { return r.name; }).join(" + ") +
+        (justUnlockedList.length > 1 ? " agora são jogáveis!" : " agora é jogável!"));
+    if (cupFinal) {
+      var tiedLocked = bossesTiedToCup(CUPS[cup.idx].id).filter(function (r) {
+        return !isUnlocked(r);
+      });
+      tiedLocked.forEach(function (r) {
+        finishMsgs.push("🔒 " + r.name + ": " + bossUnlockRuleText(r) +
+          (cupPos === 1 ? " (você venceu no " + diffLabel(cupDiff) + ")" : "") +
+          " ou compre por " + r.realPrice + "/VIP");
+      });
+    } else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))) {
+      var trackBoss = racerById(currentTrack.boss);
+      finishMsgs.push("🔒 " + trackBoss.name + ": " + bossUnlockRuleText(trackBoss) +
+        " ou compre por " + trackBoss.realPrice + "/VIP");
+    }
     finishMsgs.push(totalRacers >= 12
       ? "🏁 Pista cheia: 12 corredores!"
       : "🏁 " + totalRacers + " corredores nesta corrida");
@@ -2888,9 +2967,9 @@
     startPodiumFx();
     finishSound(); fanfare();
     /* vídeo do final: só ao zerar de verdade — vencer a última copa
-       com os 5 chefões liberados na ordem */
+       com os 5 chefões liberados */
     if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1 &&
-        unlockedBosses.length >= BOSS_ORDER.length)
+        BOSS_ORDER.every(function (id) { return unlockedBosses.indexOf(id) >= 0; }))
       setTimeout(function () { showStory(STORY_FINAL, "🏆 O Troféu Sandália de Ouro"); }, 1100);
   }
   function drawPortraitTo(cv, kind) {
@@ -7550,12 +7629,24 @@
     } else if (focusSection === "tabs") {
       summary.textContent = "🎮 Abas: ◀ ▶ troca Corredor+Pista / 🏆 Copas · A/Enter confirma · ▼ entra · ▲ barra superior";
     } else if (menuTab === "cups" && focusSection === "cups" && !isCupUnlocked(selectedCupIdx)) {
+      var lockedPrizes = bossesTiedToCup(CUPS[selectedCupIdx].id);
       summary.textContent = "🔒 Termine entre os 3 primeiros na " +
-        CUPS[selectedCupIdx - 1].name + " para liberar esta copa!";
+        CUPS[selectedCupIdx - 1].name + " para liberar esta copa!" +
+        (lockedPrizes.length
+          ? " Vencendo libera: " + lockedPrizes.map(function (r) {
+              return r.name + " (" + bossDiffShortText(r) + ")";
+            }).join(" + ") + "."
+          : "");
     } else if (menuTab === "cups" && focusSection === "cups") {
+      var cupPrizes = bossesTiedToCup(CUPS[selectedCupIdx].id);
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · " + CUPS[selectedCupIdx].tracks.length + " pistas · " + CUP_RACERS[selectedCupIdx] +
-        " corredores · chefão na última · pontos por posição";
+        " corredores · chefão na última · pontos por posição" +
+        (cupPrizes.length
+          ? " · 🔓 vencendo libera: " + cupPrizes.map(function (r) {
+              return r.name + " (" + bossDiffShortText(r) + ")";
+            }).join(" + ")
+          : " · vencer esta copa não libera chefão");
     } else if (focusSection === "racers2" && p2Confirmed) {
       summary.textContent = "✓ Jogador 2 travado no " + p2Meta.name +
         " — WASD não troca mais · H de novo destrava · P1 escolhe a pista e corre!";
@@ -7575,8 +7666,8 @@
       summary.textContent = (vehicleLabel(currentTrack).split(" ")[0] + " ") + currentTrack.name +
         " · P1 " + playerMeta.name + (twoP ? " × P2 " + p2Meta.name : " — " + playerMeta.desc) +
         (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
-          ? " · 🔒 vença a " + bossCupName(currentTrack.boss) + " p/ liberar " +
-            racerById(currentTrack.boss).name + "!" : "");
+          ? " · 🔒 " + racerById(currentTrack.boss).name + ": " +
+            bossUnlockRuleText(racerById(currentTrack.boss)) + " ou compre/VIP" : "");
     }
     document.getElementById("recordLine").textContent = menuTab === "cups"
       ? "Pontos por posição: 1º=15 · 2º=12 · 3º=10 · 4º=8 · 5º=6 · 6º=5... · quem somar mais nas corridas da copa levanta o troféu!"
@@ -7668,7 +7759,7 @@
         var ds = document.createElement("span"); ds.className = "ds";
         ds.textContent = locked
           ? (r.unlockType === "coins" ? "🪙 " + r.coinPrice + " moedas"
-             : r.realPrice + " · ou vença a copa")
+             : r.realPrice + " · " + bossShortRuleText(r))
           : r.desc;
         b.appendChild(nm); b.appendChild(ds);
         b.addEventListener("click", function () {
@@ -7724,11 +7815,19 @@
         ? (best.pos === 1 ? "🏆 Campeão · " : "Melhor: " + best.pos + "º · ") + best.pts + " pts · " + CUP_RACERS[i] + " corredores"
         : c.tracks.length + " pistas · " + CUP_RACERS[i] + " corredores";
       var bossLine = document.createElement("span"); bossLine.className = "cupBest";
-      var cupBoss = racerById(BOSS_ORDER[i]);
+      var cupPrizes = bossesTiedToCup(c.id);
       bossLine.textContent = cupLocked
-        ? "🔒 Pódio na " + CUPS[i - 1].name + " p/ liberar"
-        : (i + 1) + "º chefão: " + cupBoss.name +
-          (isUnlocked(cupBoss) ? " 🔓" : " 🔒 vença esta copa");
+        ? "🔒 Pódio na " + CUPS[i - 1].name + " p/ liberar" +
+          (cupPrizes.length
+            ? " · 🔓 " + cupPrizes.map(function (r) {
+                return r.name + " · " + bossDiffShortText(r);
+              }).join(" + ")
+            : "")
+        : cupPrizes.length
+          ? "🔓 " + cupPrizes.map(function (r) {
+              return r.name + " · " + bossDiffShortText(r) + (isUnlocked(r) ? " ✓" : "");
+            }).join(" + ")
+          : "Chefão na última · vencer não libera chefão";
       b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs); b.appendChild(bossLine);
       b.addEventListener("click", function () { selectedCupIdx = i; chooseCup(); });
       b.addEventListener("dblclick", function () { selectedCupIdx = i; chooseCup(); });
@@ -7783,7 +7882,7 @@
       onlineRequestTrackChange(trackById(CUPS[i].tracks[0])); return;
     }
     selectedCupIdx = i;
-    cup = { idx: i, race: 0, points: {}, wins: {}, gained: {} };
+    cup = { idx: i, race: 0, points: {}, wins: {}, gained: {}, diff: (profile && profile.diff) || "normal" };
     gotoCupTrack();
     beginRace();
   }
@@ -8246,6 +8345,7 @@
     ["easy", "normal", "hard"].forEach(function (df) {
       if (!profile.cupWins[df]) profile.cupWins[df] = {};
     });
+    reconcileBossUnlocksFromHistory();
     if (!profile.ach) profile.ach = {};
     delete profile.ach.duo;
     delete profile.ach.cup;    // conquista removida (duplicada das copas)
@@ -8592,14 +8692,14 @@
     openPanel("🖼 Galeria " + (seenCount + racedCount) + "/" + (RACERS.length + TRACKS.length),
       "<p>Tudo começa com cadeado e abre <b>em ordem</b>, a cada pista nova " +
       "corrida no <b>modo Copa</b>: a ilustração 1 abre na corrida 1, a 2 na " +
-      "corrida 2, e assim por diante. Toque numa foto aberta para ver grande. Chefão só abre vencendo a copa dele, " +
-      "na ordem dos chefões.</p>" +
+      "corrida 2, e assim por diante. Toque numa foto aberta para ver grande. Chefão abre pela regra " +
+      "copa+dificuldade dele ou comprando na loja/Pacote VIP.</p>" +
       "<h3>Ilustrações dos participantes (" + seenCount + "/" + RACERS.length + ")</h3>" +
       "<div class='galGrid'>" + RACERS.map(function (r, i) {
         if (!gallerySeen(r)) {
           var hint;
-          if (r.boss) hint = "Abre vencendo a " + bossCupName(r.id) +
-            " (" + (bossOrderIdx(r.id) + 1) + "º chefão)";
+          if (r.boss) hint = "Abre se você " + bossUnlockRuleText(r) +
+            ", ou comprando por " + r.realPrice + "/VIP";
           else {
             var tr = trackById(CUP_TRACK_ORDER[i]);
             hint = "Abre na corrida " + (i + 1) + " do modo Copa: " +
@@ -8684,7 +8784,7 @@
   function panelShop() {
     var bossHtml =
       '<h3 class="shopSectionTitle">👑 Comprar chefões</h3>' +
-      '<p class="shopSectionNote">Play Store ou vença a copa de cada um para liberar grátis.</p>' +
+      '<p class="shopSectionNote">Compre na Play Store/Pacote VIP ou libere grátis vencendo a copa+dificuldade de cada um.</p>' +
       '<div class="bossShopGrid">' +
       RACERS.filter(function (r) { return r.unlockType === "iap"; }).map(function (r) {
         var owned = unlockedBosses.indexOf(r.id) >= 0;
@@ -8698,7 +8798,8 @@
                 : '');
         return '<div class="row bossShopRow" style="border:2px solid ' + r.dot + '">' +
           '<span class="bossShopInfo"><b class="bossShopName">👑 ' + esc(r.name) + '</b>' +
-          '<small class="bossShopDesc">' + esc(r.desc) + '</small></span>' +
+          '<small class="bossShopDesc">' + esc(r.desc) + ' · Grátis: ' +
+          esc(bossUnlockRuleText(r)) + '</small></span>' +
           '<span class="bossShopActions">' + actions + '</span></div>';
       }).join("") + '</div>';
     var allOwned = RACERS.every(function (r) {
@@ -10455,6 +10556,25 @@ window.GuardiaoAds = {
   outline: 3px solid #ffffff !important;
   outline-offset: -3px;
   text-shadow: none !important;
+}
+</style>
+<style id="chefoes-copa-dificuldade">
+/* Regra nova dos chefões visível no celular deitado: copa+dificuldade
+   no cartão do corredor e prêmio no cartão da copa, sem cortar. */
+@media (orientation: landscape) and (max-height: 600px) {
+  .card .ds {
+    display: block !important; font-size: 12.5px !important; line-height: .95 !important;
+    white-space: normal !important; max-width: 100%;
+  }
+  .card canvas { width: clamp(28px, 8dvh, 36px) !important; height: clamp(28px, 8dvh, 36px) !important; }
+  .card .nm { font-size: clamp(13px, 1.7vw, 16px) !important; }
+  .card.cupCard { gap: 1px !important; padding: 3px 4px !important; }
+  .cupIcon { font-size: 16px !important; }
+  .card.cupCard .nm { font-size: 14px !important; }
+  .cupTracks { font-size: 11.5px !important; line-height: 1 !important; }
+  .cupBest { font-size: 11.5px !important; line-height: 1 !important; }
+  #menuSummary { font-size: 15.5px !important; }
+  .panelBody .bossShopActions button { font-size: 12px !important; letter-spacing: 0 !important; }
 }
 </style>
 </body>
