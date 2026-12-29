@@ -2754,7 +2754,7 @@ canvas#game { width: 100%; height: 100%; }
         }
         break;
       case "casteloareia": {
-        circle(512, 512, 630);                                  // torreão central (base visível)
+        circle(512, 512, 340);                                  // torreão central reduzido (código do Alair)
         /* muralha lateral: o guarda-corpo contínuo (guardrailLat =
            ROAD_HALF + 8 na volta toda) segura rente ao parapeito
            visível de areia; círculos espaçados aqui brigavam com ele
@@ -2763,8 +2763,6 @@ canvas#game { width: 100%; height: 100%; }
           offsetCircles(u, u, 1, 132, 20);                      // ameias das torres
           offsetCircles(u, u, 1, -132, 20);
         });
-        addSolid(-272, 904, 96);                                // balde gigante
-        addSolid(1436, 892, 62);                                // pá gigante
         break;
       }
       case "feira": circle(512, 512, 600); break;              // galo de ouro + barracas
@@ -8678,84 +8676,37 @@ canvas#game { width: 100%; height: 100%; }
       g3.trackGroup.add(tower);
     });
 
-    // torreão central: o topo do castelo, com bandeira e eremita
-    var keep = new THREE.Group();
-    keep.position.set(512, 0, 512);
-    keep.scale.set(2.0, 2.0, 2.0); // torreão gigante, visível da pista
-    g3.trackGroup.add(keep);
-    var keepBase = new THREE.Mesh(new THREE.CylinderGeometry(308, 348, 158, 22), sand);
-    keepBase.position.y = 49; keepBase.castShadow = true; keepBase.receiveShadow = true;
-    keepBase.userData.ownGeo = true; keep.add(keepBase);
-    var keepMid = new THREE.Mesh(new THREE.CylinderGeometry(238, 272, 102, 22), sand3);
-    keepMid.position.y = 172; keepMid.castShadow = true; keepMid.receiveShadow = true;
-    keepMid.userData.ownGeo = true; keep.add(keepMid);
-    var keepTop = new THREE.Mesh(new THREE.CylinderGeometry(262, 262, 20, 22), sand2);
-    keepTop.position.y = 228; keepTop.receiveShadow = true; keepTop.userData.ownGeo = true;
-    keep.add(keepTop);
-    for (var ki = 0; ki < 16; ki++) {
-      var ka = ki / 16 * Math.PI * 2;
-      var cren2 = g3Part(keep, "box", 44, 34, 26, Math.cos(ka) * 244, 252, Math.sin(ka) * 244, sand, true);
-      cren2.rotation.y = -ka;
-      if (ki % 2 === 0) {
-        var win2 = g3Part(keep, "box", 34, 54, 10, Math.cos(ka) * 252, 176, Math.sin(ka) * 252,
-                          g3Mat("#4a2c14", 0.85));
-        win2.rotation.y = Math.atan2(Math.cos(ka), Math.sin(ka));
-      }
-    }
-    // porta em arco + conchas/estrelas na parede do torreão
-    var door = g3Part(keep, "box", 92, 128, 14, 0, 34, 330, darkWood, true);
-    g3Part(keep, "sph", 48, 34, 12, 0, 100, 332, darkWood);
-    g3Starfish(keep, -168, 92, 282, 46, g3Mat("#ff8c42", 0.7), 0.4);
-    g3Starfish(keep, 196, 70, 258, 40, g3Mat("#ff7eb6", 0.7), -0.5);
-    g3ShellDeco(keep, 128, 128, 292, 42, g3Mat("#ffd9e8", 0.55), 0.3);
-    g3ShellDeco(keep, -238, 52, 214, 46, g3Mat("#fff1d6", 0.55), 1.0);
-    // torres internas do pátio + balde e pá de praia gigantes
-    [[-452, -452], [452, -452], [-452, 452], [452, 452]].forEach(function (cp, ci2) {
-      var it = new THREE.Mesh(new THREE.CylinderGeometry(92, 112, 150, 16), ci2 % 2 ? sand3 : sand);
-      it.position.set(cp[0], 45, cp[1]); it.castShadow = true; it.receiveShadow = true;
-      it.userData.ownGeo = true; keep.add(it);
-      for (var cj = 0; cj < 8; cj++) {
-        var ca2 = cj / 8 * Math.PI * 2;
-        var cren3 = g3Part(keep, "box", 30, 26, 20,
-                           cp[0] + Math.cos(ca2) * 86, 132, cp[1] + Math.sin(ca2) * 86, sand2, true);
-        cren3.rotation.y = -ca2;
-      }
-    });
-    var bucket = new THREE.Mesh(new THREE.CylinderGeometry(58, 44, 84, 16, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0x37c8ff, roughness: 0.5, side: THREE.DoubleSide }));
-    bucket.position.set(-392, 14, 196); bucket.rotation.z = 0.5;
-    bucket.userData.ownGeo = true; bucket.userData.ownMat = true; keep.add(bucket);
-    g3Tube(keep, 398, 6, 238, 452, 92, 196, 9, g3Mat("#ffd93b", 0.55), true);
-    var spade = g3Part(keep, "box", 52, 66, 10, 462, 108, 190, g3Mat("#e63946", 0.55), true);
-    spade.rotation.z = -0.55;
+    // Torreão central reduzido e bem centralizado no miolo (longe do asfalto)
+    // (código do Alair, 29/12/2026; colisor circle(512, 512, 340))
+    var castleScale = 1.15;
+    var cGrp = new THREE.Group();
+    cGrp.position.set(512, 0, 512);
+    cGrp.scale.set(castleScale, castleScale, castleScale);
 
-    // mastro + bandeira do topo (acenando)
-    g3Part(keep, "cyl", 8, 168, 8, 0, 318, 0, darkWood, true);
-    g3Part(keep, "sph", 15, 15, 15, 0, 408, 0, g3Mat("#ffd93b", 0.3, 0.7, "glow"));
-    var flagTex = g3CanvasTex(256, 144, function (c, W2, H2) {
-      c.fillStyle = "#e63946"; c.fillRect(0, 0, W2, H2);
-      c.strokeStyle = "#ffffff"; c.lineWidth = 10; c.strokeRect(6, 6, W2 - 12, H2 - 12);
-      c.fillStyle = "#ffd93b";
-      c.beginPath();
-      for (var i = 0; i < 10; i++) {
-        var a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 22 : 48;
-        var x = W2 / 2 + Math.cos(a) * r, y = H2 / 2 + Math.sin(a) * r;
-        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
-      }
-      c.closePath(); c.fill();
+    var sandMat = g3Mat("#e6b86a", 0.85, 0.05);
+    var sandDark = g3Mat("#c99649", 0.88, 0.05);
+    var flagMat = g3Mat("#ef4444", 0.5, 0.1);
+
+    // Torre principal no centro
+    g3Part(cGrp, "cyl", 150, 170, 175, 0, 85, 0, sandMat, true);
+    g3Part(cGrp, "cone", 165, 95, 165, 0, 215, 0, sandDark, true);
+    g3Part(cGrp, "cyl", 4, 70, 4, 0, 290, 0, sandDark);
+    var castleFlag = g3Part(cGrp, "box", 46, 26, 4, 23, 308, 0, flagMat);
+
+    // 4 torres menores apenas no miolo interno
+    [[-220, -220], [220, -220], [-220, 220], [220, 220]].forEach(function (tp) {
+      g3Part(cGrp, "cyl", 68, 120, 78, tp[0], 60, tp[1], sandMat, true);
+      g3Part(cGrp, "cone", 78, 58, 78, tp[0], 148, tp[1], sandDark, true);
     });
-    var flag = new THREE.Mesh(new THREE.PlaneGeometry(104, 58, 8, 1),
-      new THREE.MeshStandardMaterial({ map: flagTex, roughness: 0.7, side: THREE.DoubleSide }));
-    flag.position.set(56, 356, 0);
-    flag.userData.ownGeo = true; flag.userData.ownMat = true;
-    keep.add(flag);
+
+    g3.trackGroup.add(cGrp);
 
     // EREMITA torcendo na bandeira do topo: pulando e abanando as garras
     var hermit = new THREE.Group();
-    hermit.position.set(104, 238, 66); hermit.scale.set(1.7, 1.7, 1.7);
+    hermit.position.set(64, 178, 42);
     hermit.rotation.y = 0.5;
-    hermit.scale.set(1.55, 1.55, 1.55);
-    keep.add(hermit);
+    hermit.scale.set(1.15, 1.15, 1.15);
+    cGrp.add(hermit);
     var crabM = g3Mat("#e85d3d", 0.6);
     var crabD = g3Mat("#c2410c", 0.65);
     // concha espiral nas costas
@@ -8794,7 +8745,7 @@ canvas#game { width: 100%; height: 100%; }
       return arm;
     }
     var armL = hermitArm(-1, true), armR = hermitArm(1, false);
-    g3.castleHermit = { grp: hermit, baseY: 238, armL: armL, armR: armR, flag: flag };
+    g3.castleHermit = { grp: hermit, baseY: 178, armL: armL, armR: armR, flag: castleFlag };
     g3TrackSign("CASTELO DE AREIA", 0.035, 1, "#7a4a21", "#ffe9b8");
   }
 
