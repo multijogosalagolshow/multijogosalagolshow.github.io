@@ -8197,6 +8197,14 @@
     panelOpen = false; listeningKey = null; listeningPadAction = null;
     document.getElementById("panel").classList.remove("show");
     syncPkgBar(); syncMenu();
+    /* Controles/Tela abertos de dentro de Configurações: fechar (B/Esc/
+       botão) volta para Configurações, não cai direto no pause/menu. */
+    if (window.__guardiaoConfigVoltar) {
+      window.__guardiaoConfigVoltar = false;
+      if ((screen === "select" || (screen === "race" && paused)) &&
+          typeof window.__guardiaoAbrirConfiguracoes === "function")
+        window.__guardiaoAbrirConfiguracoes();
+    }
   }
   function esc(x) { return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
   function panelLang() {
@@ -8748,6 +8756,34 @@
                (b(pauseBtn) && !prev.pause))) { initAudio(); togglePause(); }
       padPrev[idx] = { item: false, horn: false, pause: b(pauseBtn), start: start,
                        nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
+    }
+    if (window.__guardiaoConfigAberto || panelOpen) {
+      /* Configurações aberto (do pause ou do menu) é a camada de cima:
+         o controle mexe NELA, nunca no pause/menu atrás. Ela tem polling
+         próprio; aqui só sincroniza o padPrev p/ botão segurado não vazar
+         para trás quando ela fechar. Controles/Tela (panelOpen) abertos
+         de dentro dela navegam com os dois controles em qualquer tela,
+         inclusive com a corrida pausada atrás. */
+      clearPadKeys();
+      if (panelOpen && !window.__guardiaoConfigAberto) {
+        if (pads[0]) readMenu(pads[0], 0, false);
+        if (pads[1]) readMenu(pads[1], 1, true);
+      } else {
+        pads.slice(0, 2).forEach(function (pad, idx) {
+          var bb = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+          var dx = (bb(15) || (pad.axes[0] || 0) > 0.45) ? 1
+                 : (bb(14) || (pad.axes[0] || 0) < -0.45) ? -1 : 0;
+          var dy = (bb(13) || (pad.axes[1] || 0) > 0.45) ? 1
+                 : (bb(12) || (pad.axes[1] || 0) < -0.45) ? -1 : 0;
+          padPrev[idx] = { item: false, horn: false, pause: bb(9), start: bb(9),
+                           nav: dx ? (dx > 0 ? "right" : "left")
+                                  : dy ? (dy > 0 ? "down" : "up") : "",
+                           navAt: performance.now(),
+                           a: bb(0), b: bb(1), lb: bb(4), rb: bb(5) };
+        });
+      }
+      syncInputKeys();
+      return;
     }
     if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
       clearPadKeys();
@@ -9737,7 +9773,7 @@
 .guardiao-config-card h2{margin:0 0 14px;font-size:30px;color:#ffd93b;text-shadow:0 2px 0 #7c4a00}
 #guardiaoConfigBtns{display:flex;flex-direction:column;gap:10px;align-items:stretch}
 #guardiaoConfigBtns button,.guardiao-config-back{border:2.5px solid #fff;background:#1d6fd1;color:#fff;border-radius:999px;font:inherit;font-weight:900;font-size:19px;padding:11px 18px;cursor:pointer;min-height:52px}
-#guardiaoConfigBtns button:hover,#guardiaoConfigBtns button:focus-visible,.guardiao-config-back:hover,.guardiao-config-back:focus-visible{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
+#guardiaoConfigBtns button:hover,#guardiaoConfigBtns button:focus-visible,#guardiaoConfigBtns button.focus,#guardiaoConfigSub button.focus,.guardiao-config-back:hover,.guardiao-config-back:focus-visible,.guardiao-config-back.focus{background:#ffd93b;color:#713f00;outline:3px solid rgba(255,255,255,.7)}
 .guardiao-config-back{margin-top:12px;background:#3457c9;font-size:16px;min-height:46px;width:100%}
 .guardiao-config-info{font-weight:800;font-size:16px;line-height:1.55;text-align:left;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.45);border-radius:16px;padding:12px 14px}
 .guardiao-config-open{cursor:pointer}
@@ -9758,19 +9794,53 @@
   var btns=overlay.querySelector('#guardiaoConfigBtns');
   var sub=overlay.querySelector('#guardiaoConfigSub');
   var back=overlay.querySelector('#guardiaoConfigBack');
-  function open(){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var sb=document.getElementById('guardiaoCfgSom');if(sb){var so=document.getElementById('soundBtn');sb.textContent='🔊 '+(so?so.textContent:'Som ligado');}var rb=document.getElementById('guardiaoCfgRestart');if(rb)rb.style.display=(document.getElementById('pause')&&document.getElementById('pause').classList.contains('show'))?'':'none';overlay.classList.add('show');var b=btns.querySelector('button');if(b)b.focus();}
-  function close(){overlay.classList.remove('show');}
+  /* Navegação completa nesta camada: controle 1 e 2 (direcional/analógico
+     anda, A confirma, B/Start volta), teclado (setas/WASD/Tab, Enter/Espaço,
+     Esc) e mouse, com foco visível. O jogo atrás não recebe nada enquanto
+     Configurações está aberto (ver __guardiaoConfigAberto no pollGamepads). */
+  var cfgIdx=0,cfgPadPrev=null,cfgNavAt=[0,0],cfgRaf=0;
+  function cfgButtons(){return Array.prototype.filter.call(overlay.querySelectorAll('#guardiaoConfigBtns button,#guardiaoConfigSub button,#guardiaoConfigBack'),function(b){return !b.disabled&&b.getClientRects().length>0&&b.style.display!=='none';});}
+  function cfgSyncFocus(){var els=cfgButtons();if(!els.length)return;cfgIdx=((cfgIdx%els.length)+els.length)%els.length;els.forEach(function(b,i){b.classList.toggle('focus',i===cfgIdx);});if(document.activeElement!==els[cfgIdx])els[cfgIdx].focus();}
+  function cfgMove(d){var els=cfgButtons();if(!els.length)return;cfgIdx=((cfgIdx+d)%els.length+els.length)%els.length;cfgSyncFocus();}
+  function cfgActivate(){var els=cfgButtons();if(els[cfgIdx])els[cfgIdx].click();}
+  function cfgPadState(){if(!navigator.getGamepads)return[];return Array.prototype.filter.call(navigator.getGamepads(),function(p){return !!p;}).slice(0,2).map(function(pad){var list=[];for(var i=0;i<pad.buttons.length;i++)if(pad.buttons[i]&&pad.buttons[i].pressed)list.push(i);return{buttons:list,axes:[pad.axes[0]||0,pad.axes[1]||0]};});}
+  function cfgNavOf(st){var dx=(st.buttons.indexOf(15)>=0||st.axes[0]>0.45)?1:(st.buttons.indexOf(14)>=0||st.axes[0]<-0.45)?-1:0;var dy=(st.buttons.indexOf(13)>=0||st.axes[1]>0.45)?1:(st.buttons.indexOf(12)>=0||st.axes[1]<-0.45)?-1:0;return dx||dy;}
+  function cfgPoll(){
+   if(!overlay.classList.contains('show')){cfgRaf=0;cfgPadPrev=null;return;}
+   cfgRaf=requestAnimationFrame(cfgPoll);
+   var state=cfgPadState();
+   if(!cfgPadPrev){cfgPadPrev=state;return;}
+   var acted=false,now=performance.now();
+   state.forEach(function(st,idx){
+    if(acted||!overlay.classList.contains('show'))return;
+    var prev=cfgPadPrev[idx]||{buttons:[],axes:[0,0]};
+    var nav=cfgNavOf(st);
+    if(nav&&(nav!==cfgNavOf(prev)||now-cfgNavAt[idx]>280)){acted=true;cfgNavAt[idx]=now;cfgMove(nav);return;}
+    var edge=function(i){return st.buttons.indexOf(i)>=0&&prev.buttons.indexOf(i)<0;};
+    if(edge(4)||edge(5)){acted=true;cfgMove(edge(5)?1:-1);}
+    else if(edge(0)){acted=true;cfgActivate();}
+    else if(edge(1)||edge(9)){acted=true;back.click();}
+   });
+   cfgPadPrev=overlay.classList.contains('show')?state:null;
+  }
+  function open(){window.__guardiaoConfigVoltar=false;sub.hidden=true;sub.innerHTML='';btns.hidden=false;var sb=document.getElementById('guardiaoCfgSom');if(sb){var so=document.getElementById('soundBtn');sb.textContent='🔊 '+(so?so.textContent:'Som ligado');}var rb=document.getElementById('guardiaoCfgRestart');if(rb)rb.style.display=(document.getElementById('pause')&&document.getElementById('pause').classList.contains('show'))?'':'none';overlay.classList.add('show');window.__guardiaoConfigAberto=true;cfgIdx=0;cfgPadPrev=cfgPadState();cfgNavAt=[performance.now(),performance.now()];cfgSyncFocus();if(!cfgRaf)cfgRaf=requestAnimationFrame(cfgPoll);}
+  function close(toPanel){overlay.classList.remove('show');window.__guardiaoConfigAberto=false;cfgPadPrev=null;Array.prototype.forEach.call(overlay.querySelectorAll('button.focus'),function(b){b.classList.remove('focus');});if(!toPanel){var pc=document.getElementById('pauseConfigBtn');if(pc&&document.getElementById('pause')&&document.getElementById('pause').classList.contains('show'))pc.focus();}}
   window.__guardiaoAbrirConfiguracoes=open;
-  back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;var b=btns.querySelector('button');if(b)b.focus();}else close();});
+  back.addEventListener('click',function(){if(!sub.hidden){sub.hidden=true;sub.innerHTML='';btns.hidden=false;cfgIdx=0;cfgSyncFocus();}else close();});
+  overlay.addEventListener('mouseover',function(e){var b=e.target&&e.target.closest?e.target.closest('button'):null;if(!b||!overlay.contains(b))return;var els=cfgButtons(),i=els.indexOf(b);if(i>=0&&i!==cfgIdx){cfgIdx=i;cfgSyncFocus();}});
   overlay.addEventListener('pointerdown',function(e){if(e.target===overlay)close();});
   window.addEventListener('click',function(e){
    var b=e.target&&e.target.closest?e.target.closest('#controlsBtn,#screenBtn,[data-pkg="controls"],[data-pkg="screen"]'):null;
-   if(b&&overlay.contains(b))close();
+   if(b&&overlay.contains(b)){window.__guardiaoConfigVoltar=true;close(true);}
   },true);
   document.addEventListener('keydown',function(e){
    if(!overlay.classList.contains('show'))return;
-   if(e.code==='Escape'){e.preventDefault();e.stopPropagation();back.click();}
-   else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyA','KeyD','KeyW','KeyS'].indexOf(e.code)>=0){e.stopPropagation();}
+   e.stopPropagation();   /* nada vaza p/ o pause/menu atrás (Enter, P, setas...) */
+   if(e.code==='Escape'){e.preventDefault();back.click();}
+   else if(['ArrowDown','ArrowRight','KeyS','KeyD'].indexOf(e.code)>=0){e.preventDefault();if(!e.repeat)cfgMove(1);}
+   else if(['ArrowUp','ArrowLeft','KeyW','KeyA'].indexOf(e.code)>=0){e.preventDefault();if(!e.repeat)cfgMove(-1);}
+   else if(e.code==='Tab'){e.preventDefault();cfgMove(e.shiftKey?-1:1);}
+   else if(e.code==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)cfgActivate();}
   },true);
   function makeOpenBtn(cls){
    var b=document.createElement('button');b.type='button';b.className=('guardiao-config-open '+(cls||'')).trim();
@@ -9785,7 +9855,7 @@
    ctrl.parentNode.insertBefore(openBtn,ctrl);
    [ctrl,tela].forEach(function(b){
     b.classList.add('guardiao-config-item');
-    b.addEventListener('click',function(){close();},true);
+    b.addEventListener('click',function(){window.__guardiaoConfigVoltar=true;close(true);},true);
     btns.appendChild(b);
    });
    /* pausa dos capítulos: mesmo agrupamento, sem Controle/Tela soltos */
@@ -9801,7 +9871,7 @@
    if(host&&parts[1]==='after'&&host.after)host.after(openBtn2);
    else if(host)host.appendChild(openBtn2);
    else{document.body.appendChild(openBtn2);openBtn2.style.cssText='position:fixed;left:12px;bottom:12px;z-index:9999;border:3px solid #083763;background:#ffd93b;color:#083763;border-radius:999px;font:inherit;font-weight:900;padding:10px 16px';}
-   function showSub(html){btns.hidden=true;sub.innerHTML=html;sub.hidden=false;back.focus();}
+   function showSub(html){btns.hidden=true;sub.innerHTML=html;sub.hidden=false;cfgIdx=0;cfgSyncFocus();}
    var bCtrl=document.createElement('button');bCtrl.type='button';bCtrl.textContent='🎮 Controle';
    bCtrl.addEventListener('click',function(){showSub('<div class="guardiao-config-info">'+INFO+'</div>');});
    var bTela=document.createElement('button');bTela.type='button';bTela.textContent='🖥️ Tela';
@@ -9829,7 +9899,7 @@
   btns.appendChild(bSom);
   var bRestart=document.createElement('button');bRestart.type='button';bRestart.id='guardiaoCfgRestart';
   bRestart.textContent='↺ Reiniciar corrida';bRestart.style.display='none';
-  bRestart.addEventListener('click',function(){close();var r=document.getElementById('pauseRestartBtn');if(r)r.click();});
+  bRestart.addEventListener('click',function(){close(true);var r=document.getElementById('pauseRestartBtn');if(r)r.click();});
   btns.appendChild(bRestart);
   var pauseCfg=document.getElementById('pauseConfigBtn');
   if(pauseCfg)pauseCfg.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();open();});
