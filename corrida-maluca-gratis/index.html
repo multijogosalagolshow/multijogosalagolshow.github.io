@@ -1390,7 +1390,7 @@
   function lockedRacerText(meta) {
     if (meta.unlockType === "coins")
       return "🔒 " + meta.name + ": desbloqueie por 🪙 " + meta.coinPrice +
-        " moedas (toque/Enter nele). Sem moedas, dá para assistir a vídeo e ganhar +75.";
+        " moedas (toque/Enter nele). Sem moedas, dá para assistir a vídeo e ganhar +25.";
     if (meta.unlockType === "iap")
       return "🔒 " + meta.name + " (" + meta.realPrice + "): compre na Play Store, vença a " +
         bossCupName(meta.id) + " ou faça o test drive grátis de hoje (toque/Enter nele).";
@@ -1415,10 +1415,10 @@
 
     pedirAnuncioMoedas: function () {
       if (window.AndroidBridge && window.AndroidBridge.showRewardedAd) {
-        window.AndroidBridge.showRewardedAd("coins_75");
+        window.AndroidBridge.showRewardedAd("coins_25");
       } else {
         // Fallback para teste no navegador
-        this.onAdRewarded("coins_75");
+        this.onAdRewarded("coins_25");
       }
     },
 
@@ -1441,10 +1441,10 @@
 
     // Callback chamado pelo Android quando o vídeo termina
     onAdRewarded: function (rewardType) {
-      if (rewardType === "coins_75" && typeof profile !== "undefined" && profile) {
-        profile.coins += 75;
+      if (rewardType === "coins_25" && typeof profile !== "undefined" && profile) {
+        profile.coins += 25;
         saveProfile();
-        itemMsg = "🎬 +75 MOEDAS DO ANÚNCIO!";
+        itemMsg = "🎬 +25 MOEDAS DO ANÚNCIO!";
         itemMsgColor = "#2ed573"; itemMsgT = 2.0;
         coinSound(10);
         if (panelOpen) panelShop(); else syncMenu();
@@ -1499,8 +1499,8 @@
         syncMenu();
         fanfare();
       } else {
-        // Oferece assistir anúncio para ganhar +75 moedas
-        if (confirm("Você precisa de " + r.coinPrice + " moedas (tem " + profile.coins + "). Assistir a um vídeo curto para ganhar +75 moedas?")) {
+        // Oferece assistir anúncio para ganhar +25 moedas
+        if (confirm("Você precisa de " + r.coinPrice + " moedas (tem " + profile.coins + "). Assistir a um vídeo curto para ganhar +25 moedas?")) {
           PlayStoreBridge.pedirAnuncioMoedas();
         }
       }
@@ -8707,13 +8707,13 @@
     var adHtml =
       '<h3 class="shopSectionTitle">🎬 Moedas e VIP</h3>' +
       '<div class="row" style="border:2px solid #2ed573">' +
-        '<span>🎬 <b>Vídeo Recompensado</b> · Ganhe +75 moedas grátis!</span>' +
-        '<button type="button" id="btnWatchAd" class="srcOn">Assistir (+75 🪙)</button>' +
+        '<span>🎬 <b>Vídeo Recompensado</b> · Ganhe +25 moedas grátis!</span>' +
+        '<button type="button" id="btnWatchAd" class="srcOn">Assistir (+25 🪙)</button>' +
       '</div>' +
       '<div class="row" style="border:2px solid #ffd93b">' +
         '<span>👑 <b>Pacote VIP Completo</b> · Libera TODOS os 12 corredores e chefões!</span>' +
         (allOwned ? '<span class="bossShopOwned">✅ Todos liberados</span>'
-                  : '<button type="button" id="btnBuyVip">R$ 14,90</button>') +
+                  : '<button type="button" id="btnBuyVip">R$ 7,90</button>') +
       '</div>' +
       '<h3 class="shopSectionTitle">🛠 Melhorias do kart</h3>';
     openPanel("🛒 Loja — 🪙 " + profile.coins + " moedas",
@@ -10376,5 +10376,74 @@ window.GuardiaoAds = {
 };
 </script>
 
+<style id="celular-deitado-ajuste">
+/* Celular deitado (foto do Alair 29/12): menu ocupando a tela toda.
+   Barra de botoes numa fileira so, sem titulo na tela de escolha,
+   Voltar e Escolher a pista/CORRER na mesma linha embaixo e
+   cartoes altos com o retrato aparecendo. */
+@media (orientation: landscape) and (max-height: 600px) {
+  :root { --ad-banner-h: 40px; }
+  .stage { padding: 0 !important; }
+  .frame {
+    width: 100vw !important; width: 100dvw !important;
+    height: calc(100dvh - var(--ad-banner-h)) !important;
+    border: 0 !important; box-shadow: none !important;
+  }
+  .select { gap: 3px !important; padding: 4px 8px 6px !important; }
+  .select:not(.page-home) h2 { display: none !important; }
+  .pkgBar { width: 100%; max-width: none !important; gap: 3px !important; }
+  .pkgBar button {
+    font-size: 17px !important; line-height: 1 !important;
+    padding: 2px 9px !important; min-height: 28px !important;
+  }
+  body:has(.racePick[data-focus="racers"]) #menuSummary,
+  body:has(.racePick[data-focus="racers2"]) #menuSummary { display: none !important; }
+  #menuSummary { font-size: 17px !important; line-height: 1.05 !important; margin: 0 !important; }
+  .pickSection h3 { font-size: 19px !important; line-height: 1.05 !important; margin: 0 0 3px !important; }
+  .racePick { flex: 1 1 auto; min-height: 0; width: 100%; margin-bottom: 48px; }
+  .cards { gap: 5px !important; }
+  .cards.cupCards { margin-bottom: 48px; }
+  .card canvas {
+    width: clamp(34px, 11dvh, 48px) !important;
+    height: clamp(34px, 11dvh, 48px) !important;
+    max-height: 62% !important; min-width: 0 !important;
+    object-fit: contain; flex: 0 1 auto; min-height: 0;
+  }
+  .card.trackCard canvas {
+    width: clamp(44px, 13dvh, 60px) !important;
+    height: clamp(26px, 8dvh, 36px) !important;
+  }
+  .card .nm { font-size: clamp(14px, 1.85vw, 17px) !important; line-height: 1 !important; }
+  .card.trackCard .nm {
+    font-size: clamp(13px, 1.7vw, 15.5px) !important; line-height: .95 !important;
+    white-space: normal !important; max-width: 100%; overflow: hidden;
+  }
+  .menuBack {
+    position: absolute; left: 10px; bottom: 8px; z-index: 6;
+    font-size: 20px !important; padding: 4px 18px !important; min-height: 36px !important;
+  }
+  .startBtn {
+    position: absolute; right: 10px; bottom: 6px; z-index: 6;
+    min-width: min(380px, 46vw);
+    font-size: 25px !important; padding: 3px 26px !important; min-height: 40px !important;
+  }
+  .select.page-home .startBtn { display: none !important; }
+  .tabs { gap: 4px !important; }
+  .tab { font-size: 17px !important; line-height: 1 !important; padding: 2px 14px !important; min-height: 28px !important; }
+  .card.cupCard { padding: 4px 5px !important; gap: 2px !important; overflow: hidden; }
+  .card.cupCard .nm { font-size: 16px !important; line-height: 1 !important; white-space: normal !important; }
+  .cupIcon { font-size: 22px !important; line-height: 1 !important; }
+  .cupTracks, .cupBest { font-size: 14.5px !important; line-height: 1.12 !important; }
+  .bossShopGrid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px !important; }
+  .panelBody .row.bossShopRow { padding: 5px 6px !important; gap: 3px !important; }
+  .bossShopName { font-size: 16px !important; line-height: 1 !important; white-space: normal !important; }
+  .bossShopDesc { font-size: 13.5px !important; line-height: 1 !important; white-space: normal !important; }
+  .panelBody .bossShopActions button { font-size: 13.5px !important; letter-spacing: 0 !important; min-height: 28px !important; padding: 2px 1px !important; }
+  #panelTitle { font-size: 20px !important; line-height: 1.1 !important; }
+  .panelBody .shopSectionTitle { font-size: 20px !important; margin: 0 0 2px !important; }
+  .panelBody .shopSectionNote { font-size: 15.5px !important; line-height: 1.1 !important; margin-bottom: 5px !important; }
+  .controls { --padB: calc(8px + var(--ad-banner-h) + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))) !important; }
+}
+</style>
 </body>
 </html>
