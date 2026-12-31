@@ -549,6 +549,60 @@
       padding:16px 26px; min-height:64px; box-shadow:0 5px 0 #116b32;
     }
   }
+
+
+  /* ===== WIDESCREEN PC + menu proporcional a moldura (foto do Alair 30/12) =====
+     No Windows a janela e larga, mas a moldura 4:3 parava em 980px e a
+     letra do menu crescia pela largura da JANELA (vw): titulo cortado dos
+     dois lados, cartoes espremidos e retrato do corredor/pista sumindo.
+     Agora no PC a moldura e 16:10 usando a janela, e a letra do menu
+     cresce pela largura da MOLDURA (cqw), entao cabe em qualquer janela,
+     com escala do Windows e com Tela 100/125/150%. */
+  @media (min-width: 900px) and (min-height: 601px) {
+    .stage { padding: 8px; }
+    .frame {
+      width: min(98vw, calc((100dvh - 124px) * 1.6), 1440px);
+      aspect-ratio: 16 / 10;
+    }
+    .controls { max-width: 1440px; }
+    .racePick, .cards { max-width: 1180px; }
+    .select.page-home .homeBtns { width: min(780px, 96%); }
+    .select { gap: 3px; padding: 6px 10px; }
+    .card canvas { height: 48%; width: auto; max-width: 72%; flex: 0 0 auto; }
+    .racePick[data-focus="racers"] .card canvas,
+    .racePick[data-focus="racers2"] .card canvas { height: 54%; width: auto; max-width: 76%; }
+    .card.trackCard canvas { height: 34%; width: auto; max-width: 84%; }
+    .racePick[data-focus="tracks"] .card.trackCard canvas { height: 38%; width: auto; max-width: 86%; }
+  }
+  @supports (width: 1cqw) {
+    .frame { container-type: inline-size; }
+    .frame .select h1, .frame .select h2, .frame .finish h2 {
+      font-size: clamp(11px, 2.05cqw, 24px) !important;
+      max-width: 100%;
+    }
+    .frame .pkgBar button, .frame .tab {
+      font-size: clamp(12px, 1.65cqw, 20px) !important;
+      padding: .3cqw .6cqw !important;
+    }
+    .frame .select .sub, .frame #menuSummary, .frame #recordLine {
+      font-size: clamp(11px, 1.5cqw, 18px) !important;
+    }
+    .frame .pickSection h3 { font-size: clamp(15px, 2.45cqw, 27px) !important; }
+    .frame .card { justify-content: safe center; }
+    .frame .card .nm { font-size: clamp(12px, 1.95cqw, 22px) !important; }
+    .frame .card.trackCard .nm { font-size: clamp(10px, 1.55cqw, 18px) !important; }
+    .frame .card .ds { font-size: clamp(11px, 1.45cqw, 16px) !important; }
+    .frame .card.trackCard .ds { font-size: clamp(10px, 1.3cqw, 14px) !important; line-height: 1.02 !important; }
+    .frame .card.locked .ds {
+      font-size: clamp(10px, 1.35cqw, 13px) !important; line-height: 1.05 !important;
+    }
+    .frame .startBtn { font-size: clamp(18px, 3.05cqw, 34px) !important; }
+    .frame .menuBack { font-size: clamp(15px, 2.25cqw, 25px) !important; }
+    .frame .homeBtn .homeNm { font-size: clamp(20px, 3.5cqw, 34px) !important; }
+    .frame .homeBtn .homeDs { font-size: clamp(13px, 2.05cqw, 20px) !important; }
+    .frame .finish p, .frame .standList { font-size: clamp(14px, 2.25cqw, 22px) !important; }
+    .frame .cupTracks, .frame .cupBest { font-size: clamp(12px, 1.75cqw, 17px) !important; }
+  }
 </style>
 </head>
 <body>
@@ -728,10 +782,15 @@
      ocupa a altura toda e o minimapa vira um quadrinho no topo. Em pé e
      no computador fica como sempre foi: 640x480 com a faixa de baixo. */
   function fitScreen() {
-    wide = window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;
+    var frameEl = document.querySelector(".frame");
+    var frameAspect = frameEl && frameEl.clientHeight
+      ? frameEl.clientWidth / frameEl.clientHeight : 4 / 3;
+    var phoneWide = window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;
+    wide = phoneWide || frameAspect >= 1.5;
     var newW = 640, newTop = 348;
     if (wide) {
-      var aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      var aspect = phoneWide
+        ? window.innerWidth / Math.max(1, window.innerHeight) : frameAspect;
       newW = Math.round(Math.max(760, Math.min(1120, 480 * aspect)));
       newTop = 480;
     }
@@ -8287,8 +8346,18 @@
   }
   function applyRes() {
     var f = document.querySelector(".frame");
-    if (f) f.style.transform = "scale(" + ((profile ? profile.res : 100) / 100) + ")";
+    if (!f) return;
+    var want = (profile ? profile.res : 100) / 100;
+    /* Tela 125/150% amplia sem sair da janela: o teto e o que cabe
+       na largura e na altura, senao a moldura corta no Windows. */
+    var cap = Math.min(window.innerWidth / Math.max(1, f.offsetWidth),
+                       window.innerHeight / Math.max(1, f.offsetHeight));
+    var scale = Math.max(0.5, Math.min(want, cap));
+    f.style.transform = "scale(" + scale + ")";
   }
+  window.addEventListener("resize", function () {
+    if (typeof profile !== "undefined" && profile) applyRes();
+  });
   function syncPkgBar() {
     var b = document.getElementById("twoPBtn");
     b.textContent = "👥 2 Jogadores: " + (profile.twoP ? "SIM (tela partida)" : "NÃO");
@@ -10391,6 +10460,7 @@
   .panelBody .profileConfirmBtns button { min-height: 32px !important; padding: 2px 10px !important; font-size: 18px !important; }
   .panelBody p { font-size: 17px !important; line-height: 1.15 !important; margin: 4px 0 !important; }
 }
+
 </style>
 </body>
 </html>
