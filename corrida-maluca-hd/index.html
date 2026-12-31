@@ -113,6 +113,23 @@
   .galCard img, .galLocked { display:block; width:100%; aspect-ratio:3/4; border-radius:9px; }
   .galCard img { object-fit:cover; }
   .galCard img.galOpen { cursor:zoom-in; }
+  /* === TELA / MODAL DE CRÉDITOS E PUBLICAÇÃO (igual ao 3D) === */
+  #creditsModal { position:fixed; inset:0; z-index:9999; display:none;
+    align-items:center; justify-content:center;
+    background:rgba(5,10,24,.86); backdrop-filter:blur(8px); padding:16px; }
+  #creditsModal.show { display:flex; }
+  .credits-card { width:min(520px,94vw); max-height:86dvh; overflow-y:auto;
+    border-radius:20px; padding:20px;
+    background:linear-gradient(160deg,#1e293b,#0f172a);
+    border:2px solid #facc15; color:#f8fafc;
+    box-shadow:0 18px 40px rgba(0,0,0,.65); text-align:center;
+    font-family:"Baloo 2","Nunito",system-ui,sans-serif; }
+  .credits-card h2 { margin:0 0 6px; font-size:20px; color:#facc15; }
+  .credits-section { margin:12px 0; padding:10px; border-radius:12px;
+    background:rgba(255,255,255,.06); text-align:left; font-size:12.5px; line-height:1.5; }
+  .credits-section strong { color:#38bdf8; }
+  .credits-close { margin-top:8px; padding:10px 22px; border:0; border-radius:99px;
+    background:#facc15; color:#1e293b; font-weight:900; cursor:pointer; font:inherit; }
   .galCard img.galOpen:focus-visible, .galCard img.galOpen.focus { outline:4px solid #ffd93b; outline-offset:2px; box-shadow:0 0 0 3px #111827, 0 0 16px rgba(255,217,59,.95); }
   #galLightbox { position:fixed; inset:0; z-index:99990; display:none; align-items:center; justify-content:center; background:rgba(3,8,20,.94); padding:14px; box-sizing:border-box; }
   #galLightbox.show { display:flex; }
@@ -693,6 +710,7 @@
           <button type="button" data-pkg="ach">🏆 Conquistas</button>
           <button type="button" data-pkg="shop">🛒 Loja</button>
           <button type="button" data-pkg="rank">🏅 Ranking</button>
+          <button type="button" id="creditsBtn">🎬 Créditos</button>
           <button type="button" id="twoPBtn">👥 2 Jogadores: NÃO</button>
           <button type="button" id="diffBtn" class="alt">🎚 Normal</button>
         </div>
@@ -749,6 +767,19 @@
       </div>
   </div>
 
+  <div id="creditsModal" role="dialog" aria-modal="true" aria-label="Créditos">
+    <div class="credits-card">
+      <h2>🎬 Créditos</h2>
+      <p><strong>O Guardião — Corrida Maluca: 2.5D Arcade HD</strong></p>
+      <div class="credits-section"><strong>Criação e direção:</strong> Alair — Multi Jogos<br>
+      <strong>Desenvolvimento:</strong> Muse, junto com o Alair<br>
+      <strong>Conteúdo:</strong> 24 pistas · 5 copas · 16 corredores</div>
+      <div class="credits-section"><strong>Como jogar:</strong> escolha o corredor e a pista, derrape nas curvas para ganhar turbo, pegue as caixas de item e vença as 5 copas. Dá para jogar sozinho, de 2 jogadores no mesmo aparelho ou online com microfone.</div>
+      <div class="credits-section"><strong>Publicação:</strong> Multi Jogos no GitHub Pages.<br>
+      Obrigado por jogar! 🏁</div>
+      <button class="credits-close" id="creditsClose" type="button">⬅ Voltar</button>
+    </div>
+  </div>
   <div id="voiceAudios" aria-hidden="true"></div>
   <div class="controls">
     <div class="cluster">
@@ -7346,6 +7377,30 @@
     if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
   });
   syncCamButton();
+  (function initCredits() {
+    var modal = document.getElementById("creditsModal");
+    var open = document.getElementById("creditsBtn");
+    var close = document.getElementById("creditsClose");
+    if (!modal || !open) return;
+    function closeCredits() {
+      modal.classList.remove("show");
+      if (open.focus) open.focus();
+    }
+    open.addEventListener("click", function () {
+      modal.classList.add("show");
+      if (close) close.focus();
+    });
+    if (close) close.addEventListener("click", closeCredits);
+    modal.addEventListener("click", function (e) { if (e.target === modal) closeCredits(); });
+    document.addEventListener("keydown", function (e) {
+      if (!modal.classList.contains("show")) return;
+      if (e.code === "Escape" || e.code === "Enter" || e.code === "Space") {
+        e.preventDefault(); e.stopPropagation();
+        if (!e.repeat) closeCredits();
+      }
+    }, true);
+    window.__closeCredits = closeCredits;
+  })();
   window.addEventListener("pointerdown", initAudio);
   window.addEventListener("keydown", initAudio);
 
@@ -9187,6 +9242,22 @@
                (b(pauseBtn) && !prev.pause))) { initAudio(); togglePause(); }
       padPrev[idx] = { item: false, horn: false, pause: b(pauseBtn), start: start, camera: b(11),
                        nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
+    }
+    var creditsBox = document.getElementById("creditsModal");
+    if (creditsBox && creditsBox.classList.contains("show")) {
+      clearPadKeys();
+      pads.slice(0, 2).forEach(function (pad, idx) {
+        var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+        var prev = padPrev[idx] || {};
+        if ((b(0) && !prev.a) || (b(1) && !prev.b) || (b(9) && !prev.start)) {
+          if (window.__closeCredits) window.__closeCredits();
+          else creditsBox.classList.remove("show");
+        }
+        padPrev[idx] = { item: false, horn: false, pause: b(9), start: b(9), camera: b(11),
+                         nav: "", navAt: 0, a: b(0), b: b(1), lb: b(4), rb: b(5) };
+      });
+      syncInputKeys();
+      return;
     }
     var galBox = document.getElementById("galLightbox");
     if (galBox && galBox.classList.contains("show")) {
