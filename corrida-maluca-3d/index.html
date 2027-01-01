@@ -883,7 +883,9 @@ canvas#game { width: 100%; height: 100%; }
   grid-template-rows: repeat(5, minmax(42px, 66px));
   align-content: center;
 }
-.cards.cupCards { grid-template-rows: minmax(120px, 190px); align-content: center; }
+.cards.cupCards { grid-template-rows: minmax(120px, 275px); align-content: center; }
+.card.cupCard .cupTracks { font-size: 10.5px; line-height: 1.22; }
+.card.cupCard .cupBest { font-size: 10.5px; line-height: 1.22; }
 #trackCards .card.trackCard canvas { max-height: 34%; }
 #trackCards .card .ds { font-size: 9px; line-height: 1.05; }
 .card { min-width: 0; min-height: 0; overflow: hidden; }
@@ -2041,11 +2043,11 @@ canvas#game { width: 100%; height: 100%; }
     { id: "sapao",     name: "Sapão do Lago", color: "#2f9e44", dot: "#b2f2bb", label: "S", top: 138, turn: 1.11, accel: 1.08, desc: "Pula na frente" },
     { id: "aranha",    name: "Aranha Gigante", color: "#343a40", dot: "#ff6b6b", label: "A", top: 143, turn: 1.15, accel: 0.98, desc: "Oito patas nas curvas" },
     { id: "castor",    name: "Castor da Represa", color: "#9c6644", dot: "#e6ccb2", label: "C", top: 139, turn: 1.06, accel: 1.04, desc: "Dono da represa" },
-    { id: "carvao",     name: "Seu Carvão", color: "#2b2b33", dot: "#ff6b35", label: "V", top: 147, turn: 1.00, accel: 1.02, desc: "Chefão da Praia", boss: true, unlockTrack: "jetski" },
-    { id: "ciclope",    name: "Ciclope Olhão",    color: "#37b558", dot: "#7be495", label: "O", top: 143, turn: 1.16, accel: 0.96, desc: "Chefão das Colinas", boss: true, unlockTrack: "caverna" },
-    { id: "reisol",     name: "Solzão do Sertão", color: "#ff9f1a", dot: "#ffd93b", label: "S", top: 147, turn: 0.95, accel: 1.05, desc: "Chefão do Sertão", boss: true, unlockTrack: "sertao" },
-    { id: "reigelo",    name: "Gelão da Montanha",color: "#37c8ff", dot: "#bdeaff", label: "I", top: 145, turn: 1.10, accel: 1.00, desc: "Chefão da Neve", boss: true, unlockTrack: "lago" },
-    { id: "imperador",  name: "Imperador do Espaço",  color: "#8a3ffc", dot: "#d0bfff", label: "E", top: 149, turn: 1.05, accel: 1.08, desc: "Chefão final", boss: true, unlockTrack: "planeta" }
+    { id: "carvao",     name: "Seu Carvão", color: "#2b2b33", dot: "#ff6b35", label: "V", top: 147, turn: 1.00, accel: 1.02, desc: "Chefão da Praia", boss: true, unlockTrack: "jetski", unlockCup: "copa-praia", unlockDiffs: ["easy", "normal", "hard"] },
+    { id: "ciclope",    name: "Ciclope Olhão",    color: "#37b558", dot: "#7be495", label: "O", top: 143, turn: 1.16, accel: 0.96, desc: "Chefão das Colinas", boss: true, unlockTrack: "caverna", unlockCup: "copa-colinas", unlockDiffs: ["normal", "hard"] },
+    { id: "reisol",     name: "Solzão do Sertão", color: "#ff9f1a", dot: "#ffd93b", label: "S", top: 147, turn: 0.95, accel: 1.05, desc: "Chefão do Sertão", boss: true, unlockTrack: "sertao", unlockCup: "copa-sertao", unlockDiffs: ["normal", "hard"] },
+    { id: "reigelo",    name: "Gelão da Montanha",color: "#37c8ff", dot: "#bdeaff", label: "I", top: 145, turn: 1.10, accel: 1.00, desc: "Chefão da Neve", boss: true, unlockTrack: "lago", unlockCup: "copa-neve", unlockDiffs: ["hard"] },
+    { id: "imperador",  name: "Imperador do Espaço",  color: "#8a3ffc", dot: "#d0bfff", label: "E", top: 149, turn: 1.05, accel: 1.08, desc: "Chefão final", boss: true, unlockTrack: "planeta", unlockCup: "copa-espaco", unlockDiffs: ["hard"] }
   ];
   function racerById(id) {
     for (var i = 0; i < RACERS.length; i++) if (RACERS[i].id === id) return RACERS[i];
@@ -2055,29 +2057,126 @@ canvas#game { width: 100%; height: 100%; }
     for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
     return TRACKS[0];
   }
-  /* Todos os 24 corredores liberados para escolher, inclusive os 5 chefões,
-     sem precisar vencer copa: menu, 2 jogadores, online e copas. */
+  /* Regra de desbloqueio dos 5 chefões (Alair, 31/12/2026):
+     Seu Carvão = Copa da Praia (qualquer dificuldade) ·
+     Ciclope Olhão = Copa das Colinas Verdes (Normal/Difícil) ·
+     Solzão do Sertão = Copa do Sertão (Normal/Difícil) ·
+     Gelão da Montanha = Copa da Neve (só Difícil) ·
+     Imperador do Espaço = Copa do Espaço (só Difícil).
+     Copas em ordem: Praia → Colinas Verdes → Sertão → Neve → Espaço,
+     a próxima só depois de VENCER a anterior (1º lugar). */
   var BOSS_ORDER = ["carvao", "ciclope", "reisol", "reigelo", "imperador"];
-  var unlockedBosses = BOSS_ORDER.slice();
+  var unlockedBosses = [];
+  try {
+    unlockedBosses = JSON.parse(localStorage.getItem("corridaMalucaUnlocked") || "[]");
+    if (!Array.isArray(unlockedBosses)) unlockedBosses = [];
+  } catch (e) { unlockedBosses = []; }
+  (function () {   // mantém só chefões válidos já liberados (não toma de volta)
+    var valid = [];
+    unlockedBosses.forEach(function (id) {
+      if (BOSS_ORDER.indexOf(id) >= 0 && valid.indexOf(id) < 0) valid.push(id);
+    });
+    unlockedBosses = valid;
+  })();
   function bossOrderIdx(id) { return BOSS_ORDER.indexOf(id); }
+  function cupById(id) {
+    for (var i = 0; i < CUPS.length; i++) if (CUPS[i].id === id) return CUPS[i];
+    return null;
+  }
+  function diffLabel(diff) {
+    return diff === "easy" ? "Fácil" : diff === "hard" ? "Difícil" : "Normal";
+  }
   function bossCupName(id) {
-    var i = bossOrderIdx(id);
-    return i >= 0 ? CUPS[i].name : "";
+    var meta = racerById(id), cup = meta && cupById(meta.unlockCup);
+    return cup ? cup.name : "";
+  }
+  function bossDiffText(meta) {
+    var diffs = (meta && meta.unlockDiffs) || [];
+    if (diffs.length >= 3) return "em qualquer dificuldade (Fácil, Normal ou Difícil)";
+    if (diffs.length === 2) return "no " + diffLabel(diffs[0]) + " ou no " + diffLabel(diffs[1]);
+    if (diffs.length === 1) return "apenas no " + diffLabel(diffs[0]);
+    return "";
+  }
+  function bossUnlockRuleText(meta) {
+    if (!meta || !meta.unlockCup) return "";
+    return "vença a " + bossCupName(meta.id) + " " + bossDiffText(meta);
+  }
+  function bossDiffShortText(meta) {
+    var diffs = (meta && meta.unlockDiffs) || [];
+    return diffs.length >= 3 ? "qualquer dificuldade"
+      : diffs.length === 1 ? "só " + diffLabel(diffs[0])
+      : diffs.map(diffLabel).join("/");
+  }
+  function bossShortRuleText(meta) {
+    return bossCupName(meta.id).replace(/^Copa (da|do|das) /, "") +
+      " · " + bossDiffShortText(meta);
+  }
+  function bossesForCupWin(cupId, diff) {
+    return RACERS.filter(function (r) {
+      return r.boss && r.unlockCup === cupId &&
+        (r.unlockDiffs || []).indexOf(diff) >= 0;
+    });
+  }
+  function bossesTiedToCup(cupId) {
+    return RACERS.filter(function (r) { return r.boss && r.unlockCup === cupId; });
+  }
+  function saveUnlocks() {
+    try { localStorage.setItem("corridaMalucaUnlocked", JSON.stringify(unlockedBosses)); } catch (e) {}
+  }
+  function unlockBossesForCupWin(cupId, diff) {
+    var newly = [];
+    bossesForCupWin(cupId, diff).forEach(function (r) {
+      if (unlockedBosses.indexOf(r.id) < 0) {
+        unlockedBosses.push(r.id);
+        newly.push(r);
+      }
+    });
+    if (newly.length) saveUnlocks();
+    return newly;
+  }
+  /* crédito retroativo: vitória antiga já registrada por dificuldade
+     (profile.cupWins) libera o chefão na regra nova; cupBest sem
+     dificuldade só vale p/ quem aceita qualquer dificuldade. */
+  function reconcileBossUnlocksFromHistory() {
+    if (typeof profile === "undefined" || !profile || !profile.cupWins) return [];
+    var newly = [];
+    RACERS.forEach(function (r) {
+      if (!r.boss || unlockedBosses.indexOf(r.id) >= 0) return;
+      var won = (r.unlockDiffs || []).some(function (df) {
+        return profile.cupWins[df] && profile.cupWins[df][r.unlockCup];
+      }) || ((r.unlockDiffs || []).length >= 3 &&
+             typeof cupBest !== "undefined" && cupBest[r.unlockCup] &&
+             cupBest[r.unlockCup].pos === 1);
+      if (won) { unlockedBosses.push(r.id); newly.push(r); }
+    });
+    if (newly.length) saveUnlocks();
+    return newly;
+  }
+  /* copas em ordem: a próxima abre vencendo a anterior (1º lugar,
+     qualquer dificuldade). Vitória antiga conta pelo cupBest/cupWins. */
+  function cupWasWon(cupId) {
+    if (typeof cupBest !== "undefined" && cupBest[cupId] && cupBest[cupId].pos === 1) return true;
+    if (typeof profile !== "undefined" && profile && profile.cupWins)
+      return ["easy", "normal", "hard"].some(function (df) {
+        return profile.cupWins[df] && profile.cupWins[df][cupId];
+      });
+    return false;
+  }
+  function isCupUnlocked(cupIdx) {
+    if (cupIdx <= 0) return true;   // Copa da Praia sempre aberta
+    return cupWasWon(CUPS[cupIdx - 1].id);
   }
   function nextBossToUnlock() {
     for (var i = 0; i < BOSS_ORDER.length; i++)
       if (unlockedBosses.indexOf(BOSS_ORDER[i]) < 0) return racerById(BOSS_ORDER[i]);
     return null;
   }
-  function isUnlocked(meta) { return true; }   // todos os corredores liberados
-  function saveUnlocks() {
-    try { localStorage.setItem("corridaMalucaUnlocked", JSON.stringify(unlockedBosses)); } catch (e) {}
-  }
+  function isUnlocked(meta) { return !meta.boss || unlockedBosses.indexOf(meta.id) >= 0; }
   /* galeria trancada, tudo com cadeado no começo, abrindo EM ORDEM
      a cada pista nova corrida no modo Copa (corrida avulsa não abre):
      ilustração 1 abre na corrida 1, a 2 na corrida 2, e assim por diante.
      Corredores normais abrem nas 11 primeiras pistas das copas; chefão só
-     vencendo a copa dele, na ordem. Pista abre ao correr nela no modo Copa,
+     pela regra copa+dificuldade dele. Pista abre ao correr nela no modo Copa,
      respeitando a ordem das copas. */
   var CUP_TRACK_ORDER = [];
   CUPS.forEach(function (c) { c.tracks.forEach(function (id) { CUP_TRACK_ORDER.push(id); }); });
@@ -2092,7 +2191,8 @@ canvas#game { width: 100%; height: 100%; }
     return galleryCupPrefix() > CUP_TRACK_ORDER.indexOf(tr.id);
   }
   function gallerySeen(meta) {
-    return true;   // todos os 24 liberados, também na galeria
+    if (meta.boss) return unlockedBosses.indexOf(meta.id) >= 0;
+    return true;   // 19 comuns seguem abertos na galeria do 3D
   }
   function cupOfTrack(id) {
     for (var i = 0; i < CUPS.length; i++)
@@ -3869,7 +3969,6 @@ canvas#game { width: 100%; height: 100%; }
     if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
     saveRecords();
     justUnlocked = null;
-    var bossOrderBlocked = null;
     if (!countedThisRace) {
       countedThisRace = true;
       racesDone++;
@@ -3903,24 +4002,24 @@ canvas#game { width: 100%; height: 100%; }
         }
       }
     }
-    /* chefão só libera vencendo a copa dele, e na ordem dos chefões */
+    /* chefões liberam pela regra copa+dificuldade; a dificuldade fica
+       travada no começo da copa (cup.diff). */
+    var justUnlockedList = [];
+    var cupDiff = cup ? (cup.diff || (profile && profile.diff) || "normal") : "normal";
     if (cupFinal && cupPos === 1) {
-      var cupBoss = racerById(BOSS_ORDER[cup.idx]);
-      if (!isUnlocked(cupBoss)) {
-        var nextBoss = nextBossToUnlock();
-        if (nextBoss && nextBoss.id === cupBoss.id) {
-          unlockedBosses.push(cupBoss.id);
-          saveUnlocks();
-          if (typeof profile !== "undefined" && profile) {
-            if (!Array.isArray(profile.gallerySeen)) profile.gallerySeen = [];
-            if (profile.gallerySeen.indexOf(cupBoss.id) < 0) profile.gallerySeen.push(cupBoss.id);
-          }
-          if (typeof saveProfile === "function") saveProfile();
-          justUnlocked = cupBoss;
-          buildRacerCards(); buildTrackCards(); buildCupCards();
-        } else {
-          bossOrderBlocked = nextBoss;   // venceu fora de ordem: ainda não libera
-        }
+      justUnlockedList = unlockBossesForCupWin(CUPS[cup.idx].id, cupDiff);
+      if (typeof profile !== "undefined" && profile) {
+        if (!Array.isArray(profile.gallerySeen)) profile.gallerySeen = [];
+        justUnlockedList.forEach(function (r) {
+          if (profile.gallerySeen.indexOf(r.id) < 0) profile.gallerySeen.push(r.id);
+        });
+      }
+      if (typeof saveProfile === "function") saveProfile();
+      if (justUnlockedList.length) {
+        justUnlocked = justUnlockedList[0];
+        buildRacerCards(); buildTrackCards(); buildCupCards();
+      } else {
+        buildCupCards();   // copa vencida pode ter aberto a próxima
       }
     }
     var medals = [" 🏆", " 🥈", " 🥉"];
@@ -3943,13 +4042,23 @@ canvas#game { width: 100%; height: 100%; }
       finishMsgs.push(cupPos === 1
         ? "🎉 Você levantou o troféu da " + CUPS[cup.idx].name + "!"
         : "🏆 Fim da " + CUPS[cup.idx].name + " — jogue de novo p/ levantar o troféu!");
-    if (justUnlocked) finishMsgs.push("🔓 DESBLOQUEOU: " + justUnlocked.name + " agora é jogável!");
-    else if (bossOrderBlocked)
-      finishMsgs.push("🔒 Na ordem dos chefões, o próximo é " + bossOrderBlocked.name +
-        ": vença a " + bossCupName(bossOrderBlocked.id) + " para liberá-lo!");
-    else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss)))
-      finishMsgs.push("Vença a " + bossCupName(currentTrack.boss) + " para desbloquear " +
-        racerById(currentTrack.boss).name + "!");
+    if (justUnlockedList.length)
+      finishMsgs.push("🔓 DESBLOQUEOU: " +
+        justUnlockedList.map(function (r) { return r.name; }).join(" + ") +
+        (justUnlockedList.length > 1 ? " agora são jogáveis!" : " agora é jogável!"));
+    if (cupFinal) {
+      if (cupPos === 1 && cup.idx < CUPS.length - 1)
+        finishMsgs.push("🔓 Abriu a " + CUPS[cup.idx + 1].name + "!");
+      bossesTiedToCup(CUPS[cup.idx].id).filter(function (r) {
+        return !isUnlocked(r);
+      }).forEach(function (r) {
+        finishMsgs.push("🔒 " + r.name + ": " + bossUnlockRuleText(r) +
+          (cupPos === 1 ? " (você venceu no " + diffLabel(cupDiff) + ")" : ""));
+      });
+    } else if (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))) {
+      var trackBoss = racerById(currentTrack.boss);
+      finishMsgs.push("🔒 " + trackBoss.name + ": " + bossUnlockRuleText(trackBoss));
+    }
     finishMsgs.push(totalRacers >= 12
       ? "🏁 Pista cheia: " + totalRacers + " corredores!"
       : "🏁 " + totalRacers + " corredores nesta corrida");
@@ -16933,7 +17042,7 @@ canvas#game { width: 100%; height: 100%; }
     var summary = document.getElementById("menuSummary");
     if (menuPage === "home" && focusSection !== "bar") {
       summary.textContent = ["🏁 Corrida avulsa: primeiro o corredor, depois a pista",
-        "🏆 Copas: 5 copas em ordem, chefão na última pista de cada uma",
+        "🏆 Copas: 5 copas em ordem — vença uma p/ abrir a próxima e liberar o chefão dela",
         "🌐 Online: crie ou entre numa sala e fale no microfone 🎙️"][homeFocusIdx] || "";
     } else if (focusSection === "bar") {
       var bb = document.querySelectorAll("#pkgBar button")[barFocusIdx];
@@ -16941,10 +17050,25 @@ canvas#game { width: 100%; height: 100%; }
         (bb ? bb.textContent : "");
     } else if (focusSection === "tabs") {
       summary.textContent = "🎮 Abas: ◀ ▶ troca Corredor+Pista / 🏆 Copas · A/Enter confirma · ▼ entra · ▲ barra superior";
+    } else if (menuTab === "cups" && focusSection === "cups" && !isCupUnlocked(selectedCupIdx)) {
+      var lockedPrizes = bossesTiedToCup(CUPS[selectedCupIdx].id);
+      summary.textContent = "🔒 Vença a " + CUPS[selectedCupIdx - 1].name +
+        " (1º lugar) para liberar esta copa! As copas abrem em ordem." +
+        (lockedPrizes.length
+          ? " Vencendo libera: " + lockedPrizes.map(function (r) {
+              return r.name + " (" + bossDiffShortText(r) + ")";
+            }).join(" + ") + "."
+          : "");
     } else if (menuTab === "cups" && focusSection === "cups") {
+      var cupPrizes = bossesTiedToCup(CUPS[selectedCupIdx].id);
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · " + CUPS[selectedCupIdx].tracks.length + " pistas · " + racerCountFor() +
-        " corredores · chefão na última · pontos por posição";
+        " corredores · chefão na última · pontos por posição" +
+        (cupPrizes.length
+          ? " · 🔓 vencendo libera: " + cupPrizes.map(function (r) {
+              return r.name + " (" + bossDiffShortText(r) + ")";
+            }).join(" + ")
+          : "");
     } else if (focusSection === "racers2" && p2Confirmed) {
       summary.textContent = "✓ Jogador 2 travado no " + p2Meta.name +
         " — WASD não troca mais · H de novo destrava · P1 escolhe a pista e corre!";
@@ -16952,7 +17076,7 @@ canvas#game { width: 100%; height: 100%; }
                (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
                !isUnlocked(focused)) {
       summary.textContent = "🔒 " + focused.name + " (" + (bossOrderIdx(focused.id) + 1) +
-        "º chefão): vença a " + bossCupName(focused.id) + ", na ordem, p/ desbloquear!";
+        "º chefão): " + bossUnlockRuleText(focused) + " p/ desbloquear!";
     } else if (menuTab === "cups") {
       summary.textContent = CUPS[selectedCupIdx].icon + " " + CUPS[selectedCupIdx].name +
         " · P1 " + playerMeta.name + (twoP ? " × P2 " + p2Meta.name : " — " + playerMeta.desc) +
@@ -16961,13 +17085,13 @@ canvas#game { width: 100%; height: 100%; }
                (focused = RACERS[focusSection === "racers2" ? selected2Idx : selectedIdx]) &&
                !isUnlocked(focused)) {
       summary.textContent = "🔒 " + focused.name + " (" + (bossOrderIdx(focused.id) + 1) +
-        "º chefão): vença a " + bossCupName(focused.id) + ", na ordem, p/ desbloquear!";
+        "º chefão): " + bossUnlockRuleText(focused) + " p/ desbloquear!";
     } else {
       summary.textContent = (vehicleLabel(currentTrack).split(" ")[0] + " ") + currentTrack.name +
         " · P1 " + playerMeta.name + (twoP ? " × P2 " + p2Meta.name : " — " + playerMeta.desc) +
         (currentTrack.boss && !isUnlocked(racerById(currentTrack.boss))
-          ? " · 🔒 vença a " + bossCupName(currentTrack.boss) + " p/ liberar " +
-            racerById(currentTrack.boss).name + "!" : "");
+          ? " · 🔒 " + racerById(currentTrack.boss).name + ": " +
+            bossUnlockRuleText(racerById(currentTrack.boss)) + "!" : "");
     }
     document.getElementById("recordLine").textContent = menuTab === "cups"
       ? "Pontos por posição: 1º=15 · 2º=12 · 3º=10 · 4º=8 · 5º=6 · 6º=5... · quem somar mais nas corridas da copa levanta o troféu!"
@@ -17047,8 +17171,8 @@ canvas#game { width: 100%; height: 100%; }
         var b = document.createElement("button");
         b.type = "button"; b.className = "card" + (locked ? " locked" : "");
         b.setAttribute("aria-label", locked
-          ? r.name + " bloqueado, " + (bossOrderIdx(r.id) + 1) + "º chefão. Vença a " +
-            bossCupName(r.id) + ", na ordem dos chefões, para desbloquear"
+          ? r.name + " bloqueado, " + (bossOrderIdx(r.id) + 1) + "º chefão. Para desbloquear, " +
+            bossUnlockRuleText(r)
           : (isP2 ? "Jogador 2 correr com " : "Jogador 1 correr com ") + r.name + " — " + r.desc);
         var badge = document.createElement("span"); badge.className = "pickBadge";
         badge.textContent = isP2 ? "P2" : "P1"; b.appendChild(badge);
@@ -17061,7 +17185,7 @@ canvas#game { width: 100%; height: 100%; }
         var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
         var ds = document.createElement("span"); ds.className = "ds";
         ds.textContent = locked
-          ? (bossOrderIdx(r.id) + 1) + "º chefão · Vença a " + bossCupName(r.id)
+          ? (bossOrderIdx(r.id) + 1) + "º chefão · " + bossShortRuleText(r)
           : r.desc;
         b.appendChild(nm); b.appendChild(ds);
         b.addEventListener("click", function () {
@@ -17090,8 +17214,11 @@ canvas#game { width: 100%; height: 100%; }
     wrap.innerHTML = "";
     CUPS.forEach(function (c, i) {
       var b = document.createElement("button");
-      b.type = "button"; b.className = "card cupCard";
-      b.setAttribute("aria-label", c.name + ": " + racerCountFor() + " corredores, " + c.tracks.length + " corridas com pontos, nas pistas " +
+      var cupLocked = !isCupUnlocked(i);
+      b.type = "button"; b.className = "card cupCard" + (cupLocked ? " locked" : "");
+      b.setAttribute("aria-label", (cupLocked
+        ? "🔒 " + c.name + " bloqueada. Vença a " + CUPS[i - 1].name + " em 1º lugar. "
+        : "") + c.name + ": " + racerCountFor() + " corredores, " + c.tracks.length + " corridas com pontos, nas pistas " +
         c.tracks.map(function (id) { return trackById(id).name; }).join(", "));
       var ic = document.createElement("span"); ic.className = "cupIcon";
       ic.textContent = "🏆" + c.icon;
@@ -17108,9 +17235,15 @@ canvas#game { width: 100%; height: 100%; }
         ? (best.pos === 1 ? "🏆 Campeão · " : "Melhor: " + best.pos + "º · ") + best.pts + " pts · " + racerCountFor() + " corredores"
         : c.tracks.length + " pistas · " + racerCountFor() + " corredores";
       var bossLine = document.createElement("span"); bossLine.className = "cupBest";
-      var cupBoss = racerById(BOSS_ORDER[i]);
-      bossLine.textContent = (i + 1) + "º chefão: " + cupBoss.name +
-        (isUnlocked(cupBoss) ? " 🔓" : " 🔒 vença esta copa");
+      var tied = bossesTiedToCup(c.id);
+      bossLine.textContent = cupLocked
+        ? "🔒 Vença a " + CUPS[i - 1].name.replace(/^Copa (da|do|das) /, "") + " p/ abrir"
+        : tied.length
+          ? tied.map(function (r) {
+              return (isUnlocked(r) ? "🔓 " : "🔒 ") + r.name +
+                " · " + bossDiffShortText(r);
+            }).join(" + ")
+          : "";
       b.appendChild(ic); b.appendChild(nm); b.appendChild(tl); b.appendChild(bs); b.appendChild(bossLine);
       b.addEventListener("click", function () { selectedCupIdx = i; chooseCup(); });
       b.addEventListener("dblclick", function () { selectedCupIdx = i; chooseCup(); });
@@ -17132,6 +17265,13 @@ canvas#game { width: 100%; height: 100%; }
     initAudio(); beep(740, 0.1, 0, "square", 0.07);
   }
   function chooseCup() {   // copa escolhida -> aparece a escolha dos corredores
+    if (!isCupUnlocked(selectedCupIdx)) {
+      initAudio(); beep(220, 0.16, 0, "square", 0.08);
+      syncMenu();
+      document.getElementById("menuSummary").textContent =
+        "🔒 Vença a " + CUPS[selectedCupIdx - 1].name + " (1º lugar) para liberar esta copa! As copas abrem em ordem.";
+      return;
+    }
     previewCup();
     focusSection = "racers";
     selectedIdx = RACERS.indexOf(playerMeta);
@@ -17146,11 +17286,20 @@ canvas#game { width: 100%; height: 100%; }
     loadRecords();
   }
   function startCup(i) {
+    if (!isCupUnlocked(i)) {
+      selectedCupIdx = i; focusSection = "cups";
+      initAudio(); beep(220, 0.16, 0, "square", 0.08);
+      syncMenu();
+      document.getElementById("menuSummary").textContent =
+        "🔒 Vença a " + CUPS[i - 1].name + " (1º lugar) para liberar esta copa! As copas abrem em ordem.";
+      return;
+    }
     if (typeof onlineRequestTrackChange === "function" && online.roomId && online.db) {
       onlineRequestTrackChange(trackById(CUPS[i].tracks[0])); return;
     }
     selectedCupIdx = i;
-    cup = { idx: i, race: 0, points: {}, wins: {}, gained: {} };
+    cup = { idx: i, race: 0, points: {}, wins: {}, gained: {},
+            diff: (profile && profile.diff) || "normal" };   // dificuldade travada na copa
     gotoCupTrack();
     beginRace();
   }
@@ -17633,6 +17782,7 @@ canvas#game { width: 100%; height: 100%; }
     if (CUPS.every(function (c, i) {
           return profile.ach[["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][i]];
         })) profile.ach.sandalia = true;
+    reconcileBossUnlocksFromHistory();   // vitória antiga na regra nova libera o chefão
     saveProfile();
     if (!profile.galleryV2) {   // galeria nova: tudo com cadeado, abrindo em ordem nas copas
       profile.gallerySeen = []; profile.galleryTracks = []; profile.galleryCupTracks = [];
@@ -17672,11 +17822,12 @@ canvas#game { width: 100%; height: 100%; }
     if (cupFinal && cupPos === 1 && cup) {
       var cupAch = ["cup-praia", "cup-colinas", "cup-sertao", "cup-neve", "cup-espaco"][cup.idx];
       if (cupAch) unlockAch(cupAch);
+      var winDiff = cup.diff || profile.diff || "normal";   // dificuldade travada no começo da copa
       if (!profile.cupWins) profile.cupWins = { easy: {}, normal: {}, hard: {} };
-      if (!profile.cupWins[profile.diff]) profile.cupWins[profile.diff] = {};
-      profile.cupWins[profile.diff][CUPS[cup.idx].id] = true; saveProfile();
-      if (CUPS.every(function (c) { return profile.cupWins[profile.diff][c.id]; }))
-        unlockAch("zerar-" + profile.diff);
+      if (!profile.cupWins[winDiff]) profile.cupWins[winDiff] = {};
+      profile.cupWins[winDiff][CUPS[cup.idx].id] = true; saveProfile();
+      if (CUPS.every(function (c) { return profile.cupWins[winDiff][c.id]; }))
+        unlockAch("zerar-" + winDiff);
       if (CUPS.every(function (c) {
             return ["easy", "normal", "hard"].some(function (df) {
               return profile.cupWins[df] && profile.cupWins[df][c.id];
@@ -17827,14 +17978,21 @@ canvas#game { width: 100%; height: 100%; }
     document.querySelectorAll("[data-prof]").forEach(function (b) {
       b.addEventListener("click", function () {
         profile = profilesData.list[b.getAttribute("data-prof")];
-        saveProfile(); applyLang(); applyRes(); syncPkgBar(); syncMenu(); resetRace(); panelProfile();
+        reconcileBossUnlocksFromHistory();
+        saveProfile(); applyLang(); applyRes(); syncPkgBar();
+        buildRacerCards(); buildTrackCards(); buildCupCards();
+        syncMenu(); resetRace(); panelProfile();
       });
     });
     document.getElementById("createProf").addEventListener("click", function () {
       var n = document.getElementById("newProf").value.trim().slice(0, 12);
       if (!n) return;
       if (!profilesData.list[n]) profilesData.list[n] = defaultProfile(n);
-      profile = profilesData.list[n]; saveProfile(); applyLang(); applyRes(); syncPkgBar(); syncMenu(); resetRace(); panelProfile();
+      profile = profilesData.list[n];
+      reconcileBossUnlocksFromHistory();
+      saveProfile(); applyLang(); applyRes(); syncPkgBar();
+      buildRacerCards(); buildTrackCards(); buildCupCards();
+      syncMenu(); resetRace(); panelProfile();
     });
     document.getElementById("resetProf").addEventListener("click", function () {
       panelConfirmProfile("reset");
@@ -17844,10 +18002,11 @@ canvas#game { width: 100%; height: 100%; }
     });
   }
   function clearGlobalProgress() {
-    cupBest = {}; racesDone = 0;
+    cupBest = {}; racesDone = 0; unlockedBosses = [];
     try {
       localStorage.removeItem("corridaMalucaCupBest");
       localStorage.removeItem("corridaMalucaRacesDone");
+      localStorage.removeItem("corridaMalucaUnlocked");
       var kill = [];
       for (var i = 0; i < localStorage.length; i++) {
         var k = localStorage.key(i);
@@ -17891,7 +18050,12 @@ canvas#game { width: 100%; height: 100%; }
         for (var k in keep) if (keep[k] !== undefined) profile[k] = keep[k];
         clearGlobalProgress();
       }
-      saveProfile(); applyLang(); applyRes(); syncPkgBar(); syncMenu(); resetRace();
+      reconcileBossUnlocksFromHistory();   // perfil que ficou mantém os chefões dele
+      if (!isUnlocked(playerMeta)) playerMeta = RACERS[0];
+      ensureP2Meta();
+      saveProfile(); applyLang(); applyRes(); syncPkgBar();
+      buildRacerCards(); buildTrackCards(); buildCupCards();
+      syncMenu(); resetRace();
       panelProfile();
     });
   }
@@ -18090,13 +18254,13 @@ canvas#game { width: 100%; height: 100%; }
     openPanel("🖼 Galeria " + (seenCount + racedCount) + "/" + (RACERS.length + TRACKS.length),
       "<p>Tudo começa com cadeado e abre <b>em ordem</b>, a cada pista nova " +
       "corrida no <b>modo Copa</b>: a ilustração 1 abre na corrida 1, a 2 na " +
-      "corrida 2, e assim por diante. Chefão só abre vencendo a copa dele, " +
-      "na ordem dos chefões.</p>" +
+      "corrida 2, e assim por diante. Toque numa foto aberta para ver grande. Chefão só abre pela " +
+      "regra copa+dificuldade dele (a dica fica em cada cadeado).</p>" +
       "<h3>Ilustrações dos participantes (" + seenCount + "/" + RACERS.length + ")</h3>" +
       "<div class='galGrid'>" + RACERS.map(function (r, i) {
         if (!gallerySeen(r)) {
           var hint;
-          if (r.boss) hint = "Abre vencendo a " + bossCupName(r.id) +
+          if (r.boss) hint = "Abre: " + bossUnlockRuleText(r) +
             " (" + (bossOrderIdx(r.id) + 1) + "º chefão)";
           else {
             var tr = trackById(CUP_TRACK_ORDER[i]);
@@ -18137,7 +18301,7 @@ canvas#game { width: 100%; height: 100%; }
       return { seen: seen, name: seen ? r.name : "???",
         img: seen ? (ILUSTRACOES[r.id] || racerIllustration(r)) : null,
         hint: seen ? r.desc : (r.boss
-          ? "Abre vencendo a " + bossCupName(r.id) + " (" + (bossOrderIdx(r.id) + 1) + "º chefão)"
+          ? "Abre: " + bossUnlockRuleText(r) + " (" + (bossOrderIdx(r.id) + 1) + "º chefão)"
           : "Abre na corrida " + (i + 1) + " do modo Copa: " +
             trackById(CUP_TRACK_ORDER[i]).name + " · " + cupOfTrack(CUP_TRACK_ORDER[i]).name) };
     });
