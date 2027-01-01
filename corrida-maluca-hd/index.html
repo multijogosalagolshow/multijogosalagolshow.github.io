@@ -71,6 +71,14 @@
     background: rgba(8,10,24,.72); text-align: center; padding: 20px;
   }
   .finish.show { display: flex; }
+  /* animacao de vitoria da copa: botao PULAR + controles fora da frente */
+  #cupCelebSkip { position: absolute; right: 12px; bottom: 12px; z-index: 6; display: none;
+    font: inherit; font-weight: 900; letter-spacing: .06em; font-size: 15px; cursor: pointer;
+    color: #40260a; background: #ffd93b; border: 2.5px solid #fff; border-radius: 999px;
+    padding: 11px 20px; min-height: 46px; box-shadow: 0 4px 0 #c79a12, 0 6px 16px rgba(0,0,0,.5);
+    touch-action: manipulation; }
+  #cupCelebSkip.show { display: block; }
+  body.cup-celeb .controls, body.cup-celeb #camToggleBtn { display: none !important; }
 
   /* ===== abertura TV/Esporte (substitui a historinha de abertura) ===== */
   #tvIntro { position:fixed; inset:0; z-index:99998; display:none; overflow:hidden;
@@ -695,6 +703,7 @@
       <canvas id="game" width="960" height="720" aria-label="Corrida Maluca do Guardião HD: 24 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 16 corredores jogáveis"></canvas>
       <button id="micBtn" type="button" aria-label="Microfone desligado (aperta p/ ligar e falar)" title="Microfone">🔇</button>
       <button id="camToggleBtn" type="button" class="hud-btn" aria-pressed="false" aria-label="Olhar para trás" title="Olhar para trás / para frente (tecla C)">👁️ TRÁS</button>
+      <button id="cupCelebSkip" type="button" aria-label="Pular a animação de vitória da copa">⏭ PULAR</button>
       <div class="finish" id="finish">
         <canvas id="podiumFx" aria-hidden="true"></canvas>
         <h2 id="finishTitle">FIM!</h2>
@@ -2019,6 +2028,7 @@
 
   function update(dt) {
     if (paused) return;
+    if (cupCeleb) { updateCupCeleb(dt); return; }
     if (screen === "select") {   // tela de escolha: karts parados na grade, só balançando
       player.bobPhase += dt * 4;
       rivals.forEach(function (r) { r.bob += dt * 4; });
@@ -2993,15 +3003,27 @@
       changeTrackBtn.textContent = "Trocar pista";
     }
     awardFinish(pos, cupFinal, cupPos);
-    document.getElementById("finish").classList.add("show");
-    overlayFocusIdx = 0; syncOverlayFocus();
-    startPodiumFx();
     finishSound(); fanfare();
-    /* vídeo do final: só ao zerar de verdade — vencer a última copa
-       com os 5 chefões liberados na ordem */
-    if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1 &&
-        unlockedBosses.length >= BOSS_ORDER.length)
-      setTimeout(function () { showStory(STORY_FINAL, "🏆 O Troféu Sandália de Ouro"); }, 1100);
+    var showPodium = function () {
+      document.getElementById("finish").classList.add("show");
+      overlayFocusIdx = 0; syncOverlayFocus();
+      startPodiumFx();
+      /* vídeo do final: só ao zerar de verdade — vencer a última copa
+         com os 5 chefões liberados na ordem */
+      if (cupFinal && cup.idx === CUPS.length - 1 && cupPos === 1 &&
+          unlockedBosses.length >= BOSS_ORDER.length)
+        setTimeout(function () { showStory(STORY_FINAL, "🏆 O Troféu Sandália de Ouro"); }, 1100);
+    };
+    /* fim de copa: a animação dos 3 primeiros andando na pista só toca
+       quando o jogador ganha a copa (Alair, 01/01/2027: "só quando eu
+       ganho"); em 2 jogadores locais, se qualquer humano for campeão.
+       Rival campeão vai direto ao pódio normal, sem animação. */
+    var champMeta = podList && podList[0] && podList[0].meta;
+    var humanChampion = !!champMeta && (champMeta.id === playerMeta.id ||
+      (!!(profile && profile.twoP) && champMeta.id === p2Meta.id));
+    if (cupFinal && podList.length >= 3 && humanChampion)
+      startCupCeleb(podList.slice(0, 3), CUPS[cup.idx].name, showPodium);
+    else showPodium();
   }
   function drawPortraitTo(cv, kind) {
     var mainCtx = ctx;
@@ -3139,6 +3161,206 @@
   function fmtTime(t) {
     var m = Math.floor(t / 60), s = t - m * 60;
     return m + "'" + (s < 10 ? "0" : "") + s.toFixed(2).replace(".", '"');
+  }
+
+
+  /* ---- animação de vitória da copa (Alair, 01/01/2027): os 3 primeiros
+     da copa andando devagar lado a lado na pista da última corrida, no
+     gráfico do jogo (câmera de frente, como o olhar p/ trás), medalha
+     ouro/prata/bronze no peito de cada um e o 1º levantando o Troféu
+     Sandália de Ouro, com confete, ~5s e botão PULAR; depois o pódio
+     normal. O top 3 é o mesmo do pódio: a tabela final da copa. Só
+     dispara quando o jogador (ou o Jogador 2 local) ganha a copa. ---- */
+  var cupCeleb = null;
+  function startCupCeleb(top3, cupName, onDone) {
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cupCeleb = { t: 0, dur: reduce ? 3.2 : 5.2, s: player.progress,
+      top3: top3.map(function (e) { return e.meta; }), cupName: cupName,
+      confetti: [], onDone: onDone };
+    for (var i = 0; i < (reduce ? 40 : 130); i++) cupCeleb.confetti.push(newPodiumConfetti(true));
+    document.body.classList.add("cup-celeb");
+    document.getElementById("cupCelebSkip").classList.add("show");
+  }
+  function endCupCeleb() {
+    if (!cupCeleb) return;
+    var onDone = cupCeleb.onDone;
+    cupCeleb = null;
+    document.body.classList.remove("cup-celeb");
+    document.getElementById("cupCelebSkip").classList.remove("show");
+    if (onDone) onDone();
+  }
+  document.getElementById("cupCelebSkip").addEventListener("click", function () {
+    initAudio(); endCupCeleb();
+  });
+  function updateCupCeleb(dt) {
+    var c = cupCeleb; if (!c) return;
+    c.t += dt;
+    c.s += 30 * dt;   // andando devagar pela pista
+    c.confetti.forEach(function (p, i) {
+      p.y += p.vy * dt; p.phase += dt * p.sway * 2.4; p.rot += p.vr * dt;
+      if (p.y > 1.06) c.confetti[i] = newPodiumConfetti(false);
+    });
+    if (c.t >= c.dur) endCupCeleb();
+  }
+  function drawCelebMedal(cx, baseY, w, place) {
+    var u = w / 100;
+    var cols = [["#ffe97a", "#f5b301", "#8a5a00"], ["#ffffff", "#c9d4e8", "#5d6b82"],
+                ["#ffc08a", "#cd7f32", "#7a4416"]][place];
+    var mx = cx, my = baseY - 39 * u, r = 11 * u;
+    ctx.save(); ctx.lineCap = "round";
+    [["#ff4757", -1], ["#2f8bff", 1]].forEach(function (rb) {   // fita no pescoço
+      ctx.strokeStyle = rb[0]; ctx.lineWidth = 4.6 * u;
+      ctx.beginPath();
+      ctx.moveTo(cx + rb[1] * 13 * u, baseY - 62 * u);
+      ctx.lineTo(mx + rb[1] * 2.5 * u, my - r * 0.72);
+      ctx.stroke();
+    });
+    var g = ctx.createRadialGradient(mx - r * 0.35, my - r * 0.4, r * 0.15, mx, my, r);
+    g.addColorStop(0, cols[0]); g.addColorStop(1, cols[1]);
+    ctx.beginPath(); ctx.arc(mx, my, r, 0, Math.PI * 2);
+    ctx.fillStyle = g; ctx.fill();
+    ctx.lineWidth = 2.2 * u; ctx.strokeStyle = cols[2]; ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx, my, r * 0.74, 0, Math.PI * 2);
+    ctx.lineWidth = 1.4 * u; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.stroke();
+    ctx.fillStyle = cols[2];
+    ctx.font = "900 " + Math.round(13 * u) + "px system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(place + 1), mx, my + 0.5 * u);
+    ctx.restore();
+  }
+  function drawGoldenSandalTrophy(x, y, size, rot) {
+    /* Troféu Sandália de Ouro desenhado no traço do jogo: sandália
+       dourada sobre pedestal, sem emoji no lugar do troféu */
+    var u = size / 100;
+    ctx.save(); ctx.translate(x, y);
+    var glow = ctx.createRadialGradient(0, -18 * u, 4, 0, -18 * u, 62 * u);
+    glow.addColorStop(0, "rgba(255,217,59,.55)"); glow.addColorStop(1, "rgba(255,217,59,0)");
+    ctx.fillStyle = glow; ctx.fillRect(-64 * u, -82 * u, 128 * u, 128 * u);
+    rrect(-17 * u, 16 * u, 34 * u, 9 * u, 3 * u, gradY(16 * u, 25 * u, "#8a5a00", "#5d3c00"), 2.2 * u);
+    rrect(-5 * u, 2 * u, 10 * u, 15 * u, 3 * u, gradY(2 * u, 17 * u, "#ffd93b", "#c79a12"), 2 * u);
+    ctx.save(); ctx.translate(0, -18 * u); ctx.rotate(rot);
+    ctx.beginPath();   // sola da sandália vista de cima, bico p/ direita
+    ctx.moveTo(-36 * u, 0);
+    ctx.quadraticCurveTo(-38 * u, -14 * u, -18 * u, -16 * u);
+    ctx.quadraticCurveTo(18 * u, -18 * u, 34 * u, -8 * u);
+    ctx.quadraticCurveTo(45 * u, 0, 34 * u, 8 * u);
+    ctx.quadraticCurveTo(18 * u, 18 * u, -18 * u, 16 * u);
+    ctx.quadraticCurveTo(-38 * u, 14 * u, -36 * u, 0);
+    ctx.closePath();
+    ctx.fillStyle = gradY(-18 * u, 18 * u, "#ffe97a", "#f5a301"); ctx.fill();
+    ctx.lineWidth = 3 * u; ctx.strokeStyle = "#8a5a00"; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.save(); ctx.scale(0.8, 0.72);   // contorno interno da sola
+    ctx.beginPath();
+    ctx.moveTo(-36 * u, 0);
+    ctx.quadraticCurveTo(-38 * u, -14 * u, -18 * u, -16 * u);
+    ctx.quadraticCurveTo(18 * u, -18 * u, 34 * u, -8 * u);
+    ctx.quadraticCurveTo(45 * u, 0, 34 * u, 8 * u);
+    ctx.quadraticCurveTo(18 * u, 18 * u, -18 * u, 16 * u);
+    ctx.quadraticCurveTo(-38 * u, 14 * u, -36 * u, 0);
+    ctx.closePath();
+    ctx.lineWidth = 2.4 * u; ctx.strokeStyle = "rgba(138,90,0,.65)"; ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = "#b97a06"; ctx.lineWidth = 7.5 * u; ctx.lineCap = "round";   // tiras em Y
+    ctx.beginPath(); ctx.moveTo(25 * u, 0); ctx.lineTo(-4 * u, -13 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(25 * u, 0); ctx.lineTo(-4 * u, 13 * u); ctx.stroke();
+    ctx.strokeStyle = "#fff3b0"; ctx.lineWidth = 2.6 * u;
+    ctx.beginPath(); ctx.moveTo(25 * u, -2 * u); ctx.lineTo(-4 * u, -15 * u); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(25 * u, 2 * u); ctx.lineTo(-4 * u, 15 * u); ctx.stroke();
+    ell(25 * u, 0, 5 * u, 5 * u, "#fff3b0", 2 * u, 0);   // botão da tira
+    ctx.restore();
+    ctx.strokeStyle = "rgba(255,240,160,.95)"; ctx.lineWidth = 2.4 * u; ctx.lineCap = "round";
+    [[-40, -38], [38, -44], [4, -58]].forEach(function (sp) {   // brilhos
+      var sx = sp[0] * u, sy = sp[1] * u, ss = 6 * u;
+      ctx.beginPath();
+      ctx.moveTo(sx - ss, sy); ctx.lineTo(sx + ss, sy);
+      ctx.moveTo(sx, sy - ss); ctx.lineTo(sx, sy + ss);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+  function drawCupCeleb() {
+    var c = cupCeleb; if (!c) return;
+    var savedProg = player.progress, savedCamBack = camBackCur,
+        savedFocal = focalCur, savedTop = TOP;
+    TOP = H; camBackCur = 40; focalCur = FOCAL; player.progress = c.s;
+    var pt = pointAt(c.s), camPt = pointAt(c.s + camBackCur);
+    var viewAng = pt.ang + Math.PI;   // câmera na frente, vendo os 3 de frente
+    var fx = Math.cos(viewAng), fy = Math.sin(viewAng), rx = -fy, ry = fx;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    drawSky(viewAng);
+    drawGround(camPt.x, camPt.y, fx, fy, rx, ry, -1);
+    /* cenário da última corrida passando devagar atrás do trio */
+    var wrapS = ((c.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
+    deco.map(function (d) {
+      var rel = d.s - wrapS;
+      if (rel > TRACK_LEN / 2) rel -= TRACK_LEN;
+      if (rel < -TRACK_LEN / 2) rel += TRACK_LEN;
+      return { d: d, rel: rel };
+    }).filter(function (e) { return e.rel < 18 && e.rel > -620; })
+      .map(function (e) {
+        return { d: e.d, p: project(e.d.x, e.d.y, camPt.x, camPt.y, fx, fy, rx, ry, c.s + e.rel) };
+      }).filter(function (e) { return e.p && e.p.d > 30 && e.p.sx > -110 && e.p.sx < W + 110; })
+      .sort(function (a, b) { return b.p.d - a.p.d; })
+      .forEach(function (e) { drawDeco(e.p, e.d.kind, e.d.seed, e.d.variant); });
+    /* trio lado a lado: 2º · 1º (um pouquinho à frente) · 3º */
+    var latScale = clamp(W / 640, 1, 1.6), kwScale = clamp(W / 760, 0.84, 1.28);
+    var slots = [{ place: 1, lat: 21 }, { place: 2, lat: -21 }, { place: 0, lat: 0 }];
+    slots.forEach(function (slot) {
+      var meta = c.top3[slot.place]; if (!meta) return;
+      var ds = slot.place === 0 ? 5 : 0;
+      var p = pointAt(c.s + ds);
+      var wx = p.x + (-Math.sin(p.ang)) * slot.lat * latScale;
+      var wy = p.y + Math.cos(p.ang) * slot.lat * latScale;
+      var pr = project(wx, wy, camPt.x, camPt.y, fx, fy, rx, ry, c.s + ds);
+      if (!pr) return;
+      var kw = (slot.place === 0 ? 172 : 150) * kwScale;
+      var bounce = Math.abs(Math.sin(c.t * 3.4 + slot.place * 1.9)) *
+                   (slot.place === 0 ? 8 : 4.5);
+      drawKartFront(pr.sx, pr.sy, kw, meta.id,
+                    Math.sin(c.t * 2.2 + slot.place * 2.1) * 0.55,
+                    bounce, false, Math.sin(c.t * 1.8 + slot.place) * 0.4,
+                    c.t * 7 + slot.place * 1.7);
+      drawCelebMedal(pr.sx, pr.sy - bounce, kw, slot.place);
+      if (slot.place === 0) {   // braço levantado carregando o troféu
+        var u = kw / 100, sway = Math.sin(c.t * 2.6) * 4 * u;
+        var handX = pr.sx + 47 * u + sway, handY = pr.sy - bounce - 108 * u;
+        limb([[pr.sx + 19 * u, pr.sy - bounce - 60 * u],
+              [pr.sx + 40 * u, pr.sy - bounce - 82 * u],
+              [handX, handY + 16 * u]], 8.5 * u, meta.color);
+        ell(handX, handY + 15 * u, 6 * u, 6 * u, "#f2c79b", 2 * u, 0);
+        drawGoldenSandalTrophy(handX, handY, 92 * kwScale, -0.32 + Math.sin(c.t * 2.6) * 0.09);
+      }
+      /* plaquinha com colocação e nome embaixo do kart */
+      var label = (slot.place + 1) + "º " + meta.name;
+      ctx.save();
+      ctx.font = "900 12px system-ui, sans-serif";
+      var lw = Math.min(kw * 1.3, ctx.measureText(label).width + 22);
+      ctx.fillStyle = "rgba(8,14,32,.72)";
+      rr(pr.sx - lw / 2, pr.sy + 10, lw, 21, 10); ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = slot.place === 0 ? "#ffd93b" : "rgba(255,255,255,.55)";
+      ctx.stroke(); ctx.restore();
+      pixelText(label, pr.sx, pr.sy + 13.5, 9.5,
+                slot.place === 0 ? "#ffd93b" : "#ffffff", "center");
+    });
+    /* confete caindo sobre a pista */
+    c.confetti.forEach(function (p) {
+      var x = (p.x + Math.sin(p.phase) * 0.018) * W, y = p.y * H;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot);
+      ctx.globalAlpha = 0.92; ctx.fillStyle = p.color;
+      if (p.circle) { ctx.beginPath(); ctx.arc(0, 0, p.w * 0.36, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * (0.35 + Math.abs(Math.sin(p.phase)) * 0.65));
+      ctx.restore();
+    });
+    var champ = c.top3[0];
+    pixelText(champ && champ.id === playerMeta.id ? "🏆 CAMPEÃO DA COPA!" : "🏆 FIM DA COPA!",
+              W / 2, 14, 23, "#ffd93b", "center");
+    pixelText((champ ? champ.name + " levanta o Troféu Sandália de Ouro · " : "") + c.cupName,
+              W / 2, 52, 11.5, "#ffffff", "center");
+    ctx.restore();
+    player.progress = savedProg; camBackCur = savedCamBack;
+    focalCur = savedFocal; TOP = savedTop;
   }
 
   /* ---------------- desenho ---------------- */
@@ -7283,6 +7505,7 @@
   }
 
   function draw() {
+    if (cupCeleb) { drawCupCeleb(); return; }
     if (profile && profile.twoP && p2Rival && screen === "race") {
       /* tela partida ao meio: cima Jogador 1, baixo Jogador 2 */
       var half = H / 2, sc = half / TOP;
@@ -7655,6 +7878,11 @@
       else if (e.key === "Enter" || e.key === " ") {
         e.preventDefault(); if (!e.repeat) activateStoryFocus();
       }
+      return;
+    }
+    if (cupCeleb) {
+      e.preventDefault();
+      if (!e.repeat && (e.key === "Enter" || e.key === " " || e.key === "Escape")) endCupCeleb();
       return;
     }
     if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
@@ -9597,7 +9825,17 @@
       syncInputKeys();
       return;
     }
-    if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
+    if (screen === "race" && cupCeleb) {
+      clearPadKeys();
+      pads.slice(0, 2).forEach(function (pad, idx) {
+        if (!pad) return;
+        var b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+        var prev = padPrev[idx] || {};
+        if ((b(0) && !prev.a) || (b(1) && !prev.b) || (b(9) && !prev.start)) endCupCeleb();
+        padPrev[idx] = { item: false, horn: false, pause: b(9), start: b(9), camera: b(11),
+                         nav: "", navAt: 0, a: b(0), b: b(1), lb: b(4), rb: b(5) };
+      });
+    } else if (screen === "race" && (paused || document.getElementById("finish").classList.contains("show"))) {
       clearPadKeys();
       if (pads[0]) readOverlay(pads[0], 0);
       if (pads[1]) readOverlay(pads[1], 1);   // controle 2 também mexe no pause e no pódio
