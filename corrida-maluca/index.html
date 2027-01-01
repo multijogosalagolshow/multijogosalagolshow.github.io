@@ -48,6 +48,22 @@
   }
   #micBtn.on { background: #1d9e4b; border-color: #b6ffd2; }
   #micBtn.speaking { box-shadow: 0 0 0 3px rgba(46,213,115,.85), 0 0 18px rgba(46,213,115,.9); }
+  /* botão de olhar para trás no HUD da corrida (igual ao HD) */
+  .hud-btn {
+    position: absolute; right: 10px; top: 98px; z-index: 5;
+    font: inherit; font-size: 15px; font-weight: 900; letter-spacing: .04em;
+    line-height: 1; cursor: pointer; color: #fff;
+    background: rgba(35,41,70,.94); border: 2.5px solid #ffd93b;
+    border-radius: 999px; padding: 10px 15px; min-height: 42px;
+    box-shadow: 0 3px 12px rgba(0,0,0,.55); touch-action: manipulation;
+  }
+  .hud-btn.on { background: #1d6fe0; border-color: #bfe3ff; }
+  body:has(.select.show) #camToggleBtn,
+  body:has(.finish.show) #camToggleBtn,
+  body.introOn #camToggleBtn { display: none; }
+  @media (orientation: landscape) and (max-height: 600px) {
+    #camToggleBtn { top: 64px; right: calc(168px + env(safe-area-inset-right, 0px)); min-height: 40px; padding: 9px 13px; }
+  }
   #voiceAudios { display: none; }
   .finish {
     position: absolute; inset: 0; display: none;
@@ -610,6 +626,7 @@
     <div class="frame">
       <canvas id="game" width="640" height="480" aria-label="Corrida Maluca do Guardião 16-bit: 24 pistas de kart, jet ski, trenó e espaçonave, 5 copas com pontos, 12 corredores jogáveis"></canvas>
       <button id="micBtn" type="button" aria-label="Microfone desligado (aperta p/ ligar e falar)" title="Microfone">🔇</button>
+      <button id="camToggleBtn" type="button" class="hud-btn" aria-pressed="false" aria-label="Olhar para trás" title="Olhar para trás / para frente (tecla C)">👁️ TRÁS</button>
       <div class="finish" id="finish">
         <canvas id="podiumFx" aria-hidden="true"></canvas>
         <h2 id="finishTitle">FIM!</h2>
@@ -729,7 +746,7 @@
         <button class="restart" id="pauseBtn" type="button">⏸ Pausa</button>
         <button class="restart" id="wideBtn" type="button">↔ Jogar deitado</button>
       </div>
-      <div class="hint">P1: setas dirigem · Numérico 5 = derrapada · Numérico 4 = item · ⬇ + Numérico 4 = item p/ trás · P = pausa<br>P2: WASD dirige · J = derrapada · H = item · S + H = item p/ trás · P = pausa</div>
+      <div class="hint">P1: setas dirigem · Numérico 5 = derrapada · Numérico 4 = item · ⬇ + Numérico 4 = item p/ trás · C = olhar p/ trás · P = pausa<br>P2: WASD dirige · J = derrapada · H = item · S + H = item p/ trás · V = olhar p/ trás · P = pausa</div>
     </div>
     <div class="cluster">
       <button class="btn drift" id="btnDrift" type="button" aria-label="Pular e derrapar"><span class="ico">⤴</span>Derrapa</button>
@@ -1583,10 +1600,26 @@
   }
   loadRecords();
   var player, rivals, raceTime, countdown, finished, particles;
+  var finishCounter = 0;   // ordem de chegada travada: quem cruza a linha primeiro fica na frente
   var goT, countStage, items, projectiles, itemMsg, itemMsgT, itemMsgColor;
   var heldItem, itemRollT, itemRollFinal, rollTickT;
   var camAng = 0, camBackCur = CAM_BACK;   // câmera com atraso suave nas curvas
   var camPosX = 0, camPosY = 0, camPosInit = false;   // posição da câmera suavizada (sem tremida)
+  var lookBack = false;                    // botão Câmera: olhando para trás
+  function syncCamButton() {
+    var b = document.getElementById("camToggleBtn");
+    if (!b) return;
+    b.textContent = lookBack ? "👁️ FRENTE" : "👁️ TRÁS";
+    b.classList.toggle("on", lookBack);
+    b.setAttribute("aria-pressed", lookBack ? "true" : "false");
+    b.setAttribute("aria-label", lookBack ? "Olhar para frente" : "Olhar para trás");
+  }
+  function setLookBack(on) { lookBack = !!on; syncCamButton(); }
+  function toggleLookBack() {
+    if (screen !== "race" || paused || finished || storyOpen) return;
+    setLookBack(!lookBack);
+  }
+  window.toggleFrontCam = toggleLookBack;
   var skidMarks = [], rainbowTrail = [], boostPads = [];
   var raceCoins = [], hazards = [], coinCount = 0, raceCoinsCollected = 0, hornCd = 0, p2HornCd = 0;
   var finalLapT = 0, alertKind = "";   // aviso ÚLTIMA VOLTA / seta de alerta
@@ -1599,9 +1632,10 @@
       idx: start.idx, progress: -26, lap: 1, lat: 0, trackAng: start.ang,
       hopT: 0, hopDur: 0.34, drifting: false, driftTime: 0, driftDir: 0,
       boostT: 0, boostLevel: 0, steerAngle: 0, steerVis: 0, slideVis: 0, offRoad: false,
-      wheelAng: 0, bobPhase: 0, starT: 0, stunT: 0, crashCd: 0, sparkStage: 0, prevX: start.x, prevY: start.y
+      wheelAng: 0, bobPhase: 0, starT: 0, stunT: 0, crashCd: 0, sparkStage: 0, prevX: start.x, prevY: start.y,
+      finishOrder: 0, finishTime: 0
     };
-    camAng = start.ang; camBackCur = CAM_BACK; camPosInit = false;
+    camAng = start.ang; camBackCur = CAM_BACK; camPosInit = false; setLookBack(false);
     countedThisRace = false; cupScored = false;
     /* grade de largada conforme o nº de corredores (6, 8, 9, 10 ou 12):
        os 5 primeiros lugares são os de sempre, na frente do jogador;
@@ -1643,7 +1677,8 @@
     rivals = grid.map(function (g) {
       return { meta: g.meta, s: g.s, lat: g.lat, latVel: 0, speed: 0, top: g.top,
                phase: g.phase, progress: g.s, lean: 0, yawVis: 0, coinCount: 0, hornDodgeT: 0, hazardCd: 0, shield: false,
-               bob: g.phase, stunT: 0, starT: 0, boostLevel: 0, wheelAng: 0, item: null, itemT: 3 + Math.random() * 5, boostT: 0, reactT: 0, collideCd: 0 };
+               bob: g.phase, stunT: 0, starT: 0, boostLevel: 0, wheelAng: 0, item: null, itemT: 3 + Math.random() * 5, boostT: 0, reactT: 0, collideCd: 0,
+               finishOrder: 0, finishTime: 0, gone: false, padCoolT: 0 };
     });
     rivals.forEach(function (r) {
       var rp = pointAt(r.s);
@@ -1651,7 +1686,7 @@
       r.y = rp.y + (Math.cos(rp.ang)) * r.lat;
       r.ang = rp.ang;
     });
-    raceTime = 0; countdown = 3.0; finished = false; justUnlocked = null; particles = []; lapStart = 0; newRecord = false; paused = false;
+    raceTime = 0; countdown = 3.0; finished = false; finishCounter = 0; justUnlocked = null; particles = []; lapStart = 0; newRecord = false; paused = false;
     document.getElementById("pause").classList.remove("show");
     heldItem = null; itemRollT = 0; itemRollFinal = null; rollTickT = 0;
     syncItemButton();
@@ -1792,7 +1827,7 @@
       if (dx * dx + dy * dy < 23 * 23) { collectCoin(c, "player"); return; }
       for (var i = 0; i < rivals.length; i++) {
         var r = rivals[i], rdx = r.x - c.x, rdy = r.y - c.y;
-        if (r.stunT <= 0 && rdx * rdx + rdy * rdy < 23 * 23) { collectCoin(c, r); break; }
+        if (!r.gone && r.stunT <= 0 && rdx * rdx + rdy * rdy < 23 * 23) { collectCoin(c, r); break; }
       }
     });
     hazards.forEach(function (hz) {
@@ -1809,6 +1844,7 @@
         if (dx * dx + dy * dy < (hz.kind === "stone" ? 27 * 27 : 21 * 21)) { hz.cool = 1.3; slipPlayer(hz); }
       }
       rivals.forEach(function (r) {
+        if (r.gone) return;
         if (r.hazardCd > 0) r.hazardCd -= dt;
         if (hz.cool > 0 || r.hazardCd > 0 || r.speed < 18 || r.stunT > 0 || r.starT > 0) return;
         var dx = r.x - hz.x, dy = r.y - hz.y;
@@ -1843,7 +1879,7 @@
     itemMsgColor = isP2 ? "#7fe3f7" : "#ffd93b"; itemMsgT = 0.8;
     if (!isP2 && typeof onlineSendHorn === "function") onlineSendHorn();
     rivals.forEach(function (r) {
-      if (r.isP2) return;
+      if (r.isP2 || r.gone) return;
       var gap = r.progress - from.progress;
       if (gap > -15 && gap < 145 && Math.abs(r.lat - from.lat) < 58) {
         r.hornDodgeT = 0.9; r.reactT = Math.max(r.reactT, 0.7);
@@ -2177,6 +2213,7 @@
 
     /* --- rivais: linha de corrida, ultrapassagem e defesa --- */
     rivals.forEach(function (r) {
+      if (r.gone) return;   // ja terminou: sumiu da pista, lugar travado
       if (r.onlineId) {
         /* jogador online: posicao vem da rede (onlineTick), mas o CONTATO
            com ele e daqui: estrela atropelando e encostao tem que pegar */
@@ -2210,6 +2247,7 @@
           player.vx += onx * 9; player.vy += ony * 9;
           if (player.crashCd <= 0) { player.crashCd = 0.6; spawnSparks(player.x, player.y, player.ang, 1, 5); }
         }
+        checkRivalFinished(r);   // online tambem trava o lugar ao cruzar (mas continua na pista)
         return;
       }
       var here = pointAt(r.s), ahead = pointAt(r.s + 150);
@@ -2234,7 +2272,7 @@
       }
       var other = null;
       rivals.forEach(function (o) {
-        if (o !== r && Math.abs(r.progress - o.progress) < 58 && Math.abs(r.lat - o.lat) < 28) other = o;
+        if (o !== r && !o.gone && Math.abs(r.progress - o.progress) < 58 && Math.abs(r.lat - o.lat) < 28) other = o;
       });
       if (other) {
         latTarget = other.lat >= 0 ? -48 : 48;    // não bate no outro rival
@@ -2248,14 +2286,26 @@
       }
       if (!r.isP2) { var rb = diffRubber(); if (gap < -460) target += 19 * rb; else if (gap < -220) target += 11 * rb; else if (gap > 320) target -= 10; }  // borracha suave
 
-      if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 30); }
+      /* turbo do rival com a mesma forca do jogador: o jogador vai a 180
+         (ganho proporcional ao topo do corredor dele); o rival ganha a
+         mesma proporcao sobre o topo dele, que ja traz a dificuldade
+         (diffTop) e o bonus de chefao — forte igual, sem ficar imbatível */
+      if (r.boostT > 0) {
+        r.boostT -= dt;
+        target = Math.max(target, r.top * 180 / Math.max(100, r.meta.top));
+      } else r.boostLevel = 0;
       if (r.collideCd > 0) r.collideCd -= dt;
-      /* faixa de turbo também vale para os rivais */
+      if (r.padCoolT > 0) r.padCoolT -= dt;
+      /* faixa de turbo tambem vale para os rivais e chefoes da grade, com
+         a mesma duracao do jogador (0.95 * boostMul) e recarga de 2.5s */
       var rivalS = ((r.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
       boostPads.forEach(function (pad) {
         var pds = Math.abs(rivalS - pad.s); if (pds > TRACK_LEN / 2) pds = TRACK_LEN - pds;
-        if (pds < 16 && Math.abs(r.lat - pad.lat) < 30 && r.speed > 30 && r.boostT <= 0) {
-          r.boostT = 0.9; spawnSparks(r.x, r.y, r.ang, 2, 5);
+        if (r.padCoolT <= 0 && pds < 16 && Math.abs(r.lat - pad.lat) < 30 && r.speed > 25) {
+          r.padCoolT = 2.5;
+          r.boostT = Math.max(r.boostT, 0.95 * boostMul());
+          r.boostLevel = Math.max(r.boostLevel || 0, 1);
+          spawnSparks(r.x, r.y, r.ang, 2, 5);
         }
       });
       /* reação: jogador de turbo/estrela colado atrás -> rival acelera e sai da linha */
@@ -2299,8 +2349,11 @@
       }
       if (r.starT > 0) { r.starT -= dt; target = Math.max(target, r.top + 26); }
       if (r.stunT > 0) { r.stunT -= dt; target = 14; }   // sandalhada: gira e perde velocidade
-      // aceleração progressiva igual à do jogador
-      var accel = target > r.speed ? Math.max(30, 112 * (1 - r.speed / (r.top + 24))) : 124;
+      // aceleracao progressiva igual a do jogador; no turbo, o mesmo
+      // empurrao extra de +95 que o jogador recebe
+      var accel = target > r.speed
+        ? Math.max(30, 112 * (1 - r.speed / (r.top + 24))) + (r.boostT > 0 ? 95 : 0)
+        : 124;
       r.speed += clamp(target - r.speed, -accel * dt, accel * dt);
       r.s += r.speed * dt;
       r.progress = r.s;
@@ -2328,6 +2381,8 @@
       r.x = p.x + (-Math.sin(p.ang)) * r.lat;
       r.y = p.y + (Math.cos(p.ang)) * r.lat;
       r.ang = p.ang;
+      checkRivalFinished(r);
+      if (r.gone) return;   // completou as voltas: some da pista, sem bloquear quem ainda corre
 
       if (Math.abs(r.latVel) > 38 && r.speed > 74 && currentTrack.vehicle !== "jetski" && Math.random() < 0.5) {
         particles.push({ x: r.x - Math.cos(r.ang) * 8, y: r.y - Math.sin(r.ang) * 8,
@@ -2463,9 +2518,9 @@
     heldItem = null;
     syncItemButton();
     var throwAng = player.ang + (backwards ? Math.PI : 0);
-    var ahead = rivals.filter(function (r) { return r.progress > player.progress; })
+    var ahead = rivals.filter(function (r) { return !r.gone && r.progress > player.progress; })
                       .sort(function (a, b) { return a.progress - b.progress; });
-    var behind = rivals.filter(function (r) { return r.progress < player.progress; })
+    var behind = rivals.filter(function (r) { return !r.gone && r.progress < player.progress; })
                        .sort(function (a, b) { return b.progress - a.progress; });
     if (kind === "turbo") {
       player.boostT = 1.5 * boostMul(); player.boostLevel = 2;
@@ -2524,7 +2579,7 @@
     } else {   // sandália persegue o alvo da frente — ou o de trás, com S+G no P2
       var target = "player";
       if (r.isP2) {
-        var pool = rivals.filter(function (o) { return o !== r; })
+        var pool = rivals.filter(function (o) { return o !== r && !o.gone; })
           .map(function (o) { return { o: o, gap: o.progress - r.progress }; });
         pool.push({ o: "player", gap: gapP });
         pool = pool.filter(function (e) { return backwards ? e.gap < -8 : e.gap > 8; })
@@ -2572,14 +2627,16 @@
       /* rivais também pegam caixas: coco ou sandália para lançar */
       for (var ri = 0; ri < rivals.length; ri++) {
         var rv = rivals[ri];
-        if (rv.item || rv.stunT > 0) continue;
+        if (rv.gone || rv.item || rv.stunT > 0) continue;
         var rdx = rv.x - it.x, rdy = rv.y - it.y;
         if (rdx * rdx + rdy * rdy < 22 * 22) {
           it.active = false; it.respawnT = 7;
           if (rv.isP2) {
             /* Jogador 2 pega os mesmos itens do Jogador 1, pelo lugar dele */
-            var pos2 = 1 + (player.progress > rv.progress ? 1 : 0);
-            rivals.forEach(function (o) { if (o !== rv && o.progress > rv.progress) pos2++; });
+            var pos2 = rv.finishOrder || (1 + (player.finishOrder || player.progress > rv.progress ? 1 : 0));
+            if (!rv.finishOrder) rivals.forEach(function (o) {
+              if (o !== rv && (o.finishOrder || o.progress > rv.progress)) pos2++;
+            });
             var odds2 = ITEM_ODDS[clamp(pos2, 1, ITEM_ODDS.length) - 1];
             var roll2 = Math.random() * 100, acc2 = 0;
             rv.item = "turbo";
@@ -2603,7 +2660,7 @@
       if (pr.target === "player") {
         var desiredP = Math.atan2(player.y - pr.y, player.x - pr.x);
         pr.ang += clamp(normAng(desiredP - pr.ang), -3.1 * dt, 3.1 * dt);
-      } else if (pr.target && pr.target.stunT <= 0) {
+      } else if (pr.target && !pr.target.gone && pr.target.stunT <= 0) {
         var aimX = pr.target.x, aimY = pr.target.y;
         if (pr.target.onlineId && !pr.visualOnly) {
           /* a posicao do jogador online que eu vejo vem atrasada pela rede;
@@ -2643,7 +2700,7 @@
       }
       for (var i = 0; i < rivals.length; i++) {
         var r = rivals[i];
-        if (pr.owner === r) continue;
+        if (pr.owner === r || r.gone) continue;
         var dx = r.x - pr.x, dy = r.y - pr.y;
         var rHitR = (r.onlineId && pr.owner === "player") ? 34 : 20;
         if (dx * dx + dy * dy < rHitR * rHitR) {
@@ -2686,19 +2743,55 @@
   }
 
   function normAng(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
+  /* chegada travada: quem completa as voltas guarda o lugar na hora.
+     IA/chefao somem da pista (nao bloqueiam quem ainda corre); Jogador 2
+     local e jogador online continuam correndo, mas o lugar fica travado.
+     Assim, quem terminou antes nunca perde o lugar para quem cruza depois. */
+  function markRacerFinished(r) {
+    if (!r || r.finishOrder) return r ? r.finishOrder : 0;
+    r.finishOrder = ++finishCounter;
+    r.finishTime = raceTime;
+    if (!r.isP2 && !r.onlineId) {
+      r.gone = true; r.speed = 0; r.boostT = 0; r.boostLevel = 0;
+      r.starT = 0; r.item = null;
+      spawnSparks(r.x, r.y, r.ang, 2, 12);
+      itemMsg = "\u{1F3C1} " + r.meta.name.toUpperCase() + " TERMINOU EM " + r.finishOrder + "\u00BA!";
+      itemMsgColor = "#ffd93b"; itemMsgT = 1.8;
+    }
+    return r.finishOrder;
+  }
+  function checkRivalFinished(r) {
+    if (r && !r.finishOrder && countdown <= 0 &&
+        r.progress >= TRACK_LEN * TOTAL_LAPS) markRacerFinished(r);
+  }
   function standings() {
-    var list = [{ meta: playerMeta, progress: player.progress }];
-    rivals.forEach(function (r) { list.push({ meta: r.meta, progress: r.progress }); });
-    list.sort(function (a, b) { return b.progress - a.progress; });
+    var list = [{ meta: playerMeta, progress: player.progress, finishOrder: player.finishOrder || 0 }];
+    rivals.forEach(function (r) {
+      list.push({ meta: r.meta, progress: r.progress, finishOrder: r.finishOrder || 0 });
+    });
+    list.sort(function (a, b) {
+      if (a.finishOrder && b.finishOrder) return a.finishOrder - b.finishOrder;
+      if (a.finishOrder) return -1;
+      if (b.finishOrder) return 1;
+      return b.progress - a.progress;
+    });
     return list;
   }
   function positionOf(prog) {
     var pos = 1;
-    rivals.forEach(function (r) { if (r.progress > prog) pos++; });
+    rivals.forEach(function (r) {
+      if (player.finishOrder) {
+        if (r.finishOrder && r.finishOrder < player.finishOrder) pos++;
+      } else if (r.finishOrder || r.progress > prog) pos++;
+    });
     return pos;
   }
   function finishRace() {
     finished = true;
+    if (!player.finishOrder) {
+      player.finishOrder = ++finishCounter;
+      player.finishTime = raceTime;
+    }
     var finalLap = raceTime - lapStart;
     if (bestLap === 0 || finalLap < bestLap) bestLap = finalLap;
     if (bestTotal === 0 || raceTime < bestTotal) { bestTotal = raceTime; newRecord = true; }
@@ -3047,7 +3140,8 @@
     return 0; // Pista totalmente plana, sem lombadas 3D
   }
 
-  function drawGround(camX, camY, fx, fy, rx, ry) {
+  function drawGround(camX, camY, fx, fy, rx, ry, dir) {
+    dir = dir < 0 ? -1 : 1;   // Mode 7: olhar p/ trás já vem no fx/fy invertidos
     var theme = currentTrack.theme;
     var gw = ground.width, gh = ground.height;
     if (!groundImg || groundImg.width !== gw || groundImg.height !== gh) {
@@ -3115,7 +3209,8 @@
     ctx.drawImage(ground, 0, HORIZON, W, TOP - HORIZON);
   }
 
-  function drawAerialStructures(camX, camY, fx, fy, rx, ry) {
+  function drawAerialStructures(camX, camY, fx, fy, rx, ry, dir) {
+    dir = dir < 0 ? -1 : 1;
     var theme = currentTrack.theme;
     var neon = theme.horizon === "moon" || theme.horizon === "alien" || theme.horizon === "cave";
     var archCol = neon ? theme.edge[0] : (theme.horizon === "ice" || theme.horizon === "snow" ? "#bfe9ff" :
@@ -3127,9 +3222,9 @@
     }
     var step = TRACK_LEN / 6;
     var items = [];
-    var k0 = Math.floor((player.progress - 60) / step);
+    var k0 = Math.floor((player.progress - (dir > 0 ? 60 : 920)) / step);
     for (var k = k0; k < k0 + 8; k++) {
-      var sPos = k * step, ahead = sPos - player.progress;
+      var sPos = k * step, ahead = dir * (sPos - player.progress);
       if (ahead > 40 && ahead < 920) items.push({ s: sPos, gantry: ((k % 6) + 6) % 6 === 0 });
     }
     items.sort(function (a, b) { return b.s - a.s; });
@@ -3182,8 +3277,8 @@
         });
       }
     });
-    // placas >>> antes de curvas fechadas
-    for (var dist = 150; dist < 880; dist += 130) {
+    // placas >>> antes de curvas fechadas (olhando p/ trás elas ficariam invertidas)
+    for (var dist = dir > 0 ? 150 : 9999; dist < 880; dist += 130) {
       var sC = player.progress + dist;
       var bend = normAng(pointAt(sC + 110).ang - pointAt(sC - 20).ang);
       if (Math.abs(bend) < 0.38) continue;
@@ -5604,13 +5699,15 @@
   }
 
   /* retrato de frente para o cartão de posição */
-  function drawPortrait(cx, cy, r, kind) {
+  function drawPortrait(cx, cy, r, kind, bare) {
     var u = r / 50;
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
-    ctx.fillStyle = gradY(-r, r, "#bdeaff", "#7fe3f7");
-    ctx.fillRect(-r, -r, r * 2, r * 2);
+    if (!bare) {
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = gradY(-r, r, "#bdeaff", "#7fe3f7");
+      ctx.fillRect(-r, -r, r * 2, r * 2);
+    }
     if (kind === "guardiao") {
       var skin = "#f6b98a";
       rrect(-36 * u, 30 * u, 72 * u, 26 * u, 12 * u, "#ffffff", 3.4 * u);   // regata branca
@@ -5809,8 +5906,10 @@
       drawBossPortrait(kind, u);
     }
     ctx.restore();
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+    if (!bare) {
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.lineWidth = 2.5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+    }
   }
 
   function drawDeco(p, kind, seed, variant) {
@@ -6332,7 +6431,7 @@
 
     var behind = [];
     rivals.forEach(function (r) {
-      if (r === hideRival) return;
+      if (r === hideRival || r.gone) return;
       var gap = player.progress - r.progress;
       if (gap > 2 && gap < 280) behind.push({ r: r, gap: gap });
     });
@@ -6384,22 +6483,95 @@
 
   /* pixelText Press Start 2P fica junto do HUD SNES, acima */
 
+  /* Veículo de FRENTE (botão Câmera / olhar para trás): piloto de frente
+     com o retrato dele e a frente do kart/jet ski/trenó/espaçonave. */
+  function drawKartFront(cx, baseY, w, kind, lean, hopPx, boost, steer, phase) {
+    var u = w / 100, meta = racerById(kind), veh = vehicleOf();
+    ctx.save(); ctx.translate(cx, baseY);
+    var shK = 1 - Math.min(0.3, hopPx / 110);
+    ell(0, 2.5 * u, 50 * u * shK, 9.5 * u * shK, "rgba(8,18,8," + (0.42 * shK) + ")", 0, 0);
+    ctx.translate(0, -hopPx + Math.sin(phase || 0) * 1.2 * u);
+    ctx.rotate(clamp((lean || 0) * 0.04, -0.07, 0.07));
+    if (veh === "ship") {
+      ell(0, -18 * u, 54 * u, 20 * u, gradY(-38 * u, 2 * u, meta.dot, meta.color), 3 * u, 0);
+      ell(0, -30 * u, 34 * u, 13 * u, "rgba(189,234,255,.72)", 2.6 * u, 0);
+      [-30, 0, 30].forEach(function (lx) { ell(lx * u, -13 * u, 6 * u, 4.5 * u, "#fff3b0", 1.8 * u, 0); });
+    } else if (veh === "jetski") {
+      ctx.beginPath();
+      ctx.moveTo(-42 * u, -4 * u); ctx.quadraticCurveTo(-38 * u, -34 * u, -14 * u, -42 * u);
+      ctx.lineTo(14 * u, -42 * u); ctx.quadraticCurveTo(38 * u, -34 * u, 42 * u, -4 * u);
+      ctx.quadraticCurveTo(0, 8 * u, -42 * u, -4 * u); ctx.closePath();
+      ctx.fillStyle = gradY(-44 * u, 4 * u, meta.dot, meta.color); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      rrect(-24 * u, -48 * u, 48 * u, 13 * u, 6 * u, "#23262e", 2.4 * u);
+      limb([[-24 * u, -42 * u], [-34 * u, -34 * u]], 5 * u, "#23262e");
+      limb([[24 * u, -42 * u], [34 * u, -34 * u]], 5 * u, "#23262e");
+    } else if (veh === "sled") {
+      [-38, 38].forEach(function (bx) {
+        ctx.strokeStyle = "#39414f"; ctx.lineWidth = 5 * u; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(bx * u, -2 * u); ctx.quadraticCurveTo(bx * u, -22 * u, (bx * 0.72) * u, -30 * u); ctx.stroke();
+      });
+      rrect(-46 * u, -16 * u, 92 * u, 9 * u, 4 * u, gradY(-16 * u, -7 * u, "#e0aa6e", "#7a4a21"), 2.6 * u);
+      ctx.beginPath();
+      ctx.moveTo(-40 * u, -14 * u); ctx.quadraticCurveTo(-34 * u, -44 * u, 0, -48 * u);
+      ctx.quadraticCurveTo(34 * u, -44 * u, 40 * u, -14 * u); ctx.closePath();
+      ctx.fillStyle = gradY(-48 * u, -12 * u, meta.dot, meta.color); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.stroke();
+    } else {
+      [-43, 43].forEach(function (wx) {
+        rrect((wx - 11) * u, -30 * u, 22 * u, 32 * u, 7 * u, "#14161c", 2.6 * u);
+        ell(wx * u, -14 * u, 6 * u, 8 * u, "#7d8aa0", 1.8 * u, 0);
+      });
+      rrect(-52 * u, -18 * u, 104 * u, 13 * u, 6 * u, gradY(-18 * u, -5 * u, meta.dot, meta.color), 2.8 * u);
+      ctx.beginPath();
+      ctx.moveTo(-34 * u, -16 * u); ctx.quadraticCurveTo(-28 * u, -46 * u, 0, -50 * u);
+      ctx.quadraticCurveTo(28 * u, -46 * u, 34 * u, -16 * u); ctx.closePath();
+      ctx.fillStyle = gradY(-50 * u, -14 * u, meta.dot, meta.color); ctx.fill();
+      ctx.lineWidth = 3 * u; ctx.strokeStyle = OUTLINE; ctx.stroke();
+      ell(-24 * u, -27 * u, 8 * u, 6 * u, "#fff3b0", 2 * u, 0);
+      ell(24 * u, -27 * u, 8 * u, 6 * u, "#fff3b0", 2 * u, 0);
+      ell(0, -24 * u, 10 * u, 7 * u, "#ffffff", 2 * u, 0);
+      ctx.fillStyle = "#23262e"; ctx.font = "900 " + Math.max(8, 11 * u) + "px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(meta.label, 0, -23 * u);
+    }
+    ctx.restore();
+    drawPortrait(cx + clamp(steer || 0, -1, 1) * 3 * u, baseY - hopPx - 68 * u, 34 * u, kind, true);
+    if (boost) {
+      ctx.save(); ctx.strokeStyle = "rgba(120,220,255,.75)"; ctx.lineWidth = Math.max(1.5, 2.4 * u); ctx.lineCap = "round";
+      [-58, 58].forEach(function (lx) {
+        ctx.beginPath(); ctx.moveTo(cx + lx * u, baseY - 34 * u);
+        ctx.lineTo(cx + lx * 1.18 * u, baseY - 58 * u); ctx.stroke();
+      });
+      ctx.restore();
+    }
+  }
+
   function drawRace() {
-    var fx = Math.cos(camAng), fy = Math.sin(camAng);
+    var viewDir = lookBack ? -1 : 1;
+    var viewAng = camAng + (lookBack ? Math.PI : 0);
+    var fx = Math.cos(viewAng), fy = Math.sin(viewAng);
     var rx = -fy, ry = fx;
     var boostActive = player.boostT > 0 || player.starT > 0;
     var shake = (player.offRoad && player.speed > 20 ? (Math.random() - 0.5) * 3 : 0) +
                 (boostActive ? (Math.random() - 0.5) * (player.boostLevel >= 2 || player.starT > 0 ? 3.4 : 2.2) : 0);
     var shakeX = boostActive ? (Math.random() - 0.5) * 2.4 : 0;
-    var camX = camPosInit ? camPosX : player.x - fx * camBackCur - rx * player.steerVis * 7;
-    var camY = camPosInit ? camPosY : player.y - fy * camBackCur - ry * player.steerVis * 7;
+    var camX, camY;
+    if (lookBack) {   /* câmera na frente do kart, olhando para trás */
+      camX = camPosInit ? player.x * 2 - camPosX
+                        : player.x - fx * camBackCur - rx * player.steerVis * 7;
+      camY = camPosInit ? player.y * 2 - camPosY
+                        : player.y - fy * camBackCur - ry * player.steerVis * 7;
+    } else {
+      camX = camPosInit ? camPosX : player.x - fx * camBackCur - rx * player.steerVis * 7;
+      camY = camPosInit ? camPosY : player.y - fy * camBackCur - ry * player.steerVis * 7;
+    }
 
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, TOP); ctx.clip();
     ctx.translate(shakeX, shake);
-    drawSky(camAng);
-    drawGround(camX, camY, fx, fy, rx, ry);
-    drawAerialStructures(camX, camY, fx, fy, rx, ry);
+    drawSky(viewAng);
+    drawGround(camX, camY, fx, fy, rx, ry, viewDir);
+    drawAerialStructures(camX, camY, fx, fy, rx, ry, viewDir);
 
     /* faixas de turbo luminosas pintadas na pista */
     boostPads.map(function (pad) {
@@ -6466,7 +6638,7 @@
       if (p && p.d > 72 && p.d < 640 && p.sx > -90 && p.sx < W + 90) sprites.push({ p: p, kind: d.kind, seed: d.seed, variant: d.variant, deco: true });
     });
     rivals.forEach(function (r) {
-      if (r === hideRival) return;
+      if (r === hideRival || r.gone) return;
       var p = project(r.x, r.y, camX, camY, fx, fy, rx, ry, r.progress);
       if (p) sprites.push({ p: p, kind: r.meta.id, rival: r });
     });
@@ -6539,12 +6711,15 @@
       } else {
         var w = Math.min(196, KART_W * sp.p.scale);
         var rv = sp.rival;
-        drawKart(sp.p.sx, sp.p.sy, w, sp.kind, rv ? rv.lean * 0.6 : 0,
+        if (lookBack) drawKartFront(sp.p.sx, sp.p.sy, w, sp.kind, rv ? rv.lean * 0.6 : 0,
+                                    0, !!(rv && rv.boostT > 0),
+                                    rv ? clamp(rv.latVel / 62, -1, 1) : 0, rv ? rv.bob : 0);
+        else drawKart(sp.p.sx, sp.p.sy, w, sp.kind, rv ? rv.lean * 0.6 : 0,
                  0, false, 0, rv ? rv.yawVis * 0.7 : 0,
                  rv ? { wheel: rv.wheelAng, phase: rv.bob,
                         speedRatio: clamp(rv.speed / 135, 0, 1),
                         steer: clamp(rv.latVel / 62, -1, 1), star: (rv.starT || 0) > 0, pitch: sp.p.pitch || 0, braking: (rv.driftT || 0) > 0.05, drifting: (rv.driftT || 0) > 0.05,
-                        side: clamp(normAng(rv.ang - camAng) * 1.75 +
+                        side: clamp(normAng(rv.ang - viewAng) * 1.75 +
                                     rv.latVel / 62 * 0.28 + rv.yawVis * 0.45, -1, 1) } : null);
       }
       if (sp.rival && sp.rival.onlineName) {
@@ -6565,7 +6740,10 @@
     var playerY = pp ? pp.sy + 22 : HORIZON + KPERSP / CAM_BACK + 22;
     if (countdown > 0 && keys.gas) playerX += (Math.random() - 0.5) * 3;  // ronco na largada
     var playerYaw = clamp(normAng(player.ang - camAng), -0.7, 0.7);
-    drawKart(playerX, playerY, playerW, playerMeta.id,
+    if (lookBack) drawKartFront(playerX, playerY, playerW, playerMeta.id,
+                                player.steerVis * 0.8, hopPx, player.boostT > 0,
+                                player.steerVis, player.bobPhase);
+    else drawKart(playerX, playerY, playerW, playerMeta.id,
              player.steerVis * (player.drifting ? 1.3 : 0.8) - player.slideVis * 0.5,
              hopPx, player.boostT > 0, player.boostLevel, playerYaw,
              { wheel: player.wheelAng, phase: player.bobPhase,
@@ -6626,7 +6804,7 @@
     if (countdown <= 0 && !finished) {
       rivals.forEach(function (r) {
         var g = r.progress - player.progress;
-        if (g < -6 && g > -105 && Math.abs(r.lat - player.lat) < 48 && r.speed > player.speed - 6)
+        if (!r.gone && g < -6 && g > -105 && Math.abs(r.lat - player.lat) < 48 && r.speed > player.speed - 6)
           alertKind = "rival";
       });
       projectiles.forEach(function (pr) {
@@ -6715,7 +6893,7 @@
       ctx.fillStyle = color;
       ctx.fillRect(mx(x) - half, my(y) - half, sz, sz);
     }
-    rivals.forEach(function (r) { sqDot(r.x, r.y, r.meta.dot, false); });
+    rivals.forEach(function (r) { if (!r.gone) sqDot(r.x, r.y, r.meta.dot, false); });
     sqDot(player.x, player.y, playerMeta.dot, true);
 
     var list = standings();
@@ -6806,7 +6984,7 @@
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(label, mx(x), my(y) + 1);
     }
-    rivals.forEach(function (r) { sqDot(r.x, r.y, r.meta.dot, false, r.meta.label); });
+    rivals.forEach(function (r) { if (!r.gone) sqDot(r.x, r.y, r.meta.dot, false, r.meta.label); });
     sqDot(player.x, player.y, playerMeta.dot, true, playerMeta.label);
     // Painel de Posição com caixas retangulares
     pixelText("POSICAO", 164, y0 + 20, 10, "#ffd93b");
@@ -7394,6 +7572,11 @@
       e.preventDefault(); togglePause(); return;
     }
     if (paused) return;
+    if (!e.repeat && screen === "race" &&
+        ((srcUsesKey(1) && keyAction(e) === "camera") ||
+         (profile && profile.twoP && srcUsesKey(2) && keyAction2(e) === "camera"))) {
+      e.preventDefault(); initAudio(); toggleLookBack(); return;
+    }
     if (srcUsesKey(1) && (keyAction(e) === "item" || e.key === "Enter") && !e.repeat) {
       e.preventDefault(); initAudio(); useItem(); return;
     }
@@ -8075,6 +8258,11 @@
     showSelect(cup ? "cups" : "tracks");
   });
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
+  document.getElementById("camToggleBtn").addEventListener("click", function (e) {
+    e.preventDefault(); initAudio(); toggleLookBack();
+    if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+  });
+  syncCamButton();
   document.getElementById("resumeBtn").addEventListener("click", togglePause);
   document.getElementById("pauseRestartBtn").addEventListener("click", function () {
     paused = false; document.getElementById("pause").classList.remove("show");
@@ -8192,11 +8380,12 @@
              upgrades: { motor: 0, turbo: 0, grip: 0, shield: 0 }, ach: {}, cupWins: { easy: {}, normal: {}, hard: {} },
              gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true, achRetroDone: true,
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
-                         drift: "Numpad5", item: "Numpad4", pause: "p" },
-             padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
+                         drift: "Numpad5", item: "Numpad4", pause: "p", camera: "c" },
+             padControls: { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 },
              controls2: { left: "a", right: "d", gas: "w", brake: "s",
-                         drift: "j", item: "h", pause: "p" },
-             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 },
+                         drift: "j", item: "h", pause: "p", camera: "v" },
+             padControls2: { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 },
+             controlsFactoryV3: 1,
              inputSrc: { mode: "both", pad: 1 }, inputSrc2: { mode: "both", pad: 2 } };
   }
   function loadProfiles() {
@@ -8218,6 +8407,22 @@
       if (profile.controls2.item === "g" || profile.controls2.item === "G") profile.controls2.item = "h";
       profile.controlsFactoryV2 = 1;
     }
+    /* Padrao de fabrica V3 (referencia da demo HD): X/Botao 2 acelera e
+       B/Botao 1 derrapa. So migra quem ainda estava no par antigo exato
+       gas:7+drift:2; personalizacao diferente fica como o jogador deixou. */
+    Object.keys(profilesData.list).forEach(function (pn) {
+      var pr = profilesData.list[pn];
+      if (!pr || pr.controlsFactoryV3) return;
+      if (!pr.padControls) pr.padControls = {};
+      if (!pr.padControls2) pr.padControls2 = {};
+      if (pr.padControls.gas === 7 && pr.padControls.drift === 2) {
+        pr.padControls.gas = 2; pr.padControls.drift = 1;
+      }
+      if (pr.padControls2.gas === 7 && pr.padControls2.drift === 2) {
+        pr.padControls2.gas = 2; pr.padControls2.drift = 1;
+      }
+      pr.controlsFactoryV3 = 1;
+    });
     delete profile.controls.horn; delete profile.controls2.horn;
     delete profile.padControls.horn; delete profile.padControls2.horn;
     var achRetroDone = !!profile.achRetroDone;
@@ -8578,8 +8783,8 @@
   }
   var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
                       brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item",
-                      pause: "⏸ Pausa" };
-  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
+                      pause: "⏸ Pausa", camera: "👁️ Câmera" };
+  var PAD_DEFAULTS = { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 };
   var PAD_NAMES = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT",
                     8: "Back", 9: "Start", 10: "L3", 11: "R3",
                     12: "D-Pad ▲", 13: "D-Pad ▼", 14: "D-Pad ◀", 15: "D-Pad ▶", 16: "Home" };
@@ -8687,8 +8892,8 @@
     document.querySelectorAll("[data-pad-reset]").forEach(function (b) {
       b.addEventListener("click", function () {
         var player = b.getAttribute("data-pad-reset");
-        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
-        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9 };
+        if (player === "2") profile.padControls2 = { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 };
+        else profile.padControls = { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 };
         listeningPadAction = null; saveProfile(); panelControls(); jingle();
       });
     });
@@ -8884,7 +9089,7 @@
         var pad = pads[idx];
         if (pad) {
           var bb = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
-          padPrev[idx] = { item: false, horn: false, pause: bb(9), start: bb(9),
+          padPrev[idx] = { item: false, horn: false, pause: bb(9), start: bb(9), camera: bb(11),
                            nav: "", navAt: 0, a: bb(0), b: bb(1), lb: bb(4), rb: bb(5) };
         }
       });
@@ -8928,19 +9133,23 @@
       }
       ks.left = ax < -0.35 || b(14); ks.right = ax > 0.35 || b(15);
       ks.gas = mapped("gas", [0, 7]) || (pad.axes[1] || 0) < -0.5;
-      ks.brake = mapped("brake", [1, 6]) || (pad.axes[1] || 0) > 0.5;
-      var drift = mapped("drift", [2, 4, 5]);
+      ks.brake = mapped("brake", [6]) || (pad.axes[1] || 0) > 0.5;
+      var drift = mapped("drift", [4, 5]);
       if (drift && !ks.drift && !keys.drift && !isP2) driftPressedEdge = true;
       ks.drift = drift;
       var item = mapped("item", [3]);
       if (item && !padPrev[idx].item && !isP2) { initAudio(); useItem(); }
       if (isP2) ks.item = item;
       var horn = false;
+      var cameraBtn = mapped("camera");
+      if (cameraBtn && !(padPrev[idx] && padPrev[idx].camera) && screen === "race" && !paused) {
+        initAudio(); toggleLookBack();
+      }
             var pause = mapped("pause", [9]);
       if (pause && !padPrev[idx].pause && screen === "race") {
         initAudio(); togglePause();
       }
-      padPrev[idx] = { item: item, horn: horn, pause: pause, start: b(9),
+      padPrev[idx] = { item: item, horn: horn, pause: pause, start: b(9), camera: cameraBtn,
                        nav: "", navAt: 0, a: b(0), b: b(1), lb: b(4), rb: b(5) };
     }
     function readMenu(pad, idx, isP2) {
@@ -9067,7 +9276,7 @@
           else if (menuTab === "cups") startCup(selectedCupIdx); else startRace();
         }
       }
-      padPrev[idx] = { item: false, horn: false, pause: start, start: start,
+      padPrev[idx] = { item: false, horn: false, pause: start, start: start, camera: b(11),
                        nav: nav, navAt: prev.navAt || 0,
                        a: a, b: bb, lb: lb, rb: rb };
     }
@@ -9088,7 +9297,7 @@
       if (a && !prev.a) activateOverlayFocus();
       else if (paused && ((bb && !prev.b) || (start && !prev.start) ||
                (b(pauseBtn) && !prev.pause))) { initAudio(); togglePause(); }
-      padPrev[idx] = { item: false, horn: false, pause: b(pauseBtn), start: start,
+      padPrev[idx] = { item: false, horn: false, pause: b(pauseBtn), start: start, camera: b(11),
                        nav: nav, navAt: prev.navAt || 0, a: a, b: bb, lb: b(4), rb: b(5) };
     }
     if (window.__guardiaoConfigAberto || panelOpen) {
@@ -9110,7 +9319,7 @@
                  : (bb(14) || (pad.axes[0] || 0) < -0.45) ? -1 : 0;
           var dy = (bb(13) || (pad.axes[1] || 0) > 0.45) ? 1
                  : (bb(12) || (pad.axes[1] || 0) < -0.45) ? -1 : 0;
-          padPrev[idx] = { item: false, horn: false, pause: bb(9), start: bb(9),
+          padPrev[idx] = { item: false, horn: false, pause: bb(9), start: bb(9), camera: bb(11),
                            nav: dx ? (dx > 0 ? "right" : "left")
                                   : dy ? (dy > 0 ? "down" : "up") : "",
                            navAt: performance.now(),
@@ -9488,6 +9697,7 @@
       var pl = online.players[id];
       r.meta = racerById(pl.racerId) || r.meta;
       r.onlineId = id; r.onlineName = pl.name || "Jogador"; r.net = null; r.item = null;
+      r.finishOrder = 0; r.finishTime = 0; r.gone = false;
     });
   }
   function onlineBindEvents() {
