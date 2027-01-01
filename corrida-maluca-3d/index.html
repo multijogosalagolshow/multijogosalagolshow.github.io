@@ -2208,19 +2208,20 @@ canvas#game { width: 100%; height: 100%; }
     profile.gallerySeen = RACERS.filter(gallerySeen).map(function (r) { return r.id; });
     if (typeof saveProfile === "function") saveProfile();
   }
-  /* corredores por dificuldade (aprovado): Fácil 8, Normal 12,
-     Difícil 16 no total (jogador + rivais), em copas e corrida
+  /* corredores por dificuldade (aprovado): Fácil 6, Normal 9,
+     Difícil 12 no total (jogador + rivais), em copas e corrida
      avulsa; 2P/online completam com IA até esse total. */
   var racesDone = 0;
   try { racesDone = Math.max(0, parseInt(localStorage.getItem("corridaMalucaRacesDone"), 10) || 0); }
   catch (e) { racesDone = 0; }
   function racerCountFor() {
     var d = (typeof profile !== "undefined" && profile) ? profile.diff : "normal";
-    return d === "easy" ? 8 : d === "hard" ? 16 : 12;
+    return d === "easy" ? 6 : d === "hard" ? 12 : 9;
   }
   function refreshRacerCount() { totalRacers = racerCountFor(); return totalRacers; }
-  var totalRacers = 12;
+  var totalRacers = 9;
   var countedThisRace = false;
+  var playerFinishOrder = 0;   // colocacao do jogador travada na chegada
   var playerMeta = RACERS[0], p2Meta = RACERS[1], selectedIdx = 0, selected2Idx = 1, screen = "select", paused = false;
   var p2Confirmed = false;   // H trava o corredor do Jogador 2; H de novo destrava
   function ensureP2Meta() {
@@ -2277,8 +2278,8 @@ canvas#game { width: 100%; height: 100%; }
     camAng = start.ang; camBackCur = CAM_BACK;
     if (typeof fitScreen === "function") fitScreen();
     if (typeof applyRes === "function") applyRes();
-    countedThisRace = false; cupScored = false;
-    /* grade de largada p/ até 16 corredores: fileiras de 2 (lat ±40,
+    countedThisRace = false; cupScored = false; playerFinishOrder = 0;
+    /* grade de largada p/ até 12 corredores: fileiras de 2 (lat ±40,
        28 de distância entre fileiras), jogador atrás no centro */
     var rivalCount = totalRacers - 1;
     var slots = [];
@@ -2497,7 +2498,7 @@ canvas#game { width: 100%; height: 100%; }
       if (dx * dx + dy * dy < 23 * 23) { collectCoin(c, "player"); return; }
       for (var i = 0; i < rivals.length; i++) {
         var r = rivals[i], rdx = r.x - c.x, rdy = r.y - c.y;
-        if (r.stunT <= 0 && rdx * rdx + rdy * rdy < 23 * 23) { collectCoin(c, r); break; }
+        if (!r.raceDone && r.stunT <= 0 && rdx * rdx + rdy * rdy < 23 * 23) { collectCoin(c, r); break; }
       }
     });
     hazards.forEach(function (hz) {
@@ -3377,7 +3378,7 @@ canvas#game { width: 100%; height: 100%; }
     rivals.forEach(function (r) {
       if (r.raceDone) return;   // ja terminou: saiu da pista, sem contato
       if (r.onlineId) {
-        if (r.progress >= TRACK_LEN * TOTAL_LAPS) { markRivalFinished(r); return; }
+        if (!finished && r.progress >= TRACK_LEN * TOTAL_LAPS) { markRivalFinished(r); return; }
         /* jogador online: posicao vem da rede (onlineTick), mas o CONTATO
            com ele e daqui: estrela atropelando e encostao tem que pegar */
         if (r.starHitCd > 0) r.starHitCd -= dt;
@@ -3462,16 +3463,19 @@ canvas#game { width: 100%; height: 100%; }
       }
       if (!r.isP2) { var rb = diffRubber(); if (gap < -720) target += 13 * rb; else if (gap < -400) target += 7 * rb; else if (gap > 440) target -= 7; }  // borracha leve, sem juntar o pelotão
 
-      if (r.boostT > 0) { r.boostT -= dt; target = Math.max(target, r.top + 60); if (r.boostT <= 0) r.boostLevel = 0; }
+      /* turbo vale igual p/ IA, chefao e P2: teto top+64 (jogador: 210,
+         ~top+70); P2 freando nao e empurrado contra a vontade */
+      if (r.boostT > 0) { r.boostT -= dt; if (!(r.isP2 && keys2.brake)) target = Math.max(target, r.top + 64); if (r.boostT <= 0) r.boostLevel = 0; }
       if (r.collideCd > 0) r.collideCd -= dt;
       /* faixa de turbo também vale para os rivais */
       var rivalS = ((r.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN;
       boostPads.forEach(function (pad) {
         var pds = Math.abs(rivalS - pad.s); if (pds > TRACK_LEN / 2) pds = TRACK_LEN - pds;
         if (pds < 16 && Math.abs(r.lat - pad.lat) < 30 && r.speed > 30 && r.boostT <= 0.25) {
-          // mesmo turbo forte do jogador: rivais E Jogador 2
-          r.boostT = 1.65 * boostMul(); r.boostLevel = 2;
-          r.speed = Math.min(r.top + 60, r.speed + 32);
+          // mesmo turbo forte do jogador: rivais, chefao E Jogador 2
+          r.boostT = Math.max(r.boostT, 1.65 * boostMul()); r.boostLevel = 2;
+          r.speed = Math.min(r.top + 64, r.speed + 36);   // empurrao igual ao do jogador (+36)
+          if (!(r.isP2 && keys2.brake)) target = Math.max(target, r.top + 64);
           spawnSparks(r.x, r.y, r.ang, 2, 8);
           if (r.isP2) {
             itemMsg = "P2 \u00B7 FAIXA DE TURBO!"; itemMsgColor = "#7fe3f7"; itemMsgT = 1.1;
@@ -3530,17 +3534,24 @@ canvas#game { width: 100%; height: 100%; }
       if (r.starT > 0) { r.starT -= dt; target = Math.max(target, r.top + 26); }
       if (r.stunT > 0) { r.stunT -= dt; target = 14; }   // sandalhada: gira e perde velocidade
       // aceleração progressiva igual à do jogador
-      var accel = target > r.speed ? Math.max(30, 112 * (r.meta.accel || 1) * (0.88 + (r.pace || 1) * 0.14) * (1 - r.speed / (r.top + 24))) : 124;
+      /* de turbo a IA acelera de verdade (piso 88): com piso 30 ela levava
+         ~0,9s p/ chegar no teto e o turbo parecia fraco; o jogador ganha
+         +155 de forca e chega no teto em ~0,3s */
+      var accel = target > r.speed ? Math.max(r.boostT > 0 ? 88 : 30, 112 * (r.meta.accel || 1) * (0.88 + (r.pace || 1) * 0.14) * (1 - r.speed / (r.top + 24))) : 124;
       r.speed += clamp(target - r.speed, -accel * dt, accel * dt);
       r.s += r.speed * dt;
       r.progress = r.s;
-      if (!r.isP2 && r.progress >= TRACK_LEN * TOTAL_LAPS) {
-        var fp = pointAt(r.s);
-        r.x = fp.x + (-Math.sin(fp.ang)) * r.lat;
-        r.y = fp.y + (Math.cos(fp.ang)) * r.lat;
-        r.ang = fp.ang;
-        markRivalFinished(r);
-        return;   // some da pista; o jogador continua dando as voltas dele
+      if (!finished && r.progress >= TRACK_LEN * TOTAL_LAPS) {
+        if (r.isP2) {
+          lockFinishOrder(r);   // excecao: P2 local NAO some, continua correndo; so trava a colocacao
+        } else {
+          var fp = pointAt(r.s);
+          r.x = fp.x + (-Math.sin(fp.ang)) * r.lat;
+          r.y = fp.y + (Math.cos(fp.ang)) * r.lat;
+          r.ang = fp.ang;
+          markRivalFinished(r);
+          return;   // some da pista; o jogador continua dando as voltas dele
+        }
       }
 
       // troca de faixa suave, com velocidade lateral própria
@@ -3811,14 +3822,14 @@ canvas#game { width: 100%; height: 100%; }
       /* rivais também pegam caixas: coco ou sandália para lançar */
       for (var ri = 0; ri < rivals.length; ri++) {
         var rv = rivals[ri];
-        if (rv.item || rv.stunT > 0) continue;
+        if (rv.raceDone || rv.item || rv.stunT > 0) continue;
         var rdx = rv.x - it.x, rdy = rv.y - it.y;
         if (rdx * rdx + rdy * rdy < 22 * 22) {
           it.active = false; it.respawnT = 7;
           if (rv.isP2) {
             /* Jogador 2 pega os mesmos itens do Jogador 1, pelo lugar dele */
             var pos2 = 1 + (player.progress > rv.progress ? 1 : 0);
-            rivals.forEach(function (o) { if (o !== rv && o.progress > rv.progress) pos2++; });
+            rivals.forEach(function (o) { if (o !== rv && (o.finishOrder > 0 || o.progress > rv.progress)) pos2++; });
             var odds2 = ITEM_ODDS[clamp(pos2, 1, ITEM_ODDS.length) - 1];
             var roll2 = Math.random() * 100, acc2 = 0;
             rv.item = "turbo";
@@ -3928,38 +3939,71 @@ canvas#game { width: 100%; height: 100%; }
   /* Corredor que completa as voltas SAI da pista (some): nao fica dando
      voltas atrapalhando quem ainda esta correndo. A posicao dele fica
      guardada na ordem de chegada; o jogador continua ate terminar. */
+  function lockedFinishCount() {
+    return rivals.filter(function (o) { return o.finishOrder > 0; }).length;
+  }
+  /* Colocacao TRAVADA na ordem de chegada: IA, chefao, online e Jogador 2.
+     Quem cruzou antes nao perde o lugar p/ quem cruza depois, mesmo que o
+     progresso de quem ainda corre (P2 continua na pista) passe do dele.
+     E o jogador que termina depois de uma IA NAO vira 1o no podio/pontos. */
+  function lockFinishOrder(r) {
+    if (!r || r.finishOrder > 0) return false;
+    r.finishOrder = lockedFinishCount() + 1;
+    r.finishTime = raceTime;
+    r.finishProgress = r.progress;
+    /* dois cruzando no mesmo quadro: quem avancou mais cruzou antes */
+    var before = rivals.filter(function (o) {
+      return o !== r && o.finishOrder > 0 && o.finishOrder < r.finishOrder &&
+             o.finishTime === raceTime && (o.finishProgress || 0) < r.finishProgress;
+    });
+    if (before.length) {
+      var newOrder = Math.min.apply(null, before.map(function (o) { return o.finishOrder; }));
+      rivals.forEach(function (o) {
+        if (o !== r && o.finishOrder >= newOrder && o.finishOrder < r.finishOrder) o.finishOrder++;
+      });
+      r.finishOrder = newOrder;
+    }
+    if (r.isP2 && !finished) {
+      itemMsg = "\u{1F3C1} P2 TERMINOU EM " + r.finishOrder + "\u00BA! (continua na pista)";
+      itemMsgColor = "#7fe3f7"; itemMsgT = 1.8;
+    }
+    return true;
+  }
   function markRivalFinished(r) {
     if (!r || r.raceDone || r.isP2) return false;
+    lockFinishOrder(r);
     r.raceDone = true;
-    r.finishOrder = rivals.filter(function (o) { return o.raceDone; }).length;
-    r.finishTime = raceTime;
     r.speed = 0; r.item = null; r.starT = 0; r.boostT = 0; r.stunT = 0;
     spawnSparks(r.x, r.y, r.ang, 2, 16);
     if (!finished) {
-      itemMsg = "\u{1F3C1} " + r.meta.name.toUpperCase() + " TERMINOU E SAIU DA PISTA!";
+      itemMsg = "\u{1F3C1} " + r.meta.name.toUpperCase() + " TERMINOU EM " +
+                r.finishOrder + "\u00BA E SAIU DA PISTA!";
       itemMsgColor = "#7fe3f7"; itemMsgT = 1.8;
     }
     return true;
   }
   function standings() {
-    var doneCount = rivals.filter(function (r) { return r.raceDone; }).length;
     var list = [{ meta: playerMeta, progress: player.progress,
-                  raceDone: !!finished, finishOrder: finished ? doneCount + 1 : 0 }];
+                  raceDone: !!finished,
+                  finishOrder: finished ? (playerFinishOrder || lockedFinishCount() + 1) : 0 }];
     rivals.forEach(function (r) {
       list.push({ meta: r.meta, progress: r.progress,
-                  raceDone: !!r.raceDone, finishOrder: r.finishOrder || 0 });
+                  raceDone: !!(r.raceDone || r.finishOrder > 0),
+                  finishOrder: r.finishOrder || 0 });
     });
     list.sort(function (a, b) {
-      if (a.raceDone && b.raceDone) return a.finishOrder - b.finishOrder;
-      if (a.raceDone) return -1;
-      if (b.raceDone) return 1;
+      if (a.finishOrder > 0 && b.finishOrder > 0) return a.finishOrder - b.finishOrder;
+      if (a.finishOrder > 0) return -1;
+      if (b.finishOrder > 0) return 1;
       return b.progress - a.progress;
     });
     return list;
   }
   function positionOf(prog) {
     var pos = 1;
-    rivals.forEach(function (r) { if (r.raceDone || r.progress > prog) pos++; });
+    rivals.forEach(function (r) {
+      if (r.finishOrder > 0 || r.raceDone || r.progress > prog) pos++;
+    });
     return pos;
   }
   function finishRace() {
@@ -3974,8 +4018,10 @@ canvas#game { width: 100%; height: 100%; }
       racesDone++;
       try { localStorage.setItem("corridaMalucaRacesDone", String(racesDone)); } catch (e) {}
     }
+    playerFinishOrder = lockedFinishCount() + 1;   // trava a colocacao do jogador na chegada
     var list = standings();
-    var pos = positionOf(player.progress);
+    var pos = playerFinishOrder;
+    list.forEach(function (e, i) { if (e.meta.id === playerMeta.id) pos = i + 1; });
     /* copa: soma os pontos da posição de cada um e monta a tabela */
     var cupFinal = false, cupTable = null, cupPos = 0, gainedPts = 0;
     if (cup && !cupScored) {
@@ -17101,7 +17147,7 @@ canvas#game { width: 100%; height: 100%; }
         : "Sem recorde em " + currentTrack.name + " ainda") +
       " · Chefões desbloqueados: " + unlockedBosses.length + "/5" +
       " · Corridas feitas: " + racesDone +
-      " · " + totalRacers + " corredores (Fácil 8 · Normal 12 · Difícil 16)";
+      " · " + totalRacers + " corredores (Fácil 6 · Normal 9 · Difícil 12)";
     /* palco 3D acompanha na hora qualquer troca de corredor/pista/copa */
     if (typeof updateMenu3DPreview === "function") updateMenu3DPreview();
     if (typeof updateTrack3DPreview === "function") updateTrack3DPreview();
@@ -17716,11 +17762,11 @@ canvas#game { width: 100%; height: 100%; }
              gallerySeen: [], galleryTracks: [], galleryCupTracks: [], galleryV2: true,
              controls: { left: "ArrowLeft", right: "ArrowRight", gas: "ArrowUp", brake: "ArrowDown",
                          drift: "Numpad5", item: "Numpad4", pause: "p", camera: "c" },
-             padControls: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 },
+             padControls: { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 },
              controls2: { left: "a", right: "d", gas: "w", brake: "s",
                          drift: "j", item: "h", pause: "p", camera: "v" },
-             padControls2: { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 },
-             inputSrc: { mode: "both", pad: 1 }, inputSrc2: { mode: "both", pad: 2 } };
+             padControls2: { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 },
+             inputSrc: { mode: "both", pad: 1 }, inputSrc2: { mode: "both", pad: 2 }, controlsFactoryV3: 1 };
   }
   function loadProfiles() {
     try { profilesData = JSON.parse(localStorage.getItem("corridaMalucaProfiles") || "null"); } catch (e) {}
@@ -17740,6 +17786,18 @@ canvas#game { width: 100%; height: 100%; }
       if (profile.controls2.drift === "f" || profile.controls2.drift === "F") profile.controls2.drift = "j";
       if (profile.controls2.item === "g" || profile.controls2.item === "G") profile.controls2.item = "h";
       profile.controlsFactoryV2 = 1;
+    }
+    /* Padrao de fabrica novo do controle (X acelera, B derrapa):
+       migra uma vez so quem estava no par antigo exato RT/X;
+       qualquer personalizacao do jogador fica como esta. */
+    if (!profile.controlsFactoryV3) {
+      if (profile.padControls.gas === 7 && profile.padControls.drift === 2) {
+        profile.padControls.gas = 2; profile.padControls.drift = 1;
+      }
+      if (profile.padControls2.gas === 7 && profile.padControls2.drift === 2) {
+        profile.padControls2.gas = 2; profile.padControls2.drift = 1;
+      }
+      profile.controlsFactoryV3 = 1;
     }
     delete profile.controls.horn; delete profile.controls2.horn;
     delete profile.padControls.horn; delete profile.padControls2.horn;
@@ -17891,7 +17949,7 @@ canvas#game { width: 100%; height: 100%; }
     b.textContent = "👥 2 Jogadores: " + (profile.twoP ? "SIM (tela partida)" : "NÃO");
     b.classList.toggle("on", !!profile.twoP);
     var d = document.getElementById("diffBtn");
-    d.textContent = (profile.diff === "easy" ? "🌱 Fácil · 8 corredores" : profile.diff === "hard" ? "🔥 Difícil · 16 corredores" : "🎚 Normal · 12 corredores") + " · " + diffLaps() + " voltas";
+    d.textContent = (profile.diff === "easy" ? "🌱 Fácil · 6 corredores" : profile.diff === "hard" ? "🔥 Difícil · 12 corredores" : "🎚 Normal · 9 corredores") + " · " + diffLaps() + " voltas";
   }
   function panelFocusable() {
     var els = document.querySelectorAll("#panelBody button, #panelBody input, #panelClose");
@@ -18045,7 +18103,8 @@ canvas#game { width: 100%; height: 100%; }
           controls: profile.controls, controls2: profile.controls2,
           padControls: profile.padControls, padControls2: profile.padControls2,
           inputSrc: profile.inputSrc, inputSrc2: profile.inputSrc2,
-          controlsFactoryV2: profile.controlsFactoryV2 };
+          controlsFactoryV2: profile.controlsFactoryV2,
+          controlsFactoryV3: profile.controlsFactoryV3 };
         profile = defaultProfile(keep.name);
         for (var k in keep) if (keep[k] !== undefined) profile[k] = keep[k];
         clearGlobalProgress();
@@ -18062,7 +18121,7 @@ canvas#game { width: 100%; height: 100%; }
   var CTRL_LABELS = { left: "◀ Esquerda", right: "▶ Direita", gas: "▲ Acelerar",
                       brake: "▼ Freio", drift: "⤴ Derrapar", item: "★ Usar item",
                       pause: "⏸ Pausa", camera: "👁️ Câmera" };
-  var PAD_DEFAULTS = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 };
+  var PAD_DEFAULTS = { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 };
   var PAD_NAMES = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT",
                     8: "Back", 9: "Start", 10: "L3", 11: "R3",
                     12: "D-Pad ▲", 13: "D-Pad ▼", 14: "D-Pad ◀", 15: "D-Pad ▶", 16: "Home" };
@@ -18170,8 +18229,8 @@ canvas#game { width: 100%; height: 100%; }
     document.querySelectorAll("[data-pad-reset]").forEach(function (b) {
       b.addEventListener("click", function () {
         var player = b.getAttribute("data-pad-reset");
-        if (player === "2") profile.padControls2 = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 };
-        else profile.padControls = { gas: 7, brake: 6, drift: 2, item: 3, pause: 9, camera: 11 };
+        if (player === "2") profile.padControls2 = { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 };
+        else profile.padControls = { gas: 2, brake: 6, drift: 1, item: 3, pause: 9, camera: 11 };
         listeningPadAction = null; saveProfile(); panelControls(); jingle();
       });
     });
@@ -18463,8 +18522,8 @@ canvas#game { width: 100%; height: 100%; }
       }
       ks.left = ax < -0.35 || b(14); ks.right = ax > 0.35 || b(15);
       ks.gas = mapped("gas", [0, 7]) || (pad.axes[1] || 0) < -0.5;
-      ks.brake = mapped("brake", [1, 6]) || (pad.axes[1] || 0) > 0.5;
-      var drift = mapped("drift", [2, 4, 5]);
+      ks.brake = mapped("brake", [6]) || (pad.axes[1] || 0) > 0.5;
+      var drift = mapped("drift", [4, 5]);
       if (drift && !keys.drift && !isP2) driftPressedEdge = true;
       ks.drift = drift;
       var item = mapped("item", [3]);
