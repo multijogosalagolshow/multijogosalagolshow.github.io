@@ -1575,18 +1575,24 @@
       if (CUPS[i].tracks.indexOf(id) >= 0) return i;
     return 0;
   }
-  function isTrackUnlocked(t) { return isCupUnlocked(cupIdxOfTrack(t.id)); }
+  /* Regra do Alair: pista avulsa só das copas JA VENCIDAS.
+     A copa atual joga no modo Copa; ao vencer, as pistas dela abrem
+     para corrida avulsa e a proxima copa libera. VIP libera tudo. */
+  function isTrackUnlocked(t) {
+    if (typeof PlayStoreBridge !== "undefined" && PlayStoreBridge.vipAtivo) return true;
+    return cupWasWon(CUPS[cupIdxOfTrack(t.id)].id);
+  }
   function lockedTrackText(t) {
     var idx = cupIdxOfTrack(t.id);
-    return "🔒 " + t.name + ": vença a " + CUPS[idx - 1].name +
-      " em 1º lugar para liberar a " + CUPS[idx].name + " e suas pistas (ou Pacote VIP).";
+    return "🔒 " + t.name + ": vença a " + CUPS[idx].name +
+      " no modo Copa para abrir as pistas dela na corrida avulsa (ou Pacote VIP).";
   }
   function avisoPistaBloqueada(t) {
     var idx = cupIdxOfTrack(t.id);
     openPanel("🔒 " + t.name,
-      "<p>Esta pista é da <b>" + esc(CUPS[idx].name) + "</b>, ainda bloqueada.</p>" +
-      "<p>Vença a <b>" + esc(CUPS[idx - 1].name) + "</b> em 1º lugar para liberar — " +
-      "as copas abrem em ordem. O Pacote VIP libera tudo.</p>" +
+      "<p>Esta pista é da <b>" + esc(CUPS[idx].name) + "</b>.</p>" +
+      "<p>Na corrida avulsa ela abre depois que você <b>vencer a " + esc(CUPS[idx].name) +
+      "</b> no modo Copa. O Pacote VIP libera tudo.</p>" +
       '<div class="row"><button type="button" id="btnPistaFechar">Fechar</button></div>');
     document.getElementById("btnPistaFechar").addEventListener("click", function () { closePanel(); });
   }
@@ -8482,7 +8488,7 @@
       nm.textContent = (i + 1) + ". " + (TRACK_SHORT[t.id] || t.name);
       var ds = document.createElement("span"); ds.className = "ds";
       ds.textContent = locked
-        ? "🔒 Vença a " + CUPS[cupIdxOfTrack(t.id) - 1].name.replace(/^Copa (da|do|das) /, "Copa ")
+        ? "🔒 Vença a " + CUPS[cupIdxOfTrack(t.id)].name.replace(/^Copa (da|do|das) /, "Copa ")
         : vehicleLabel(t) + " · " + t.cap +
           (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
       b.appendChild(nm); b.appendChild(ds);
