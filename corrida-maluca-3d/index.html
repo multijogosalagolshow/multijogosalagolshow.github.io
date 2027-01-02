@@ -103,6 +103,8 @@
   .pkgBar button { font:inherit; font-weight:800; font-size:12.5px; cursor:pointer; border:0; border-radius:999px;
     padding:6px 11px; min-height:34px; background:#ffd93b; color:#40260a; box-shadow:0 3px 0 #c79a12; }
   .pkgBar button.on { background:#2ed573; box-shadow:0 3px 0 #1a9e4b; }
+  #panelBody button.on { background:#2ed573; color:#06351a; box-shadow:0 3px 0 #1a9e4b; }
+  #panelBody button:disabled { opacity:.55; cursor:not-allowed; }
   .pkgBar button.alt { background:#3457c9; color:#fff; box-shadow:0 3px 0 #1e357c; }
   .pkgBar.focusBar { outline:3px solid rgba(255,217,59,.9); outline-offset:2px; border-radius:999px; }
   .pkgBar button.focus { outline:4px solid #fff; outline-offset:1px;
@@ -2214,9 +2216,19 @@ canvas#game { width: 100%; height: 100%; }
   var racesDone = 0;
   try { racesDone = Math.max(0, parseInt(localStorage.getItem("corridaMalucaRacesDone"), 10) || 0); }
   catch (e) { racesDone = 0; }
+  /* Dificuldade da sala online: quem cria a sala escolhe e vale para
+     todos. Fica separada da dificuldade do perfil de cada jogador:
+     ao sair da sala, cada um volta para a sua. */
+  var onlineRoomDiff = "";
+  function validDiff(d) { return d === "easy" || d === "normal" || d === "hard" ? d : ""; }
+  function curDiff() {
+    return validDiff(onlineRoomDiff) ||
+      ((typeof profile !== "undefined" && profile && validDiff(profile.diff)) || "normal");
+  }
+  function diffRacers(d) { return d === "easy" ? 6 : d === "hard" ? 12 : 9; }
+  function diffLapsFor(d) { return d === "easy" ? 3 : d === "hard" ? 5 : 4; }
   function racerCountFor() {
-    var d = (typeof profile !== "undefined" && profile) ? profile.diff : "normal";
-    return d === "easy" ? 6 : d === "hard" ? 12 : 9;
+    return diffRacers(curDiff());
   }
   function refreshRacerCount() { totalRacers = racerCountFor(); return totalRacers; }
   var totalRacers = 9;
@@ -2376,7 +2388,7 @@ canvas#game { width: 100%; height: 100%; }
     buildCoinsAndHazards();
     document.getElementById("finish").classList.remove("show");
     stopPodiumFx();
-    TOTAL_LAPS = !profile ? 4 : profile.diff === "easy" ? 3 : profile.diff === "hard" ? 5 : 4;
+    TOTAL_LAPS = diffLapsFor(curDiff());
     player.shield = !!(profile && profile.upgrades.shield > 0);
     coinCount = 0; raceCoinsCollected = 0; hornCd = 0; p2HornCd = 0;
     p2Rival = null;
@@ -2432,7 +2444,7 @@ canvas#game { width: 100%; height: 100%; }
     });
     /* obstáculos dinâmicos temáticos espalhados pela pista existente:
        Fácil tem poucos, Normal a quantidade normal e Difícil tem mais */
-    var diff = profile && profile.diff ? profile.diff : "normal";
+    var diff = curDiff();
     var spots = diff === "easy" ? [0.23, 0.66] :
       diff === "hard" ? [0.09, 0.16, 0.23, 0.30, 0.37, 0.45, 0.52, 0.59, 0.66, 0.73, 0.80, 0.87, 0.93] :
       [0.09, 0.23, 0.37, 0.52, 0.66, 0.80, 0.93];
@@ -3495,7 +3507,7 @@ canvas#game { width: 100%; height: 100%; }
           latTarget = clamp(r.lat + (r.lat >= player.lat ? 54 : -54), -54, 54);
           target += 6;
         }
-        var skill = !profile || profile.diff === "normal" ? 8 : profile.diff === "hard" ? 9 : 4;
+        var skill = curDiff() === "normal" ? 8 : curDiff() === "hard" ? 9 : 4;
         var rS2 = ((r.s % TRACK_LEN) + TRACK_LEN) % TRACK_LEN, avoided = false;
         for (var hi = 0; hi < hazards.length; hi++) {
           var hz2 = hazards[hi], hds = hz2.s - rS2;
@@ -17853,11 +17865,11 @@ canvas#game { width: 100%; height: 100%; }
     profilesData.list[profile.name] = profile; profilesData.current = profile.name;
     try { localStorage.setItem("corridaMalucaProfiles", JSON.stringify(profilesData)); } catch (e) {}
   }
-  function diffTop() { return !profile ? 0 : profile.diff === "easy" ? -14 : profile.diff === "hard" ? 9 : 0; }
-  function diffPlayerTop() { return !profile ? 0 : profile.diff === "easy" ? -8 : profile.diff === "hard" ? 6 : 0; }
-  function diffLaps() { return !profile ? 4 : profile.diff === "easy" ? 3 : profile.diff === "hard" ? 5 : 4; }
-  function diffRubber() { return !profile ? 1 : profile.diff === "easy" ? 0.35 : profile.diff === "hard" ? 1.5 : 1; }
-  function diffItemMul() { return !profile ? 1 : profile.diff === "easy" ? 1.8 : profile.diff === "hard" ? 0.55 : 1; }
+  function diffTop() { return curDiff() === "easy" ? -14 : curDiff() === "hard" ? 9 : 0; }
+  function diffPlayerTop() { return curDiff() === "easy" ? -8 : curDiff() === "hard" ? 6 : 0; }
+  function diffLaps() { return diffLapsFor(curDiff()); }
+  function diffRubber() { return curDiff() === "easy" ? 0.35 : curDiff() === "hard" ? 1.5 : 1; }
+  function diffItemMul() { return curDiff() === "easy" ? 1.8 : curDiff() === "hard" ? 0.55 : 1; }
   function boostMul() { return 1 + (profile ? profile.upgrades.turbo * 0.15 : 0); }
   function unlockAch(id) {
     if (!profile || profile.ach[id]) return;
@@ -17894,8 +17906,8 @@ canvas#game { width: 100%; height: 100%; }
     }
     if (raceFlags.star) unlockAch("star");
     if (profile.coins >= 200) unlockAch("rich");
-    if (profile.diff === "hard" && pos === 1) unlockAch("hard");
-    if (profile.diff === "easy") unlockAch("easy");
+    if (curDiff() === "hard" && pos === 1) unlockAch("hard");
+    if (curDiff() === "easy") unlockAch("easy");
     /* ranking Top 10 da pista */
     var rank = loadRanking();
     var list = rank[currentTrack.id] || [];
@@ -17949,7 +17961,7 @@ canvas#game { width: 100%; height: 100%; }
     b.textContent = "👥 2 Jogadores: " + (profile.twoP ? "SIM (tela partida)" : "NÃO");
     b.classList.toggle("on", !!profile.twoP);
     var d = document.getElementById("diffBtn");
-    d.textContent = (profile.diff === "easy" ? "🌱 Fácil · 6 corredores" : profile.diff === "hard" ? "🔥 Difícil · 12 corredores" : "🎚 Normal · 9 corredores") + " · " + diffLaps() + " voltas";
+    d.textContent = (curDiff() === "easy" ? "🌱 Fácil · 6 corredores" : curDiff() === "hard" ? "🔥 Difícil · 12 corredores" : "🎚 Normal · 9 corredores") + " · " + diffLaps() + " voltas";
   }
   function panelFocusable() {
     var els = document.querySelectorAll("#panelBody button, #panelBody input, #panelClose");
@@ -18779,6 +18791,12 @@ canvas#game { width: 100%; height: 100%; }
       saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); jingle();
     });
     document.getElementById("diffBtn").addEventListener("click", function () {
+      if (typeof online !== "undefined" && online.roomId) {
+        if (!online.isHost) { initAudio(); beep(220, 0.12, 0, "square", 0.07); return; }
+        var nextRoomDiff = curDiff() === "easy" ? "normal" : curDiff() === "normal" ? "hard" : "easy";
+        if (typeof onlineSetRoomDiff === "function") onlineSetRoomDiff(nextRoomDiff);
+        return;
+      }
       profile.diff = profile.diff === "easy" ? "normal" : profile.diff === "normal" ? "hard" : "easy";
       saveProfile(); syncPkgBar(); syncMenu(); resetRace(); initAudio(); beep(740, 0.1, 0, "square", 0.07);
     });
@@ -18801,7 +18819,7 @@ canvas#game { width: 100%; height: 100%; }
                  players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
                  epoch:"", restartPending:false, restartPendingAt:0, seenHits:{},
                  trackPendingId:"", trackPendingAt:0,
-                 serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"" };
+                 serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"", roomDiff:"" };
   /* relogio comum da sala: hora do servidor do Firebase, para a largada
      marcada (startAt) ser a mesma em todos os aparelhos */
   function serverNow() { return Date.now() + (online.serverOffset || 0); }
@@ -18832,6 +18850,32 @@ canvas#game { width: 100%; height: 100%; }
     } catch (e) { online.db = null; return false; }
   }
   function onlineName() { return (profile && profile.name) || "Guardião"; }
+  function onlineDiffLabel(d) {
+    d = validDiff(d) || "normal";
+    return (d === "easy" ? "🌱 Fácil" : d === "hard" ? "🔥 Difícil" : "🎚 Normal") +
+      " · " + diffRacers(d) + " corredores · " + diffLapsFor(d) + " voltas";
+  }
+  function onlineApplyRoomDiff(d, room) {
+    var nd = validDiff(d);
+    if (!nd) {
+      if (online.isHost && online.db && online.roomId && room && room.status === "waiting")
+        online.db.ref("rooms/" + online.roomId).update({ difficulty: curDiff() });
+      return false;
+    }
+    var changed = online.roomDiff !== nd || onlineRoomDiff !== nd;
+    online.roomDiff = nd; onlineRoomDiff = nd;
+    if (changed && !online.racing) { syncPkgBar(); syncMenu(); resetRace(); }
+    return changed;
+  }
+  function onlineSetRoomDiff(d) {
+    if (!online.isHost || !online.db || !online.roomId || !validDiff(d)) return false;
+    online.roomDiff = d; onlineRoomDiff = d;
+    syncPkgBar(); syncMenu(); resetRace();
+    online.db.ref("rooms/" + online.roomId).update({ difficulty: d });
+    initAudio(); beep(740, 0.1, 0, "square", 0.07);
+    if (panelOpen && !online.racing) onlineWaiting();
+    return true;
+  }
   function onlinePanelHtml(inner) {
     return '<div class="row"><span>👤 Nome:</span><input id="onlineName" maxlength="12" value="' +
       esc(onlineName()) + '" style="flex:1;min-width:90px;padding:7px;border-radius:10px;border:0;font:inherit;font-weight:800" />' +
@@ -18937,6 +18981,7 @@ canvas#game { width: 100%; height: 100%; }
         if (!r || r.status !== "waiting") return;
         var n = r.players ? Object.keys(r.players).length : 0;
         html += '<div class="row"><span>👑 ' + esc(r.hostName || "?") + ' · 🗺 ' + esc(r.trackName || "") +
+          ' · ' + esc(onlineDiffLabel(r.difficulty)) +
           ' · 🏎 ' + esc((racerById(r.racerId) || {}).name || "") + ' · 👥 ' + n + '/4</span>' +
           '<button type="button" data-join="' + esc(id) + '">Entrar</button></div>';
       });
@@ -18957,14 +19002,15 @@ canvas#game { width: 100%; height: 100%; }
     var code = "", letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     for (var i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
     online.playerId = onlineNewPlayerId(); online.isHost = true;
+    online.roomDiff = curDiff(); onlineRoomDiff = online.roomDiff;
     var ref = isPublic ? online.db.ref("rooms").push() : online.db.ref("rooms/" + code);
     online.roomId = isPublic ? ref.key : code;
     var room = { public: !!isPublic, code: isPublic ? "" : code, host: online.playerId,
       hostName: onlineName(), trackId: currentTrack.id, trackName: currentTrack.name,
-      racerId: playerMeta.id, status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
+      racerId: playerMeta.id, difficulty: online.roomDiff, status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
     room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, mic: false, joinedAt: Date.now() };
     ref.set(room).then(function () { onlineWatchRoom(); onlineWaiting(); })
-      .catch(function () { online.roomId = null; panelOnline(); });
+      .catch(function () { online.roomId = null; online.roomDiff = ""; onlineRoomDiff = ""; syncPkgBar(); syncMenu(); resetRace(); panelOnline(); });
   }
   function onlineJoin(roomId) {
     if (!onlineInit()) return;
@@ -18975,6 +19021,8 @@ canvas#game { width: 100%; height: 100%; }
       var n = room.players ? Object.keys(room.players).length : 0;
       if (n >= 4) { if (msg) msg.textContent = "Sala cheia (4 jogadores)."; return; }
       online.playerId = onlineNewPlayerId(); online.isHost = false; online.roomId = roomId;
+      online.roomDiff = validDiff(room.difficulty) || "normal"; onlineRoomDiff = online.roomDiff;
+      syncPkgBar(); syncMenu(); resetRace();
       online.db.ref("rooms/" + roomId + "/players/" + online.playerId)
         .set({ name: onlineName(), racerId: playerMeta.id, host: false, mic: false, joinedAt: Date.now() })
         .then(function () { onlineWatchRoom(); onlineWaiting(); });
@@ -18988,9 +19036,10 @@ canvas#game { width: 100%; height: 100%; }
     if (online.isHost) online.roomRef.onDisconnect().remove();
     online.roomRef.on("value", function (snap) {
       var room = snap.val();
-      if (!room) { if (!online.racing) { voiceStopAll(); online.roomId = null; syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
+      if (!room) { if (!online.racing) { voiceStopAll(); online.roomId = null; online.roomDiff = ""; onlineRoomDiff = ""; syncPkgBar(); syncMenu(); resetRace(); syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
       online.players = room.players || {};
       if (room.trackId) online.roomTrackId = room.trackId;
+      onlineApplyRoomDiff(room.difficulty, room);
       voiceSyncPeers();
       var trackDiff = room.trackId && room.trackId !== currentTrack.id;
       var trackPending = online.trackPendingId && room.trackId !== online.trackPendingId &&
@@ -19013,7 +19062,7 @@ canvas#game { width: 100%; height: 100%; }
           }
         }
         if (panelOpen && online.roomId && !online.racing) {
-          var wsig = room.status + "|" + room.trackId + "|" + Object.keys(online.players).sort().map(function (id) {
+          var wsig = room.status + "|" + room.trackId + "|" + (room.difficulty || "") + "|" + Object.keys(online.players).sort().map(function (id) {
             var pp = online.players[id] || {};
             return id + ":" + pp.name + ":" + pp.racerId + ":" + (pp.mic ? 1 : 0);
           }).join(",");
@@ -19023,7 +19072,7 @@ canvas#game { width: 100%; height: 100%; }
     });
   }
   function onlineWaiting(room) {
-    room = room || { players: online.players, trackName: currentTrack.name, code: online.roomId };
+    room = room || { players: online.players, trackName: currentTrack.name, code: online.roomId, difficulty: online.roomDiff || curDiff() };
     var players = room.players || {}, ids = Object.keys(players);
     var html = '<p>🗺 Pista: <b>' + esc(room.trackName || "") + '</b> · 👥 ' + ids.length + '/4 jogadores' +
       ' (rivais IA completam a grade)</p>' +
@@ -19036,6 +19085,17 @@ canvas#game { width: 100%; height: 100%; }
     if (room.code && !room.public)
       html += '<div class="row"><span>🔑 Código da sala: <b style="font-size:20px;letter-spacing:3px">' + esc(room.code) + '</b></span>' +
         '<button type="button" id="onlineCopy">📋 Copiar Código</button></div>';
+    var roomDiff = validDiff(room.difficulty) || online.roomDiff || curDiff();
+    html += '<h3>🎚 Dificuldade da sala</h3>' +
+      (online.isHost
+        ? '<p>👑 Você criou a sala: escolha a dificuldade e ela vale para todos.</p>'
+        : '<p>Dificuldade escolhida pelo criador da sala: <b>' + esc(onlineDiffLabel(roomDiff)) + '</b></p>') +
+      '<div class="row">' + ["easy", "normal", "hard"].map(function (d) {
+        return '<button type="button" data-online-diff="' + d + '"' +
+          (online.isHost ? '' : ' disabled') +
+          ' aria-pressed="' + (roomDiff === d ? 'true' : 'false') + '"' +
+          (roomDiff === d ? ' class="on"' : '') + '>' + esc(onlineDiffLabel(d)) + '</button>';
+      }).join("") + '</div>';
     html += '<div class="row"><button type="button" id="onlineMicBtn">' + voiceLabel() + '</button>' +
       '<span>' + esc(voice.status || "Aperta para falar com a turma. O navegador vai pedir permissão do microfone.") + '</span></div>';
     html += '<div class="row">' +
@@ -19048,6 +19108,11 @@ canvas#game { width: 100%; height: 100%; }
       if (navigator.clipboard) navigator.clipboard.writeText(room.code);
       cp.textContent = "✅ Copiado!";
     });
+    document.querySelectorAll("[data-online-diff]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (online.isHost) onlineSetRoomDiff(b.getAttribute("data-online-diff"));
+      });
+    });
     var st = document.getElementById("onlineStart");
     if (st) st.addEventListener("click", function () {
       /* largada sincronizada: marca a hora do VAI! ~5,5s no futuro (relogio
@@ -19055,6 +19120,7 @@ canvas#game { width: 100%; height: 100%; }
          segura no PREPARANDO ate o 3-2-1, largando junto mesmo se o aviso
          demorar um pouco em algum aparelho. */
       online.db.ref("rooms/" + online.roomId).update({ status: "racing",
+        difficulty: online.roomDiff || curDiff(),
         startedAt: serverNow(), startAt: serverNow() + 5500,
         restartId: "", restartBy: "", restartName: "" });
     });
@@ -19071,6 +19137,7 @@ canvas#game { width: 100%; height: 100%; }
     if (online.roomRef) online.roomRef.off();
     if (online.eventsRef) online.eventsRef.off();
     online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
+    online.roomDiff = ""; onlineRoomDiff = ""; syncPkgBar(); syncMenu(); resetRace();
     online.epoch = ""; online.restartPending = false;
     online.holdUntil = 0; online.goAt = 0; online.roomTrackId = ""; online.trackPendingId = "";
     syncOnlineExitBtns();
@@ -19151,6 +19218,8 @@ canvas#game { width: 100%; height: 100%; }
     online.seenHits = {};
     online.epoch = room.restartId || "";
     online.trackPendingId = "";
+    online.roomDiff = validDiff(room.difficulty) || online.roomDiff || curDiff();
+    onlineRoomDiff = online.roomDiff; syncPkgBar();
     if (room.trackId) online.roomTrackId = room.trackId;
     closePanel();
     if (typeof storyOpen !== "undefined" && storyOpen) closeStory();
