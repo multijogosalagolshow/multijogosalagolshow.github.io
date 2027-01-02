@@ -1169,10 +1169,21 @@
     var v = vehicleOf(t);
     return v === "jetski" ? "🚤 Jet ski" : v === "sled" ? "🛷 Trenó" : v === "ship" ? "🚀 Espaçonave" : "🏎 Kart";
   }
+  function myCupKey() {
+    return (typeof online !== "undefined" && online.roomId && online.mode === "cup")
+      ? online.playerId : playerMeta.id;
+  }
   function cupStandings() {
     if (!cup) return [];
     var arr = Object.keys(cup.points).map(function (id) {
-      return { meta: racerById(id), pts: cup.points[id],
+      var meta = racerById(id), label = null;
+      if (typeof online !== "undefined" && online.mode === "cup") {
+        var pl = online.players && online.players[id];
+        if (pl) { meta = racerById(pl.racerId) || meta; label = (pl.name || "Jogador") + " (" + (meta ? meta.name : "") + ")"; }
+        else if (id === online.playerId) { meta = playerMeta; label = onlineName() + " (" + meta.name + ")"; }
+      }
+      if (!meta) meta = { id: id, name: id };
+      return { meta: meta, key: id, label: label, pts: cup.points[id],
                wins: cup.wins[id] || 0, gained: cup.gained[id] || 0 };
     });
     arr.sort(function (a, b) { return b.pts - a.pts || b.wins - a.wins; });
@@ -1612,6 +1623,7 @@
   function diffRacers(d) { return d === "easy" ? 6 : d === "hard" ? 12 : 9; }
   function diffLapsFor(d) { return d === "easy" ? 3 : d === "hard" ? 5 : 4; }
   function racerCountFor() {
+    if (cup && onlineRoomDiff) return diffRacers(curDiff());   // campeonato online: IA completa pela dificuldade da sala
     if (cup) return CUP_RACERS[cup.idx];
     if (onlineRoomDiff) return diffRacers(curDiff());
     if (typeof menuTab !== "undefined" && menuTab === "cups") return CUP_RACERS[selectedCupIdx];
@@ -1689,6 +1701,7 @@
   window.__corridaRearMirrorOn = function () { return rearMirrorOn; };
   var skidMarks = [], rainbowTrail = [], boostPads = [];
   var finishSeq = 0;   // ordem de chegada dos rivais que completaram as voltas
+  var finishAwarded = false, onlineCupOrder = null;
   var raceCoins = [], hazards = [], coinCount = 0, raceCoinsCollected = 0, hornCd = 0, p2HornCd = 0;
   var finalLapT = 0, alertKind = "";   // aviso ÚLTIMA VOLTA / seta de alerta
 
@@ -1703,7 +1716,7 @@
       wheelAng: 0, bobPhase: 0, starT: 0, stunT: 0, crashCd: 0, sparkStage: 0, prevX: start.x, prevY: start.y
     };
     camAng = start.ang; camBackCur = CAM_BACK; camPosInit = false; setLookBack(false);
-    countedThisRace = false; cupScored = false;
+    countedThisRace = false; cupScored = false; finishAwarded = false; onlineCupOrder = null;
     /* grade de largada conforme o nº de corredores (6, 8, 9, 10 ou 12):
        os 5 primeiros lugares são os de sempre, na frente do jogador;
        quando a pista lota, os extras largam atrás dele, perseguindo */
@@ -2830,10 +2843,11 @@
   function normAng(a) { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
   function standings() {
     var pDone = finished || player.progress >= TRACK_LEN * TOTAL_LAPS;
-    var list = [{ meta: playerMeta, progress: player.progress, done: pDone,
+    var list = [{ meta: playerMeta, key: myCupKey(), progress: player.progress, done: pDone,
                   order: pDone ? finishSeq + 1 : 0 }];
     rivals.forEach(function (r) {
-      list.push({ meta: r.meta, progress: r.progress, done: !!r.done, order: r.finishOrder || 0 });
+      list.push({ meta: r.meta, key: r.onlineId || r.meta.id, progress: r.progress,
+                  done: !!r.done, order: r.finishOrder || 0 });
     });
     list.sort(function (a, b) {
       if (a.done && b.done) return a.order - b.order;   // ordem de chegada
@@ -2864,26 +2878,46 @@
       try { localStorage.setItem("corridaMalucaRacesDone", String(racesDone)); } catch (e) {}
     }
     var list = standings();
+    if (onlineCupOrder && onlineCupOrder.length) {
+      var byId = {}; list.forEach(function (e) { byId[e.key || e.meta.id] = e; });
+      var ordered = onlineCupOrder.map(function (id) {
+          if (byId[id]) return byId[id];
+          var pl = online.players && online.players[id];
+          var meta = pl ? racerById(pl.racerId) : racerById(id);
+          return meta ? { meta: meta, key: id, progress: 0, done: true, order: 0 } : null;
+        }).filter(Boolean);
+      list.forEach(function (e) { if (onlineCupOrder.indexOf(e.key || e.meta.id) < 0) ordered.push(e); });
+      list = ordered;
+    }
     var pos = positionOf(player.progress);
+    if (onlineCupOrder && onlineCupOrder.indexOf(myCupKey()) >= 0)
+      pos = onlineCupOrder.indexOf(myCupKey()) + 1;
     /* copa: soma os pontos da posição de cada um e monta a tabela */
-    var cupFinal = false, cupTable = null, cupPos = 0, gainedPts = 0;
+    var cupFinal = false, cupTable = null, cupPos = 0, gainedPts = 0, finishMsgsPendingCup = false;
     if (cup && !cupScored) {
       cupScored = true; cup.gained = {};
       list.forEach(function (e, i) {
         var p = CUP_POINTS[i] || 0;
-        cup.points[e.meta.id] = (cup.points[e.meta.id] || 0) + p;
-        cup.gained[e.meta.id] = p;
-        if (i === 0) cup.wins[e.meta.id] = (cup.wins[e.meta.id] || 0) + 1;
+        var ck = e.key || e.meta.id;
+        cup.points[ck] = (cup.points[ck] || 0) + p;
+        cup.gained[ck] = p;
+        if (i === 0) cup.wins[ck] = (cup.wins[ck] || 0) + 1;
       });
+    }
+    if (cup && typeof online !== "undefined" && online.roomId && online.mode === "cup") {
+      if (online.isHost && cupScored && !online.cupPublishedRace)
+        onlinePublishCupResult(list);
+      else if (!online.isHost && !(online.cupResult && online.cupResult.race === cup.race))
+        finishMsgsPendingCup = true;
     }
     if (cup) {
       cupTable = cupStandings();
       cupTable.forEach(function (e, i) {
-        if (e.meta.id === playerMeta.id) { cupPos = i + 1; gainedPts = e.gained; }
+        if ((e.key || e.meta.id) === myCupKey()) { cupPos = i + 1; gainedPts = e.gained; }
       });
       cupFinal = cup.race >= CUPS[cup.idx].tracks.length - 1;
       if (cupFinal) {   // guarda o melhor resultado nesta copa
-        var myPts = cup.points[playerMeta.id] || 0;
+        var myPts = cup.points[myCupKey()] || 0;
         var prevBest = cupBest[CUPS[cup.idx].id];
         if (!prevBest || cupPos < prevBest.pos || (cupPos === prevBest.pos && myPts > prevBest.pts)) {
           cupBest[CUPS[cup.idx].id] = { pos: cupPos, pts: myPts };
@@ -2916,16 +2950,18 @@
       ? (cupPos === 1 ? "🏆 CAMPEÃO DA COPA!" : cupPos + "º NA COPA" + (medals[cupPos - 1] || ""))
       : pos + "º LUGAR!" + (medals[pos - 1] || "");
     document.getElementById("finishText").textContent = cupFinal
-      ? CUPS[cup.idx].icon + " " + CUPS[cup.idx].name + " · " + (cup.points[playerMeta.id] || 0) +
+      ? CUPS[cup.idx].icon + " " + CUPS[cup.idx].name + " · " + (cup.points[myCupKey()] || 0) +
         " pontos · nesta corrida: " + pos + "º (+" + gainedPts + " pts)"
       : playerMeta.name + " · " + TOTAL_LAPS + " voltas em " + fmtTime(raceTime) +
         " · " + currentTrack.name +
         (newRecord ? " · NOVO RECORDE! ⭐" : bestTotal > 0 ? " · recorde " + fmtTime(bestTotal) : "") +
         (cup ? " · +" + gainedPts + " pts na copa" : "");
     var finishMsgs = [];
+    if (finishMsgsPendingCup)
+      finishMsgs.push("⏳ Tabela oficial do criador da sala a caminho…");
     if (cup && !cupFinal)
       finishMsgs.push("🏆 " + CUPS[cup.idx].name + " · corrida " + (cup.race + 1) + "/" + CUPS[cup.idx].tracks.length + " · você está em " +
-        cupPos + "º com " + (cup.points[playerMeta.id] || 0) + " pts · próxima: " +
+        cupPos + "º com " + (cup.points[myCupKey()] || 0) + " pts · próxima: " +
         trackById(CUPS[cup.idx].tracks[cup.race + 1]).name);
     else if (cupFinal)
       finishMsgs.push(cupPos === 1
@@ -2974,8 +3010,8 @@
       var cv = document.createElement("canvas"); cv.width = 120; cv.height = 120;
       col.appendChild(cv);
       var nm = document.createElement("div");
-      nm.className = "podName" + (e.meta.id === playerMeta.id ? " me" : "");
-      nm.textContent = (idx === 0 ? "🏆 " : "") + e.meta.name +
+      nm.className = "podName" + ((e.key || e.meta.id) === myCupKey() ? " me" : "");
+      nm.textContent = (idx === 0 ? "🏆 " : "") + (e.label || e.meta.name) +
         (cupFinal ? " · " + e.pts + " pts" : "");
       col.appendChild(nm);
       var blk = document.createElement("div"); blk.className = "podBlock";
@@ -2992,9 +3028,9 @@
     sl.style.fontSize = rows.length > 6 ? "12.5px" : "";
     rows.forEach(function (e, idx) {
       var d = document.createElement("div");
-      if (e.meta.id === playerMeta.id) d.className = "me";
+      if ((e.key || e.meta.id) === myCupKey()) d.className = "me";
       d.textContent = cup
-        ? (idx + 1) + "º " + e.meta.name + " — " + e.pts + " pts" + (e.gained ? " (+" + e.gained + ")" : "")
+        ? (idx + 1) + "º " + (e.label || e.meta.name) + " — " + e.pts + " pts" + (e.gained ? " (+" + e.gained + ")" : "")
         : (idx + 1) + "º " + e.meta.name;
       sl.appendChild(d);
     });
@@ -3002,7 +3038,11 @@
     var againBtn = document.getElementById("againBtn");
     var changeBtn = document.getElementById("changeBtn");
     var changeTrackBtn = document.getElementById("changeTrackBtn");
-    if (cup && !cupFinal) {
+    if (cup && typeof online !== "undefined" && online.roomId && online.mode === "cup" && !online.isHost) {
+      againBtn.textContent = cupFinal ? "⏳ Esperando o criador…" : "⏳ Esperando o criador iniciar a próxima…";
+      changeBtn.style.display = "none";
+      changeTrackBtn.textContent = "Sair do campeonato";
+    } else if (cup && !cupFinal) {
       againBtn.textContent = "▶ Próxima corrida da copa";
       changeBtn.style.display = "none";
       changeTrackBtn.textContent = "Sair da copa";
@@ -3015,7 +3055,7 @@
       changeBtn.style.display = "";
       changeTrackBtn.textContent = "Trocar pista";
     }
-    awardFinish(pos, cupFinal, cupPos);
+    if (!finishAwarded) { finishAwarded = true; awardFinish(pos, cupFinal, cupPos); }
     finishSound(); fanfare();
     var showPodium = function () {
       document.getElementById("finish").classList.add("show");
@@ -3032,8 +3072,10 @@
        ganho"); em 2 jogadores locais, se qualquer humano for campeão.
        Rival campeão vai direto ao pódio normal, sem animação. */
     var champMeta = podList && podList[0] && podList[0].meta;
-    var humanChampion = !!champMeta && (champMeta.id === playerMeta.id ||
-      (!!(profile && profile.twoP) && champMeta.id === p2Meta.id));
+    var champKey = podList && podList[0] && (podList[0].key || champMeta.id);
+    var humanChampion = !!champMeta && (champKey === myCupKey() ||
+      (!(typeof online !== "undefined" && online.roomId && online.mode === "cup") &&
+       !!(profile && profile.twoP) && champMeta.id === p2Meta.id));
     if (cupFinal && podList.length >= 3 && humanChampion)
       startCupCeleb(podList.slice(0, 3), CUPS[cup.idx].name, showPodium);
     else showPodium();
@@ -7271,7 +7313,7 @@
     pixelText(Math.min(player.lap, TOTAL_LAPS) + "/" + TOTAL_LAPS,
               wide ? 98 : 128, wide ? 8 : 7, wide ? 19 : 27, "#ffd93b");
     pixelText("🪙 " + (player.coinCountView !== undefined ? player.coinCountView : coinCount) + "/10", 14, wide ? 88 : 62, 11, "#ffd93b");
-    if (cup) pixelText("COPA " + (cup.race + 1) + "/" + cupTrackCount() + " · " + (cup.points[playerMeta.id] || 0) + " PTS",
+    if (cup) pixelText("COPA " + (cup.race + 1) + "/" + cupTrackCount() + " · " + (cup.points[myCupKey()] || 0) + " PTS",
                        14, wide ? 64 : 40, wide ? 9 : 10, "#bdeaff");
     pixelText(fmtTime(raceTime), W - 14, wide ? 10 : 12, wide ? 14 : 17, "#ffffff", "right");
     if (bestLap > 0) pixelText("REC " + fmtTime(bestLap), W - 14, wide ? 50 : 36, 10, "#ffd93b", "right");
@@ -8775,6 +8817,11 @@
     if (soundOn) initAudio();
   });
   document.getElementById("againBtn").addEventListener("click", function () {
+    if (typeof online !== "undefined" && online.roomId && online.mode === "cup") {
+      if (online.isHost && typeof onlineNextCupRace === "function") onlineNextCupRace();
+      else { initAudio(); beep(220, 0.12, 0, "square", 0.07); }
+      return;
+    }
     /* online: "Correr de novo" também reinicia para todo mundo na mesma pista */
     if (typeof onlineRequestRestart === "function" && onlineRequestRestart()) return;
     if (cup && cup.race < CUPS[cup.idx].tracks.length - 1) nextCupRace();
@@ -9913,7 +9960,10 @@
                  players:{}, sendT:0, startedAt:0, lobbyRef:null, roomRef:null, eventsRef:null,
                  epoch:"", restartPending:false, restartPendingAt:0, seenHits:{},
                  trackPendingId:"", trackPendingAt:0,
-                 serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"", roomDiff:"" };
+                 serverOffset:0, holdUntil:0, goAt:0, roomTrackId:"", roomDiff:"",
+                 mode:"single", cupId:"copa-praia", cupRace:0, cupPoints:{}, cupWins:{},
+                 cupGained:{}, cupResult:null, cupPublishedRace:false,
+                 joinNextRace:false, joinEpoch:"" };
   /* relogio comum da sala: hora do servidor do Firebase, para a largada
      marcada (startAt) ser a mesma em todos os aparelhos */
   function serverNow() { return Date.now() + (online.serverOffset || 0); }
@@ -9963,11 +10013,126 @@
   }
   function onlineSetRoomDiff(d) {
     if (!online.isHost || !online.db || !online.roomId || !validDiff(d)) return false;
+    if (online.mode === "cup" && (online.racing || online.cupRace > 0)) return false;
     online.roomDiff = d; onlineRoomDiff = d;
     syncPkgBar(); syncMenu(); resetRace();
     online.db.ref("rooms/" + online.roomId).update({ difficulty: d });
     initAudio(); beep(740, 0.1, 0, "square", 0.07);
     if (panelOpen && !online.racing) onlineWaiting();
+    return true;
+  }
+  function onlineCupById(id) {
+    for (var i = 0; i < CUPS.length; i++) if (CUPS[i].id === id) return CUPS[i];
+    return CUPS[0];
+  }
+  function onlineSyncCup(room) {
+    if (!room) return;
+    online.mode = room.mode === "cup" ? "cup" : "single";
+    online.cupId = onlineCupById(room.cupId).id;
+    online.cupRace = Math.max(0, Math.min(onlineCupById(online.cupId).tracks.length - 1, room.cupRace || 0));
+    online.cupPoints = room.cupPoints || {};
+    online.cupWins = room.cupWins || {};
+    online.cupGained = room.cupGained || {};
+    var prevResult = online.cupResult;
+    online.cupResult = room.cupResult || null;
+    if (online.mode === "cup" && cup) {
+      cup.idx = CUPS.indexOf(onlineCupById(online.cupId));
+      cup.race = online.cupRace; cup.diff = online.roomDiff || curDiff();
+      if (!online.isHost && online.cupResult && online.cupResult.race === cup.race) {
+        cup.points = online.cupResult.points || online.cupPoints;
+        cup.wins = online.cupResult.wins || online.cupWins;
+        cup.gained = online.cupResult.gained || online.cupGained;
+      } else if (!online.racing || !cupScored) {
+        cup.points = online.cupPoints; cup.wins = online.cupWins; cup.gained = online.cupGained;
+      }
+    }
+    /* tabela oficial do criador chegou depois que o convidado terminou:
+       redesenha o fim com a ordem/pontos oficiais, sem premiar de novo */
+    if (!online.isHost && online.mode === "cup" && finished && cup && online.cupResult &&
+        online.cupResult.race === cup.race &&
+        (!prevResult || prevResult.at !== online.cupResult.at)) {
+      cup.points = online.cupResult.points || {}; cup.wins = online.cupResult.wins || {};
+      cup.gained = online.cupResult.gained || {}; cupScored = true;
+      onlineCupOrder = online.cupResult.order || null;
+      finishRace();
+    }
+  }
+  function onlineCupTableHtml(room) {
+    var pts = (room && room.cupPoints) || online.cupPoints || {};
+    var gained = (room && room.cupGained) || online.cupGained || {};
+    var ids = Object.keys(pts);
+    if (!ids.length) return '<p>🏆 Pontos somam corrida a corrida: 15, 12, 10, 8, 6, 5, 4, 3, 2, 1.</p>';
+    ids.sort(function (a, b) { return (pts[b] || 0) - (pts[a] || 0); });
+    return '<h3>🏆 Tabela do campeonato</h3>' + ids.map(function (id, i) {
+      var r = racerById(id), pl = online.players && online.players[id];
+      var label = pl ? (pl.name || "Jogador") + " (" + ((racerById(pl.racerId) || {}).name || "") + ")"
+                     : (r ? r.name : id);
+      return '<div class="row"><span>' + (i + 1) + 'º ' + esc(label) +
+        ' — <b>' + (pts[id] || 0) + ' pts</b>' +
+        (gained[id] ? ' (+' + gained[id] + ')' : '') + '</span></div>';
+    }).join("");
+  }
+  function onlineSetMode(mode) {
+    if (!online.isHost || !online.db || !online.roomId) return false;
+    mode = mode === "cup" ? "cup" : "single";
+    online.mode = mode; online.cupRace = 0;
+    online.cupPoints = {}; online.cupWins = {}; online.cupGained = {}; online.cupResult = null;
+    var upd = { mode: mode, cupId: online.cupId, cupRace: 0, cupPoints: {}, cupWins: {},
+                cupGained: {}, cupResult: null, status: "waiting" };
+    if (mode === "cup") {
+      var t = trackById(onlineCupById(online.cupId).tracks[0]);
+      upd.trackId = t.id; upd.trackName = t.name;
+      selectedTrackIdx = TRACKS.indexOf(t); buildTrack(t); loadRecords();
+    }
+    online.db.ref("rooms/" + online.roomId).update(upd);
+    syncMenu(); resetRace(); initAudio(); beep(740, 0.1, 0, "square", 0.07);
+    if (panelOpen && !online.racing) onlineWaiting();
+    return true;
+  }
+  function onlineSetCup(cupId) {
+    if (!online.isHost || !online.db || !online.roomId) return false;
+    online.cupId = onlineCupById(cupId).id; online.cupRace = 0;
+    online.cupPoints = {}; online.cupWins = {}; online.cupGained = {}; online.cupResult = null;
+    var t = trackById(onlineCupById(online.cupId).tracks[0]);
+    selectedTrackIdx = TRACKS.indexOf(t); buildTrack(t); loadRecords();
+    online.db.ref("rooms/" + online.roomId).update({ mode: "cup", cupId: online.cupId,
+      cupRace: 0, cupPoints: {}, cupWins: {}, cupGained: {}, cupResult: null,
+      trackId: t.id, trackName: t.name, status: "waiting" });
+    online.mode = "cup"; syncMenu(); resetRace(); initAudio(); beep(880, 0.1, 0, "square", 0.07);
+    if (panelOpen && !online.racing) onlineWaiting();
+    return true;
+  }
+  function onlinePublishCupResult(list) {
+    if (!online.isHost || !online.db || !online.roomId || !cup) return;
+    online.cupPublishedRace = true;
+    var cupDef = CUPS[cup.idx], final = cup.race >= cupDef.tracks.length - 1;
+    var result = { race: cup.race, order: list.map(function (e) { return e.key || e.meta.id; }),
+      points: cup.points, wins: cup.wins, gained: cup.gained, at: serverNow() };
+    online.cupPoints = cup.points; online.cupWins = cup.wins; online.cupGained = cup.gained;
+    online.cupResult = result;
+    online.db.ref("rooms/" + online.roomId).update({
+      status: final ? "cupFinished" : "between", mode: "cup", cupId: cupDef.id,
+      cupRace: cup.race, cupPoints: cup.points, cupWins: cup.wins,
+      cupGained: cup.gained, cupResult: result, difficulty: online.roomDiff || curDiff() });
+  }
+  function onlineNextCupRace() {
+    if (!online.isHost || !online.db || !online.roomId || online.mode !== "cup") return false;
+    var cupDef = onlineCupById(online.cupId);
+    var final = online.cupRace >= cupDef.tracks.length - 1;
+    var nextRace = final ? 0 : online.cupRace + 1;
+    var t = trackById(cupDef.tracks[nextRace]);
+    var restartId = online.playerId + "-copa-" + Date.now().toString(36) +
+                    Math.random().toString(36).slice(2, 8);
+    online.cupRace = nextRace; online.cupPublishedRace = false;
+    if (final) { online.cupPoints = {}; online.cupWins = {}; online.cupGained = {}; online.cupResult = null; }
+    online.db.ref("rooms/" + online.roomId).update({
+      status: "racing", mode: "cup", cupId: cupDef.id, cupRace: nextRace,
+      cupPoints: final ? {} : online.cupPoints, cupWins: final ? {} : online.cupWins,
+      cupGained: final ? {} : online.cupGained, cupResult: final ? null : online.cupResult,
+      difficulty: online.roomDiff || curDiff(),
+      trackId: t.id, trackName: t.name, trackBy: online.playerId, trackByName: onlineName(),
+      restartId: restartId, restartBy: online.playerId, restartName: onlineName(),
+      restartAt: serverNow(), startAt: serverNow() + 5500 });
     return true;
   }
   function onlinePanelHtml(inner) {
@@ -10009,6 +10174,7 @@
       initAudio(); beep(880, 0.08, 0, "square", 0.06);
     }
     function cycleTrack(d) {
+      if (online.roomId && online.mode === "cup") { initAudio(); beep(220, 0.12, 0, "square", 0.07); return; }
       var i = ((selectedTrackIdx + d) % TRACKS.length + TRACKS.length) % TRACKS.length;
       selectedTrackIdx = i;
       buildTrack(TRACKS[i]); loadRecords(); resetRace(); syncMenu();
@@ -10076,6 +10242,7 @@
         var n = r.players ? Object.keys(r.players).length : 0;
         html += '<div class="row"><span>👑 ' + esc(r.hostName || "?") + ' · 🗺 ' + esc(r.trackName || "") +
           ' · ' + esc(onlineDiffLabel(r.difficulty)) +
+          (r.mode === "cup" ? ' · 🏆 ' + esc(onlineCupById(r.cupId).name) : '') +
           ' · 🏎 ' + esc((racerById(r.racerId) || {}).name || "") + ' · 👥 ' + n + '/4</span>' +
           '<button type="button" data-join="' + esc(id) + '">Entrar</button></div>';
       });
@@ -10088,6 +10255,13 @@
       });
     });
   }
+  function onlineStablePlayerId() {
+    try {
+      var id = localStorage.getItem("corridaMalucaOnlineId");
+      if (!id) { id = onlineNewPlayerId(); localStorage.setItem("corridaMalucaOnlineId", id); }
+      return id;
+    } catch (e) { return onlineNewPlayerId(); }
+  }
   function onlineNewPlayerId() {
     return "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
@@ -10095,13 +10269,19 @@
     if (!onlineInit()) return;
     var code = "", letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     for (var i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
-    online.playerId = onlineNewPlayerId(); online.isHost = true;
+    online.playerId = onlineStablePlayerId(); online.isHost = true;
     online.roomDiff = curDiff(); onlineRoomDiff = online.roomDiff;
+    online.mode = "single"; online.cupId = CUPS[selectedCupIdx].id; online.cupRace = 0;
+    online.cupPoints = {}; online.cupWins = {}; online.cupGained = {}; online.cupResult = null;
+    online.joinNextRace = false;
     var ref = isPublic ? online.db.ref("rooms").push() : online.db.ref("rooms/" + code);
     online.roomId = isPublic ? ref.key : code;
     var room = { public: !!isPublic, code: isPublic ? "" : code, host: online.playerId,
       hostName: onlineName(), trackId: currentTrack.id, trackName: currentTrack.name,
-      racerId: playerMeta.id, difficulty: online.roomDiff, status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
+      racerId: playerMeta.id, difficulty: online.roomDiff, mode: "single",
+      cupId: CUPS[selectedCupIdx].id, cupRace: 0, cupPoints: {}, cupWins: {},
+      cupGained: {}, cupResult: null,
+      status: "waiting", createdAt: Date.now(), restartId: "", players: {} };
     room.players[online.playerId] = { name: onlineName(), racerId: playerMeta.id, host: true, mic: false, joinedAt: Date.now() };
     ref.set(room).then(function () { onlineWatchRoom(); onlineWaiting(); })
       .catch(function () { online.roomId = null; panelOnline(); });
@@ -10111,11 +10291,16 @@
     online.db.ref("rooms/" + roomId).once("value").then(function (snap) {
       var room = snap.val(), msg = document.getElementById("onlineMsg");
       if (!room) { if (msg) msg.textContent = "Sala não encontrada. Confere o código 😉"; return; }
-      if (room.status !== "waiting") { if (msg) msg.textContent = "Essa corrida já começou!"; return; }
+      var canJoinCup = room.mode === "cup" &&
+        (room.status === "between" || room.status === "racing" || room.status === "cupFinished");
+      if (room.status !== "waiting" && !canJoinCup) { if (msg) msg.textContent = "Essa corrida já começou!"; return; }
       var n = room.players ? Object.keys(room.players).length : 0;
       if (n >= 4) { if (msg) msg.textContent = "Sala cheia (4 jogadores)."; return; }
-      online.playerId = onlineNewPlayerId(); online.isHost = false; online.roomId = roomId;
+      online.playerId = onlineStablePlayerId(); online.isHost = false; online.roomId = roomId;
       online.roomDiff = validDiff(room.difficulty) || "normal"; onlineRoomDiff = online.roomDiff;
+      onlineSyncCup(room);
+      online.joinNextRace = room.mode === "cup" && room.status === "racing";
+      online.joinEpoch = room.restartId || "";
       syncPkgBar(); syncMenu(); resetRace();
       online.db.ref("rooms/" + roomId + "/players/" + online.playerId)
         .set({ name: onlineName(), racerId: playerMeta.id, host: false, mic: false, joinedAt: Date.now() })
@@ -10130,10 +10315,11 @@
     if (online.isHost) online.roomRef.onDisconnect().remove();
     online.roomRef.on("value", function (snap) {
       var room = snap.val();
-      if (!room) { if (!online.racing) { voiceStopAll(); online.roomId = null; online.roomDiff = ""; onlineRoomDiff = ""; syncPkgBar(); syncMenu(); resetRace(); syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
+      if (!room) { if (!online.racing) { voiceStopAll(); online.roomId = null; online.roomDiff = ""; onlineRoomDiff = ""; online.mode = "single"; cup = null; syncPkgBar(); syncMenu(); resetRace(); syncOnlineExitBtns(); if (panelOpen) panelOnline(); } return; }
       online.players = room.players || {};
       if (room.trackId) online.roomTrackId = room.trackId;
       onlineApplyRoomDiff(room.difficulty, room);
+      onlineSyncCup(room);
       voiceSyncPeers();
       var trackDiff = room.trackId && room.trackId !== currentTrack.id;
       var trackPending = online.trackPendingId && room.trackId !== online.trackPendingId &&
@@ -10143,7 +10329,10 @@
          jogador apertar CORRER. Nao tratar isso como troca vinda da sala,
          senao cada aviso de posicao puxa ele de volta e nem deixa escolher. */
       var choosingLocal = online.racing && screen === "select";
-      if (room.status === "racing" && !online.racing) onlineStartRace(room);
+      if (room.status === "racing" && !online.racing &&
+          !(online.joinNextRace && (room.restartId || "") === online.joinEpoch)) {
+        online.joinNextRace = false; onlineStartRace(room);
+      }
       else if (room.status === "racing" && online.racing &&
                ((room.restartId || "") !== (online.epoch || "") ||
                 (trackDiff && !trackPending && !choosingLocal))) onlineApplyRestart(room);
@@ -10155,8 +10344,11 @@
             resetRace(); syncMenu();
           }
         }
+        if (online.joinNextRace && room.status !== "racing") online.joinNextRace = false;
         if (panelOpen && online.roomId && !online.racing) {
-          var wsig = room.status + "|" + room.trackId + "|" + (room.difficulty || "") + "|" + Object.keys(online.players).sort().map(function (id) {
+          var wsig = room.status + "|" + room.trackId + "|" + (room.difficulty || "") + "|" +
+            (room.mode || "") + "|" + (room.cupId || "") + "|" + (room.cupRace || 0) + "|" +
+            JSON.stringify(room.cupPoints || {}) + "|" + Object.keys(online.players).sort().map(function (id) {
             var pp = online.players[id] || {};
             return id + ":" + pp.name + ":" + pp.racerId + ":" + (pp.mic ? 1 : 0);
           }).join(",");
@@ -10166,7 +10358,7 @@
     });
   }
   function onlineWaiting(room) {
-    room = room || { players: online.players, trackName: currentTrack.name, code: online.roomId, difficulty: online.roomDiff || curDiff() };
+    room = room || { players: online.players, trackName: currentTrack.name, code: online.roomId, difficulty: online.roomDiff || curDiff(), mode: online.mode, cupId: online.cupId, cupRace: online.cupRace, cupPoints: online.cupPoints, cupWins: online.cupWins, cupGained: online.cupGained };
     var players = room.players || {}, ids = Object.keys(players);
     var html = '<p>🗺 Pista: <b>' + esc(room.trackName || "") + '</b> · 👥 ' + ids.length + '/4 jogadores' +
       ' (rivais IA completam a grade)</p>' +
@@ -10180,6 +10372,38 @@
       html += '<div class="row"><span>🔑 Código da sala: <b style="font-size:20px;letter-spacing:3px">' + esc(room.code) + '</b></span>' +
         '<button type="button" id="onlineCopy">📋 Copiar Código</button></div>';
     var roomDiff = validDiff(room.difficulty) || online.roomDiff || curDiff();
+    var roomMode = room.mode === "cup" ? "cup" : "single";
+    var roomCup = onlineCupById(room.cupId || online.cupId);
+    html += '<h3>🏁 Modo da sala</h3>' +
+      (online.isHost
+        ? '<p>👑 Você criou a sala: escolha corrida avulsa ou campeonato. Vale para todos.</p>'
+        : '<p>Modo escolhido pelo criador da sala: <b>' +
+          (roomMode === "cup" ? '🏆 Campeonato — ' + esc(roomCup.name) : '🏁 Corrida avulsa') + '</b></p>') +
+      '<div class="row">' +
+      '<button type="button" data-online-mode="single"' + (online.isHost ? '' : ' disabled') +
+        ' aria-pressed="' + (roomMode === "single") + '"' + (roomMode === "single" ? ' class="on"' : '') +
+        '>🏁 Corrida avulsa</button>' +
+      '<button type="button" data-online-mode="cup"' + (online.isHost ? '' : ' disabled') +
+        ' aria-pressed="' + (roomMode === "cup") + '"' + (roomMode === "cup" ? ' class="on"' : '') +
+        '>🏆 Campeonato (copa)</button></div>';
+    if (roomMode === "cup") {
+      html += '<h3>🏆 Copa do campeonato</h3>' +
+        (online.isHost ? '<p>Escolha a copa: as pistas correm em sequência e os pontos somam.</p>'
+          : '<p>Copa escolhida pelo criador da sala: <b>' + esc(roomCup.name) + '</b> · corrida ' +
+            ((room.cupRace || 0) + 1) + '/' + roomCup.tracks.length + '</p>') +
+        '<div class="row">' + CUPS.map(function (c) {
+          return '<button type="button" data-online-cup="' + c.id + '"' +
+            (online.isHost ? '' : ' disabled') +
+            ' aria-pressed="' + (roomCup.id === c.id) + '"' +
+            (roomCup.id === c.id ? ' class="on"' : '') + '>' + c.icon + ' ' + esc(c.name) +
+            ' (' + c.tracks.length + ' pistas)</button>';
+        }).join("") + '</div>' +
+        '<p>🗺 Sequência: ' + roomCup.tracks.map(function (id) {
+          return esc(trackById(id).name); }).join(' → ') + '</p>' +
+        onlineCupTableHtml(room);
+      if (online.joinNextRace)
+        html += '<p>⏳ Você voltou para a sala! Entra na próxima corrida do campeonato, com seus pontos guardados.</p>';
+    }
     html += '<h3>🎚 Dificuldade da sala</h3>' +
       (online.isHost
         ? '<p>👑 Você criou a sala: escolha a dificuldade e ela vale para todos.</p>'
@@ -10193,7 +10417,7 @@
     html += '<div class="row"><button type="button" id="onlineMicBtn">' + voiceLabel() + '</button>' +
       '<span>' + esc(voice.status || "Aperta para falar com a turma. O navegador vai pedir permissão do microfone.") + '</span></div>';
     html += '<div class="row">' +
-      (online.isHost ? '<button type="button" id="onlineStart">🏁 INICIAR CORRIDA ONLINE!</button>' : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
+      (online.isHost ? '<button type="button" id="onlineStart">' + (roomMode === "cup" ? '🏆 INICIAR CAMPEONATO ONLINE!' : '🏁 INICIAR CORRIDA ONLINE!') + '</button>' : '<span>⏳ Esperando o anfitrião iniciar…</span>') +
       '<button type="button" id="onlineLeave">🚪 Sair da sala</button></div>';
     openPanel("🌐 Online — Sala de Espera", onlinePanelHtml(html));
     onlineBindName(); onlineBindPick();
@@ -10201,6 +10425,16 @@
     if (cp) cp.addEventListener("click", function () {
       if (navigator.clipboard) navigator.clipboard.writeText(room.code);
       cp.textContent = "✅ Copiado!";
+    });
+    document.querySelectorAll("[data-online-mode]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (online.isHost) onlineSetMode(b.getAttribute("data-online-mode"));
+      });
+    });
+    document.querySelectorAll("[data-online-cup]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (online.isHost) onlineSetCup(b.getAttribute("data-online-cup"));
+      });
     });
     document.querySelectorAll("[data-online-diff]").forEach(function (b) {
       b.addEventListener("click", function () {
@@ -10213,10 +10447,18 @@
          do servidor). Todo mundo entra na grade na hora que o aviso chega e
          segura no PREPARANDO ate o 3-2-1, largando junto mesmo se o aviso
          demorar um pouco em algum aparelho. */
-      online.db.ref("rooms/" + online.roomId).update({ status: "racing",
-        difficulty: online.roomDiff || curDiff(),
+      var startUpd = { status: "racing",
+        difficulty: online.roomDiff || curDiff(), mode: online.mode, cupId: online.cupId,
+        cupRace: 0, cupPoints: {}, cupWins: {}, cupGained: {}, cupResult: null,
         startedAt: serverNow(), startAt: serverNow() + 5500,
-        restartId: "", restartBy: "", restartName: "" });
+        restartId: "", restartBy: "", restartName: "" };
+      if (online.mode === "cup") {
+        var firstTrack = trackById(onlineCupById(online.cupId).tracks[0]);
+        startUpd.trackId = firstTrack.id; startUpd.trackName = firstTrack.name;
+        online.cupRace = 0; online.cupPoints = {}; online.cupWins = {};
+        online.cupGained = {}; online.cupResult = null; online.cupPublishedRace = false;
+      }
+      online.db.ref("rooms/" + online.roomId).update(startUpd);
     });
     document.getElementById("onlineLeave").addEventListener("click", onlineLeave);
     var mb = document.getElementById("onlineMicBtn");
@@ -10231,7 +10473,9 @@
     if (online.roomRef) online.roomRef.off();
     if (online.eventsRef) online.eventsRef.off();
     online.roomId = null; online.racing = false; online.players = {}; online.isHost = false;
-    online.roomDiff = ""; onlineRoomDiff = ""; syncPkgBar(); syncMenu(); resetRace();
+    online.roomDiff = ""; onlineRoomDiff = ""; online.mode = "single";
+    online.cupPoints = {}; online.cupWins = {}; online.cupGained = {}; online.cupResult = null;
+    online.joinNextRace = false; cup = null; syncPkgBar(); syncMenu(); resetRace();
     online.epoch = ""; online.restartPending = false;
     online.holdUntil = 0; online.goAt = 0; online.roomTrackId = ""; online.trackPendingId = "";
     syncOnlineExitBtns();
@@ -10321,9 +10565,17 @@
     document.getElementById("pause").classList.remove("show");
     document.getElementById("finish").classList.remove("show");
     document.getElementById("pauseBtn").textContent = "⏸ Pausa";
+    onlineSyncCup(room);
+    online.cupPublishedRace = false;
     var ti = TRACKS.indexOf(trackById(room.trackId));
     if (ti >= 0) selectTrack(ti);
-    cup = null;
+    if (online.mode === "cup") {
+      var cupDef2 = onlineCupById(online.cupId);
+      cup = { idx: CUPS.indexOf(cupDef2), race: online.cupRace,
+              points: online.cupPoints || {}, wins: online.cupWins || {},
+              gained: online.cupGained || {}, diff: online.roomDiff || curDiff() };
+      selectedCupIdx = cup.idx;
+    } else cup = null;
     var wasTwoP = profile && profile.twoP;
     if (profile) profile.twoP = false;
     beginRace();
@@ -10417,6 +10669,10 @@
      na espera, atualiza a sala; correndo, reinicia todos juntos na pista nova. */
   function onlineRequestTrackChange(track) {
     if (!online.db || !online.roomId || !track) return false;
+    if (online.mode === "cup") {
+      itemMsg = "🏆 CAMPEONATO: A PISTA SEGUE A SEQUÊNCIA DA COPA!";
+      itemMsgColor = "#ffd93b"; itemMsgT = 2.2; return true;
+    }
     online.trackPendingId = track.id; online.trackPendingAt = Date.now();
     if (!online.racing) {
       online.db.ref("rooms/" + online.roomId).update({
