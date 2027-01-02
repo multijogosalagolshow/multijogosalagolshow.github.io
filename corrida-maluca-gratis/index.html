@@ -326,6 +326,7 @@
   .card:focus-visible { outline: 4px solid #fff; outline-offset: -4px; }
   .card.locked { background: rgba(8,10,24,.45); }
   .card.locked canvas { filter: grayscale(.85) brightness(.62); }
+  .card.trackCard.locked .ds { color:#ffd93b; font-weight:800; }
   .card .lock {
     position: absolute; top: 2px; right: 5px; font-size: clamp(12px, 2.4vw, 18px);
     text-shadow: 0 2px 3px rgba(0,0,0,.7);
@@ -1487,9 +1488,36 @@
   }
   function isCupUnlocked(cupIdx) {
     if (cupIdx === 0) return true; // Copa da Praia sempre aberta
+    if (typeof PlayStoreBridge !== "undefined" && PlayStoreBridge.vipAtivo) return true; // VIP libera tudo
     var prevCupId = CUPS[cupIdx - 1].id;
     var bestPrev = cupBest[prevCupId];
     return !!(bestPrev && bestPrev.pos <= 3); // Libera ao ficar no pódio da copa anterior
+  }
+  function cupIdxOfTrack(id) {
+    for (var i = 0; i < CUPS.length; i++)
+      if (CUPS[i].tracks.indexOf(id) >= 0) return i;
+    return 0;
+  }
+  /* Regra do Alair: pista avulsa só das copas ja terminadas/vencidas
+     (aqui: podio, mesmo criterio que libera a proxima copa). VIP tudo. */
+  function isTrackUnlocked(t) {
+    if (typeof PlayStoreBridge !== "undefined" && PlayStoreBridge.vipAtivo) return true;
+    var best = cupBest[CUPS[cupIdxOfTrack(t.id)].id];
+    return !!(best && best.pos <= 3);
+  }
+  function lockedTrackText(t) {
+    var idx = cupIdxOfTrack(t.id);
+    return "🔒 " + t.name + ": termine a " + CUPS[idx].name +
+      " no modo Copa para abrir as pistas dela na corrida avulsa (ou Pacote VIP).";
+  }
+  function avisoPistaBloqueada(t) {
+    var idx = cupIdxOfTrack(t.id);
+    openPanel("🔒 " + t.name,
+      "<p>Esta pista é da <b>" + esc(CUPS[idx].name) + "</b>.</p>" +
+      "<p>Na corrida avulsa ela abre depois que você <b>terminar a " + esc(CUPS[idx].name) +
+      "</b> no modo Copa. O Pacote VIP libera tudo.</p>" +
+      '<div class="row"><button type="button" id="btnPistaFechar">Fechar</button></div>');
+    document.getElementById("btnPistaFechar").addEventListener("click", function () { closePanel(); });
   }
 
   /* ===== PONTE GOOGLE PLAY & ADMOB (PLAY STORE) ===== */
@@ -7968,19 +7996,33 @@
     var wrap = document.getElementById("trackCards");
     wrap.innerHTML = "";
     TRACKS.forEach(function (t, i) {
+      var locked = !isTrackUnlocked(t);
       var b = document.createElement("button");
-      b.type = "button"; b.className = "card trackCard";
-      b.setAttribute("aria-label", "Pista " + t.name + ", " + ("corrida de " + vehicleLabel(t).slice(2).toLowerCase()) + ", " + t.cap);
+      b.type = "button"; b.className = "card trackCard" + (locked ? " locked" : "");
+      b.setAttribute("aria-label", locked ? lockedTrackText(t)
+        : "Pista " + t.name + ", " + ("corrida de " + vehicleLabel(t).slice(2).toLowerCase()) + ", " + t.cap);
       var cv = document.createElement("canvas"); cv.width = 132; cv.height = 84;
       b.appendChild(cv);
+      if (locked) {
+        var lk = document.createElement("span"); lk.className = "lock"; lk.textContent = "🔒";
+        b.appendChild(lk);
+      }
       var nm = document.createElement("span"); nm.className = "nm";
       nm.textContent = (i + 1) + ". " + (TRACK_SHORT[t.id] || t.name);
       var ds = document.createElement("span"); ds.className = "ds";
-      ds.textContent = vehicleLabel(t) + " · " + t.cap +
-        (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
+      ds.textContent = locked
+        ? "🔒 Termine a " + CUPS[cupIdxOfTrack(t.id)].name.replace(/^Copa (da|do|das) /, "Copa ")
+        : vehicleLabel(t) + " · " + t.cap +
+          (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
       b.appendChild(nm); b.appendChild(ds);
-      b.addEventListener("click", function () { selectTrack(i); });
-      b.addEventListener("dblclick", function () { selectTrack(i); startRace(); });
+      b.addEventListener("click", function () {
+        if (locked) { focusSection = "tracks"; selectedTrackIdx = i; syncMenu(); avisoPistaBloqueada(t); }
+        else selectTrack(i);
+      });
+      b.addEventListener("dblclick", function () {
+        if (locked) avisoPistaBloqueada(t);
+        else { selectTrack(i); startRace(); }
+      });
       wrap.appendChild(b);
       drawTrackThumb(cv, t);
     });
@@ -8360,6 +8402,8 @@
     initAudio(); jingle();
   }
   function startRace() {   // corrida avulsa; com sala online aberta, leva todos juntos
+    if (!cup && !(typeof online !== "undefined" && online.racing && online.roomId) &&
+        currentTrack && !isTrackUnlocked(currentTrack)) { avisoPistaBloqueada(currentTrack); return; }
     if (typeof onlineRequestTrackChange === "function" &&
         onlineRequestTrackChange(currentTrack)) return;
     clearCupMenuState(); beginRace();   // corrida avulsa comeca avulsa
