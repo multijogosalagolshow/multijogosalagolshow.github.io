@@ -678,6 +678,13 @@
     width:auto !important; height:58%; max-width:72px; max-height:72px; object-fit:contain;
   }
   #racerSection .card .ds, #racer2Section .card .ds { display:none; }
+  /* HD Gratis: preco sempre visivel no cartao bloqueado (chefao/moedas) */
+  #racerSection .card.locked .ds, #racer2Section .card.locked .ds {
+    display:block; color:#ffd93b; font-weight:900;
+    font-size:clamp(9px,1.4vw,12px); line-height:1.05; white-space:nowrap;
+  }
+  #racerSection .card.locked canvas, #racer2Section .card.locked canvas { height:44%; }
+  .card.trackCard.locked .ds { color:#ffd93b; font-weight:800; }
   @media (max-width: 900px), (max-height: 500px) {
     .racePick[data-focus="racers"] #racerSection,
     .racePick[data-focus="racers2"] #racer2Section {
@@ -1560,7 +1567,28 @@
   }
   function isCupUnlocked(cupIdx) {
     if (cupIdx <= 0) return true;   // Copa da Praia sempre aberta
+    if (typeof PlayStoreBridge !== "undefined" && PlayStoreBridge.vipAtivo) return true; // VIP libera tudo
     return cupWasWon(CUPS[cupIdx - 1].id);
+  }
+  function cupIdxOfTrack(id) {
+    for (var i = 0; i < CUPS.length; i++)
+      if (CUPS[i].tracks.indexOf(id) >= 0) return i;
+    return 0;
+  }
+  function isTrackUnlocked(t) { return isCupUnlocked(cupIdxOfTrack(t.id)); }
+  function lockedTrackText(t) {
+    var idx = cupIdxOfTrack(t.id);
+    return "🔒 " + t.name + ": vença a " + CUPS[idx - 1].name +
+      " em 1º lugar para liberar a " + CUPS[idx].name + " e suas pistas (ou Pacote VIP).";
+  }
+  function avisoPistaBloqueada(t) {
+    var idx = cupIdxOfTrack(t.id);
+    openPanel("🔒 " + t.name,
+      "<p>Esta pista é da <b>" + esc(CUPS[idx].name) + "</b>, ainda bloqueada.</p>" +
+      "<p>Vença a <b>" + esc(CUPS[idx - 1].name) + "</b> em 1º lugar para liberar — " +
+      "as copas abrem em ordem. O Pacote VIP libera tudo.</p>" +
+      '<div class="row"><button type="button" id="btnPistaFechar">Fechar</button></div>');
+    document.getElementById("btnPistaFechar").addEventListener("click", function () { closePanel(); });
   }
   function nextBossToUnlock() {
     for (var i = 0; i < BOSS_ORDER.length; i++)
@@ -1609,7 +1637,7 @@
     },
     comprarProduto: function (sku) {
       if (window.AndroidBridge && window.AndroidBridge.buyProduct) window.AndroidBridge.buyProduct(sku);
-      else alert("Google Play Billing: iniciando compra do SKU -> " + sku);
+      else avisoCompraNavegador(sku);
     },
     onAdRewarded: function (rewardType) {
       if (rewardType === "coins_25" && typeof profile !== "undefined" && profile) {
@@ -1646,6 +1674,38 @@
     }
   };
   window.PlayStoreBridge = PlayStoreBridge;
+  function avisoCompraNavegador(sku) {
+    var r = RACERS.filter(function (x) { return x.sku === sku; })[0];
+    var nome = r ? r.name : "Pacote VIP Completo";
+    var preco = r ? r.realPrice : "R$ 7,90";
+    openPanel("🛒 " + nome + " · " + preco,
+      "<p>A compra é feita no <b>aplicativo do jogo na Play Store</b>.</p>" +
+      "<p>Aqui no site você pode liberar grátis vencendo a copa do chefão" +
+      (r ? " (" + esc(bossUnlockRuleText(r)) + ")" : "") +
+      (r && PlayStoreBridge.canTestDrive() ? " ou fazer o <b>test drive grátis</b> de hoje." : ".") + "</p>" +
+      '<div class="row">' +
+      (r && PlayStoreBridge.canTestDrive()
+        ? '<button type="button" id="btnAvisoTestDrive">🏁 Test drive grátis</button>' : "") +
+      '<button type="button" id="btnAvisoFechar">Fechar</button></div>');
+    var bt = document.getElementById("btnAvisoTestDrive");
+    if (bt) bt.addEventListener("click", function () { PlayStoreBridge.pedirTestDrive(r.id); });
+    document.getElementById("btnAvisoFechar").addEventListener("click", function () { closePanel(); });
+  }
+  function painelChefaoBloqueado(r) {
+    openPanel("👑 " + r.name + " · " + r.realPrice,
+      "<p>Grátis: <b>" + esc(bossUnlockRuleText(r)) + "</b>.</p>" +
+      "<p>Ou compre no aplicativo da Play Store / Pacote VIP.</p>" +
+      '<div class="row"><button type="button" id="btnChefaoComprar">🛒 Comprar ' + r.realPrice + "</button>" +
+      (PlayStoreBridge.canTestDrive()
+        ? '<button type="button" id="btnChefaoTestDrive">🏁 Test drive grátis</button>' : "") +
+      '<button type="button" id="btnChefaoFechar">Fechar</button></div>');
+    document.getElementById("btnChefaoComprar").addEventListener("click", function () {
+      PlayStoreBridge.comprarProduto(r.sku);
+    });
+    var bt = document.getElementById("btnChefaoTestDrive");
+    if (bt) bt.addEventListener("click", function () { PlayStoreBridge.pedirTestDrive(r.id); });
+    document.getElementById("btnChefaoFechar").addEventListener("click", function () { closePanel(); });
+  }
   function isUnlocked(meta) {
     if (!meta.unlockType || meta.unlockType === "free") return true;
     if (PlayStoreBridge.testDriveId === meta.id) return true;
@@ -1673,12 +1733,7 @@
         PlayStoreBridge.pedirAnuncioMoedas();
       }
     } else if (r.unlockType === "iap") {
-      if (PlayStoreBridge.canTestDrive()) {
-        if (confirm(r.name + " (" + r.realPrice + ")\nGrátis: " + bossUnlockRuleText(r) +
-            ".\n\nOK = Comprar na Play Store\nCancelar = Fazer TEST DRIVE grátis (1 corrida hoje)"))
-          PlayStoreBridge.comprarProduto(r.sku);
-        else PlayStoreBridge.pedirTestDrive(r.id);
-      } else PlayStoreBridge.comprarProduto(r.sku);
+      painelChefaoBloqueado(r);
     }
   }
 
@@ -8412,19 +8467,33 @@
     var wrap = document.getElementById("trackCards");
     wrap.innerHTML = "";
     TRACKS.forEach(function (t, i) {
+      var locked = !isTrackUnlocked(t);
       var b = document.createElement("button");
-      b.type = "button"; b.className = "card trackCard";
-      b.setAttribute("aria-label", "Pista " + t.name + ", " + ("corrida de " + vehicleLabel(t).slice(2).toLowerCase()) + ", " + t.cap);
+      b.type = "button"; b.className = "card trackCard" + (locked ? " locked" : "");
+      b.setAttribute("aria-label", locked ? lockedTrackText(t)
+        : "Pista " + t.name + ", " + ("corrida de " + vehicleLabel(t).slice(2).toLowerCase()) + ", " + t.cap);
       var cv = document.createElement("canvas"); cv.width = 132; cv.height = 84;
       b.appendChild(cv);
+      if (locked) {
+        var lk = document.createElement("span"); lk.className = "lock"; lk.textContent = "🔒";
+        b.appendChild(lk);
+      }
       var nm = document.createElement("span"); nm.className = "nm";
       nm.textContent = (i + 1) + ". " + (TRACK_SHORT[t.id] || t.name);
       var ds = document.createElement("span"); ds.className = "ds";
-      ds.textContent = vehicleLabel(t) + " · " + t.cap +
-        (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
+      ds.textContent = locked
+        ? "🔒 Vença a " + CUPS[cupIdxOfTrack(t.id) - 1].name.replace(/^Copa (da|do|das) /, "Copa ")
+        : vehicleLabel(t) + " · " + t.cap +
+          (t.boss && !isUnlocked(racerById(t.boss)) ? " · 🔒 " + racerById(t.boss).name : "");
       b.appendChild(nm); b.appendChild(ds);
-      b.addEventListener("click", function () { selectTrack(i); });
-      b.addEventListener("dblclick", function () { selectTrack(i); startRace(); });
+      b.addEventListener("click", function () {
+        if (locked) { focusSection = "tracks"; selectedTrackIdx = i; syncMenu(); avisoPistaBloqueada(t); }
+        else selectTrack(i);
+      });
+      b.addEventListener("dblclick", function () {
+        if (locked) avisoPistaBloqueada(t);
+        else { selectTrack(i); startRace(); }
+      });
       wrap.appendChild(b);
       drawTrackThumb(cv, t);
     });
@@ -8504,8 +8573,8 @@
         var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = r.name;
         var ds = document.createElement("span"); ds.className = "ds";
         ds.textContent = locked
-          ? (r.unlockType === "coins" ? "🪙 " + r.coinPrice + " moedas"
-             : r.realPrice + " · " + bossShortRuleText(r))
+          ? (r.unlockType === "coins" ? "🪙 " + r.coinPrice
+             : "🔒 " + r.realPrice)
           : r.desc;
         b.appendChild(nm); b.appendChild(ds);
         b.addEventListener("mouseenter", function () { updateHdShowcase(isP2, i); });
@@ -8854,6 +8923,8 @@
     initAudio(); jingle();
   }
   function startRace() {   // corrida avulsa; com sala online aberta, leva todos juntos
+    if (!cup && !(typeof online !== "undefined" && online.racing && online.roomId) &&
+        currentTrack && !isTrackUnlocked(currentTrack)) { avisoPistaBloqueada(currentTrack); return; }
     if (typeof onlineRequestTrackChange === "function" &&
         onlineRequestTrackChange(currentTrack)) return;
     clearCupMenuState(); beginRace();   // corrida avulsa comeca avulsa
