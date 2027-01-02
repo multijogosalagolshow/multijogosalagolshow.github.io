@@ -8595,8 +8595,16 @@
     var i = ((selected2Idx + delta) % RACERS.length + RACERS.length) % RACERS.length;
     selectRacer2(i);   // foco anda na grade; se estiver liberado, já escolhe
   }
+  function clearCupMenuState() {   // sair da Copa limpa o modo: nada de copa vaza p/ corrida avulsa
+    menuTab = "race"; cup = null; cupScored = false;
+  }
+  function enterRaceMenu() {   // Corredor+Pista vindo do menu central/abas: sempre corrida avulsa
+    clearCupMenuState();
+    setMenuTab("racers");
+  }
   function goHome() {   // primeira pagina: so os botoes de escolher
     menuPage = "home"; focusSection = "home"; onlineTabFocus = false;
+    clearCupMenuState();   // menu central e neutro: nao guarda modo Copa nem avulsa
     syncMenu(); initAudio(); beep(560, 0.08, 0, "square", 0.06);
   }
   function moveHome(dx) {
@@ -8608,7 +8616,7 @@
     initAudio();
     if (homeFocusIdx === 1) setMenuTab("cups");
     else if (homeFocusIdx === 2) panelOnline();
-    else setMenuTab("racers");
+    else enterRaceMenu();   // Corredor+Pista do menu central: avulsa, mesmo vindo da Copa
   }
   function menuBack() {   // voltar: etapa anterior, ou pagina inicial
     if (typeof online !== "undefined" && online.racing && online.roomId &&
@@ -8630,7 +8638,7 @@
     menuPage = "play";
     onlineTabFocus = false;
     if (tab === "bar") { enterBar(); return; }
-    if (tab === "cups") { menuTab = "cups"; focusSection = "cups"; previewCup(); }
+    if (tab === "cups") { menuTab = "cups"; cup = null; cupScored = false; focusSection = "cups"; previewCup(); }   // entrar na Copa: comeca limpa
     else if (tab === "racers" && menuTab === "cups") { focusSection = "racers"; }
     else if (tab === "racers2" && menuTab === "cups") { focusSection = "racers2"; }
     else { menuTab = "race"; focusSection = tab === "tracks" || tab === "racers2" ? tab : "racers"; }
@@ -8659,7 +8667,7 @@
     var cur = onlineTabFocus ? 2 : menuTab === "cups" ? 1 : 0;
     var nxt = ((cur + dx) % 3 + 3) % 3;
     if (order[nxt] === "online") { onlineTabFocus = true; focusSection = "tabs"; syncMenu(); initAudio(); beep(720, 0.08, 0, "square", 0.06); return; }
-    setMenuTab(order[nxt]);
+    if (order[nxt] === "racers") enterRaceMenu(); else setMenuTab(order[nxt]);   // aba Corredor+Pista sai da Copa de verdade
     focusSection = menuTab === "cups" ? "tabs" : "racers";   // sem abas no Corredor+Pista
     syncMenu();
   }
@@ -8721,10 +8729,10 @@
   function startRace() {   // corrida avulsa; com sala online aberta, leva todos juntos
     if (typeof onlineRequestTrackChange === "function" &&
         onlineRequestTrackChange(currentTrack)) return;
-    cup = null; beginRace();
+    clearCupMenuState(); beginRace();   // corrida avulsa comeca avulsa
   }
   function showSelect(tab) {
-    screen = "select"; paused = false; cup = null; p2Confirmed = false;
+    screen = "select"; paused = false; cup = null; cupScored = false; p2Confirmed = false;
     menuPage = tab === "home" ? "home" : "play";
     menuTab = tab === "cups" ? "cups" : "race";
     focusSection = tab === "home" ? "home"
@@ -8789,7 +8797,7 @@
   document.getElementById("homeRaceBtn").addEventListener("click", function () { homeFocusIdx = 0; activateHome(); });
   document.getElementById("homeCupsBtn").addEventListener("click", function () { homeFocusIdx = 1; activateHome(); });
   document.getElementById("homeOnlineBtn").addEventListener("click", function () { homeFocusIdx = 2; activateHome(); });
-  document.getElementById("tabRace").addEventListener("click", function () { setMenuTab("racers"); });
+  document.getElementById("tabRace").addEventListener("click", function () { enterRaceMenu(); });
   document.getElementById("tabCups").addEventListener("click", function () { setMenuTab("cups"); });
   document.getElementById("menuBackBtn").addEventListener("click", menuBack);
   document.getElementById("changeBtn").addEventListener("click", function () { showSelect("racers"); });
@@ -9752,7 +9760,7 @@
         if ((lb && !prev.lb) || (rb && !prev.rb)) {
           // LB/RB: na grade de copas troca p/ Corredor+Pista; nas etapas sobe p/ a barra
           initAudio();
-          if (menuTab === "cups" && focusSection === "cups") setMenuTab("racers");
+          if (menuTab === "cups" && focusSection === "cups") enterRaceMenu();
           else enterBar();
         } else if (bb && !prev.b) {
           menuBack();   // B volta: etapa anterior ou pagina inicial
